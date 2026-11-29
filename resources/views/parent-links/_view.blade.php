@@ -5,8 +5,139 @@
     $currentTokenStatus = request('token_status', 'all');
     $currentPortalStatus = request('portal_status', 'all');
     $currentSearch = request('search', '');
+    $isMobileTeacher = ($roleType !== 'admin') && \App\Services\DeviceService::isTeacherMobile();
 @endphp
 
+@if($isMobileTeacher)
+<div class="space-y-3 pb-10">
+    {{-- Quick Action Strip --}}
+    <div class="flex items-center gap-2">
+        <button type="button" onclick="openBatchGenerateModal()" class="flex-1 py-2 px-3 rounded-2xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
+            <svg class="w-3.5 h-3.5 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+            <span>+ Generate Massal</span>
+        </button>
+        <button type="button" onclick="document.getElementById('modal-wa-broadcast').classList.remove('hidden')" class="px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shrink-0 cursor-pointer">
+            Template WA
+        </button>
+        <a href="{{ route($routePrefix . '.export', request()->query()) }}" class="p-2 rounded-2xl bg-white border border-slate-200 text-slate-700 shrink-0" title="Ekspor CSV">
+            <svg class="w-4 h-4 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        </a>
+    </div>
+
+    {{-- 4-Box Compact KPI Strip --}}
+    <div class="grid grid-cols-4 gap-1.5 text-center bg-white rounded-2xl border border-slate-200/80 p-2.5 shadow-2xs">
+        <div class="bg-slate-50 rounded-xl py-1.5">
+            <span class="font-space text-sm font-extrabold text-slate-800 block leading-tight">{{ $stats['total'] }}</span>
+            <span class="text-[9px] font-bold text-slate-500 uppercase">Total</span>
+        </div>
+        <div class="bg-emerald-50 rounded-xl py-1.5">
+            <span class="font-space text-sm font-extrabold text-emerald-700 block leading-tight">{{ $stats['has_token'] }}</span>
+            <span class="text-[9px] font-bold text-emerald-600 uppercase">Siap</span>
+        </div>
+        <div class="bg-amber-50 rounded-xl py-1.5">
+            <span class="font-space text-sm font-extrabold text-amber-700 block leading-tight">{{ $stats['missing_token'] }}</span>
+            <span class="text-[9px] font-bold text-amber-600 uppercase">Belum</span>
+        </div>
+        <div class="bg-rose-50 rounded-xl py-1.5">
+            <span class="font-space text-sm font-extrabold text-rose-700 block leading-tight">{{ $stats['inactive_portal'] }}</span>
+            <span class="text-[9px] font-bold text-rose-600 uppercase">Mati</span>
+        </div>
+    </div>
+
+    {{-- Search Bar --}}
+    <form method="GET" action="{{ route($routePrefix) }}" class="flex items-center gap-2">
+        @if($roleType === 'guru')<input type="hidden" name="scope" value="{{ $currentScope }}">@endif
+        @if($currentTokenStatus !== 'all')<input type="hidden" name="token_status" value="{{ $currentTokenStatus }}">@endif
+        <div class="relative flex-1">
+            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" name="search" value="{{ $currentSearch }}" placeholder="Cari nama atau NISN siswa..."
+                   class="w-full pl-9 pr-3 py-2 rounded-2xl bg-white border border-slate-200/80 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0B2B25]">
+        </div>
+        <button type="submit" class="px-3.5 py-2 rounded-2xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold shrink-0 cursor-pointer">Cari</button>
+    </form>
+
+    {{-- Token Status Filter Pills --}}
+    <div class="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        @foreach(['all' => 'Semua', 'has_token' => 'Punya Link', 'missing' => 'Belum Ada Link'] as $val => $label)
+            <a href="{{ route($routePrefix, array_filter(['search' => $currentSearch, 'scope' => $roleType === 'guru' ? $currentScope : null, 'token_status' => $val])) }}"
+               class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold {{ $currentTokenStatus === $val ? 'bg-[#0B2B25] text-[#C6F26B]' : 'bg-white text-slate-600 border border-slate-200/80' }}">
+                {{ $label }}
+            </a>
+        @endforeach
+    </div>
+
+    {{-- Mobile Student Link Cards --}}
+    <div class="space-y-2.5">
+        @forelse($students as $st)
+            @php
+                $spkl = $st->activePkl;
+                $hasToken = !empty($st->parent_token);
+                $waMessage = app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st);
+            @endphp
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" onchange="updateBatchBarState()">
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-slate-900 text-xs truncate">{{ $st->user->name }}</h4>
+                            <p class="text-[10px] text-slate-400 truncate">{{ $st->class->name ?? '-' }} &bull; {{ $spkl?->company?->name ?? 'Belum plotting' }}</p>
+                        </div>
+                    </div>
+                    @if(!$hasToken)
+                        <x-badge variant="warning" size="xs">Belum Ada</x-badge>
+                    @elseif($st->is_parent_portal_active)
+                        <x-badge variant="success" size="xs">Aktif</x-badge>
+                    @else
+                        <x-badge variant="danger" size="xs">Nonaktif</x-badge>
+                    @endif
+                </div>
+
+                @if($hasToken)
+                    <input type="hidden" id="input-token-{{ $st->id }}" value="{{ $st->parent_monitoring_url }}">
+                    <div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                        <button type="button" onclick="copyInputText('input-token-{{ $st->id }}', this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                            <span class="copy-label">Salin Link</span>
+                        </button>
+                        <button type="button" onclick="copyTextToClipboard({{ json_encode($waMessage) }}, this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                            <span>Pesan WA</span>
+                        </button>
+                        <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST" class="inline" onsubmit="return confirm('Buat ulang tautan?')">
+                            @csrf
+                            <button type="submit" class="p-1.5 rounded-xl bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" title="Regenerate">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            </button>
+                        </form>
+                        <form action="{{ route($routePrefix . '.toggle', $st) }}" method="POST" class="inline">
+                            @csrf
+                            <button type="submit" class="p-1.5 rounded-xl border cursor-pointer {{ $st->is_parent_portal_active ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-emerald-50 text-emerald-600 border-emerald-200' }}" title="{{ $st->is_parent_portal_active ? 'Nonaktifkan' : 'Aktifkan' }}">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $st->is_parent_portal_active ? 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636' : 'M5 13l4 4L19 7' }}"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                @else
+                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between">
+                        <span class="text-[11px] text-amber-700 italic">Link belum digenerate</span>
+                        <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="px-3 py-1 rounded-xl bg-amber-500 text-white text-[11px] font-bold cursor-pointer">+ Buat Link</button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+        @empty
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center">
+                <p class="text-xs font-bold text-slate-700">Tidak Ada Data Siswa</p>
+            </div>
+        @endforelse
+    </div>
+
+    @if($students->hasPages())
+        <div class="pt-1">
+            {{ $students->links() }}
+        </div>
+    @endif
+</div>
+@else
 <div class="w-full space-y-6">
 
     <!-- Hero Header Banner -->
@@ -400,9 +531,10 @@
         @endif
     </x-card>
 </div>
+@endif
 
 <!-- Floating Sticky Batch Action Bar -->
-<div id="batch-parent-action-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 transform translate-y-28 opacity-0 pointer-events-none w-[94%] max-w-3xl">
+<div id="batch-parent-action-bar" class="fixed {{ $isMobileTeacher ? 'bottom-22' : 'bottom-6' }} left-1/2 -translate-x-1/2 z-50 transition-all duration-300 transform translate-y-28 opacity-0 pointer-events-none w-[94%] max-w-3xl">
     <div class="bg-slate-900/95 backdrop-blur-md text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center space-x-3">
             <span class="flex h-3 w-3 relative">

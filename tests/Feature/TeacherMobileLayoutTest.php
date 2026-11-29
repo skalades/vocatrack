@@ -107,4 +107,47 @@ class TeacherMobileLayoutTest extends TestCase
         $response->assertSee('data-teacher-shell', false);
         $response->assertSee('aria-label="Navigasi Cepat Guru"', false);
     }
+
+    public function test_walikelas_pages_render_dedicated_mobile_layout_without_desktop_tables(): void
+    {
+        $user = User::where('role', 'guru-pembimbing')
+            ->whereHas('teacher.homeroomClasses')
+            ->first();
+
+        if (!$user) {
+            $this->markTestSkipped('Wali kelas user not seeded');
+        }
+
+        // Switch to mobile layout
+        $dash = $this->actingAs($user)->get(route('walikelas.dashboard', ['view' => 'mobile']));
+        $dash->assertOk();
+        $dash->assertSee('data-teacher-shell', false);
+        $dash->assertSee('Portal Wali Kelas', false);
+        $dash->assertSee('Rekap Kehadiran Hari Ini', false);
+        $dash->assertSee('toggleMobileSidebar', false);
+        $dash->assertDontSee('Selamat Datang,', false);
+
+        // Sub-pages should stay in mobile layout and render mobile cards instead of wide desktop tables
+        foreach ([
+            'walikelas.students',
+            'walikelas.attendance',
+            'walikelas.journals',
+            'walikelas.incidents',
+            'walikelas.grades',
+            'walikelas.parent-links',
+        ] as $routeName) {
+            $res = $this->actingAs($user)->get(route($routeName));
+            $res->assertOk();
+            $res->assertSee('data-teacher-shell', false);
+            $res->assertSee('title="Kembali ke Dashboard"', false);
+            $res->assertDontSee('min-w-[960px]', false);
+            $res->assertDontSee('min-w-[1080px]', false);
+        }
+
+        // Switch back to desktop layout
+        $desktop = $this->actingAs($user)->get(route('walikelas.dashboard', ['view' => 'desktop']));
+        $desktop->assertOk();
+        $desktop->assertDontSee('data-teacher-shell', false);
+        $desktop->assertSee('Selamat Datang,', false);
+    }
 }

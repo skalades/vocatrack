@@ -21,12 +21,24 @@
 
     // Detect Page Route Mode
     $isDashboard = request()->routeIs('guru.dashboard');
+    $isWaliKelasDashboard = request()->routeIs('walikelas.dashboard');
+    $isWaliKelasStudents = request()->routeIs('walikelas.students*');
+    $isWaliKelasAttendance = request()->routeIs('walikelas.attendance*');
+    $isWaliKelasJournals = request()->routeIs('walikelas.journals*');
+    $isWaliKelasIncidents = request()->routeIs('walikelas.incidents*');
+    $isWaliKelasGrades = request()->routeIs('walikelas.grades*');
+    $isWaliKelasParentLinks = request()->routeIs('walikelas.parent-links*');
     $isMonitoring = request()->routeIs('guru.monitoring');
     $isJournals = request()->routeIs('guru.journals');
     $isRequests = request()->routeIs('guru.requests');
+    $isWaliKelasRoute = request()->routeIs('walikelas.*');
 
-    // 1. DASHBOARD DATA
-    if ($isDashboard || (!$isMonitoring && !$isJournals && !$isRequests)) {
+    $isGuruPortal = request()->is('guru*');
+    $isWkPortal = request()->is('wali-kelas*');
+    $isKajurPortal = request()->is('kajur*');
+
+    // 1. DASHBOARD DATA (Guru Bimbingan & Fallback)
+    if ($isDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasRoute)) {
         if ($teacher) {
             $spkls = null;
             if ($totalStudents === null || $totalCompanies === null || $periodProgress === null || $expectedToday === null || $todayPresentCount === null) {
@@ -119,6 +131,31 @@
         $rejectedCount = $requestStats['rejected'] ?? 0;
         $verifTotal = $pendingCount;
     }
+
+    // 5. WALI KELAS DATA
+    if ($isWaliKelasRoute) {
+        $wkClasses = $shared['classes'] ?? collect();
+        $wkSelectedClass = $shared['selectedClass'] ?? $teacherUser?->primaryHomeroomClass();
+        $wkActiveClassFilter = $shared['activeClassFilter'] ?? request()->integer('class_id');
+        $wkClassLabel = ($wkClasses->count() > 1 && empty($wkActiveClassFilter))
+            ? $wkClasses->pluck('name')->implode(', ')
+            : ($wkSelectedClass?->name ?? 'Rombel');
+        $wkMajorCode = $wkSelectedClass?->major?->code ?? 'SMK';
+
+        $wkTotalStudents = (int) ($shared['totalStudents'] ?? ($wkSelectedClass ? $wkSelectedClass->students()->count() : 0));
+        $wkTotalPlotted = (int) ($shared['totalPlotted'] ?? 0);
+        $wkTotalUnplotted = (int) ($shared['totalUnplotted'] ?? 0);
+        $wkHadirToday = (int) ($shared['hadirToday'] ?? 0);
+        $wkAttendancePct = (int) ($shared['attendancePct'] ?? ($wkTotalPlotted > 0 ? round($wkHadirToday / $wkTotalPlotted * 100) : 0));
+        $wkPendingJournals = (int) ($shared['pendingJournalsCount'] ?? 0);
+        $wkOpenIncidents = (int) ($shared['openIncidentsCount'] ?? 0);
+        $wkPlottingPct = $wkTotalStudents > 0 ? (int) round($wkTotalPlotted / $wkTotalStudents * 100) : 0;
+
+        $wkAttStats = $shared['stats'] ?? [];
+        $wkSelectedDate = $shared['selectedDate'] ?? request('date', \Carbon\Carbon::today()->toDateString());
+        $wkAttStatus = request('status', '');
+        $verifTotal = $wkPendingJournals + $wkOpenIncidents;
+    }
 @endphp
 
 <!-- ============================================================== -->
@@ -146,9 +183,9 @@
         {{-- TOP ROW: Back / Avatar + Page Title + Header Action Capsule --}}
         {{-- ========================================================== --}}
         <div class="flex items-center gap-3">
-            @if(!$isDashboard)
+            @if(!$isDashboard && !$isWaliKelasDashboard)
                 <!-- Tombol Kembali ke Dashboard untuk Sub-halaman -->
-                <a href="{{ route('guru.dashboard') }}" 
+                <a href="{{ $isWaliKelasRoute ? route('walikelas.dashboard') : route('guru.dashboard') }}" 
                    class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white shrink-0 border border-white/10 transition-all shadow-xs"
                    title="Kembali ke Dashboard">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -174,6 +211,76 @@
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
                         {{ $totalStudents }} Siswa Bimbingan &bull; {{ $totalCompanies }} DU/DI
                     </span>
+                @elseif($isWaliKelasDashboard)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Halo, {{ $teacherFirstName }}
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; {{ $wkTotalStudents }} Siswa
+                    </span>
+                @elseif($isWaliKelasStudents)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Siswa &amp; Plotting
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; Penempatan DU/DI
+                    </span>
+                @elseif($isWaliKelasAttendance)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Presensi Rombel
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; {{ \Carbon\Carbon::parse($wkSelectedDate)->isoFormat('D MMM Y') }}
+                    </span>
+                @elseif($isWaliKelasJournals)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Jurnal Harian
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; Kepatuhan Logbook
+                    </span>
+                @elseif($isWaliKelasIncidents)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Kendala &amp; Pembinaan
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; Laporan Siswa
+                    </span>
+                @elseif($isWaliKelasGrades)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Rekap Nilai PKL
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; Nilai Akhir &amp; Sertifikat
+                    </span>
+                @elseif($isWaliKelasParentLinks)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Wali Kelas
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Portal Orang Tua
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $wkClassLabel }} &bull; Distribusi Tautan
+                    </span>
                 @elseif($isMonitoring)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
                         Portal Guru Pembimbing
@@ -194,7 +301,63 @@
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
                         {{ $studentPklsList->count() }} Siswa Bimbingan &bull; Validasi Kurikulum
                     </span>
-                @elseif($isRequests)
+                @elseif($isWaliKelasDashboard)
+            <!-- Mini Summary Strip inside Header (Wali Kelas) -->
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <a href="{{ route('walikelas.journals') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $wkPendingJournals > 0 ? 'bg-amber-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Jurnal Menunggu</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $wkPendingJournals > 0 ? 'text-amber-300' : 'text-[#C6F26B]' }} shrink-0">{{ $wkPendingJournals }}</span>
+                </a>
+
+                <a href="{{ route('walikelas.incidents') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $wkOpenIncidents > 0 ? 'bg-rose-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Kendala Terbuka</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $wkOpenIncidents > 0 ? 'text-rose-300' : 'text-[#C6F26B]' }} shrink-0">{{ $wkOpenIncidents }}</span>
+                </a>
+            </div>
+
+            <!-- Slim Plotting Progress -->
+            <div class="space-y-1.5 pt-0.5">
+                <div class="flex items-center justify-between text-[10.5px] text-[#A9C2B9] font-medium">
+                    <span class="text-white font-semibold truncate">Plotting PKL {{ $wkClassLabel }}</span>
+                    <span><strong class="text-[#C6F26B] font-space">{{ $wkTotalPlotted }}/{{ $wkTotalStudents }}</strong> siswa</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div class="h-full rounded-full bg-[#C6F26B]" style="width: {{ $wkPlottingPct }}%"></div>
+                </div>
+            </div>
+
+        @elseif($isWaliKelasAttendance)
+            <!-- Wali Kelas Attendance 4 KPI Quick Filters -->
+            <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id')])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ !$wkAttStatus ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums">{{ $wkAttStats['total'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ !$wkAttStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'hadir'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'hadir' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-emerald-400' }}">{{ $wkAttStats['hadir'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'terlambat'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'terlambat' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-amber-300' }}">{{ $wkAttStats['terlambat'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'alfa'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'alfa' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-rose-400' }}">{{ $wkAttStats['alfa'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Alfa</span>
+                </a>
+            </div>
+
+        @elseif($isRequests)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
                         Verifikasi Presensi Khusus
                     </span>
@@ -279,21 +442,21 @@
             <!-- Portal Switcher (Bimbingan / Wali Kelas / Kajur) -->
             <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white/[0.08] border border-white/10">
                 <a href="{{ route('guru.dashboard') }}"
-                   class="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors bg-[#C6F26B] text-[#0B2B25] shadow-xs">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#0B2B25]"></span>
+                   class="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] transition-colors {{ $isGuruPortal ? 'font-extrabold bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'font-bold text-white/90 hover:bg-white/15 hover:text-[#C6F26B]' }}">
+                    <span class="w-1.5 h-1.5 rounded-full {{ $isGuruPortal ? 'bg-[#0B2B25]' : 'bg-indigo-300' }}"></span>
                     <span class="truncate">Bimbingan</span>
                 </a>
                 @if($teacherUser->isWaliKelas())
                     <a href="{{ route('walikelas.dashboard') }}"
-                       class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white/90 hover:bg-white/15 hover:text-[#C6F26B] transition-colors">
-                        <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+                       class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] transition-colors {{ $isWkPortal ? 'font-extrabold bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'font-bold text-white/90 hover:bg-white/15 hover:text-[#C6F26B]' }}">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $isWkPortal ? 'bg-[#0B2B25]' : 'bg-teal-400' }}"></span>
                         <span class="truncate">Wali Kelas {{ $teacherUser->primaryHomeroomClass()?->name }}</span>
                     </a>
                 @endif
                 @if($teacherUser->isKajur())
                     <a href="{{ route('kajur.dashboard') }}"
-                       class="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white/90 hover:bg-white/15 hover:text-[#C6F26B] transition-colors">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                       class="flex-1 min-w-[90px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] transition-colors {{ $isKajurPortal ? 'font-extrabold bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'font-bold text-white/90 hover:bg-white/15 hover:text-[#C6F26B]' }}">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $isKajurPortal ? 'bg-[#0B2B25]' : 'bg-emerald-400' }}"></span>
                         <span class="truncate">Kajur {{ $teacherUser->headedMajor()?->code }}</span>
                     </a>
                 @endif
@@ -403,7 +566,7 @@
                     </span>
                 </div>
 
-            @elseif($isRequests)
+        @elseif($isRequests)
                 <!-- Left: Menunggu Review Izin/Sakit -->
                 <div class="flex-1 min-w-0 px-4 py-3">
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] font-medium block">
@@ -428,6 +591,93 @@
                     </span>
                     <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-400">
                         Presensi Otomatis
+                    </span>
+                </div>
+
+            @elseif($isWaliKelasDashboard)
+                <!-- Left: Live Clock & Date -->
+                <div class="flex-1 min-w-0 px-4 py-3">
+                    <span id="live-date-header" class="text-[12px] leading-tight text-[#A9C2B9] font-medium block truncate">
+                        {{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM Y') }}
+                    </span>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                        <span id="live-clock-digits" class="font-space font-semibold text-[38px] sm:text-[44px] leading-none text-white tracking-tight tabular-nums">
+                            {{ \Carbon\Carbon::now()->format('H.i') }}
+                        </span>
+                        <span class="text-[11px] font-bold text-[#C6F26B]">WIB</span>
+                    </div>
+                </div>
+
+                <!-- Vertical Divider -->
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <!-- Right: Homeroom Attendance Today -->
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Hadir Hari Ini</span>
+                    <span class="text-[15px] font-bold text-white leading-tight tabular-nums">
+                        {{ $wkHadirToday }}<span class="text-white/50 text-xs">/{{ $wkTotalPlotted }}</span> Siswa
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] animate-pulse"></span>
+                        {{ $wkAttendancePct }}% Hadir
+                    </span>
+                </div>
+
+            @elseif($isWaliKelasAttendance)
+                <!-- Left: Quick Date Picker -->
+                <div class="flex-1 min-w-0 px-4 py-3 flex flex-col justify-center gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-[#C6F26B] animate-pulse"></span>
+                        <span class="text-[11px] font-bold text-[#C6F26B] uppercase tracking-wider">Presensi Rombel</span>
+                    </div>
+
+                    <form method="GET" action="{{ route('walikelas.attendance') }}" id="wkMobileDateFilterForm" class="relative inline-flex items-center">
+                        @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
+                        @if(request('class_id'))<input type="hidden" name="class_id" value="{{ request('class_id') }}">@endif
+                        @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
+                        <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/[0.12] hover:bg-white/[0.2] border border-white/20 text-white text-[11px] font-bold transition-all cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-[#C6F26B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>{{ \Carbon\Carbon::parse($wkSelectedDate)->format('d M Y') }}</span>
+                            <input type="date" name="date" value="{{ $wkSelectedDate }}" onchange="document.getElementById('wkMobileDateFilterForm').submit()" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                        </label>
+                    </form>
+                </div>
+
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Hadir Tepat</span>
+                    <span class="text-[15px] font-bold text-white leading-tight tabular-nums">
+                        {{ $wkAttStats['hadir'] ?? 0 }}<span class="text-white/50 text-xs">/{{ $wkAttStats['total'] ?? 0 }}</span> Log
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                        {{ ($wkAttStats['total'] ?? 0) > 0 ? (int) round(($wkAttStats['hadir'] ?? 0) / $wkAttStats['total'] * 100) : 0 }}% Disiplin
+                    </span>
+                </div>
+
+            @elseif($isWaliKelasRoute)
+                <!-- Wali Kelas Sub-pages Left: Live Clock & Date -->
+                <div class="flex-1 min-w-0 px-4 py-3">
+                    <span class="text-[12px] leading-tight text-[#A9C2B9] font-medium block truncate">
+                        {{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM Y') }}
+                    </span>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                        <span id="live-clock-digits" class="font-space font-semibold text-[34px] leading-none text-white tracking-tight tabular-nums">
+                            {{ \Carbon\Carbon::now()->format('H.i') }}
+                        </span>
+                        <span class="text-[11px] font-bold text-[#C6F26B]">WIB</span>
+                    </div>
+                </div>
+
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Rombel Ampuan</span>
+                    <span class="text-[15px] font-bold text-white leading-tight truncate max-w-[130px]">
+                        {{ $wkClassLabel }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                        {{ $wkMajorCode }}
                     </span>
                 </div>
 
@@ -547,6 +797,62 @@
                 </div>
             </div>
 
+        @elseif($isWaliKelasDashboard)
+            <!-- Mini Summary Strip inside Header (Wali Kelas) -->
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <a href="{{ route('walikelas.journals') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $wkPendingJournals > 0 ? 'bg-amber-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Jurnal Menunggu</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $wkPendingJournals > 0 ? 'text-amber-300' : 'text-[#C6F26B]' }} shrink-0">{{ $wkPendingJournals }}</span>
+                </a>
+
+                <a href="{{ route('walikelas.incidents') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $wkOpenIncidents > 0 ? 'bg-rose-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Kendala Terbuka</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $wkOpenIncidents > 0 ? 'text-rose-300' : 'text-[#C6F26B]' }} shrink-0">{{ $wkOpenIncidents }}</span>
+                </a>
+            </div>
+
+            <!-- Slim Plotting Progress -->
+            <div class="space-y-1.5 pt-0.5">
+                <div class="flex items-center justify-between text-[10.5px] text-[#A9C2B9] font-medium">
+                    <span class="text-white font-semibold truncate">Plotting PKL {{ $wkClassLabel }}</span>
+                    <span><strong class="text-[#C6F26B] font-space">{{ $wkTotalPlotted }}/{{ $wkTotalStudents }}</strong> siswa</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div class="h-full rounded-full bg-[#C6F26B]" style="width: {{ $wkPlottingPct }}%"></div>
+                </div>
+            </div>
+
+        @elseif($isWaliKelasAttendance)
+            <!-- Wali Kelas Attendance 4 KPI Quick Filters -->
+            <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id')])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ !$wkAttStatus ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums">{{ $wkAttStats['total'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ !$wkAttStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'hadir'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'hadir' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-emerald-400' }}">{{ $wkAttStats['hadir'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'terlambat'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'terlambat' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-amber-300' }}">{{ $wkAttStats['terlambat'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
+                </a>
+                <a href="{{ route('walikelas.attendance', array_filter(['date' => $wkSelectedDate, 'class_id' => request('class_id'), 'status' => 'alfa'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'alfa' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-rose-400' }}">{{ $wkAttStats['alfa'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Alfa</span>
+                </a>
+            </div>
+
         @elseif($isRequests)
             <!-- Requests 4 Filter Pills in Header Strip -->
             <div class="grid grid-cols-4 gap-1.5 pt-0.5">
@@ -579,7 +885,7 @@
     </div>
 </header>
 
-@if($isDashboard || (!$isMonitoring && !$isJournals && !$isRequests))
+@if($isDashboard || $isWaliKelasDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasAttendance))
 <!-- Real-time Live Clock Updater for Teacher Header -->
 <script>
     (function() {

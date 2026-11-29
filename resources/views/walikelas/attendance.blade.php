@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Monitoring Presensi Rombel')
 @section('page_subtitle', 'Pantau kehadiran harian siswa kelas yang Anda ampu')
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('walikelas.partials.attendance-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -161,4 +165,5 @@
 
     <x-attendance-detail-modal />
 </div>
+@endif
 @endsection

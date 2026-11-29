@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Monitoring Jurnal Rombel')
 @section('page_subtitle', 'Pantau kepatuhan pengisian dan verifikasi jurnal harian siswa rombel Anda')
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('walikelas.partials.journals-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -117,4 +121,5 @@
     </x-card>
 
 </div>
+@endif
 @endsection

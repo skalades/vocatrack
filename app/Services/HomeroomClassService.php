@@ -93,9 +93,12 @@ class HomeroomClassService
                 ->whereDate('date', $today)
                 ->get();
 
-        $hadirToday = $todayAttendances->whereIn('status', ['hadir', 'terlambat'])->count();
+        $hadirTepatToday = $todayAttendances->where('status', 'hadir')->count();
+        $terlambatToday = $todayAttendances->where('status', 'terlambat')->count();
+        $hadirToday = $hadirTepatToday + $terlambatToday;
         $izinToday = $todayAttendances->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count();
         $alfaToday = $todayAttendances->where('status', 'alfa')->count();
+        $attendancePct = $totalPlotted > 0 ? (int) round($hadirToday / $totalPlotted * 100) : 0;
 
         $pendingJournalsCount = $allSpklIds->isEmpty()
             ? 0
@@ -160,8 +163,11 @@ class HomeroomClassService
             'totalPlotted',
             'totalUnplotted',
             'hadirToday',
+            'hadirTepatToday',
+            'terlambatToday',
             'izinToday',
             'alfaToday',
+            'attendancePct',
             'pendingJournalsCount',
             'highAlfaStudents',
             'unplottedStudents',

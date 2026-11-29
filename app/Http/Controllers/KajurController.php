@@ -19,6 +19,7 @@ use App\Models\SupervisionVisit;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\JournalService;
 use App\Services\SupervisionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -517,14 +518,19 @@ class KajurController extends Controller
 
         $query = Journal::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds)
-            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.teacher.user', 'photos', 'learningObjectives']);
+            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'photos', 'learningObjectives', 'approvals.approver']);
 
         if ($request->filled('class_id')) {
             $query->whereHas('studentPkl.student', fn($q) => $q->where('class_id', $request->class_id));
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $statusMap = [
+                'pending_teacher' => 'review_guru',
+                'pending_dudi' => 'submitted',
+                'rejected' => 'revision',
+            ];
+            $query->where('status', $statusMap[$request->status] ?? $request->status);
         }
 
         if ($request->filled('date')) {
@@ -538,12 +544,74 @@ class KajurController extends Controller
             ->where('status', 'review_guru')
             ->count();
 
+        $overrideableCount = Journal::where('school_id', $schoolId)
+            ->whereIn('student_pkl_id', $spklIds)
+            ->whereIn('status', ['submitted', 'review_guru', 'revision'])
+            ->count();
+
         return view('kajur.journals', compact(
             'major',
             'classes',
             'journals',
-            'pendingCount'
+            'pendingCount',
+            'overrideableCount'
         ));
+    }
+
+    /**
+     * Override & setujui langsung sebuah jurnal siswa jurusan yang dikepalai Kajur.
+     */
+    public function overrideApproveJournal(Request $request, Journal $journal, JournalService $journalService)
+    {
+        $schoolId = $this->getSchoolId();
+        $major = $this->getHeadedMajor();
+
+        $journalMajorId = (int) ($journal->studentPkl?->student?->schoolClass?->major_id ?? 0);
+        abort_unless(
+            (int) $journal->school_id === $schoolId && $journalMajorId === (int) $major->id,
+            403,
+            'Akses ditolak: jurnal bukan milik siswa pada jurusan yang Anda kepalai.'
+        );
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'reason.required' => 'Alasan override wajib diisi.',
+            'reason.min' => 'Alasan override minimal 5 karakter.',
+        ]);
+
+        try {
+            $journalService->overrideApproveByKajur($journal, Auth::user(), $validated['reason']);
+            $studentName = $journal->studentPkl?->student?->user?->name ?? 'Siswa';
+            return back()->with('success', "Override berhasil: jurnal {$studentName} telah disetujui final oleh Kajur.");
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+    }
+
+    /**
+     * Override & setujui massal jurnal siswa jurusan yang dikepalai Kajur.
+     */
+    public function bulkOverrideApproveJournals(Request $request, JournalService $journalService)
+    {
+        $this->getHeadedMajor();
+
+        $validated = $request->validate([
+            'journal_ids' => ['required', 'array', 'min:1'],
+            'journal_ids.*' => ['integer', 'exists:journals,id'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'journal_ids.required' => 'Pilih minimal satu jurnal untuk di-override.',
+            'reason.required' => 'Alasan override massal wajib diisi.',
+            'reason.min' => 'Alasan override minimal 5 karakter.',
+        ]);
+
+        try {
+            $result = $journalService->bulkOverrideApproveByKajur($validated['journal_ids'], Auth::user(), $validated['reason']);
+            return back()->with('success', "Override massal selesai: {$result['processed']} jurnal disetujui final (Dilewati: {$result['skipped']}).");
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
     }
 
     /**

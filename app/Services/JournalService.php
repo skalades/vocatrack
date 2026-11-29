@@ -192,4 +192,144 @@ class JournalService
             'skipped' => $skipped,
         ];
     }
+
+    /**
+     * Override approval jurnal oleh Kepala Jurusan (Kajur) untuk siswa di jurusannya.
+     * Memungkinkan persetujuan langsung ketika Pembimbing DU/DI atau Guru Pembimbing berhalangan.
+     */
+    public function overrideApproveByKajur(Journal $journal, User $kajur, string $reason): Journal
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) {
+            throw ValidationException::withMessages([
+                'reason' => 'Alasan override minimal 5 karakter.',
+            ]);
+        }
+
+        if (!$kajur->isKajur()) {
+            throw ValidationException::withMessages([
+                'role' => 'Hanya Kepala Jurusan yang dapat melakukan override persetujuan jurnal.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($journal, $kajur, $reason) {
+            $lockedJournal = Journal::where('id', $journal->id)
+                ->with(['studentPkl.student.schoolClass', 'studentPkl.student.user'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $studentMajorId = (int) ($lockedJournal->studentPkl?->student?->schoolClass?->major_id ?? 0);
+            if ((int) $lockedJournal->school_id !== (int) $kajur->school_id || !$kajur->teacher?->isMajorHead($studentMajorId)) {
+                throw ValidationException::withMessages([
+                    'role' => 'Akses ditolak: jurnal bukan milik siswa dari jurusan yang Anda kepalai.',
+                ]);
+            }
+
+            if ($lockedJournal->status === 'approved') {
+                throw ValidationException::withMessages([
+                    'status' => 'Jurnal ini sudah berstatus disetujui final.',
+                ]);
+            }
+
+            if ($lockedJournal->status === 'draft') {
+                throw ValidationException::withMessages([
+                    'status' => 'Jurnal masih berstatus draft dan belum dikirimkan oleh siswa.',
+                ]);
+            }
+
+            $formattedNote = '[Override Kajur] ' . $reason;
+            $this->applyKajurOverrideApproval($lockedJournal, $kajur, $reason, $formattedNote, false);
+
+            return $lockedJournal;
+        });
+    }
+
+    /**
+     * Bulk override approval jurnal oleh Kepala Jurusan (Kajur) untuk siswa di jurusannya.
+     */
+    public function bulkOverrideApproveByKajur(array $journalIds, User $kajur, string $reason): array
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) {
+            throw ValidationException::withMessages([
+                'reason' => 'Alasan override minimal 5 karakter.',
+            ]);
+        }
+
+        if (!$kajur->isKajur()) {
+            throw ValidationException::withMessages([
+                'role' => 'Hanya Kepala Jurusan yang dapat melakukan override persetujuan jurnal.',
+            ]);
+        }
+
+        $processed = 0;
+        $skipped = 0;
+        $formattedNote = '[Override Kajur] ' . $reason;
+
+        DB::transaction(function () use ($journalIds, $kajur, $reason, $formattedNote, &$processed, &$skipped) {
+            $journals = Journal::whereIn('id', $journalIds)
+                ->with(['studentPkl.student.schoolClass', 'studentPkl.student.user'])
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($journals as $journal) {
+                $studentMajorId = (int) ($journal->studentPkl?->student?->schoolClass?->major_id ?? 0);
+                if (
+                    (int) $journal->school_id !== (int) $kajur->school_id
+                    || !$kajur->teacher?->isMajorHead($studentMajorId)
+                    || !in_array($journal->status, ['submitted', 'review_guru', 'revision'], true)
+                ) {
+                    $skipped++;
+                    continue;
+                }
+
+                $this->applyKajurOverrideApproval($journal, $kajur, $reason, $formattedNote, true);
+                $processed++;
+            }
+        });
+
+        return [
+            'processed' => $processed,
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * Terapkan perubahan status approved, catat riwayat approval, audit log, dan kirim notifikasi siswa.
+     */
+    protected function applyKajurOverrideApproval(
+        Journal $journal,
+        User $kajur,
+        string $reason,
+        string $formattedNote,
+        bool $isBulk
+    ): void {
+        $previousStatus = $journal->status;
+        $journal->update(['status' => 'approved']);
+
+        JournalApproval::create([
+            'journal_id' => $journal->id,
+            'approver_id' => $kajur->id,
+            'role_level' => 'kajur',
+            'status' => 'approved',
+            'notes' => $formattedNote,
+            'created_at' => now(),
+        ]);
+
+        $modeLabel = $isBulk ? 'bulk override approve' : 'override approve';
+        AuditLogService::log(
+            'kajur_override_approve_journal',
+            'journals',
+            "Kajur {$kajur->name} melakukan {$modeLabel} jurnal #{$journal->id} ({$journal->studentPkl?->student?->user?->name}) dari status {$previousStatus} ke approved.",
+            $kajur->school,
+            $kajur,
+            ['journal_id' => $journal->id, 'status' => $previousStatus],
+            ['journal_id' => $journal->id, 'status' => 'approved', 'reason' => $reason]
+        );
+
+        $studentUser = $journal->studentPkl?->student?->user;
+        if ($studentUser) {
+            $studentUser->notify(new JournalStatusUpdatedNotification($journal, 'approved', $formattedNote));
+        }
+    }
 }

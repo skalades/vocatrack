@@ -474,4 +474,39 @@ class WaliKelasWorkflowTest extends TestCase
         $this->assertNotNull($newXiClass);
         $this->assertEquals($this->otherTeacher->id, $newXiClass->homeroom_teacher_id);
     }
+
+    public function test_walikelas_mobile_layout_renders_compact_views_without_desktop_tables(): void
+    {
+        $this->actingAs($this->waliUser);
+
+        $dash = $this->get(route('walikelas.dashboard', ['view' => 'mobile']));
+        $dash->assertOk()
+            ->assertSee('data-teacher-shell', false)
+            ->assertSee('Portal Wali Kelas', false)
+            ->assertSee('XII RPL 1', false)
+            ->assertSee('Rekap Kehadiran Hari Ini', false)
+            ->assertSee('toggleMobileSidebar', false)
+            ->assertDontSee('Selamat Datang,', false);
+
+        foreach ([
+            'walikelas.students',
+            'walikelas.attendance',
+            'walikelas.journals',
+            'walikelas.incidents',
+            'walikelas.grades',
+            'walikelas.parent-links',
+        ] as $routeName) {
+            $res = $this->get(route($routeName));
+            $res->assertOk()
+                ->assertSee('data-teacher-shell', false)
+                ->assertSee('title="Kembali ke Dashboard"', false)
+                ->assertDontSee('min-w-[960px]', false)
+                ->assertDontSee('min-w-[1080px]', false);
+        }
+
+        $desktop = $this->get(route('walikelas.dashboard', ['view' => 'desktop']));
+        $desktop->assertOk()
+            ->assertDontSee('data-teacher-shell', false)
+            ->assertSee('Selamat Datang,', false);
+    }
 }

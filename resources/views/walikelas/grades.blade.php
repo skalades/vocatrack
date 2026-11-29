@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Rekapitulasi Nilai PKL Kelas')
 @section('page_subtitle', 'Rekap nilai industri dan sekolah untuk bahan rapor siswa rombel Anda')
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('walikelas.partials.grades-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -99,4 +103,5 @@
     </x-card>
 
 </div>
+@endif
 @endsection

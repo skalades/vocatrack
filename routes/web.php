@@ -408,6 +408,8 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
     // Monitoring Presensi & Jurnal
     Route::get('/attendance', [KajurController::class, 'attendance'])->name('kajur.attendance');
     Route::get('/journals', [KajurController::class, 'journals'])->name('kajur.journals');
+    Route::post('/journals/{journal}/override-approve', [KajurController::class, 'overrideApproveJournal'])->name('kajur.journals.override-approve');
+    Route::post('/journals/bulk-override-approve', [KajurController::class, 'bulkOverrideApproveJournals'])->name('kajur.journals.bulk-override-approve');
 
     // Supervisi Guru & Nilai
     Route::get('/supervisions', [KajurController::class, 'supervisions'])->name('kajur.supervisions');

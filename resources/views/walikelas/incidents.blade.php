@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Kendala & Pembinaan Rombel')
 @section('page_subtitle', 'Pantau laporan kendala kerja dan SOS siswa pada kelas yang Anda ampu')
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('walikelas.partials.incidents-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -77,4 +81,5 @@
     </x-card>
 
 </div>
+@endif
 @endsection

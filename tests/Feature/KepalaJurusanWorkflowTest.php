@@ -473,4 +473,143 @@ class KepalaJurusanWorkflowTest extends TestCase
         $response = $this->post(route('kajur.students.reset-password', $tkjStudent));
         $response->assertStatus(403);
     }
+
+    public function test_kajur_can_override_approve_and_bulk_override_journals_in_headed_major(): void
+    {
+        $company = Company::create([
+            'school_id' => $this->school->id,
+            'name' => 'PT Override Tech',
+            'address' => 'Jl. Merdeka 10',
+            'contact_person' => 'Budi',
+            'phone' => '081234567890',
+        ]);
+
+        $rplStudentUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa RPL Override',
+            'email' => 'rpl.override@siswa.sch.id',
+            'password' => bcrypt('password123'),
+            'role' => 'siswa',
+        ]);
+        $rplStudent = Student::create([
+            'user_id' => $rplStudentUser->id,
+            'class_id' => $this->classRpl->id,
+            'nis' => '11001',
+            'nisn' => '0011001101',
+        ]);
+        $rplSpkl = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $rplStudent->id,
+            'company_id' => $company->id,
+            'teacher_id' => $this->regularTeacher->id,
+            'pkl_period_id' => $this->period->id,
+            'status' => 'active',
+        ]);
+
+        $tkjStudentUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa TKJ Lain',
+            'email' => 'tkj.override@siswa.sch.id',
+            'password' => bcrypt('password123'),
+            'role' => 'siswa',
+        ]);
+        $tkjStudent = Student::create([
+            'user_id' => $tkjStudentUser->id,
+            'class_id' => $this->classTkj->id,
+            'nis' => '11002',
+            'nisn' => '0011001102',
+        ]);
+        $tkjSpkl = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $tkjStudent->id,
+            'company_id' => $company->id,
+            'teacher_id' => $this->regularTeacher->id,
+            'pkl_period_id' => $this->period->id,
+            'status' => 'active',
+        ]);
+
+        $jSubmitted = \App\Models\Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $rplSpkl->id,
+            'date' => '2026-08-10',
+            'activity_description' => 'Integrasi API pembayaran',
+            'status' => 'submitted',
+        ]);
+        $jReviewGuru = \App\Models\Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $rplSpkl->id,
+            'date' => '2026-08-11',
+            'activity_description' => 'Membuat unit test modul laporan',
+            'status' => 'review_guru',
+        ]);
+        $jDraft = \App\Models\Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $rplSpkl->id,
+            'date' => '2026-08-12',
+            'activity_description' => 'Masih draft siswa',
+            'status' => 'draft',
+        ]);
+        $jOtherMajor = \App\Models\Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $tkjSpkl->id,
+            'date' => '2026-08-10',
+            'activity_description' => 'Konfigurasi router TKJ',
+            'status' => 'submitted',
+        ]);
+
+        // Non-kajur forbidden
+        $this->actingAs($this->regularTeacherUser)
+            ->post(route('kajur.journals.override-approve', $jSubmitted), [
+                'reason' => 'Coba bypass guru biasa',
+            ])
+            ->assertStatus(403);
+
+        $this->actingAs($this->kajurUser);
+
+        // Cross-major IDOR forbidden
+        $this->post(route('kajur.journals.override-approve', $jOtherMajor), [
+            'reason' => 'Pembimbing berhalangan hadir',
+        ])->assertStatus(403);
+
+        // Validation: reason required / min 5
+        $this->post(route('kajur.journals.override-approve', $jSubmitted), [
+            'reason' => 'abc',
+        ])->assertSessionHasErrors('reason');
+
+        // Single override approve on 'submitted' journal succeeds
+        $this->post(route('kajur.journals.override-approve', $jSubmitted), [
+            'reason' => 'Pembimbing DU/DI sedang cuti tahunan',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertEquals('approved', $jSubmitted->fresh()->status);
+        $this->assertDatabaseHas('journal_approvals', [
+            'journal_id' => $jSubmitted->id,
+            'approver_id' => $this->kajurUser->id,
+            'role_level' => 'kajur',
+            'status' => 'approved',
+            'notes' => '[Override Kajur] Pembimbing DU/DI sedang cuti tahunan',
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'school_id' => $this->school->id,
+            'user_id' => $this->kajurUser->id,
+            'action' => 'kajur_override_approve_journal',
+            'module' => 'journals',
+        ]);
+
+        // Bulk override skips draft/other-major/already-approved and approves review_guru
+        $this->post(route('kajur.journals.bulk-override-approve'), [
+            'journal_ids' => [$jSubmitted->id, $jReviewGuru->id, $jDraft->id, $jOtherMajor->id],
+            'reason' => 'Percepatan validasi akhir PKL',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertEquals('approved', $jReviewGuru->fresh()->status);
+        $this->assertEquals('draft', $jDraft->fresh()->status);
+        $this->assertEquals('submitted', $jOtherMajor->fresh()->status);
+
+        // Page renders Override Kajur badge & action button
+        $this->get(route('kajur.journals'))
+            ->assertOk()
+            ->assertSee('Override Kajur')
+            ->assertSee('Override Approve');
+    }
 }
