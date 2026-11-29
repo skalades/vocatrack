@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Dashboard Kepala Jurusan')
 @section('page_subtitle', 'Manajemen operasional PKL kompetensi keahlian ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.dashboard-mobile')
+@else
 <div class="w-full space-y-6">
 
     <!-- Hero Banner -->
@@ -219,4 +223,5 @@
     </div>
 
 </div>
+@endif
 @endsection

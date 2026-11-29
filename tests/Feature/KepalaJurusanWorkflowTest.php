@@ -612,4 +612,41 @@ class KepalaJurusanWorkflowTest extends TestCase
             ->assertSee('Override Kajur')
             ->assertSee('Override Approve');
     }
+
+    public function test_kajur_mobile_layout_renders_compact_views_without_desktop_tables(): void
+    {
+        $this->actingAs($this->kajurUser);
+
+        $this->get(route('kajur.dashboard', ['view' => 'mobile']))
+            ->assertOk()
+            ->assertSee('data-teacher-shell')
+            ->assertSee('Portal Kepala Jurusan')
+            ->assertSee('Rekap Kehadiran Jurusan Hari Ini')
+            ->assertSee('toggleMobileSidebar')
+            ->assertDontSee('Selamat Datang,');
+
+        $subRoutes = [
+            'kajur.companies',
+            'kajur.students',
+            'kajur.attendance',
+            'kajur.journals',
+            'kajur.supervisions',
+            'kajur.grades',
+            'kajur.competencies',
+        ];
+
+        foreach ($subRoutes as $routeName) {
+            $this->get(route($routeName))
+                ->assertOk()
+                ->assertSee('data-teacher-shell')
+                ->assertSee('title="Kembali ke Dashboard"', false)
+                ->assertDontSee('min-w-[1100px]');
+        }
+
+        // Switching back to desktop restores desktop layout
+        $this->get(route('kajur.dashboard', ['view' => 'desktop']))
+            ->assertOk()
+            ->assertDontSee('data-teacher-shell')
+            ->assertSee('Selamat Datang,');
+    }
 }

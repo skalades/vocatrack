@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Supervisi & Penugasan Monitoring Jurusan')
 @section('page_subtitle', 'Tugaskan petugas Monitoring 1 & 2 serta pantau Berita Acara kunjungan siswa jurusan ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.supervisions-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header
@@ -72,6 +76,7 @@
     </x-card>
 
 </div>
+@endif
 
 <x-supervision.assignment-modal
     modalId="modal-kajur-assignment"

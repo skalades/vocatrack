@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Mitra Perusahaan (DU/DI) Jurusan')
 @section('page_subtitle', 'Kelola kemitraan dunia usaha & industri untuk jurusan ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.companies-mobile')
+@else
 <div class="w-full space-y-6">
 
     <!-- Page Header -->
@@ -152,6 +156,7 @@
     @endif
 
 </div>
+@endif
 
 <!-- Modal Add Company (Dengan Fitur Buat Akun Pembimbing Lapangan Sekaligus) -->
 <div id="modal-add-company" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">

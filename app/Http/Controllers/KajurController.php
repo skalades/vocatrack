@@ -75,14 +75,22 @@ class KajurController extends Controller
             ->whereDate('date', $today)
             ->get();
 
-        $hadirToday = $todayAttendances->whereIn('status', ['hadir', 'terlambat'])->count();
+        $hadirTepatToday = $todayAttendances->where('status', 'hadir')->count();
+        $terlambatToday = $todayAttendances->where('status', 'terlambat')->count();
+        $hadirToday = $hadirTepatToday + $terlambatToday;
         $izinToday = $todayAttendances->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count();
         $alfaToday = $todayAttendances->where('status', 'alfa')->count();
+        $attendancePct = $totalPlotted > 0 ? (int) round($hadirToday / $totalPlotted * 100) : 0;
 
         // Jurnal pending review guru untuk siswa jurusan
         $pendingJournalsCount = Journal::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds)
             ->where('status', 'review_guru')
+            ->count();
+
+        $openIncidentsCount = IncidentReport::where('school_id', $schoolId)
+            ->whereIn('student_pkl_id', $spklIds)
+            ->whereIn('status', ['submitted', 'in_progress'])
             ->count();
 
         // Siswa bimbingan pribadi (jika Kajur juga bertindak sebagai Guru Pembimbing)
@@ -109,9 +117,13 @@ class KajurController extends Controller
             'totalUnplotted',
             'totalCompanies',
             'hadirToday',
+            'hadirTepatToday',
+            'terlambatToday',
             'izinToday',
             'alfaToday',
+            'attendancePct',
             'pendingJournalsCount',
+            'openIncidentsCount',
             'myMenteesCount',
             'myPendingJournalsCount',
             'recentIncidents'

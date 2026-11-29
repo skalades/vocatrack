@@ -142,7 +142,7 @@
                 <div class="min-w-0">
                     <span class="text-white font-extrabold text-sm tracking-tight leading-none block truncate">{{ $systemName ?? 'VokaTrack' }}</span>
                     <span class="text-[10px] text-[#C6F26B] font-bold tracking-wider uppercase block mt-1 truncate">
-                        {{ request()->is('wali-kelas*') ? 'Portal Wali Kelas' : 'Portal Guru' }}
+                        {{ request()->is('wali-kelas*') ? 'Portal Wali Kelas' : (request()->is('kajur*') ? 'Portal Kajur' : 'Portal Guru') }}
                     </span>
                 </div>
             </div>

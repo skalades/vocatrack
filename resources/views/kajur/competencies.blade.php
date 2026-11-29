@@ -1,8 +1,12 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('title', 'Capaian Pembelajaran (CP) — Jurusan ' . $major->code)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.competencies-mobile')
+@else
 <div class="space-y-6">
 
     <!-- Top Breadcrumb & Header -->
@@ -177,6 +181,7 @@
     </x-card>
 
 </div>
+@endif
 
 <!-- Modal Add CP -->
 <div id="modal-add-cp" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">

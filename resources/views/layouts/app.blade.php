@@ -234,7 +234,7 @@
                 </div>
 
                 <div class="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
-                    @if($role === 'guru-pembimbing' && (request()->is('guru*') || request()->is('wali-kelas*')))
+                    @if($role === 'guru-pembimbing' && (request()->is('guru*') || request()->is('wali-kelas*') || request()->is('kajur*')))
                         <a href="{{ request()->fullUrlWithQuery(['view' => 'mobile']) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#0B2B25] bg-[#C6F26B]/80 hover:bg-[#C6F26B] border border-[#0B2B25]/20 shadow-2xs transition-all" title="Beralih ke Tampilan Mobile">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                             <span class="hidden sm:inline">Mode Mobile</span>

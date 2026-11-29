@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Monitoring Presensi Jurusan')
 @section('page_subtitle', 'Pantau kehadiran harian peserta PKL jurusan ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.attendance-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -263,8 +267,9 @@
         @endif
     </x-card>
 
-    <!-- Modal Reusable Detail Presensi (Geofencing Leaflet Minimap + Swafoto) -->
-    <x-attendance-detail-modal />
-
 </div>
+@endif
+
+<!-- Modal Reusable Detail Presensi (Geofencing Leaflet Minimap + Swafoto) -->
+<x-attendance-detail-modal />
 @endsection

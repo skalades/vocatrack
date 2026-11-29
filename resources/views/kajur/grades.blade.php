@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Rekapitulasi Nilai PKL Jurusan')
 @section('page_subtitle', 'Penilaian terpadu industri dan sekolah untuk peserta didik jurusan ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.grades-mobile')
+@else
 <div class="w-full space-y-6">
 
     <x-page-header 
@@ -114,4 +118,5 @@
     </x-card>
 
 </div>
+@endif
 @endsection

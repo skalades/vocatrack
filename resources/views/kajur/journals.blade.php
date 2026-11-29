@@ -1,9 +1,13 @@
-@extends('layouts.app')
+@extends(\App\Services\DeviceService::teacherLayout())
 
 @section('page_title', 'Monitoring & Override Jurnal Jurusan')
 @section('page_subtitle', 'Pengawasan pengisian & override persetujuan jurnal kerja harian jurusan ' . $major->name)
+@section('hide_header', true)
 
 @section('content')
+@if(\App\Services\DeviceService::isTeacherMobile())
+    @include('kajur.partials.journals-mobile')
+@else
 <div class="w-full space-y-6 pb-20">
 
     <x-page-header
@@ -258,6 +262,7 @@
     </x-card>
 
 </div>
+@endif
 
 <!-- Sticky Floating Bulk Override Bar -->
 <div id="kajur-bulk-override-bar" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 transition-all duration-300 transform translate-y-28 opacity-0 pointer-events-none w-[92%] max-w-xl">

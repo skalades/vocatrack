@@ -32,13 +32,22 @@
     $isJournals = request()->routeIs('guru.journals');
     $isRequests = request()->routeIs('guru.requests');
     $isWaliKelasRoute = request()->routeIs('walikelas.*');
+    $isKajurDashboard = request()->routeIs('kajur.dashboard');
+    $isKajurCompanies = request()->routeIs('kajur.companies*');
+    $isKajurStudents = request()->routeIs('kajur.students*');
+    $isKajurAttendance = request()->routeIs('kajur.attendance*');
+    $isKajurJournals = request()->routeIs('kajur.journals*');
+    $isKajurSupervisions = request()->routeIs('kajur.supervisions*');
+    $isKajurGrades = request()->routeIs('kajur.grades*');
+    $isKajurCompetencies = request()->routeIs('kajur.competencies*');
+    $isKajurRoute = request()->routeIs('kajur.*');
 
     $isGuruPortal = request()->is('guru*');
     $isWkPortal = request()->is('wali-kelas*');
     $isKajurPortal = request()->is('kajur*');
 
     // 1. DASHBOARD DATA (Guru Bimbingan & Fallback)
-    if ($isDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasRoute)) {
+    if ($isDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasRoute && !$isKajurRoute)) {
         if ($teacher) {
             $spkls = null;
             if ($totalStudents === null || $totalCompanies === null || $periodProgress === null || $expectedToday === null || $todayPresentCount === null) {
@@ -156,6 +165,28 @@
         $wkAttStatus = request('status', '');
         $verifTotal = $wkPendingJournals + $wkOpenIncidents;
     }
+
+    // 6. KAJUR DATA
+    if ($isKajurRoute) {
+        $kjMajor = $shared['major'] ?? $teacherUser?->headedMajor();
+        $kjMajorCode = $kjMajor?->code ?? 'JURUSAN';
+        $kjMajorName = $kjMajor?->name ?? 'Kompetensi Keahlian';
+
+        $kjTotalStudents = (int) ($shared['totalStudents'] ?? 0);
+        $kjTotalPlotted = (int) ($shared['totalPlotted'] ?? 0);
+        $kjTotalCompanies = (int) ($shared['totalCompanies'] ?? 0);
+        $kjHadirToday = (int) ($shared['hadirToday'] ?? 0);
+        $kjAttendancePct = (int) ($shared['attendancePct'] ?? ($kjTotalPlotted > 0 ? round($kjHadirToday / $kjTotalPlotted * 100) : 0));
+        $kjPendingJournals = (int) ($shared['pendingJournalsCount'] ?? ($shared['pendingCount'] ?? 0));
+        $kjOverrideableCount = (int) ($shared['overrideableCount'] ?? 0);
+        $kjOpenIncidents = (int) ($shared['openIncidentsCount'] ?? 0);
+        $kjPlottingPct = $kjTotalStudents > 0 ? (int) round($kjTotalPlotted / $kjTotalStudents * 100) : 0;
+
+        $kjAttStats = $shared['stats'] ?? [];
+        $kjSelectedDate = $shared['selectedDate'] ?? request('date', \Carbon\Carbon::today()->toDateString());
+        $kjAttStatus = request('status', '');
+        $verifTotal = $kjPendingJournals + $kjOpenIncidents;
+    }
 @endphp
 
 <!-- ============================================================== -->
@@ -183,9 +214,9 @@
         {{-- TOP ROW: Back / Avatar + Page Title + Header Action Capsule --}}
         {{-- ========================================================== --}}
         <div class="flex items-center gap-3">
-            @if(!$isDashboard && !$isWaliKelasDashboard)
+            @if(!$isDashboard && !$isWaliKelasDashboard && !$isKajurDashboard)
                 <!-- Tombol Kembali ke Dashboard untuk Sub-halaman -->
-                <a href="{{ $isWaliKelasRoute ? route('walikelas.dashboard') : route('guru.dashboard') }}" 
+                <a href="{{ $isWaliKelasRoute ? route('walikelas.dashboard') : ($isKajurRoute ? route('kajur.dashboard') : route('guru.dashboard')) }}" 
                    class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white shrink-0 border border-white/10 transition-all shadow-xs"
                    title="Kembali ke Dashboard">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -281,6 +312,86 @@
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
                         {{ $wkClassLabel }} &bull; Distribusi Tautan
                     </span>
+                @elseif($isKajurDashboard)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Halo, {{ $teacherFirstName }}
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; {{ $kjTotalStudents }} Siswa &bull; {{ $kjTotalCompanies }} DU/DI
+                    </span>
+                @elseif($isKajurCompanies)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Mitra DU/DI
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Kemitraan Industri
+                    </span>
+                @elseif($isKajurStudents)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Siswa &amp; Plotting
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Penempatan &amp; Pembimbing
+                    </span>
+                @elseif($isKajurAttendance)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Presensi Jurusan
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; {{ \Carbon\Carbon::parse($kjSelectedDate)->isoFormat('D MMM Y') }}
+                    </span>
+                @elseif($isKajurJournals)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Jurnal &amp; Override
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Verifikasi Jurusan
+                    </span>
+                @elseif($isKajurSupervisions)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Supervisi Industri
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Penugasan &amp; Kunjungan
+                    </span>
+                @elseif($isKajurGrades)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Rekap Nilai PKL
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; {{ $kjMajorName }}
+                    </span>
+                @elseif($isKajurCompetencies)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Capaian Pembelajaran
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Elemen Kompetensi
+                    </span>
                 @elseif($isMonitoring)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
                         Portal Guru Pembimbing
@@ -354,6 +465,62 @@
                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $wkAttStatus === 'alfa' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
                     <span class="font-space text-sm font-bold leading-none tabular-nums {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-rose-400' }}">{{ $wkAttStats['alfa'] ?? 0 }}</span>
                     <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $wkAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Alfa</span>
+                </a>
+            </div>
+
+        @elseif($isKajurDashboard)
+            <!-- Mini Summary Strip inside Header (Kajur) -->
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <a href="{{ route('kajur.journals') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $kjPendingJournals > 0 ? 'bg-amber-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Jurnal Pending</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $kjPendingJournals > 0 ? 'text-amber-300' : 'text-[#C6F26B]' }} shrink-0">{{ $kjPendingJournals }}</span>
+                </a>
+
+                <a href="{{ route('kajur.companies') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-[#C6F26B]"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Mitra DU/DI</span>
+                    </div>
+                    <span class="font-space font-bold text-xs text-[#C6F26B] shrink-0">{{ $kjTotalCompanies }}</span>
+                </a>
+            </div>
+
+            <!-- Slim Plotting Progress -->
+            <div class="space-y-1.5 pt-0.5">
+                <div class="flex items-center justify-between text-[10.5px] text-[#A9C2B9] font-medium">
+                    <span class="text-white font-semibold truncate">Plotting PKL {{ $kjMajorCode }}</span>
+                    <span><strong class="text-[#C6F26B] font-space">{{ $kjTotalPlotted }}/{{ $kjTotalStudents }}</strong> siswa</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div class="h-full rounded-full bg-[#C6F26B]" style="width: {{ $kjPlottingPct }}%"></div>
+                </div>
+            </div>
+
+        @elseif($isKajurAttendance)
+            <!-- Kajur Attendance 4 KPI Quick Filters -->
+            <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id')])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ !$kjAttStatus ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums">{{ $kjAttStats['total'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ !$kjAttStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'hadir'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'hadir' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-emerald-400' }}">{{ $kjAttStats['hadir'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'terlambat'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'terlambat' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-amber-300' }}">{{ $kjAttStats['terlambat'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'alfa'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'alfa' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-rose-400' }}">{{ $kjAttStats['alfa'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Alfa</span>
                 </a>
             </div>
 
@@ -681,6 +848,91 @@
                     </span>
                 </div>
 
+            @elseif($isKajurDashboard)
+                <!-- Left: Live Clock & Date -->
+                <div class="flex-1 min-w-0 px-4 py-3">
+                    <span id="live-date-header" class="text-[12px] leading-tight text-[#A9C2B9] font-medium block truncate">
+                        {{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM Y') }}
+                    </span>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                        <span id="live-clock-digits" class="font-space font-semibold text-[38px] sm:text-[44px] leading-none text-white tracking-tight tabular-nums">
+                            {{ \Carbon\Carbon::now()->format('H.i') }}
+                        </span>
+                        <span class="text-[11px] font-bold text-[#C6F26B]">WIB</span>
+                    </div>
+                </div>
+
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Hadir Hari Ini</span>
+                    <span class="text-[15px] font-bold text-white leading-tight tabular-nums">
+                        {{ $kjHadirToday }}<span class="text-white/50 text-xs">/{{ $kjTotalPlotted }}</span> Siswa
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] animate-pulse"></span>
+                        {{ $kjAttendancePct }}% Hadir
+                    </span>
+                </div>
+
+            @elseif($isKajurAttendance)
+                <!-- Left: Quick Date Picker -->
+                <div class="flex-1 min-w-0 px-4 py-3 flex flex-col justify-center gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-[#C6F26B] animate-pulse"></span>
+                        <span class="text-[11px] font-bold text-[#C6F26B] uppercase tracking-wider">Presensi {{ $kjMajorCode }}</span>
+                    </div>
+
+                    <form method="GET" action="{{ route('kajur.attendance') }}" id="kjMobileDateFilterForm" class="relative inline-flex items-center">
+                        @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
+                        @if(request('class_id'))<input type="hidden" name="class_id" value="{{ request('class_id') }}">@endif
+                        @if(request('search'))<input type="hidden" name="search" value="{{ request('search') }}">@endif
+                        <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/[0.12] hover:bg-white/[0.2] border border-white/20 text-white text-[11px] font-bold transition-all cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-[#C6F26B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>{{ \Carbon\Carbon::parse($kjSelectedDate)->format('d M Y') }}</span>
+                            <input type="date" name="date" value="{{ $kjSelectedDate }}" onchange="document.getElementById('kjMobileDateFilterForm').submit()" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                        </label>
+                    </form>
+                </div>
+
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Hadir Tepat</span>
+                    <span class="text-[15px] font-bold text-white leading-tight tabular-nums">
+                        {{ $kjAttStats['hadir'] ?? 0 }}<span class="text-white/50 text-xs">/{{ $kjAttStats['total'] ?? 0 }}</span> Log
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                        {{ ($kjAttStats['total'] ?? 0) > 0 ? (int) round(($kjAttStats['hadir'] ?? 0) / $kjAttStats['total'] * 100) : 0 }}% Disiplin
+                    </span>
+                </div>
+
+            @elseif($isKajurRoute)
+                <!-- Kajur Sub-pages Left: Live Clock & Date -->
+                <div class="flex-1 min-w-0 px-4 py-3">
+                    <span class="text-[12px] leading-tight text-[#A9C2B9] font-medium block truncate">
+                        {{ \Carbon\Carbon::now()->isoFormat('dddd, D MMMM Y') }}
+                    </span>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                        <span id="live-clock-digits" class="font-space font-semibold text-[34px] leading-none text-white tracking-tight tabular-nums">
+                            {{ \Carbon\Carbon::now()->format('H.i') }}
+                        </span>
+                        <span class="text-[11px] font-bold text-[#C6F26B]">WIB</span>
+                    </div>
+                </div>
+
+                <div class="w-px my-3 bg-white/10"></div>
+
+                <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5 max-w-[140px]">
+                    <span class="text-[11px] text-[#A9C2B9] font-bold">Jurusan</span>
+                    <span class="text-[15px] font-bold text-white leading-tight truncate">
+                        {{ $kjMajorCode }}
+                    </span>
+                    <span class="text-[11px] font-bold text-[#C6F26B] truncate">
+                        {{ $kjMajorName }}
+                    </span>
+                </div>
+
             @else
                 <!-- Generic Left: Clock & Date -->
                 <div class="flex-1 min-w-0 px-4 py-3">
@@ -853,6 +1105,62 @@
                 </a>
             </div>
 
+        @elseif($isKajurDashboard)
+            <!-- Mini Summary Strip inside Header (Kajur) -->
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <a href="{{ route('kajur.journals') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full {{ $kjPendingJournals > 0 ? 'bg-amber-400' : 'bg-white/30' }}"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Jurnal Pending</span>
+                    </div>
+                    <span class="font-space font-bold text-xs {{ $kjPendingJournals > 0 ? 'text-amber-300' : 'text-[#C6F26B]' }} shrink-0">{{ $kjPendingJournals }}</span>
+                </a>
+
+                <a href="{{ route('kajur.companies') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-[#C6F26B]"></span>
+                        <span class="text-[11px] text-[#A9C2B9] font-medium truncate">Mitra DU/DI</span>
+                    </div>
+                    <span class="font-space font-bold text-xs text-[#C6F26B] shrink-0">{{ $kjTotalCompanies }}</span>
+                </a>
+            </div>
+
+            <!-- Slim Plotting Progress -->
+            <div class="space-y-1.5 pt-0.5">
+                <div class="flex items-center justify-between text-[10.5px] text-[#A9C2B9] font-medium">
+                    <span class="text-white font-semibold truncate">Plotting PKL {{ $kjMajorCode }}</span>
+                    <span><strong class="text-[#C6F26B] font-space">{{ $kjTotalPlotted }}/{{ $kjTotalStudents }}</strong> siswa</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div class="h-full rounded-full bg-[#C6F26B]" style="width: {{ $kjPlottingPct }}%"></div>
+                </div>
+            </div>
+
+        @elseif($isKajurAttendance)
+            <!-- Kajur Attendance 4 KPI Quick Filters -->
+            <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id')])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ !$kjAttStatus ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums">{{ $kjAttStats['total'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ !$kjAttStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'hadir'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'hadir' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-emerald-400' }}">{{ $kjAttStats['hadir'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'terlambat'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'terlambat' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-amber-300' }}">{{ $kjAttStats['terlambat'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
+                </a>
+                <a href="{{ route('kajur.attendance', array_filter(['date' => $kjSelectedDate, 'class_id' => request('class_id'), 'status' => 'alfa'])) }}"
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $kjAttStatus === 'alfa' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $kjAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-rose-400' }}">{{ $kjAttStats['alfa'] ?? 0 }}</span>
+                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $kjAttStatus === 'alfa' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Alfa</span>
+                </a>
+            </div>
+
         @elseif($isRequests)
             <!-- Requests 4 Filter Pills in Header Strip -->
             <div class="grid grid-cols-4 gap-1.5 pt-0.5">
@@ -885,7 +1193,7 @@
     </div>
 </header>
 
-@if($isDashboard || $isWaliKelasDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasAttendance))
+@if($isDashboard || $isWaliKelasDashboard || $isKajurDashboard || (!$isMonitoring && !$isJournals && !$isRequests && !$isWaliKelasAttendance && !$isKajurAttendance))
 <!-- Real-time Live Clock Updater for Teacher Header -->
 <script>
     (function() {
