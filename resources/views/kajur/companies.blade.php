@@ -124,6 +124,8 @@
                                     'custom_work_days' => $c->custom_work_days ?? [],
                                     'override_hours' => (bool) $c->override_hours,
                                     'custom_work_hours' => $c->custom_work_hours ?? [],
+                                    'default_start_date' => $c->default_start_date?->format('Y-m-d'),
+                                    'default_end_date' => $c->default_end_date?->format('Y-m-d'),
                                     'requires_industry_approval' => (bool) $c->requires_industry_approval,
                                     'is_pkl_started' => (bool) $c->is_pkl_started,
                                     'gps_enabled' => $c->gps_enabled,
@@ -158,10 +160,13 @@
 </div>
 @endif
 
+@php($isTeacherMobileModal = \App\Services\DeviceService::isTeacherMobile())
+
 <!-- Modal Add Company (Dengan Fitur Buat Akun Pembimbing Lapangan Sekaligus) -->
-<div id="modal-add-company" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+<div id="modal-add-company" onclick="if(event.target === this) this.classList.add('hidden')"
+     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
+    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 shrink-0">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Mitra Perusahaan (DU/DI)</h3>
                 <p class="text-xs text-slate-500 font-medium">Mitra otomatis ditautkan ke jurusan {{ $major->name }}</p>
@@ -171,39 +176,49 @@
             </button>
         </div>
 
-        <form action="{{ route('kajur.companies.store') }}" method="POST" class="space-y-4">
+        @if($isTeacherMobileModal)
+            @include('kajur.partials.company-wizard-header', ['mode' => 'add', 'step2Label' => 'GPS, Status & Akun'])
+        @endif
+
+        <form action="{{ route('kajur.companies.store') }}" method="POST"
+              class="{{ $isTeacherMobileModal ? 'flex flex-col flex-1 min-h-0' : 'space-y-4' }}">
             @csrf
 
-            <!-- Section 1: Profil Perusahaan -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Perusahaan / Instansi</label>
-                <input type="text" name="name" required placeholder="Contoh: PT Telkom Akses / Bengkel Astra" 
-                       class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold text-slate-900">
-            </div>
+            <div class="{{ $isTeacherMobileModal ? 'flex-1 overflow-y-auto space-y-4 pr-0.5' : 'space-y-4' }}">
+                <div id="kajur-add-step-1" class="space-y-4">
+                    <!-- Section 1: Profil Perusahaan -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Perusahaan / Instansi</label>
+                        <input type="text" name="name" required placeholder="Contoh: PT Telkom Akses / Bengkel Astra" 
+                               class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold text-slate-900">
+                    </div>
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Lengkap Perusahaan</label>
-                <textarea name="address" rows="2" required placeholder="Alamat jalan, gedung, kota..." 
-                          class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
-            </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Lengkap Perusahaan</label>
+                        <textarea name="address" rows="2" required placeholder="Alamat jalan, gedung, kota..." 
+                                  class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
+                    </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Penanggung Jawab (PIC / HRD)</label>
-                    <input type="text" name="contact_person" required placeholder="Nama lengkap PIC" 
-                           class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Penanggung Jawab (PIC / HRD)</label>
+                            <input type="text" name="contact_person" required placeholder="Nama lengkap PIC" 
+                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">No. Telepon / WhatsApp</label>
+                            <input type="text" name="phone" required placeholder="08xxxxxxxxxx" 
+                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-mono text-slate-900">
+                        </div>
+                    </div>
+
+                    <x-company-schedule-fields prefix="kajur-add" accent="emerald" />
+                    @include('kajur.partials.company-date-fields', ['startId' => 'add-default-start-date', 'endId' => 'add-default-end-date'])
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">No. Telepon / WhatsApp</label>
-                    <input type="text" name="phone" required placeholder="08xxxxxxxxxx" 
-                           class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-mono text-slate-900">
-                </div>
-            </div>
 
-            <x-company-schedule-fields prefix="kajur-add" accent="emerald" />
-
-            <!-- Section 2: Geofencing GPS (Opsional) -->
-            <div class="pt-3 border-t border-slate-100">
+                <div id="kajur-add-step-2" @class(['space-y-4', 'hidden' => $isTeacherMobileModal])>
+                    <!-- Section 2: Geofencing GPS (Opsional) -->
+                    <div class="{{ $isTeacherMobileModal ? '' : 'pt-3 border-t border-slate-100' }}">
                 <div class="flex items-center justify-between mb-2">
                     <label class="text-xs font-bold text-slate-700">Validasi Radius Presensi GPS</label>
                     <label class="relative inline-flex items-center cursor-pointer">
@@ -291,23 +306,34 @@
                     <p class="text-[11px] text-slate-500">Kata sandi awal akun pembimbing otomatis diatur: <code class="font-bold text-emerald-800">password</code></p>
                 </div>
             </div>
-
-            <div class="flex items-center justify-end space-x-2.5 pt-4 border-t border-slate-100">
-                <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-add-company').classList.add('hidden')">
-                    Batal
-                </x-button>
-                <x-button type="submit" variant="primary" size="md">
-                    Simpan Mitra DU/DI
-                </x-button>
+                </div>
             </div>
+
+            @if($isTeacherMobileModal)
+                @include('kajur.partials.company-wizard-footer', [
+                    'mode' => 'add',
+                    'modalId' => 'modal-add-company',
+                    'submitLabel' => 'Simpan Mitra DU/DI',
+                ])
+            @else
+                <div class="flex items-center justify-end space-x-2.5 pt-4 border-t border-slate-100">
+                    <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-add-company').classList.add('hidden')">
+                        Batal
+                    </x-button>
+                    <x-button type="submit" variant="primary" size="md">
+                        Simpan Mitra DU/DI
+                    </x-button>
+                </div>
+            @endif
         </form>
     </div>
 </div>
 
 <!-- Modal Edit Company -->
-<div id="modal-edit-company" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8">
-        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+<div id="modal-edit-company" onclick="if(event.target === this) this.classList.add('hidden')"
+     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
+    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 shrink-0">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Data Mitra Perusahaan</h3>
                 <p class="text-xs text-slate-500 font-medium">Perbarui profil dan kontak perusahaan</p>
@@ -317,39 +343,49 @@
             </button>
         </div>
 
-        <form id="edit-company-form" method="POST" class="space-y-4">
+        @if($isTeacherMobileModal)
+            @include('kajur.partials.company-wizard-header', ['mode' => 'edit', 'step2Label' => 'GPS & Kebijakan'])
+        @endif
+
+        <form id="edit-company-form" method="POST"
+              class="{{ $isTeacherMobileModal ? 'flex flex-col flex-1 min-h-0' : 'space-y-4' }}">
             @csrf
             @method('PUT')
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Perusahaan / Instansi</label>
-                <input type="text" id="edit-name" name="name" required 
-                       class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold text-slate-900">
-            </div>
+            <div class="{{ $isTeacherMobileModal ? 'flex-1 overflow-y-auto space-y-4 pr-0.5' : 'space-y-4' }}">
+                <div id="kajur-edit-step-1" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Perusahaan / Instansi</label>
+                        <input type="text" id="edit-name" name="name" required 
+                               class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold text-slate-900">
+                    </div>
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Lengkap Perusahaan</label>
-                <textarea id="edit-address" name="address" rows="2" required 
-                          class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
-            </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Lengkap Perusahaan</label>
+                        <textarea id="edit-address" name="address" rows="2" required 
+                                  class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
+                    </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Penanggung Jawab (PIC / HRD)</label>
-                    <input type="text" id="edit-contact-person" name="contact_person" required 
-                           class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Penanggung Jawab (PIC / HRD)</label>
+                            <input type="text" id="edit-contact-person" name="contact_person" required 
+                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">No. Telepon / WhatsApp</label>
+                            <input type="text" id="edit-phone" name="phone" required 
+                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-mono text-slate-900">
+                        </div>
+                    </div>
+
+                    <x-company-schedule-fields prefix="kajur-edit" accent="emerald" />
+                    @include('kajur.partials.company-date-fields', ['startId' => 'edit-default-start-date', 'endId' => 'edit-default-end-date'])
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">No. Telepon / WhatsApp</label>
-                    <input type="text" id="edit-phone" name="phone" required 
-                           class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-mono text-slate-900">
-                </div>
-            </div>
 
-            <x-company-schedule-fields prefix="kajur-edit" accent="emerald" />
-
-            <!-- Geofencing GPS Edit -->
-            <div class="pt-3 border-t border-slate-100">
+                <div id="kajur-edit-step-2" @class(['space-y-4', 'hidden' => $isTeacherMobileModal])>
+                    <!-- Geofencing GPS Edit -->
+                    <div class="{{ $isTeacherMobileModal ? '' : 'pt-3 border-t border-slate-100' }}">
                 <div class="flex items-center justify-between mb-2">
                     <label class="text-xs font-bold text-slate-700">Validasi Radius Presensi GPS</label>
                     <label class="relative inline-flex items-center cursor-pointer">
@@ -409,28 +445,104 @@
                     </label>
                 </div>
             </div>
-
-            <div class="flex items-center justify-end space-x-2.5 pt-4 border-t border-slate-100">
-                <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-edit-company').classList.add('hidden')">
-                    Batal
-                </x-button>
-                <x-button type="submit" variant="primary" size="md">
-                    Simpan Perubahan
-                </x-button>
+                </div>
             </div>
+
+            @if($isTeacherMobileModal)
+                @include('kajur.partials.company-wizard-footer', [
+                    'mode' => 'edit',
+                    'modalId' => 'modal-edit-company',
+                    'submitLabel' => 'Simpan Perubahan',
+                ])
+            @else
+                <div class="flex items-center justify-end space-x-2.5 pt-4 border-t border-slate-100">
+                    <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-edit-company').classList.add('hidden')">
+                        Batal
+                    </x-button>
+                    <x-button type="submit" variant="primary" size="md">
+                        Simpan Perubahan
+                    </x-button>
+                </div>
+            @endif
         </form>
     </div>
 </div>
 
 @push('scripts')
 <script>
+    function setKajurCompanyWizardStep(mode, step) {
+        const step1 = document.getElementById('kajur-' + mode + '-step-1');
+        const step2 = document.getElementById('kajur-' + mode + '-step-2');
+        const footer1 = document.getElementById('kajur-' + mode + '-footer-1');
+        const footer2 = document.getElementById('kajur-' + mode + '-footer-2');
+        const tab1 = document.getElementById('kajur-' + mode + '-tab-1');
+        const tab2 = document.getElementById('kajur-' + mode + '-tab-2');
+        if (!step1 || !step2 || !footer1 || !footer2) return;
+
+        const isStep2 = step === 2;
+        step1.classList.toggle('hidden', isStep2);
+        step2.classList.toggle('hidden', !isStep2);
+        footer1.classList.toggle('hidden', isStep2);
+        footer2.classList.toggle('hidden', !isStep2);
+
+        const activeTabCls = ['bg-[#0B2B25]', 'text-[#C6F26B]', 'font-extrabold', 'shadow-2xs'];
+        const idleTabCls = ['text-slate-600', 'font-bold'];
+        const activeBadgeCls = ['bg-[#C6F26B]', 'text-[#0B2B25]'];
+        const idleBadgeCls = ['bg-slate-200', 'text-slate-600'];
+
+        [
+            [tab1, !isStep2],
+            [tab2, isStep2],
+        ].forEach(([tab, active]) => {
+            if (!tab) return;
+            activeTabCls.forEach(c => tab.classList.toggle(c, active));
+            idleTabCls.forEach(c => tab.classList.toggle(c, !active));
+            const badge = tab.querySelector('span:first-child');
+            if (badge) {
+                activeBadgeCls.forEach(c => badge.classList.toggle(c, active));
+                idleBadgeCls.forEach(c => badge.classList.toggle(c, !active));
+            }
+        });
+
+        const scrollBox = step1.parentElement;
+        if (scrollBox) scrollBox.scrollTop = 0;
+
+        if (isStep2 && window.VokaGeofenceMinimap) {
+            window.VokaGeofenceMinimap.sync(mode === 'add' ? 'kajur-create-company' : 'kajur-edit-company');
+        }
+    }
+
+    function goToKajurCompanyWizardStep(mode, targetStep) {
+        if (targetStep === 2) {
+            const step1 = document.getElementById('kajur-' + mode + '-step-1');
+            if (step1) {
+                const requiredFields = step1.querySelectorAll('input, textarea, select');
+                for (const field of requiredFields) {
+                    if (field.willValidate && !field.checkValidity()) {
+                        field.reportValidity();
+                        return;
+                    }
+                }
+            }
+        }
+        setKajurCompanyWizardStep(mode, targetStep);
+    }
+
+    function openAddCompanyModal() {
+        setKajurCompanyWizardStep('add', 1);
+        document.getElementById('modal-add-company').classList.remove('hidden');
+    }
+
     function openEditCompanyModal(data) {
+        setKajurCompanyWizardStep('edit', 1);
         document.getElementById('edit-company-form').action = data.update_url;
         document.getElementById('edit-name').value = data.name;
         document.getElementById('edit-address').value = data.address;
         document.getElementById('edit-contact-person').value = data.contact_person;
         document.getElementById('edit-phone').value = data.phone;
         window.populateCompanyScheduleFields('kajur-edit', data);
+        document.getElementById('edit-default-start-date').value = data.default_start_date || '';
+        document.getElementById('edit-default-end-date').value = data.default_end_date || '';
         
         const pklStartedToggle = document.getElementById('edit-is-pkl-started');
         if (pklStartedToggle) {
@@ -455,6 +567,16 @@
 
         document.getElementById('modal-edit-company').classList.remove('hidden');
     }
+
+    ['add', 'edit'].forEach((mode) => {
+        const step1 = document.getElementById('kajur-' + mode + '-step-1');
+        if (!step1) return;
+        step1.addEventListener('invalid', () => {
+            if (step1.classList.contains('hidden')) {
+                setKajurCompanyWizardStep(mode, 1);
+            }
+        }, true);
+    });
 </script>
 @endpush
 @endsection

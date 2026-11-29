@@ -1,7 +1,7 @@
 <div class="space-y-3 pb-10">
 
     {{-- Top Action & Search --}}
-    <button type="button" onclick="document.getElementById('modal-add-company').classList.remove('hidden')"
+    <button type="button" onclick="openAddCompanyModal()"
             class="w-full py-2.5 px-4 rounded-2xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.99] transition-all cursor-pointer">
         <svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         <span>Tambah Mitra DU/DI ({{ $major->code }})</span>
@@ -57,6 +57,8 @@
                                     'custom_work_days' => $c->custom_work_days ?? [],
                                     'override_hours' => (bool) $c->override_hours,
                                     'custom_work_hours' => $c->custom_work_hours ?? [],
+                                    'default_start_date' => $c->default_start_date?->format('Y-m-d'),
+                                    'default_end_date' => $c->default_end_date?->format('Y-m-d'),
                                     'requires_industry_approval' => (bool) $c->requires_industry_approval,
                                     'is_pkl_started' => (bool) $c->is_pkl_started,
                                     'gps_enabled' => $c->gps_enabled,

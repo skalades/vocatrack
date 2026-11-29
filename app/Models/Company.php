@@ -227,4 +227,37 @@ class Company extends Model
             'custom_work_hours' => $customWorkHours,
         ];
     }
+
+    /**
+     * Sinkronkan penempatan PKL aktif yang masih mengikuti tanggal default perusahaan sebelumnya.
+     */
+    public function syncDefaultPlacementDates(?string $oldDefaultStart, ?string $oldDefaultEnd): void
+    {
+        $newDefaultStart = $this->default_start_date?->toDateString();
+        $newDefaultEnd = $this->default_end_date?->toDateString();
+
+        if ($oldDefaultStart === $newDefaultStart && $oldDefaultEnd === $newDefaultEnd) {
+            return;
+        }
+
+        $this->studentPkls()
+            ->where('status', 'active')
+            ->get()
+            ->each(function (StudentPkl $spkl) use ($oldDefaultStart, $oldDefaultEnd, $newDefaultStart, $newDefaultEnd) {
+                $updates = [];
+                $curStart = $spkl->start_date?->toDateString();
+                $curEnd = $spkl->end_date?->toDateString();
+
+                if ($oldDefaultStart !== $newDefaultStart && ($curStart === null || $curStart === $oldDefaultStart)) {
+                    $updates['start_date'] = $newDefaultStart;
+                }
+                if ($oldDefaultEnd !== $newDefaultEnd && ($curEnd === null || $curEnd === $oldDefaultEnd)) {
+                    $updates['end_date'] = $newDefaultEnd;
+                }
+
+                if (!empty($updates)) {
+                    $spkl->update($updates);
+                }
+            });
+    }
 }

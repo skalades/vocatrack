@@ -171,6 +171,8 @@ class KajurController extends Controller
             'address' => ['required', 'string'],
             'contact_person' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20'],
+            'default_start_date' => ['nullable', 'date'],
+            'default_end_date' => ['nullable', 'date', 'after_or_equal:default_start_date'],
             'requires_industry_approval' => ['nullable', 'boolean'],
             'is_pkl_started' => ['nullable', 'boolean'],
             'gps_enabled' => ['nullable', 'boolean'],
@@ -194,6 +196,8 @@ class KajurController extends Controller
                 'address' => $request->address,
                 'contact_person' => $request->contact_person,
                 'phone' => $request->phone,
+                'default_start_date' => $request->default_start_date,
+                'default_end_date' => $request->default_end_date,
                 'requires_industry_approval' => $request->boolean('requires_industry_approval'),
                 'is_pkl_started' => $request->boolean('is_pkl_started'),
                 'gps_enabled' => (bool) $request->gps_enabled,
@@ -249,6 +253,8 @@ class KajurController extends Controller
             'address' => ['required', 'string'],
             'contact_person' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20'],
+            'default_start_date' => ['nullable', 'date'],
+            'default_end_date' => ['nullable', 'date', 'after_or_equal:default_start_date'],
             'requires_industry_approval' => ['nullable', 'boolean'],
             'is_pkl_started' => ['nullable', 'boolean'],
             'gps_enabled' => ['nullable', 'boolean'],
@@ -257,20 +263,29 @@ class KajurController extends Controller
             'radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
         ], Company::scheduleValidationRules()));
 
-        $schedule = Company::extractSchedulePayload($request);
+        DB::transaction(function () use ($request, $company) {
+            $oldDefaultStart = $company->default_start_date?->toDateString();
+            $oldDefaultEnd = $company->default_end_date?->toDateString();
 
-        $company->update(array_merge([
-            'name' => $request->name,
-            'address' => $request->address,
-            'contact_person' => $request->contact_person,
-            'phone' => $request->phone,
-            'requires_industry_approval' => $request->boolean('requires_industry_approval'),
-            'is_pkl_started' => $request->boolean('is_pkl_started'),
-            'gps_enabled' => (bool) $request->gps_enabled,
-            'latitude' => $request->latitude,
-            'longitude' => $request->longitude,
-            'radius_meters' => $request->radius_meters ?: 100,
-        ], $schedule));
+            $schedule = Company::extractSchedulePayload($request);
+
+            $company->update(array_merge([
+                'name' => $request->name,
+                'address' => $request->address,
+                'contact_person' => $request->contact_person,
+                'phone' => $request->phone,
+                'default_start_date' => $request->default_start_date,
+                'default_end_date' => $request->default_end_date,
+                'requires_industry_approval' => $request->boolean('requires_industry_approval'),
+                'is_pkl_started' => $request->boolean('is_pkl_started'),
+                'gps_enabled' => (bool) $request->gps_enabled,
+                'latitude' => $request->latitude,
+                'longitude' => $request->longitude,
+                'radius_meters' => $request->radius_meters ?: 100,
+            ], $schedule));
+
+            $company->syncDefaultPlacementDates($oldDefaultStart, $oldDefaultEnd);
+        });
 
         return back()->with('success', "Data mitra perusahaan '{$company->name}' berhasil diperbarui.");
     }

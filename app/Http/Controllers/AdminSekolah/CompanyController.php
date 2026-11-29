@@ -139,31 +139,8 @@ class CompanyController extends BaseAdminSekolahController
                 'radius_meters' => $request->radius_meters ?? 100,
             ], $schedule));
 
-            $newDefaultStart = $company->default_start_date?->toDateString();
-            $newDefaultEnd = $company->default_end_date?->toDateString();
-
             // Sinkronkan penempatan aktif yang masih memakai tanggal default perusahaan sebelumnya
-            if ($oldDefaultStart !== $newDefaultStart || $oldDefaultEnd !== $newDefaultEnd) {
-                $company->studentPkls()
-                    ->where('status', 'active')
-                    ->get()
-                    ->each(function (StudentPkl $spkl) use ($oldDefaultStart, $oldDefaultEnd, $newDefaultStart, $newDefaultEnd) {
-                        $updates = [];
-                        $curStart = $spkl->start_date?->toDateString();
-                        $curEnd = $spkl->end_date?->toDateString();
-
-                        if ($oldDefaultStart !== $newDefaultStart && ($curStart === null || $curStart === $oldDefaultStart)) {
-                            $updates['start_date'] = $newDefaultStart;
-                        }
-                        if ($oldDefaultEnd !== $newDefaultEnd && ($curEnd === null || $curEnd === $oldDefaultEnd)) {
-                            $updates['end_date'] = $newDefaultEnd;
-                        }
-
-                        if (!empty($updates)) {
-                            $spkl->update($updates);
-                        }
-                    });
-            }
+            $company->syncDefaultPlacementDates($oldDefaultStart, $oldDefaultEnd);
 
             $company->majors()->sync($request->major_ids ?? []);
         });

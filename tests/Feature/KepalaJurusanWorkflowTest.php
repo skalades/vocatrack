@@ -231,12 +231,16 @@ class KepalaJurusanWorkflowTest extends TestCase
             'contact_person' => 'Pak Budi Santoso',
             'phone' => '0822222222',
             'work_days' => '6_days',
+            'default_start_date' => '2026-07-01',
+            'default_end_date' => '2026-12-31',
         ]);
 
         $response->assertRedirect();
         $company->refresh();
         $this->assertEquals('PT Mitra Baru Berkembang', $company->name);
         $this->assertEquals('6_days', $company->work_days);
+        $this->assertEquals('2026-07-01', $company->default_start_date?->format('Y-m-d'));
+        $this->assertEquals('2026-12-31', $company->default_end_date?->format('Y-m-d'));
     }
 
     public function test_kajur_cannot_update_company_of_another_major_or_school()
@@ -643,10 +647,25 @@ class KepalaJurusanWorkflowTest extends TestCase
                 ->assertDontSee('min-w-[1100px]');
         }
 
-        // Switching back to desktop restores desktop layout
+        // Companies page renders 2-page wizard and default start/end date inputs on mobile
+        $this->get(route('kajur.companies'))
+            ->assertOk()
+            ->assertSee('kajur-edit-wizard-tabs')
+            ->assertSee('kajur-add-wizard-tabs')
+            ->assertSee('kajur-edit-step-1')
+            ->assertSee('kajur-edit-step-2')
+            ->assertSee('default_start_date')
+            ->assertSee('default_end_date');
+
+        // Switching back to desktop restores desktop layout and single-page modals
         $this->get(route('kajur.dashboard', ['view' => 'desktop']))
             ->assertOk()
             ->assertDontSee('data-teacher-shell')
             ->assertSee('Selamat Datang,');
+
+        $this->get(route('kajur.companies'))
+            ->assertOk()
+            ->assertDontSee('kajur-edit-wizard-tabs')
+            ->assertDontSee('kajur-add-wizard-tabs');
     }
 }
