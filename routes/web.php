@@ -11,6 +11,7 @@ use App\Http\Controllers\AdminSekolah\HolidayController as AdminSekolahHolidayCo
 use App\Http\Controllers\AdminSekolah\IncidentController as AdminSekolahIncidentController;
 use App\Http\Controllers\AdminSekolah\PlottingController as AdminSekolahPlottingController;
 use App\Http\Controllers\AdminSekolah\SettingController as AdminSekolahSettingController;
+use App\Http\Controllers\AdminSekolah\StudentArchiveController as AdminSekolahStudentArchiveController;
 use App\Http\Controllers\AdminSekolah\StudentController as AdminSekolahStudentController;
 use App\Http\Controllers\AdminSekolah\SupervisionController as AdminSekolahSupervisionController;
 use App\Http\Controllers\AdminSekolah\TeacherController as AdminSekolahTeacherController;
@@ -223,6 +224,11 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::post('/students/{student}/reset-password', [AdminSekolahStudentController::class, 'resetStudentPassword'])->name('adminsekolah.students.reset-password');
     Route::delete('/students/{student}', [AdminSekolahStudentController::class, 'destroyStudent'])->name('adminsekolah.students.destroy');
     Route::post('/students/import', [AdminSekolahStudentController::class, 'importStudents'])->name('adminsekolah.students.import');
+
+    // Migrasi & Arsip Aktivitas Siswa (Export / Import ZIP)
+    Route::get('/student-archive', [AdminSekolahStudentArchiveController::class, 'index'])->name('adminsekolah.student-archive');
+    Route::post('/student-archive/export', [AdminSekolahStudentArchiveController::class, 'export'])->name('adminsekolah.student-archive.export');
+    Route::post('/student-archive/import', [AdminSekolahStudentArchiveController::class, 'import'])->name('adminsekolah.student-archive.import');
 
     // Teachers & Excel Export
     Route::get('/teachers', [AdminSekolahTeacherController::class, 'teachers'])->name('adminsekolah.teachers');
