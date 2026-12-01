@@ -4,6 +4,7 @@
     $currentRole = auth()->check() ? auth()->user()->role : null;
     $isForestTheme = isset($forestRoles[$currentRole]);
     $appKey = $forestRoles[$currentRole] ?? 'staff';
+    $adminViewMode = $currentRole === 'admin-sekolah' ? \App\Services\DeviceService::adminViewMode() : null;
 @endphp
 <!DOCTYPE html>
 <html lang="id" class="h-full bg-slate-50 theme-forest">
@@ -38,6 +39,9 @@
     </style>
 </head>
 <body data-app="{{ $appKey }}"
+      @if($adminViewMode)
+          data-admin-view="{{ $adminViewMode }}"
+      @endif
       @if($currentRole === 'guru-pembimbing')
           data-user-id="{{ auth()->id() }}"
           data-app-logo="{{ $systemLogo ?? asset('images/logo.png') }}"
@@ -48,7 +52,7 @@
           data-push-test-url="{{ route('push-subscriptions.test') }}"
       @endif
       class="h-full antialiased text-slate-800 bg-slate-50 {{ $isForestTheme ? 'selection:bg-[#C6F26B] selection:text-[#0B2B25]' : 'selection:bg-indigo-600 selection:text-white' }}">
-    <div class="min-h-full flex flex-col lg:flex-row">
+    <div id="app-shell-root" class="min-h-full flex flex-col lg:flex-row">
 
         <!-- Mobile Drawer Backdrop -->
         <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs hidden lg:hidden opacity-0 transition-opacity duration-300"></div>
@@ -69,7 +73,7 @@
                 </div>
 
                 <!-- Close Drawer Button for Mobile -->
-                <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors">
+                <button id="sidebar-close-btn" type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -175,7 +179,7 @@
         </aside>
 
         <!-- Main Workspace Area -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div id="app-workspace" class="flex-1 flex flex-col min-w-0">
 
             <!-- Sticky Impersonation Warning Header -->
             @if(app(\App\Services\ImpersonationService::class)->isImpersonating())
@@ -218,15 +222,15 @@
             
             <!-- Top Navigation Bar (Responsive Sticky Header) -->
             <header class="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-2xs">
-                <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-                    <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 -ml-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0">
+                <div class="flex items-center space-x-2 sm:space-x-3 min-w-0">
+                    <button id="mobile-drawer-toggle-btn" type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 -ml-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0 cursor-pointer" aria-label="Buka Menu">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
-                    <div class="flex items-center space-x-2 lg:hidden min-w-0">
+                    <div id="mobile-topbar-brand" class="flex items-center space-x-2 lg:hidden min-w-0">
                         <img src="{{ $systemLogo ?? asset('images/logo.png') }}" alt="{{ $systemName ?? 'VokaTrack' }}" class="w-5 h-5 object-contain shrink-0">
                         <span class="text-xs font-extrabold text-slate-900 truncate">{{ $systemName ?? 'VokaTrack' }}</span>
                     </div>
-                    <div class="hidden lg:flex items-center space-x-2 text-xs font-semibold text-slate-500 truncate">
+                    <div id="desktop-topbar-school" class="hidden lg:flex items-center space-x-2 text-xs font-semibold text-slate-500 truncate">
                         <span>{{ auth()->user()->school->name ?? 'VokaTrack Cloud Platform' }}</span>
                     </div>
 
@@ -234,6 +238,19 @@
                 </div>
 
                 <div class="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+                    @if($role === 'admin-sekolah')
+                        @if($adminViewMode === 'mobile')
+                            <a href="{{ request()->fullUrlWithQuery(['view' => 'auto']) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 shadow-2xs transition-all" title="Kembali ke Tampilan Adaptif / Desktop">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                <span class="hidden sm:inline">Mode Desktop</span>
+                            </a>
+                        @else
+                            <a href="{{ request()->fullUrlWithQuery(['view' => 'mobile']) }}" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#0B2B25] bg-[#C6F26B]/80 hover:bg-[#C6F26B] border border-[#0B2B25]/20 shadow-2xs transition-all" title="Beralih ke Pratinjau Mode Mobile">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                <span>Mode Mobile</span>
+                            </a>
+                        @endif
+                    @endif
                     @if($role === 'guru-pembimbing' && (request()->is('guru*') || request()->is('wali-kelas*') || request()->is('kajur*')))
                         <a href="{{ request()->fullUrlWithQuery(['view' => 'mobile']) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#0B2B25] bg-[#C6F26B]/80 hover:bg-[#C6F26B] border border-[#0B2B25]/20 shadow-2xs transition-all" title="Beralih ke Tampilan Mobile">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
@@ -341,7 +358,7 @@
             </div>
 
             <!-- Content Area -->
-            <main class="flex-1 flex flex-col p-4 sm:p-6 lg:p-8 overflow-y-auto animate-fade-in {{ $role === 'guru-pembimbing' ? 'pb-28 lg:pb-8' : '' }}">
+            <main class="flex-1 flex flex-col p-3 sm:p-6 lg:p-8 overflow-y-auto animate-fade-in {{ $role === 'guru-pembimbing' ? 'pb-28 lg:pb-8' : ($role === 'admin-sekolah' ? 'admin-dock-spacer pb-24 lg:pb-8' : '') }}">
                 <div class="max-w-[1600px] mx-auto w-full flex-1 flex flex-col">
                     <!-- Global Platform Announcements / Broadcasts -->
                     @php
@@ -381,6 +398,8 @@
 
             @if($role === 'guru-pembimbing')
                 <x-teacher.nav-dock :pendingJournals="$sbPendingJournals ?? 0" :pendingRequests="$sbPendingRequests ?? 0" />
+            @elseif($role === 'admin-sekolah')
+                <x-admin.nav-dock />
             @endif
         </div>
     </div>
@@ -389,20 +408,26 @@
         function toggleMobileSidebar() {
             const sidebar = document.getElementById('sidebar-menu');
             const backdrop = document.getElementById('mobile-sidebar-backdrop');
-            if (sidebar.classList.contains('-translate-x-full')) {
+            if (!sidebar || !backdrop) return;
+            const isClosed = sidebar.classList.contains('-translate-x-full') && !sidebar.classList.contains('admin-drawer-open');
+            if (isClosed) {
                 backdrop.classList.remove('hidden');
+                backdrop.classList.add('admin-backdrop-open');
                 requestAnimationFrame(() => {
                     backdrop.classList.remove('opacity-0');
                     backdrop.classList.add('opacity-100');
                     sidebar.classList.remove('-translate-x-full');
+                    sidebar.classList.add('admin-drawer-open');
                 });
                 document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
             } else {
                 sidebar.classList.add('-translate-x-full');
+                sidebar.classList.remove('admin-drawer-open');
                 backdrop.classList.remove('opacity-100');
                 backdrop.classList.add('opacity-0');
                 setTimeout(() => {
                     backdrop.classList.add('hidden');
+                    backdrop.classList.remove('admin-backdrop-open');
                 }, 300);
                 document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
             }
@@ -418,7 +443,9 @@
                 const sidebar = document.getElementById('sidebar-menu');
                 if (backdrop && !backdrop.classList.contains('hidden')) {
                     backdrop.classList.add('hidden');
+                    backdrop.classList.remove('admin-backdrop-open');
                     sidebar.classList.add('-translate-x-full');
+                    sidebar.classList.remove('admin-drawer-open');
                     document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
                 }
             }

@@ -41,7 +41,7 @@
     @endif
 
     <!-- KPI STATS -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+    <div class="grid grid-cols-3 gap-2 sm:gap-5">
         <x-stat-card 
             title="Total Sertifikat Terbit" 
             :value="$stats['total_issued']" 
@@ -111,25 +111,61 @@
     @endif
 
     <!-- TABEL SERTIFIKAT RESMI -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="p-3.5 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div class="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <svg class="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-5 h-5 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 <span>Daftar E-Sertifikat Diterbitkan</span>
             </div>
 
-            <form method="GET" action="{{ route('adminsekolah.certificates') }}" class="flex items-center gap-2">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama siswa atau no sertifikat..." class="text-xs font-semibold rounded-xl border-slate-200 bg-white shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 w-64">
-                <button type="submit" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors">Cari</button>
+            <form method="GET" action="{{ route('adminsekolah.certificates') }}" class="flex items-center gap-2 w-full sm:w-auto">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama siswa atau no sertifikat..." class="flex-1 min-w-0 text-xs font-semibold rounded-xl border-slate-200 bg-white shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 sm:w-64">
+                <button type="submit" class="px-3 py-2 bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] rounded-xl text-xs font-extrabold transition-colors shrink-0 cursor-pointer">Cari</button>
                 @if(request('search'))
-                    <a href="{{ route('adminsekolah.certificates') }}" class="text-xs font-bold text-slate-500 hover:text-rose-600">Reset</a>
+                    <a href="{{ route('adminsekolah.certificates') }}" class="text-xs font-bold text-slate-500 hover:text-rose-600 shrink-0">Reset</a>
                 @endif
             </form>
         </div>
 
-        <div class="overflow-x-auto custom-scrollbar">
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse ($certificates as $cert)
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                    <div class="space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-900 text-xs truncate">{{ $cert->studentPkl->student->user->name ?? '-' }}</h4>
+                                <p class="text-[10.5px] text-slate-500 truncate">{{ $cert->studentPkl->student->class->name ?? '-' }} &bull; {{ $cert->studentPkl->company->name ?? '-' }}</p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="font-black text-slate-900 text-xs font-mono block">{{ number_format($cert->final_score, 1) }}</span>
+                                <span class="inline-flex px-1.5 py-0.5 rounded text-[9.5px] font-bold border {{ $cert->predicate_badge_class }}">{{ $cert->final_predicate }}</span>
+                            </div>
+                        </div>
+                        <div class="text-[10.5px] font-mono text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100 flex items-center justify-between gap-2">
+                            <span class="truncate">{{ $cert->certificate_number }}</span>
+                            <span class="shrink-0">{{ $cert->issued_date ? $cert->issued_date->translatedFormat('d M Y') : '-' }}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                        <a href="{{ $cert->verification_url }}" target="_blank" class="py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold text-center">
+                            QR Publik
+                        </a>
+                        <a href="{{ route('adminsekolah.certificates.download', $cert->id) }}" class="flex-1 py-1.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold text-center">
+                            Unduh PDF
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-8 text-center text-xs text-slate-400">
+                    Belum ada E-Sertifikat yang diterbitkan.
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[880px]">
                 <thead class="bg-slate-50 text-slate-400 uppercase font-black tracking-wider text-[10px] border-b border-slate-100">
                     <tr>

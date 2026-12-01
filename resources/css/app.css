@@ -576,3 +576,126 @@ nav[aria-label="Navigasi Siswa"] a:active svg { transform: scale(0.82) translate
     .vt-motion nav[aria-label="Navigasi Siswa"] a { animation: none !important; }
     .vt-motion main { transition: none !important; }
 }
+
+/* ==========================================================================
+   ADMIN SEKOLAH ADAPTIVE MOBILE & MULTI-SCREEN SYSTEM
+   ========================================================================== */
+html, body {
+    overflow-x: clip;
+}
+
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Adaptive view-switching classes (mobile/tablet < 1024px vs desktop >= 1024px) */
+.admin-mobile-only { display: block; }
+.admin-mobile-grid { display: grid; }
+.admin-mobile-flex { display: flex; }
+.admin-desktop-only { display: none; }
+
+@media (min-width: 1024px) {
+    .admin-mobile-only,
+    .admin-mobile-grid,
+    .admin-mobile-flex { display: none; }
+    .admin-desktop-only { display: block; }
+}
+
+/* Explicit Mobile Preview Mode (?view=mobile) across any viewport */
+body[data-admin-view="mobile"] .admin-mobile-only { display: block !important; }
+body[data-admin-view="mobile"] .admin-mobile-grid { display: grid !important; }
+body[data-admin-view="mobile"] .admin-mobile-flex { display: flex !important; }
+body[data-admin-view="mobile"] .admin-desktop-only { display: none !important; }
+body[data-admin-view="mobile"] nav[aria-label="Navigasi Cepat Admin"] { display: flex !important; }
+body[data-admin-view="mobile"] .admin-dock-spacer { padding-bottom: 6rem !important; }
+
+@media (min-width: 1024px) {
+    body[data-admin-view="mobile"] {
+        background-color: #e2e8f0;
+    }
+    body[data-admin-view="mobile"] #app-shell-root {
+        display: block;
+    }
+    body[data-admin-view="mobile"] #sidebar-menu {
+        position: fixed !important;
+        inset-block: 0;
+        left: 0;
+        transform: translateX(-100%);
+    }
+    body[data-admin-view="mobile"] #sidebar-menu.admin-drawer-open {
+        transform: translateX(0) !important;
+    }
+    body[data-admin-view="mobile"] #mobile-sidebar-backdrop.admin-backdrop-open {
+        display: block !important;
+    }
+    body[data-admin-view="mobile"] #sidebar-close-btn,
+    body[data-admin-view="mobile"] #mobile-drawer-toggle-btn,
+    body[data-admin-view="mobile"] #mobile-topbar-brand {
+        display: inline-flex !important;
+    }
+    body[data-admin-view="mobile"] #desktop-topbar-school {
+        display: none !important;
+    }
+    body[data-admin-view="mobile"] #app-workspace {
+        max-width: 520px;
+        margin-inline: auto;
+        min-height: 100vh;
+        background-color: #F8FAF9;
+        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+    }
+}
+
+/* Explicit Desktop Mode (?view=desktop) */
+body[data-admin-view="desktop"] .admin-mobile-only,
+body[data-admin-view="desktop"] .admin-mobile-grid,
+body[data-admin-view="desktop"] .admin-mobile-flex { display: none !important; }
+body[data-admin-view="desktop"] .admin-desktop-only { display: block !important; }
+body[data-admin-view="desktop"] nav[aria-label="Navigasi Cepat Admin"] { display: none !important; }
+body[data-admin-view="desktop"] .admin-dock-spacer { padding-bottom: 2rem !important; }
+
+/* Collapsible Filter Panel (Auto-open on desktop, toggleable on mobile & mobile preview) */
+.admin-filter-panel { display: none; }
+.admin-filter-panel.is-open { display: grid; }
+@media (min-width: 1024px) {
+    .admin-filter-panel { display: grid; }
+}
+body[data-admin-view="mobile"] .admin-filter-panel:not(.is-open) { display: none !important; }
+body[data-admin-view="mobile"] .admin-filter-panel.is-open { display: grid !important; }
+body[data-admin-view="desktop"] .admin-filter-panel { display: grid !important; }
+
+/* Mobile-only tab panel hiding (always visible on desktop >= 1024px unless forced mobile) */
+@media (max-width: 1023.98px) {
+    [data-mobile-tab-hidden="1"] { display: none !important; }
+}
+body[data-admin-view="mobile"] [data-mobile-tab-hidden="1"] { display: none !important; }
+
+/* Mobile-safe modals across small screens (320px+) & mobile preview */
+@media (max-width: 639.98px) {
+    body[data-app="school"] [id^="modal-"] {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+    }
+    body[data-app="school"] [id^="modal-"] > div {
+        max-height: 92dvh !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        border-radius: 1.5rem 1.5rem 1rem 1rem !important;
+    }
+}
+body[data-admin-view="mobile"] [id^="modal-"] {
+    padding: 0.75rem !important;
+}
+body[data-admin-view="mobile"] [id^="modal-"] > div {
+    max-width: 480px !important;
+    max-height: 90dvh !important;
+}
+
+/* Admin Dock active animation */
+@keyframes vtAdminDockIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+.vt-motion nav[aria-label="Navigasi Cepat Admin"] { animation: vtAdminDockIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+nav[aria-label="Navigasi Cepat Admin"] a svg { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+nav[aria-label="Navigasi Cepat Admin"] a:active svg { transform: scale(0.85); }

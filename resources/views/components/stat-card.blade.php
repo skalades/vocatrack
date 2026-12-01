@@ -73,14 +73,14 @@
     $scheme = $colorMap[$color] ?? $colorMap['indigo'];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'group relative overflow-hidden bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover-lift hover:border-slate-300 hover:shadow-lg transition-all duration-300']) }}>
-    <div class="flex items-start justify-between gap-4">
+<div {{ $attributes->merge(['class' => 'group relative overflow-hidden bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-xs hover-lift hover:border-slate-300 hover:shadow-lg transition-all duration-300']) }}>
+    <div class="flex items-start justify-between gap-2.5 sm:gap-4">
         <div class="flex-1 min-w-0">
-            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 truncate">
+            <span class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1 sm:mb-1.5 truncate">
                 {{ $displayTitle }}
             </span>
-            <div class="flex items-baseline gap-2">
-                <span class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight stat-counter" data-target="{{ is_numeric($value) ? $value : '' }}">
+            <div class="flex items-baseline gap-1.5 sm:gap-2">
+                <span class="text-lg sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight stat-counter truncate" data-target="{{ is_numeric($value) ? $value : '' }}">
                     {{ $value }}
                 </span>
                 @if($badge)
@@ -90,14 +90,14 @@
                 @endif
             </div>
             @if($displaySubtitle)
-                <p class="text-xs text-slate-500 mt-1.5 font-medium truncate">
+                <p class="text-[10.5px] sm:text-xs text-slate-500 mt-1 sm:mt-1.5 font-medium truncate">
                     {{ $displaySubtitle }}
                 </p>
             @endif
         </div>
 
         @if(isset($icon))
-            <div class="w-12 h-12 rounded-xl {{ $scheme['bg'] }} {{ $scheme['text'] }} border {{ $scheme['border'] }} flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl {{ $scheme['bg'] }} {{ $scheme['text'] }} border {{ $scheme['border'] }} flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300 [&>svg]:w-4 [&>svg]:h-4 sm:[&>svg]:w-6 sm:[&>svg]:h-6">
                 {{ $icon }}
             </div>
         @endif

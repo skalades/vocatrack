@@ -18,7 +18,7 @@
     </x-page-header>
 
     <!-- Top Status & Quota KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         
         <!-- 1. Paket Aktif -->
         <x-stat-card 
@@ -155,7 +155,39 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto custom-scrollbar">
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($invoices as $inv)
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2 shadow-2xs">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="font-mono text-xs font-bold text-slate-900 block">{{ $inv->invoice_number }}</span>
+                            <span class="text-xs font-semibold text-slate-700 block truncate">{{ $inv->title }}</span>
+                        </div>
+                        @if($inv->status === 'paid')
+                            <x-badge variant="success" size="xs">LUNAS</x-badge>
+                        @elseif($inv->status === 'cancelled')
+                            <x-badge variant="danger" size="xs">BATAL</x-badge>
+                        @else
+                            <x-badge variant="warning" size="xs">MENUNGGU</x-badge>
+                        @endif
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">
+                        <span class="font-mono font-bold text-slate-900">{{ $inv->formatted_amount }}</span>
+                        <span>Jatuh tempo: {{ $inv->due_date ? $inv->due_date->format('d/m/Y') : '-' }}</span>
+                    </div>
+                    <a href="{{ route('adminsekolah.invoices.pdf', $inv->id) }}" class="block text-center py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200">
+                        Unduh PDF
+                    </a>
+                </div>
+            @empty
+                <div class="col-span-full py-6">
+                    <x-empty-state title="Belum Ada Riwayat Faktur Tagihan" description="Faktur invoice resmi akan muncul di sini setelah diterbitkan oleh Super Administrator." />
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[700px]">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>

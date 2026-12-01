@@ -25,7 +25,7 @@
     @endphp
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Mitra Perusahaan" 
             :value="$companies->total()" 
@@ -72,48 +72,205 @@
     </div>
 
     <!-- Filters & Search Toolbar -->
-    <x-card noPadding class="p-4 bg-white border border-slate-200/80">
-        <form method="GET" action="{{ route('adminsekolah.companies') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-            <!-- Search -->
-            <div class="sm:col-span-6 relative">
-                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    @php
+        $companyFilterCount = (request()->filled('major') && request('major') !== 'all') ? 1 : 0;
+    @endphp
+    <x-card noPadding class="p-3 sm:p-4 bg-white border border-slate-200/80">
+        <form method="GET" action="{{ route('adminsekolah.companies') }}" class="space-y-2.5">
+            <div class="flex items-center gap-2">
+                <div class="relative flex-1 min-w-0">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari DU/DI, PIC, alamat, siswa..." 
+                           class="w-full text-xs font-semibold pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
                 </div>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama perusahaan, PIC, alamat, guru pembimbing, atau siswa..." 
-                       class="w-full text-xs font-semibold pl-9.5 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
-            </div>
-
-            <!-- Major Filter -->
-            <div class="sm:col-span-4">
-                <select name="major" onchange="this.form.submit()" 
-                        class="w-full text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
-                    <option value="all" {{ ($selectedMajor ?? 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan / Filter Kejuruan</option>
-                    <option value="lintas" {{ ($selectedMajor ?? '') === 'lintas' ? 'selected' : '' }}>-- Umum / Lintas Jurusan Saja --</option>
-                    @foreach($majors as $m)
-                        <option value="{{ $m->id }}" {{ ($selectedMajor ?? '') == $m->id ? 'selected' : '' }}>
-                            {{ $m->code }} - {{ $m->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <!-- Buttons -->
-            <div class="sm:col-span-2 flex items-center space-x-2">
-                <button type="submit" class="w-full text-xs font-bold py-2.5 px-3 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors">
-                    Filter
+                <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold transition-colors shadow-xs cursor-pointer shrink-0">
+                    Cari
                 </button>
-                @if(request()->filled('search') || (request()->filled('major') && request('major') !== 'all'))
-                    <a href="{{ route('adminsekolah.companies') }}" class="p-2.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0" title="Reset filter">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </a>
-                @endif
+                <button type="button"
+                        onclick="document.getElementById('company-filter-advanced').classList.toggle('is-open')"
+                        class="admin-mobile-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $companyFilterCount > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
+                        title="Filter Jurusan">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                </button>
+            </div>
+
+            <div id="company-filter-advanced" class="admin-filter-panel grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1 lg:pt-0">
+                <div class="sm:col-span-9 lg:col-span-10">
+                    <select name="major" onchange="this.form.submit()" 
+                            class="w-full text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
+                        <option value="all" {{ ($selectedMajor ?? 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan / Filter Kejuruan</option>
+                        <option value="lintas" {{ ($selectedMajor ?? '') === 'lintas' ? 'selected' : '' }}>-- Umum / Lintas Jurusan Saja --</option>
+                        @foreach($majors as $m)
+                            <option value="{{ $m->id }}" {{ ($selectedMajor ?? '') == $m->id ? 'selected' : '' }}>
+                                {{ $m->code }} - {{ $m->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="sm:col-span-3 lg:col-span-2 flex items-center space-x-2">
+                    <button type="submit" class="w-full text-xs font-bold py-2.5 px-3 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer">
+                        Filter
+                    </button>
+                    @if(request()->filled('search') || (request()->filled('major') && request('major') !== 'all'))
+                        <a href="{{ route('adminsekolah.companies') }}" class="p-2.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0" title="Reset filter">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </a>
+                    @endif
+                </div>
             </div>
         </form>
     </x-card>
 
+    @php
+        $companyModalMap = [];
+        foreach ($companies as $cp) {
+            $companyModalMap[$cp->id] = [
+                'id' => $cp->id,
+                'name' => $cp->name,
+                'address' => $cp->address,
+                'contact_person' => $cp->contact_person,
+                'phone' => $cp->phone,
+                'work_days' => $cp->work_days,
+                'custom_work_days' => $cp->custom_work_days ?? [],
+                'override_hours' => (bool) $cp->override_hours,
+                'custom_work_hours' => $cp->custom_work_hours ?? [],
+                'default_start_date' => $cp->default_start_date ? $cp->default_start_date->format('Y-m-d') : null,
+                'default_end_date' => $cp->default_end_date ? $cp->default_end_date->format('Y-m-d') : null,
+                'requires_industry_approval' => (bool) $cp->requires_industry_approval,
+                'is_pkl_started' => (bool) $cp->is_pkl_started,
+                'gps_enabled' => (bool) $cp->gps_enabled,
+                'latitude' => $cp->latitude,
+                'longitude' => $cp->longitude,
+                'radius_meters' => $cp->radius_meters,
+                'major_ids' => $cp->majors->pluck('id')->toArray(),
+                'major_codes' => $cp->majors->pluck('code')->toArray(),
+                'update_url' => route('adminsekolah.companies.update', $cp),
+                'store_supervisor_url' => route('adminsekolah.companies.supervisors.store', $cp),
+                'batch_reassign_url' => route('adminsekolah.companies.reassign-batch', $cp),
+                'students' => $cp->studentPkls->map(fn($sp) => [
+                    'id' => $sp->id,
+                    'name' => $sp->student->user->name ?? '-',
+                    'nisn' => $sp->student->nisn ?? '-',
+                    'nis' => $sp->student->nis ?? '-',
+                    'class' => $sp->student->class->name ?? '-',
+                    'major' => $sp->student->class->major->code ?? '-',
+                    'major_id' => $sp->student->class->major_id ?? null,
+                    'teacher_id' => $sp->teacher_id,
+                    'teacher_name' => $sp->teacher->user->name ?? 'Belum Ditugaskan',
+                    'supervisor_id' => $sp->supervisor_id,
+                    'supervisor_name' => $sp->supervisor->user->name ?? 'Belum Ditentukan',
+                    'status' => strtoupper($sp->status),
+                    'reassign_url' => route('adminsekolah.plotting.reassign', $sp),
+                    'unplot_url' => route('adminsekolah.plotting.destroy', $sp),
+                ])->values()->toArray(),
+                'supervisors' => $cp->supervisors->map(fn($sup) => [
+                    'id' => $sup->id,
+                    'name' => $sup->user->name ?? '-',
+                    'email' => $sup->user->email ?? '-',
+                    'phone' => $sup->user->profile->phone ?? '',
+                    'position' => $sup->position ?? 'Mentor Lapangan DU/DI',
+                    'student_count' => $cp->studentPkls->where('supervisor_id', $sup->id)->count(),
+                    'has_students' => $cp->studentPkls->where('supervisor_id', $sup->id)->isNotEmpty(),
+                    'update_url' => route('adminsekolah.companies.supervisors.update', [$cp, $sup]),
+                    'destroy_url' => route('adminsekolah.companies.supervisors.destroy', [$cp, $sup]),
+                ])->values()->toArray(),
+                'teachers' => $cp->studentPkls->pluck('teacher')->filter()->unique('id')->map(fn($tc) => [
+                    'id' => $tc->id,
+                    'name' => $tc->user->name ?? '-',
+                    'email' => $tc->user->email ?? '-',
+                    'nip' => $tc->nip ?? '-',
+                    'phone' => $tc->user->profile->phone ?? '-',
+                    'student_count' => $cp->studentPkls->where('teacher_id', $tc->id)->count(),
+                ])->values()->toArray(),
+            ];
+        }
+    @endphp
+
     <!-- Table Card -->
     <x-card noPadding>
-        <div class="overflow-x-auto custom-scrollbar">
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($companies as $cp)
+                @php $modalData = $companyModalMap[$cp->id]; @endphp
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-900 text-xs truncate">{{ $cp->name }}</h4>
+                                <p class="text-[10.5px] text-slate-500 line-clamp-1">{{ $cp->address }}</p>
+                            </div>
+                            <x-badge variant="indigo" size="xs">{{ $cp->studentPkls->count() }} Siswa</x-badge>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1">
+                            <span class="inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded border {{ $cp->is_pkl_started ? 'text-emerald-700 bg-emerald-50 border-emerald-200/60' : 'text-slate-600 bg-slate-100 border-slate-200' }}">
+                                {{ $cp->is_pkl_started ? 'Sudah Mulai' : 'Belum Mulai' }}
+                            </span>
+                            @if($cp->gps_enabled)
+                                <span class="inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                    GPS {{ $cp->radius_meters }}m
+                                </span>
+                            @else
+                                <span class="inline-flex items-center text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                    GPS Bebas
+                                </span>
+                            @endif
+                            @forelse($cp->majors->take(3) as $m)
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">{{ $m->code }}</span>
+                            @empty
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-slate-100 text-slate-600 border border-slate-200">Semua Jurusan</span>
+                            @endforelse
+                        </div>
+
+                        <div class="text-[10.5px] bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100 space-y-0.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400">PIC</span>
+                                <span class="font-semibold text-slate-700 truncate">{{ $cp->contact_person }} ({{ $cp->phone }})</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400">Hari Kerja</span>
+                                <span class="font-semibold text-slate-700 truncate">{{ $cp->work_days_label }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <a href="{{ route('adminsekolah.companies.schedule', $cp) }}"
+                           class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200">
+                            Shift{{ ($cp->work_groups_count ?? 0) > 0 ? ' (' . $cp->work_groups_count . ')' : '' }}
+                        </a>
+                        <button type="button"
+                                onclick="openEditCompanyModal({{ json_encode($modalData) }})"
+                                class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer text-center">
+                            Kelola &amp; Edit
+                        </button>
+                        @if($cp->studentPkls->count() === 0)
+                            <form action="{{ route('adminsekolah.companies.destroy', $cp) }}" method="POST" class="inline" onsubmit="return confirm('Hapus data mitra industri {{ $cp->name }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-8">
+                    <x-empty-state 
+                        title="Belum Ada Mitra DU/DI" 
+                        description="Tambahkan perusahaan rekanan untuk penempatan PKL dan geofencing radius absensi."
+                        actionLabel="+ Tambah Mitra DU/DI Sekarang"
+                        actionClick="openAddCompanyModal()"
+                    />
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[1100px]">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
@@ -208,67 +365,7 @@
                                 </x-badge>
                             </td>
                             <td class="py-3.5 px-6 text-center whitespace-nowrap space-x-1.5 table-sticky-right">
-                                @php
-                                    $modalData = [
-                                        'id' => $cp->id,
-                                        'name' => $cp->name,
-                                        'address' => $cp->address,
-                                        'contact_person' => $cp->contact_person,
-                                        'phone' => $cp->phone,
-                                        'work_days' => $cp->work_days,
-                                        'custom_work_days' => $cp->custom_work_days ?? [],
-                                        'override_hours' => (bool) $cp->override_hours,
-                                        'custom_work_hours' => $cp->custom_work_hours ?? [],
-                                        'default_start_date' => $cp->default_start_date ? $cp->default_start_date->format('Y-m-d') : null,
-                                        'default_end_date' => $cp->default_end_date ? $cp->default_end_date->format('Y-m-d') : null,
-                                        'requires_industry_approval' => (bool) $cp->requires_industry_approval,
-                                        'is_pkl_started' => (bool) $cp->is_pkl_started,
-                                        'gps_enabled' => (bool) $cp->gps_enabled,
-                                        'latitude' => $cp->latitude,
-                                        'longitude' => $cp->longitude,
-                                        'radius_meters' => $cp->radius_meters,
-                                        'major_ids' => $cp->majors->pluck('id')->toArray(),
-                                        'major_codes' => $cp->majors->pluck('code')->toArray(),
-                                        'update_url' => route('adminsekolah.companies.update', $cp),
-                                        'store_supervisor_url' => route('adminsekolah.companies.supervisors.store', $cp),
-                                        'batch_reassign_url' => route('adminsekolah.companies.reassign-batch', $cp),
-                                        'students' => $cp->studentPkls->map(fn($sp) => [
-                                            'id' => $sp->id,
-                                            'name' => $sp->student->user->name ?? '-',
-                                            'nisn' => $sp->student->nisn ?? '-',
-                                            'nis' => $sp->student->nis ?? '-',
-                                            'class' => $sp->student->class->name ?? '-',
-                                            'major' => $sp->student->class->major->code ?? '-',
-                                            'major_id' => $sp->student->class->major_id ?? null,
-                                            'teacher_id' => $sp->teacher_id,
-                                            'teacher_name' => $sp->teacher->user->name ?? 'Belum Ditugaskan',
-                                            'supervisor_id' => $sp->supervisor_id,
-                                            'supervisor_name' => $sp->supervisor->user->name ?? 'Belum Ditentukan',
-                                            'status' => strtoupper($sp->status),
-                                            'reassign_url' => route('adminsekolah.plotting.reassign', $sp),
-                                            'unplot_url' => route('adminsekolah.plotting.destroy', $sp),
-                                        ])->values()->toArray(),
-                                        'supervisors' => $cp->supervisors->map(fn($sup) => [
-                                            'id' => $sup->id,
-                                            'name' => $sup->user->name ?? '-',
-                                            'email' => $sup->user->email ?? '-',
-                                            'phone' => $sup->user->profile->phone ?? '',
-                                            'position' => $sup->position ?? 'Mentor Lapangan DU/DI',
-                                            'student_count' => $cp->studentPkls->where('supervisor_id', $sup->id)->count(),
-                                            'has_students' => $cp->studentPkls->where('supervisor_id', $sup->id)->isNotEmpty(),
-                                            'update_url' => route('adminsekolah.companies.supervisors.update', [$cp, $sup]),
-                                            'destroy_url' => route('adminsekolah.companies.supervisors.destroy', [$cp, $sup]),
-                                        ])->values()->toArray(),
-                                        'teachers' => $cp->studentPkls->pluck('teacher')->filter()->unique('id')->map(fn($tc) => [
-                                            'id' => $tc->id,
-                                            'name' => $tc->user->name ?? '-',
-                                            'email' => $tc->user->email ?? '-',
-                                            'nip' => $tc->nip ?? '-',
-                                            'phone' => $tc->user->profile->phone ?? '-',
-                                            'student_count' => $cp->studentPkls->where('teacher_id', $tc->id)->count(),
-                                        ])->values()->toArray(),
-                                    ];
-                                @endphp
+                                @php $modalData = $companyModalMap[$cp->id]; @endphp
                                 <a href="{{ route('adminsekolah.companies.schedule', $cp) }}"
                                    class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
                                    title="Atur jadwal shift ganjil-genap, jam per grup, rotasi & override tanggal">

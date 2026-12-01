@@ -55,4 +55,47 @@ class DeviceService
     {
         return static::teacherLayout() === 'layouts.teacher-mobile';
     }
+
+    /**
+     * Resolve view mode for Admin Sekolah portal:
+     * - 'mobile'  : explicit ?view=mobile (persisted in session)
+     * - 'desktop' : explicit ?view=desktop (persisted in session)
+     * - 'auto'    : responsive adaptive across all screen widths (default)
+     */
+    public static function adminViewMode(): string
+    {
+        $request = request();
+        if (!$request) {
+            return 'auto';
+        }
+
+        $queryMode = $request->query('view');
+        if (in_array($queryMode, ['mobile', 'desktop', 'auto'], true)) {
+            session(['admin_view_mode' => $queryMode]);
+            return $queryMode;
+        }
+
+        $sessionMode = session('admin_view_mode');
+        if (in_array($sessionMode, ['mobile', 'desktop', 'auto'], true)) {
+            return $sessionMode;
+        }
+
+        return 'auto';
+    }
+
+    /**
+     * Whether Admin Sekolah explicit mobile preview mode is active.
+     */
+    public static function isAdminMobilePreview(): bool
+    {
+        return static::adminViewMode() === 'mobile';
+    }
+
+    /**
+     * Whether Admin Sekolah explicit desktop mode is forced.
+     */
+    public static function isAdminDesktopForced(): bool
+    {
+        return static::adminViewMode() === 'desktop';
+    }
 }

@@ -37,7 +37,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Terdata" 
             :value="$totalStudents" 
@@ -101,78 +101,92 @@
     <!-- Students Table Card -->
     <x-card noPadding>
         <!-- Table Search & Filter Toolbar -->
-        <div class="p-4 sm:p-5 bg-white border-b border-slate-100 flex flex-col gap-3">
-            <form method="GET" action="{{ route('adminsekolah.students') }}" id="student-filter-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                {{-- Search --}}
-                <div class="relative flex-1 max-w-md">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    </div>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama siswa, NISN/NIS, kelas, atau guru..." 
-                           class="w-full text-xs font-semibold pl-9.5 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all">
-                </div>
-
-                {{-- Filter Jurusan --}}
-                <div class="relative">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                    </div>
-                    <select name="major_id" onchange="this.form.submit()"
-                            class="pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer min-w-[160px]">
-                        <option value="all" {{ request('major_id', 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan</option>
-                        @foreach($majors as $major)
-                            <option value="{{ $major->id }}" {{ request('major_id') == $major->id ? 'selected' : '' }}>
-                                {{ $major->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </div>
-                </div>
-
-                {{-- Filter Perusahaan / Tempat PKL --}}
-                <div class="relative">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                    </div>
-                    <select name="company_id" onchange="this.form.submit()"
-                            class="pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer min-w-[170px]">
-                        <option value="all" {{ request('company_id', 'all') === 'all' ? 'selected' : '' }}>Semua Perusahaan</option>
-                        <option value="unassigned" {{ request('company_id') === 'unassigned' ? 'selected' : '' }}>Belum Ditempatkan</option>
-                        @foreach($companies ?? [] as $company)
-                            <option value="{{ $company->id }}" {{ request('company_id') == $company->id ? 'selected' : '' }}>
-                                {{ $company->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </div>
-                </div>
-
-                {{-- Submit & Reset --}}
+        @php
+            $studentFilterCount = (request('major_id') && request('major_id') !== 'all' ? 1 : 0)
+                + (request('company_id') && request('company_id') !== 'all' ? 1 : 0);
+        @endphp
+        <div class="p-3 sm:p-5 bg-white border-b border-slate-100 flex flex-col gap-2.5 sm:gap-3">
+            <form method="GET" action="{{ route('adminsekolah.students') }}" id="student-filter-form" class="space-y-2.5">
+                {{-- Primary Row: Search + Submit + Mobile Filter Toggle --}}
                 <div class="flex items-center gap-2">
-                    <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold transition-colors shadow-xs cursor-pointer">
+                    <div class="relative flex-1 min-w-0">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa, NISN/NIS, kelas..." 
+                               class="w-full text-xs font-semibold pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all">
+                    </div>
+
+                    <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold transition-colors shadow-xs cursor-pointer shrink-0">
                         Cari
                     </button>
-                    @if(request()->hasAny(['search', 'major_id', 'class_id', 'company_id']))
-                        <a href="{{ route('adminsekolah.students') }}" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition-colors">
-                            Reset
-                        </a>
-                    @endif
+
+                    <button type="button"
+                            onclick="document.getElementById('student-filter-advanced').classList.toggle('is-open')"
+                            class="admin-mobile-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $studentFilterCount > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
+                            title="Filter Jurusan & Perusahaan">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                        @if($studentFilterCount > 0)
+                            <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $studentFilterCount }}</span>
+                        @endif
+                    </button>
                 </div>
 
-                <div class="flex items-center gap-2 sm:ml-auto">
-                    <span class="text-xs text-slate-500 font-semibold hidden md:inline whitespace-nowrap">
-                        Menampilkan {{ $students->count() }} dari {{ $students->total() }} siswa
-                    </span>
-                    <a href="{{ route('adminsekolah.students.export', request()->only(['search', 'major_id', 'class_id', 'company_id'])) }}" 
-                       class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer"
-                       title="Unduh file Excel (.xlsx) data akun & password siswa lengkap dengan sheet per perusahaan">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <span>Ekspor Akun Siswa (Excel)</span>
-                    </a>
+                {{-- Secondary Filters (Collapsed on Mobile, Visible on Desktop) --}}
+                <div id="student-filter-advanced" class="admin-filter-panel grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center pt-1 lg:pt-0">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        </div>
+                        <select name="major_id" onchange="this.form.submit()"
+                                class="w-full pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
+                            <option value="all" {{ request('major_id', 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan</option>
+                            @foreach($majors as $major)
+                                <option value="{{ $major->id }}" {{ request('major_id') == $major->id ? 'selected' : '' }}>
+                                    {{ $major->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </div>
+
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        </div>
+                        <select name="company_id" onchange="this.form.submit()"
+                                class="w-full pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
+                            <option value="all" {{ request('company_id', 'all') === 'all' ? 'selected' : '' }}>Semua Perusahaan</option>
+                            <option value="unassigned" {{ request('company_id') === 'unassigned' ? 'selected' : '' }}>Belum Ditempatkan</option>
+                            @foreach($companies ?? [] as $company)
+                                <option value="{{ $company->id }}" {{ request('company_id') == $company->id ? 'selected' : '' }}>
+                                    {{ $company->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 lg:col-span-2 lg:justify-end">
+                        @if(request()->hasAny(['search', 'major_id', 'class_id', 'company_id']))
+                            <a href="{{ route('adminsekolah.students') }}" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition-colors">
+                                Reset
+                            </a>
+                        @endif
+                        <span class="text-xs text-slate-500 font-semibold hidden xl:inline whitespace-nowrap">
+                            {{ $students->count() }} / {{ $students->total() }} siswa
+                        </span>
+                        <a href="{{ route('adminsekolah.students.export', request()->only(['search', 'major_id', 'class_id', 'company_id'])) }}" 
+                           class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer flex-1 sm:flex-none"
+                           title="Unduh file Excel (.xlsx) data akun & password siswa lengkap dengan sheet per perusahaan">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span>Ekspor Akun Siswa (Excel)</span>
+                        </a>
+                    </div>
                 </div>
             </form>
 
@@ -213,7 +227,104 @@
             @endif
         </div>
 
-        <div class="overflow-x-auto custom-scrollbar">
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($students as $st)
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0">
+                                    {{ substr($st->user->name, 0, 1) }}
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-slate-900 text-xs truncate">{{ $st->user->name }}</h4>
+                                    <p class="text-[10.5px] text-slate-500 truncate">{{ $st->class->name }} &bull; {{ $st->class->major->code ?? $st->class->major->name }}</p>
+                                </div>
+                            </div>
+                            @if($st->activePkl)
+                                <x-badge variant="success" size="xs">Aktif</x-badge>
+                            @else
+                                <x-badge variant="neutral" size="xs">Belum Plot</x-badge>
+                            @endif
+                        </div>
+
+                        <div class="text-[11px] bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100 space-y-0.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400">NISN / NIS</span>
+                                <span class="font-mono font-bold text-slate-700 truncate">{{ $st->nisn }} / {{ $st->nis }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400">Akun</span>
+                                <span class="font-mono text-slate-600 truncate">{{ $st->user->email }}</span>
+                            </div>
+                            @if($st->activePkl)
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-slate-400 shrink-0">DU/DI</span>
+                                    <span class="font-bold text-emerald-700 truncate">{{ $st->activePkl->company->name }}</span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <button type="button"
+                                onclick="openEditStudentModal({{ json_encode([
+                                    'id' => $st->id,
+                                    'name' => $st->user->name,
+                                    'email' => $st->user->email,
+                                    'nis' => $st->nis,
+                                    'nisn' => $st->nisn,
+                                    'class_id' => $st->class_id,
+                                    'gender' => $st->user->profile->gender ?? 'L',
+                                    'phone' => $st->user->profile->phone ?? '',
+                                    'update_url' => route('adminsekolah.students.update', $st),
+                                ]) }})"
+                                class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 cursor-pointer text-center">
+                            Edit
+                        </button>
+                        <form action="{{ route('adminsekolah.students.reset-password', $st) }}" method="POST" class="inline" onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa {{ addslashes($st->user->name) }} sekarang? Siswa wajib menggantinya saat login berikutnya.');">
+                            @csrf
+                            <input type="hidden" name="new_password" value="">
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 text-[11px] font-bold border border-orange-200 cursor-pointer">
+                                Reset Sandi
+                            </button>
+                        </form>
+                        <form action="{{ route('impersonate.start', $st->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $st->user->name }} (Mode Impersonasi)?')">
+                            @csrf
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 cursor-pointer">
+                                Login As
+                            </button>
+                        </form>
+                        @if($st->parent_monitoring_url)
+                            <a href="{{ $st->parent_monitoring_url }}" target="_blank" class="py-1.5 px-2.5 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200">
+                                Ortu
+                            </a>
+                        @endif
+                        @if(!$st->activePkl)
+                            <form action="{{ route('adminsekolah.students.destroy', $st) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ $st->user->name }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-8">
+                    <x-empty-state 
+                        title="Belum Ada Siswa Terdaftar" 
+                        description="Tambahkan data siswa secara manual atau impor sekaligus via file Excel/CSV."
+                        actionLabel="+ Tambah Siswa Sekarang"
+                        actionClick="document.getElementById('modal-add-student').classList.remove('hidden')"
+                    />
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[940px]" id="students-table">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>

@@ -21,7 +21,7 @@
     </x-page-header>
 
     <!-- Stat Cards Overview -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Pengumuman" 
             :value="$stats['total']" 
@@ -69,11 +69,11 @@
 
     <!-- Filters & Search Bar -->
     <x-card noPadding>
-        <div class="p-4 bg-slate-50/60 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <form method="GET" action="{{ route('adminsekolah.announcements') }}" class="flex flex-wrap items-center gap-2.5 flex-1">
+        <div class="p-3 sm:p-4 bg-slate-50/60 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-3">
+            <form method="GET" action="{{ route('adminsekolah.announcements') }}" class="grid grid-cols-2 md:flex md:flex-wrap items-center gap-2 sm:gap-2.5 flex-1">
                 
                 <!-- Category Filter -->
-                <div class="min-w-[160px]">
+                <div>
                     <select name="category" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
                         <option value="all" {{ ($filters['category'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Kategori</option>
                         <option value="umum" {{ ($filters['category'] ?? '') === 'umum' ? 'selected' : '' }}>Informasi Umum</option>
@@ -86,7 +86,7 @@
                 </div>
 
                 <!-- Major Filter -->
-                <div class="min-w-[170px]">
+                <div>
                     <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
                         <option value="all" {{ ($filters['major_id'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Target Jurusan</option>
                         @foreach($majors as $m)
@@ -98,20 +98,22 @@
                 </div>
 
                 <!-- Search Input -->
-                <div class="relative flex-1 min-w-[200px]">
-                    <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Cari judul atau isi pengumuman..."
-                           class="w-full text-xs font-medium pl-9 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    @if(!empty($filters['search']))
-                        <a href="{{ route('adminsekolah.announcements', ['category' => $filters['category'], 'major_id' => $filters['major_id']]) }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold flex items-center justify-center">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </a>
-                    @endif
-                </div>
+                <div class="col-span-2 md:flex-1 flex items-center gap-2">
+                    <div class="relative flex-1 min-w-0">
+                        <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Cari judul atau isi pengumuman..."
+                               class="w-full text-xs font-medium pl-8.5 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        @if(!empty($filters['search']))
+                            <a href="{{ route('adminsekolah.announcements', ['category' => $filters['category'], 'major_id' => $filters['major_id']]) }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold flex items-center justify-center">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </a>
+                        @endif
+                    </div>
 
-                <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
-                    Filter
-                </button>
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold transition-colors shrink-0 cursor-pointer">
+                        Filter
+                    </button>
+                </div>
             </form>
 
             @if(!empty($filters['search']) || ($filters['category'] ?? 'all') !== 'all' || ($filters['major_id'] ?? 'all') !== 'all')
@@ -121,8 +123,63 @@
             @endif
         </div>
 
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($announcements as $ann)
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-start gap-2.5">
+                            @if($ann->image_path)
+                                <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" onclick="openImageLightbox('{{ $ann->image_url }}')" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 cursor-zoom-in">
+                            @endif
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1 mb-1">
+                                    <x-badge :variant="$ann->category_badge_variant" size="xs">{{ $ann->category_label }}</x-badge>
+                                    @if($ann->is_pinned)
+                                        <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">Pinned</span>
+                                    @endif
+                                    <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold {{ $ann->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">
+                                        {{ $ann->is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </span>
+                                </div>
+                                <h4 class="font-bold text-slate-900 text-xs line-clamp-2">{{ $ann->title }}</h4>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-500 line-clamp-2">{{ Str::limit(strip_tags($ann->content), 100) }}</p>
+                        <div class="text-[10px] text-slate-400 flex items-center justify-between gap-2">
+                            <span class="truncate">{{ $ann->target_role_label }} &bull; {{ $ann->major->name ?? 'Semua Jurusan' }}</span>
+                            <span class="font-mono shrink-0">{{ ($ann->published_at ?? $ann->created_at)->isoFormat('D MMM Y') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                        <form action="{{ route('adminsekolah.announcements.toggle-pin', $ann) }}" method="POST" class="inline">
+                            @csrf
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold border {{ $ann->is_pinned ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200' }} cursor-pointer">
+                                {{ $ann->is_pinned ? 'Lepas Pin' : 'Pin' }}
+                            </button>
+                        </form>
+                        <button type="button" onclick="openEditModal({{ json_encode($ann) }})" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer">
+                            Edit
+                        </button>
+                        <form action="{{ route('adminsekolah.announcements.destroy', $ann) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus pengumuman ini?')" class="inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">
+                                Hapus
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-8 text-center text-xs text-slate-400">
+                    Belum ada pengumuman yang sesuai kriteria pencarian.
+                </div>
+            @endforelse
+        </div>
+
         <!-- Announcements Table -->
-        <div class="overflow-x-auto custom-scrollbar">
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[980px]">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>

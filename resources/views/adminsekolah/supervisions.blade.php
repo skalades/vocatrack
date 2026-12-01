@@ -29,7 +29,7 @@
     @endif
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card title="Surat Tugas Monitoring" :value="$stats['total_assignments']" subtitle="Penugasan khusus dibuat" color="indigo">
             <x-slot:icon>
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/></svg>
@@ -53,29 +53,29 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs">
-        <form method="GET" action="{{ route('adminsekolah.supervisions') }}" class="flex flex-wrap items-center gap-3">
-            <select name="pkl_period_id" onchange="this.form.submit()" class="text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
+        <form method="GET" action="{{ route('adminsekolah.supervisions') }}" class="grid grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 sm:gap-3">
+            <select name="pkl_period_id" onchange="this.form.submit()" class="w-full lg:w-auto text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
                 @foreach($periods as $p)
                     <option value="{{ $p->id }}" {{ (int) $selectedPeriodId === (int) $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
                 @endforeach
             </select>
 
-            <select name="stage" onchange="this.form.submit()" class="text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
+            <select name="stage" onchange="this.form.submit()" class="w-full lg:w-auto text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
                 <option value="">Semua Tahapan</option>
                 <option value="monitoring_1" {{ request('stage') === 'monitoring_1' ? 'selected' : '' }}>Monitoring 1</option>
                 <option value="monitoring_2" {{ request('stage') === 'monitoring_2' ? 'selected' : '' }}>Monitoring 2</option>
                 <option value="insidental" {{ request('stage') === 'insidental' ? 'selected' : '' }}>Insidental</option>
             </select>
 
-            <select name="teacher_id" onchange="this.form.submit()" class="text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
+            <select name="teacher_id" onchange="this.form.submit()" class="w-full lg:w-auto text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
                 <option value="">Semua Petugas / Guru</option>
                 @foreach($teachers as $t)
                     <option value="{{ $t->id }}" {{ request('teacher_id') == $t->id ? 'selected' : '' }}>{{ $t->user->name ?? '-' }}</option>
                 @endforeach
             </select>
 
-            <select name="company_id" onchange="this.form.submit()" class="text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
+            <select name="company_id" onchange="this.form.submit()" class="w-full lg:w-auto text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
                 <option value="">Semua DU/DI</option>
                 @foreach($companies as $c)
                     <option value="{{ $c->id }}" {{ request('company_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -83,7 +83,7 @@
             </select>
 
             @if(request()->hasAny(['stage', 'teacher_id', 'company_id']))
-                <a href="{{ route('adminsekolah.supervisions', ['pkl_period_id' => $selectedPeriodId]) }}" class="text-xs font-bold text-slate-500 hover:text-rose-600">Reset Filter</a>
+                <a href="{{ route('adminsekolah.supervisions', ['pkl_period_id' => $selectedPeriodId]) }}" class="col-span-2 text-xs font-bold text-slate-500 hover:text-rose-600">Reset Filter</a>
             @endif
         </form>
     </div>
@@ -95,7 +95,41 @@
 
     <!-- Tracker 2x Monitoring per DU/DI -->
     <x-card title="Tracker Ketercapaian 2x Monitoring per DU/DI" noPadding>
-        <div class="overflow-x-auto">
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($matrix as $row)
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-2 shadow-2xs">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-900 truncate">{{ $row['company']->name ?? '-' }}</div>
+                            <div class="text-[10.5px] text-slate-400 truncate">{{ $row['company']->address ?? '-' }}</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 shrink-0">{{ $row['students_count'] }} Siswa</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-2">
+                            <span class="text-[9.5px] font-bold text-slate-400 uppercase block">Monitoring 1</span>
+                            <span class="font-bold text-emerald-700">{{ $row['m1_done_count'] }} selesai</span>
+                            @if($row['m1_assigned_count'] > 0)
+                                <span class="text-amber-700 font-semibold"> &bull; {{ $row['m1_assigned_count'] }} tugas</span>
+                            @endif
+                        </div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-2">
+                            <span class="text-[9.5px] font-bold text-slate-400 uppercase block">Monitoring 2</span>
+                            <span class="font-bold text-emerald-700">{{ $row['m2_done_count'] }} selesai</span>
+                            @if($row['m2_assigned_count'] > 0)
+                                <span class="text-amber-700 font-semibold"> &bull; {{ $row['m2_assigned_count'] }} tugas</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-6 text-center text-xs text-slate-500">
+                    Belum ada penempatan siswa PKL aktif pada periode ini.
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-slate-200/80 bg-slate-50/75 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">

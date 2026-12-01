@@ -47,7 +47,7 @@
     @endif
 
     <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card
             title="Wajib Hadir ({{ \Carbon\Carbon::parse($date)->format('d/m') }})"
             :value="$stats['expected']"
@@ -94,84 +94,108 @@
     </div>
 
     <!-- Filter Bar + Quick Compliance Tabs -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs space-y-4">
-        <form method="GET" action="{{ route('adminsekolah.attendance-monitoring') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+    @php
+        $attActiveFilters = (request('major_id') && request('major_id') !== 'all' ? 1 : 0)
+            + (request('company_id') && request('company_id') !== 'all' ? 1 : 0)
+            + (request('teacher_id') && request('teacher_id') !== 'all' ? 1 : 0)
+            + (request()->filled('search') ? 1 : 0)
+            + ($date !== now()->toDateString() ? 1 : 0);
+    @endphp
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3">
+        <form method="GET" action="{{ route('adminsekolah.attendance-monitoring') }}" class="space-y-2.5">
             <input type="hidden" name="compliance" value="{{ $compliance }}">
 
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Pantau</label>
+            {{-- Always-visible compact mobile bar (Date + Search + Filter toggle) --}}
+            <div class="admin-mobile-flex items-center gap-2">
                 <input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
-                       class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                       class="text-xs font-semibold px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 shrink-0 w-[132px]">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa / DU/DI..."
+                       class="flex-1 min-w-0 text-xs font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500">
+                <button type="button"
+                        onclick="document.getElementById('att-filter-advanced').classList.toggle('hidden')"
+                        class="px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $attActiveFilters > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
+                        title="Filter Jurusan, Perusahaan, Pembimbing">
+                    <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                </button>
             </div>
 
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Jurusan</label>
-                <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="all">Semua Jurusan</option>
-                    @foreach($majors as $m)
-                        <option value="{{ $m->id }}" {{ (string) request('major_id') === (string) $m->id ? 'selected' : '' }}>
-                            {{ $m->code ? $m->code . ' — ' : '' }}{{ $m->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            <div id="att-filter-advanced" class="hidden lg:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3 items-end pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                <div class="admin-desktop-only">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Pantau</label>
+                    <input type="date" value="{{ $date }}" onchange="this.closest('form').querySelector('input[name=date]').value=this.value; this.closest('form').submit()"
+                           class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                </div>
 
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Perusahaan (DU/DI)</label>
-                <select name="company_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="all">Semua Perusahaan</option>
-                    @foreach($companies as $c)
-                        <option value="{{ $c->id }}" {{ (string) request('company_id') === (string) $c->id ? 'selected' : '' }}>
-                            {{ $c->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Jurusan</label>
+                    <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="all">Semua Jurusan</option>
+                        @foreach($majors as $m)
+                            <option value="{{ $m->id }}" {{ (string) request('major_id') === (string) $m->id ? 'selected' : '' }}>
+                                {{ $m->code ? $m->code . ' — ' : '' }}{{ $m->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Guru Pembimbing</label>
-                <select name="teacher_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="all">Semua Pembimbing</option>
-                    @foreach($teachers as $t)
-                        <option value="{{ $t->id }}" {{ (string) request('teacher_id') === (string) $t->id ? 'selected' : '' }}>
-                            {{ $t->user->name ?? '-' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Perusahaan (DU/DI)</label>
+                    <select name="company_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="all">Semua Perusahaan</option>
+                        @foreach($companies as $c)
+                            <option value="{{ $c->id }}" {{ (string) request('company_id') === (string) $c->id ? 'selected' : '' }}>
+                                {{ $c->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">Cari Siswa / DU/DI</label>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Nama, NISN, DU/DI..."
-                       class="w-full text-xs font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
-            </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Guru Pembimbing</label>
+                    <select name="teacher_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="all">Semua Pembimbing</option>
+                        @foreach($teachers as $t)
+                            <option value="{{ $t->id }}" {{ (string) request('teacher_id') === (string) $t->id ? 'selected' : '' }}>
+                                {{ $t->user->name ?? '-' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <div class="flex items-center gap-2">
-                <x-button type="submit" variant="primary" size="sm" class="flex-1 justify-center">
-                    Filter
-                </x-button>
-                @if(request()->hasAny(['major_id', 'company_id', 'teacher_id', 'search', 'compliance']) || $date !== now()->toDateString())
-                    <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
-                        Reset
-                    </a>
-                @endif
+                <div class="admin-desktop-only">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Cari Siswa / DU/DI</label>
+                    <input type="text" value="{{ request('search') }}" placeholder="Nama, NISN, DU/DI..."
+                           oninput="this.closest('form').querySelector('input[name=search]').value=this.value"
+                           class="w-full text-xs font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <x-button type="submit" variant="primary" size="sm" class="flex-1 justify-center">
+                        Filter
+                    </x-button>
+                    @if(request()->hasAny(['major_id', 'company_id', 'teacher_id', 'search', 'compliance']) || $date !== now()->toDateString())
+                        <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                            Reset
+                        </a>
+                    @endif
+                </div>
             </div>
         </form>
 
         @php
             $baseFilterParams = request()->except(['compliance', 'page']);
             $tabs = [
-                'all' => ['label' => 'Semua Siswa', 'count' => $stats['total'], 'color' => 'indigo'],
+                'all' => ['label' => 'Semua', 'count' => $stats['total'], 'color' => 'indigo'],
                 'needs_attention' => ['label' => 'Perlu Perhatian', 'count' => $stats['needs_attention'], 'color' => 'rose'],
-                'missing_checkin' => ['label' => 'Belum Absen Masuk', 'count' => $stats['missing_checkin'], 'color' => 'rose'],
-                'missing_checkout' => ['label' => 'Belum Absen Pulang', 'count' => $stats['missing_checkout'], 'color' => 'amber'],
-                'missing_journal' => ['label' => 'Belum Isi Jurnal', 'count' => $stats['missing_journal'], 'color' => 'amber'],
-                'complete' => ['label' => 'Sudah Lengkap', 'count' => $stats['complete'], 'color' => 'emerald'],
+                'missing_checkin' => ['label' => 'Belum Masuk', 'count' => $stats['missing_checkin'], 'color' => 'rose'],
+                'missing_checkout' => ['label' => 'Belum Pulang', 'count' => $stats['missing_checkout'], 'color' => 'amber'],
+                'missing_journal' => ['label' => 'Belum Jurnal', 'count' => $stats['missing_journal'], 'color' => 'amber'],
+                'complete' => ['label' => 'Lengkap', 'count' => $stats['complete'], 'color' => 'emerald'],
                 'exempt' => ['label' => 'Izin / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
             ];
         @endphp
 
-        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+        <div class="flex lg:flex-wrap items-center gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100 overflow-x-auto no-scrollbar">
             @foreach($tabs as $key => $tab)
                 @php
                     $isActiveTab = $compliance === $key;
@@ -180,13 +204,13 @@
                         'amber' => 'bg-amber-500 text-white border-amber-500',
                         'emerald' => 'bg-emerald-600 text-white border-emerald-600',
                         'slate' => 'bg-slate-700 text-white border-slate-700',
-                        default => 'bg-indigo-600 text-white border-indigo-600',
+                        default => 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]',
                     };
                 @endphp
                 <a href="{{ route('adminsekolah.attendance-monitoring', array_merge($baseFilterParams, ['compliance' => $key])) }}"
-                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors {{ $isActiveTab ? $activeTabClass : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' }}">
+                   class="shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full sm:rounded-xl text-[11px] sm:text-xs font-bold border transition-colors {{ $isActiveTab ? $activeTabClass : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' }}">
                     <span>{{ $tab['label'] }}</span>
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
+                    <span class="px-1.5 py-0.5 rounded-full sm:rounded-md text-[10px] {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
                         {{ $tab['count'] }}
                     </span>
                 </a>
@@ -205,7 +229,68 @@
                 <p class="text-xs text-slate-500">Coba ubah filter jurusan, perusahaan, tanggal, atau tab status kepatuhan.</p>
             </div>
         @else
-            <div class="overflow-x-auto">
+            {{-- Adaptive Mobile & Tablet Card Grid --}}
+            <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+                @foreach($rows as $row)
+                    <div class="rounded-2xl border {{ $row['needs_attention'] ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/80 bg-white' }} p-3.5 space-y-2.5 shadow-2xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="text-left min-w-0 flex-1 cursor-pointer">
+                                <h4 class="text-xs font-extrabold text-slate-900 truncate">{{ $row['student_name'] }}</h4>
+                                <p class="text-[10.5px] text-slate-500 truncate">{{ $row['class_name'] }} &bull; {{ $row['major_name'] }}</p>
+                            </button>
+                            @if($row['latest_escalation'])
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                                    Esk {{ $row['escalation_count'] }}x
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="text-[11px] text-slate-600 bg-slate-50 rounded-xl px-2.5 py-2 space-y-0.5 border border-slate-100">
+                            <p class="font-bold text-slate-800 truncate">{{ $row['company_name'] }}</p>
+                            <p class="text-[10px] text-slate-500 truncate">Pembimbing: {{ $row['teacher_name'] }}</p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5 text-center">
+                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                                <span class="text-[9px] text-slate-400 font-bold uppercase block">Masuk</span>
+                                <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-500' : ($row['missing_checkin'] ? 'text-rose-600' : ($row['attendance_status'] === 'terlambat' ? 'text-amber-600' : 'text-emerald-700')) }} truncate block">
+                                    {{ $row['checkin_status_label'] }}
+                                </span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                                <span class="text-[9px] text-slate-400 font-bold uppercase block">Pulang</span>
+                                <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-400' : ($row['missing_checkout'] ? 'text-amber-600' : ($row['checkout_time'] ? 'text-emerald-700' : 'text-slate-500')) }} truncate block">
+                                    {{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}
+                                </span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                                <span class="text-[9px] text-slate-400 font-bold uppercase block">Jurnal</span>
+                                <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-400' : ($row['missing_journal'] ? 'text-amber-600' : 'text-emerald-700') }} truncate block">
+                                    {{ $row['is_exempt'] ? '-' : $row['journal_status_label'] }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button"
+                                    onclick='openDetailEscalationModal(@json($row), false)'
+                                    class="flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                                Detail &amp; Bukti
+                            </button>
+                            @if(!$row['is_exempt'] && $row['needs_attention'])
+                                <button type="button"
+                                        onclick='openDetailEscalationModal(@json($row), true)'
+                                        class="flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-200 transition-colors cursor-pointer">
+                                    Eskalasi Guru
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Desktop Data Table --}}
+            <div class="admin-desktop-only overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">

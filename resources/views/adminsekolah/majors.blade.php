@@ -33,7 +33,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Program Keahlian (Jurusan)" 
             :value="$majors->count()" 
@@ -79,10 +79,23 @@
         </x-stat-card>
     </div>
 
+    <!-- Mobile Switcher: Jurusan vs Rombel (Minim Scroll) -->
+    <div class="admin-mobile-flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 border border-slate-200">
+        <button type="button" id="btn-majors-tab-major" onclick="switchMajorsMobileTab('major')"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs transition-all cursor-pointer">
+            Jurusan ({{ $majors->count() }})
+        </button>
+        <button type="button" id="btn-majors-tab-class" onclick="switchMajorsMobileTab('class')"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+            Rombel Kelas ({{ $classes->count() }})
+        </button>
+    </div>
+
     <!-- Dual Master Grid: Jurusan & Kelas -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
 
         <!-- Jurusan (Majors) Card -->
+        <div id="majors-panel-major">
         <x-card 
             title="Daftar Jurusan Keahlian Vokasi" 
             :subtitle="$majors->count() . ' Program Keahlian Terdaftar'"
@@ -110,7 +123,7 @@
             @else
                 <div class="divide-y divide-slate-100">
                     @foreach($majors as $m)
-                        <div class="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-3 group">
+                        <div class="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 group">
                             <div class="flex items-center space-x-3.5 min-w-0">
                                 <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10 group-hover:scale-105 transition-transform">
                                     {{ $m->code }}
@@ -201,8 +214,10 @@
                 </div>
             @endif
         </x-card>
+        </div>
 
         <!-- Kelas (Classes) Card -->
+        <div id="majors-panel-class" data-mobile-tab-hidden="1">
         <x-card 
             title="Daftar Rombongan Belajar (Rombel)" 
             :subtitle="$classes->count() . ' Rombel Kelas Aktif Terdata'"
@@ -230,7 +245,7 @@
             @else
                 <div class="divide-y divide-slate-100">
                     @foreach($classes as $c)
-                        <div class="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 group">
+                        <div class="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 group">
                             <div class="flex items-center space-x-3.5 min-w-0">
                                 <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-emerald-600/10 group-hover:scale-105 transition-transform">
                                     {{ $c->grade_level }}
@@ -287,10 +302,33 @@
                 </div>
             @endif
         </x-card>
+        </div>
 
     </div>
 
 </div>
+
+<script>
+    function switchMajorsMobileTab(tab) {
+        const majorPanel = document.getElementById('majors-panel-major');
+        const classPanel = document.getElementById('majors-panel-class');
+        const btnMajor = document.getElementById('btn-majors-tab-major');
+        const btnClass = document.getElementById('btn-majors-tab-class');
+        if (!majorPanel || !classPanel) return;
+
+        if (tab === 'class') {
+            majorPanel.setAttribute('data-mobile-tab-hidden', '1');
+            classPanel.removeAttribute('data-mobile-tab-hidden');
+            btnClass.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs transition-all cursor-pointer';
+            btnMajor.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        } else {
+            classPanel.setAttribute('data-mobile-tab-hidden', '1');
+            majorPanel.removeAttribute('data-mobile-tab-hidden');
+            btnMajor.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs transition-all cursor-pointer';
+            btnClass.className = 'flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        }
+    }
+</script>
 
 <!-- Modal Add Major -->
 <div id="modal-add-major" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">

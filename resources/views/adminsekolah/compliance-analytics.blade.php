@@ -61,8 +61,19 @@
     </x-page-header>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs space-y-3">
-        <form method="GET" action="{{ route('adminsekolah.compliance-analytics') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-2.5 sm:space-y-3">
+        <div class="admin-mobile-flex items-center justify-between gap-2">
+            <div class="min-w-0 text-[11px] font-semibold text-slate-600 truncate">
+                Rentang: <strong class="text-slate-900">{{ $window['start']->isoFormat('D MMM') }} – {{ $window['end']->isoFormat('D MMM Y') }}</strong>
+            </div>
+            <button type="button"
+                    onclick="document.getElementById('analytics-filter-form').classList.toggle('is-open')"
+                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold shrink-0 cursor-pointer">
+                Filter &amp; Periode
+            </button>
+        </div>
+
+        <form id="analytics-filter-form" method="GET" action="{{ route('adminsekolah.compliance-analytics') }}" class="admin-filter-panel grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3 items-end">
             <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Periode PKL</label>
                 <select name="pkl_period_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
@@ -136,7 +147,7 @@
     </div>
 
     <!-- KPI Cards (Clean typographic cards without decorative icon boxes) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card
             title="Kelas Paling Patuh"
             :value="$summary['top_class'] ? $summary['top_class']['class_name'] : 'Belum Ada'"
@@ -359,27 +370,27 @@
     </div>
 
     <!-- Navigation Tabs for Detailed Tables -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
-            <div class="flex flex-wrap items-center gap-2" role="tablist">
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-3 sm:px-5 pt-3 sm:pt-4 pb-2.5 sm:pb-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/60">
+            <div class="flex lg:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full" role="tablist">
                 <button type="button" data-tab-btn="classes" onclick="switchAnalyticsTab('classes')"
-                        class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                    Peringkat Kepatuhan Kelas
+                        class="tab-btn shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer">
+                    Kelas
                     <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/10">{{ $classes->count() }}</span>
                 </button>
                 <button type="button" data-tab-btn="teachers" onclick="switchAnalyticsTab('teachers')"
-                        class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                    Guru Pembimbing (Patuh &amp; Pasif)
+                        class="tab-btn shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer">
+                    Guru
                     <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/10">{{ $teachers->count() }}</span>
                 </button>
                 <button type="button" data-tab-btn="companies" onclick="switchAnalyticsTab('companies')"
-                        class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                    Jadwal Mulai Efektif &amp; DU/DI
+                        class="tab-btn shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer">
+                    DU/DI
                     <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/10">{{ $companies->count() }}</span>
                 </button>
                 <button type="button" data-tab-btn="risk" onclick="switchAnalyticsTab('risk')"
-                        class="tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                    Tren Harian &amp; Siswa Berisiko
+                        class="tab-btn shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer">
+                    Tren &amp; Risiko
                     @if($studentsAtRisk->count() > 0)
                         <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white">{{ $studentsAtRisk->count() }}</span>
                     @endif
@@ -400,6 +411,58 @@
             @if($classes->isEmpty())
                 <x-empty-state title="Tidak Ada Data Kelas" description="Belum ada kelas yang sesuai dengan filter jurusan terpilih." />
             @else
+                <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    @foreach($classes as $index => $cls)
+                        @php
+                            $tierBadge = match ($cls['tier']) {
+                                'patuh' => ['variant' => 'success', 'label' => 'Patuh'],
+                                'cukup' => ['variant' => 'warning', 'label' => 'Cukup'],
+                                'perlu_perhatian' => ['variant' => 'danger', 'label' => 'Perhatian'],
+                                default => ['variant' => 'neutral', 'label' => 'Belum Mulai'],
+                            };
+                        @endphp
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-2 shadow-2xs">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900 truncate">
+                                        {{ $cls['compliance_score'] !== null ? '#' . ($index + 1) . ' ' : '' }}{{ $cls['class_name'] }}
+                                    </div>
+                                    <div class="text-[10.5px] text-slate-500 truncate">{{ $cls['major_code'] }} &bull; Wali: {{ $cls['homeroom_teacher_name'] }}</div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    @if($cls['compliance_score'] !== null)
+                                        <span class="text-xs font-black text-slate-900">{{ $cls['compliance_score'] }}%</span>
+                                    @endif
+                                    <x-badge :variant="$tierBadge['variant']" size="xs" :dot="false">{{ $tierBadge['label'] }}</x-badge>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 text-center text-[10px]">
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Hadir</span>
+                                    <strong class="text-emerald-700">{{ $cls['attendance_rate'] !== null ? $cls['attendance_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Tepat</span>
+                                    <strong class="text-slate-700">{{ $cls['punctuality_rate'] !== null ? $cls['punctuality_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Jurnal</span>
+                                    <strong class="text-blue-700">{{ $cls['journal_rate'] !== null ? $cls['journal_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Alfa</span>
+                                    <strong class="{{ $cls['alfa_count'] > 0 ? 'text-rose-600' : 'text-slate-500' }}">{{ $cls['alfa_count'] }}</strong>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-slate-500 flex items-center justify-between">
+                                <span>{{ $cls['started_students_count'] }}/{{ $cls['total_placed'] }} siswa mulai</span>
+                                <span>{{ $cls['effective_work_days'] }} hari wajib</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="admin-desktop-only">
                 <x-table-container>
                     <table class="w-full text-left border-collapse min-w-[920px]">
                         <thead>
@@ -470,6 +533,7 @@
                         </tbody>
                     </table>
                 </x-table-container>
+                </div>
             @endif
         </div>
 
@@ -498,6 +562,61 @@
             @if($teachers->isEmpty())
                 <x-empty-state title="Tidak Ada Data Guru Pembimbing" description="Tidak ada guru pembimbing yang cocok dengan filter status terpilih." />
             @else
+                <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    @foreach($teachers as $t)
+                        @php
+                            $tVariant = match ($t['status']) {
+                                'patuh' => 'success',
+                                'cukup' => 'warning',
+                                'pasif' => 'danger',
+                                default => 'neutral',
+                            };
+                        @endphp
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-2 shadow-2xs">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900 truncate">{{ $t['teacher_name'] }}</div>
+                                    <div class="text-[10.5px] text-slate-500 truncate">{{ $t['majors_label'] }} &bull; {{ $t['started_students_count'] }}/{{ $t['students_count'] }} siswa</div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    @if($t['score'] !== null)
+                                        <span class="text-xs font-black text-slate-900">{{ $t['score'] }}%</span>
+                                    @endif
+                                    <x-badge :variant="$tVariant" size="xs" :dot="false">{{ $t['status_label'] }}</x-badge>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 text-center text-[10px]">
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Review</span>
+                                    <strong class="text-slate-800">{{ $t['journal_review_rate'] !== null ? $t['journal_review_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Pending</span>
+                                    <strong class="{{ $t['pending_journals'] > 0 ? 'text-amber-600' : 'text-slate-500' }}">{{ $t['pending_journals'] }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Supervisi</span>
+                                    <strong class="text-slate-800">{{ $t['supervision_rate'] !== null ? $t['supervision_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Esk/SOS</span>
+                                    <strong class="{{ ($t['escalations_count'] + $t['open_incidents']) > 0 ? 'text-rose-600' : 'text-slate-500' }}">{{ $t['escalations_count'] }}/{{ $t['open_incidents'] }}</strong>
+                                </div>
+                            </div>
+                            @if(!empty($t['passivity_reasons']))
+                                <p class="text-[10.5px] text-rose-700 bg-rose-50/60 px-2.5 py-1.5 rounded-lg border border-rose-100">{{ $t['passivity_reasons'][0] }}</p>
+                            @endif
+                            @if($t['teacher_wa_url'])
+                                <a href="{{ $t['teacher_wa_url'] }}" target="_blank" rel="noopener"
+                                   class="block text-center py-1.5 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                                    Hubungi via WhatsApp
+                                </a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="admin-desktop-only">
                 <x-table-container>
                     <table class="w-full text-left border-collapse min-w-[1020px]">
                         <thead>
@@ -588,6 +707,7 @@
                         </tbody>
                     </table>
                 </x-table-container>
+                </div>
             @endif
         </div>
 
@@ -601,6 +721,43 @@
             @if($companies->isEmpty())
                 <x-empty-state title="Belum Ada Penempatan Perusahaan" description="Belum ada perusahaan DU/DI dengan siswa PKL pada filter yang dipilih." />
             @else
+                <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    @foreach($companies as $c)
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-3 space-y-2 shadow-2xs">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900 truncate">{{ $c['company_name'] }}</div>
+                                    <div class="text-[10.5px] text-slate-500 truncate">{{ $c['work_days_label'] }} &bull; {{ $c['students_count'] }} siswa</div>
+                                </div>
+                                @if($c['is_pkl_started'])
+                                    <x-badge variant="success" size="xs" :dot="false">Mulai</x-badge>
+                                @else
+                                    <x-badge variant="warning" size="xs" :dot="false">Belum</x-badge>
+                                @endif
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 text-center text-[10px]">
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Hadir</span>
+                                    <strong class="text-emerald-700">{{ $c['attendance_rate'] !== null ? $c['attendance_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Jurnal</span>
+                                    <strong class="text-blue-700">{{ $c['journal_rate'] !== null ? $c['journal_rate'] . '%' : '-' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Antrean</span>
+                                    <strong class="{{ $c['pending_dudi_journals'] > 0 ? 'text-amber-600' : 'text-slate-500' }}">{{ $c['requires_industry_approval'] ? $c['pending_dudi_journals'] : 'Bypass' }}</strong>
+                                </div>
+                                <div class="rounded-lg bg-slate-50 p-1.5">
+                                    <span class="text-slate-400 block">Skor</span>
+                                    <strong class="text-slate-900">{{ $c['compliance_score'] !== null ? $c['compliance_score'] . '%' : '-' }}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="admin-desktop-only">
                 <x-table-container>
                     <table class="w-full text-left border-collapse min-w-[920px]">
                         <thead>
@@ -651,6 +808,7 @@
                         </tbody>
                     </table>
                 </x-table-container>
+                </div>
             @endif
         </div>
 

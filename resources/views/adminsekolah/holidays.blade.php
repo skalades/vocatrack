@@ -28,7 +28,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-3 gap-2 sm:gap-4">
         <x-stat-card 
             title="Total Libur ({{ $selectedYear }})" 
             :value="$stats['total']" 
@@ -124,7 +124,36 @@
                 </div>
             </div>
         @else
-            <div class="overflow-x-auto custom-scrollbar">
+            <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+                @foreach($holidays as $holiday)
+                    <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 flex items-start justify-between gap-2.5 shadow-2xs">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if($holiday->is_national)
+                                    <x-badge color="emerald">Libur Nasional</x-badge>
+                                @else
+                                    <x-badge color="indigo">Khusus Sekolah</x-badge>
+                                @endif
+                                <span class="text-[10.5px] font-mono text-slate-400">{{ \Carbon\Carbon::parse($holiday->holiday_date)->format('d/m/Y') }}</span>
+                            </div>
+                            <div class="text-xs font-bold text-slate-900">{{ $holiday->title }}</div>
+                            <div class="text-[11px] text-slate-500">{{ \Carbon\Carbon::parse($holiday->holiday_date)->translatedFormat('l, d F Y') }}</div>
+                            @if($holiday->description)
+                                <div class="text-[10.5px] text-slate-400 line-clamp-2">{{ $holiday->description }}</div>
+                            @endif
+                        </div>
+                        <form action="{{ route('adminsekolah.holidays.destroy', $holiday) }}" method="POST" class="shrink-0" onsubmit="return confirm('Apakah Anda yakin ingin menghapus hari libur ini?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl border border-rose-200 cursor-pointer" title="Hapus Hari Libur">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
                 <table class="w-full text-left border-collapse min-w-[700px]">
                     <thead>
                         <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">

@@ -19,7 +19,7 @@
     </x-page-header>
 
     <!-- KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Aduan Sekolah" 
             :value="$stats['total']" 
@@ -66,22 +66,22 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <form method="GET" action="{{ route('adminsekolah.incidents') }}" class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-            <div class="flex items-center space-x-2">
-                <label for="urgency" class="text-xs font-bold text-slate-700">Urgensi:</label>
-                <select name="urgency" id="urgency" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4">
+        <form method="GET" action="{{ route('adminsekolah.incidents') }}" class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div>
+                <label for="urgency" class="sr-only sm:not-sr-only sm:inline text-xs font-bold text-slate-700 mr-1.5">Urgensi:</label>
+                <select name="urgency" id="urgency" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     <option value="">Semua Urgensi</option>
-                    <option value="critical" {{ request('urgency') === 'critical' ? 'selected' : '' }}>Critical (SOS Darurat)</option>
+                    <option value="critical" {{ request('urgency') === 'critical' ? 'selected' : '' }}>Critical (SOS)</option>
                     <option value="high" {{ request('urgency') === 'high' ? 'selected' : '' }}>High (Tinggi)</option>
                     <option value="medium" {{ request('urgency') === 'medium' ? 'selected' : '' }}>Medium (Sedang)</option>
                     <option value="low" {{ request('urgency') === 'low' ? 'selected' : '' }}>Low (Rendah)</option>
                 </select>
             </div>
 
-            <div class="flex items-center space-x-2">
-                <label for="status" class="text-xs font-bold text-slate-700">Status:</label>
-                <select name="status" id="status" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+            <div>
+                <label for="status" class="sr-only sm:not-sr-only sm:inline text-xs font-bold text-slate-700 mr-1.5">Status:</label>
+                <select name="status" id="status" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     <option value="">Semua Status</option>
                     <option value="submitted" {{ request('status') === 'submitted' ? 'selected' : '' }}>Submitted (Baru)</option>
                     <option value="in_progress" {{ request('status') === 'in_progress' ? 'selected' : '' }}>In Progress</option>
@@ -91,7 +91,7 @@
             </div>
 
             @if(request()->hasAny(['urgency', 'status']))
-                <a href="{{ route('adminsekolah.incidents') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline">
+                <a href="{{ route('adminsekolah.incidents') }}" class="col-span-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 underline">
                     Reset Filter
                 </a>
             @endif

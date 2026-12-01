@@ -23,7 +23,7 @@
     </x-page-header>
 
     <!-- Top KPI Rule Summary -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Jam Masuk & Toleransi" 
             :value="substr($settings['checkin_start'] ?? '06:00', 0, 5) . ' – ' . substr($settings['checkin_late'] ?? '08:00', 0, 5)" 
@@ -69,6 +69,26 @@
         </x-stat-card>
     </div>
 
+    <!-- Mobile Section Tabs (Minim Scroll on Mobile & Tablet) -->
+    <div class="admin-mobile-flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-slate-200/70 border border-slate-200">
+        <button type="button" data-settings-tab="kop" onclick="switchSettingsMobileTab('kop')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer">
+            Profil &amp; Kop
+        </button>
+        <button type="button" data-settings-tab="jam" onclick="switchSettingsMobileTab('jam')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Jam &amp; Bobot
+        </button>
+        <button type="button" data-settings-tab="periode" onclick="switchSettingsMobileTab('periode')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Periode ({{ $periods->count() }})
+        </button>
+        <button type="button" data-settings-tab="simulasi" onclick="switchSettingsMobileTab('simulasi')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Simulasi
+        </button>
+    </div>
+
     <!-- Main Configuration Form -->
     <form id="form-settings" action="{{ route('adminsekolah.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
@@ -76,7 +96,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             <!-- Left Column: School Identity & Official Letterhead (Kop) -->
-            <div class="lg:col-span-7 space-y-6">
+            <div id="settings-sec-kop" class="lg:col-span-7 space-y-6">
                 <!-- 1. Identitas Sekolah & Kop Surat -->
                 <x-card 
                     title="1. Identitas Lembaga & Kop Surat Resmi (PDF)" 
@@ -177,7 +197,7 @@
             </div>
 
             <!-- Right Column: Working Hours, Rules, Weights & Periods -->
-            <div class="lg:col-span-5 space-y-6">
+            <div id="settings-sec-jam" data-mobile-tab-hidden="1" class="lg:col-span-5 space-y-6">
 
                 <!-- 2. Jam Kerja Default & Toleransi -->
                 <x-card 
@@ -268,6 +288,7 @@
     </form>
 
     <!-- 5. Periode Pelaksanaan PKL (Gelombang / Angkatan) -->
+    <div id="settings-sec-periode" data-mobile-tab-hidden="1">
     <x-card 
         title="4. Periode & Gelombang Pelaksanaan PKL" 
         subtitle="Kelola gelombang pelaksanaan PKL, rentang tanggal pelaksanaan, dan status keaktifan periode."
@@ -336,8 +357,10 @@
             @endforelse
         </div>
     </x-card>
+    </div>
 
     <!-- 5. Mode Simulasi & Uji Coba Presensi (Stress Test) -->
+    <div id="settings-sec-simulasi" data-mobile-tab-hidden="1">
     <x-card 
         title="5. Mode Simulasi & Uji Coba Presensi (Stress Test)" 
         subtitle="Aktifkan untuk menguji beban server secara massal bersama siswa yang belum mulai PKL tanpa batasan radius GPS."
@@ -409,8 +432,42 @@
             </div>
         </div>
     </x-card>
+    </div>
 
 </div>
+
+<script>
+    function switchSettingsMobileTab(tab) {
+        const map = {
+            kop: document.getElementById('settings-sec-kop'),
+            jam: document.getElementById('settings-sec-jam'),
+            periode: document.getElementById('settings-sec-periode'),
+            simulasi: document.getElementById('settings-sec-simulasi'),
+        };
+        const formEl = document.getElementById('form-settings');
+        Object.entries(map).forEach(([key, el]) => {
+            if (!el) return;
+            if (key === tab) {
+                el.removeAttribute('data-mobile-tab-hidden');
+            } else {
+                el.setAttribute('data-mobile-tab-hidden', '1');
+            }
+        });
+        if (formEl) {
+            if (tab === 'kop' || tab === 'jam') {
+                formEl.removeAttribute('data-mobile-tab-hidden');
+            } else {
+                formEl.setAttribute('data-mobile-tab-hidden', '1');
+            }
+        }
+        document.querySelectorAll('.settings-m-tab').forEach(btn => {
+            const active = btn.dataset.settingsTab === tab;
+            btn.className = active
+                ? 'settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer'
+                : 'settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer';
+        });
+    }
+</script>
 
 <!-- Modal Form Period (Add / Edit) -->
 <div id="modal-period-form" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">

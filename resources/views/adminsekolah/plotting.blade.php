@@ -23,7 +23,7 @@
     </x-page-header>
 
     <!-- KPI Summary Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Terdaftar" 
             :value="$totalStudents" 
@@ -70,15 +70,44 @@
     </div>
 
     <!-- Filters & Search Toolbar -->
-    <x-card noPadding class="p-4 bg-white border border-slate-200/80">
-        <form method="GET" action="{{ route('adminsekolah.plotting') }}" id="plotting-filter-form" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+    @php
+        $plottingFilterCount = (request('major_id') && request('major_id') !== 'all' ? 1 : 0)
+            + (request('company_id') && request('company_id') !== 'all' ? 1 : 0)
+            + (request('teacher_id') && request('teacher_id') !== 'all' ? 1 : 0)
+            + (request('status') && request('status') !== 'all' ? 1 : 0);
+    @endphp
+    <x-card noPadding class="p-3 sm:p-4 bg-white border border-slate-200/80">
+        <form method="GET" action="{{ route('adminsekolah.plotting') }}" id="plotting-filter-form" class="space-y-2.5 sm:space-y-3">
+            {{-- Mobile Search + Filter Toggle --}}
+            <div class="admin-mobile-flex items-center gap-2">
+                <div class="relative flex-1 min-w-0">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <input type="text" value="{{ request('search') }}" placeholder="Cari siswa, guru, DU/DI..."
+                           oninput="document.getElementById('plotting-search-main').value = this.value"
+                           onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('plotting-filter-form').submit(); }"
+                           class="w-full text-xs font-semibold pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
+                </div>
+                <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold cursor-pointer shrink-0">Cari</button>
+                <button type="button"
+                        onclick="document.getElementById('plotting-filter-advanced').classList.toggle('is-open')"
+                        class="flex items-center gap-1 px-2.5 py-2.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $plottingFilterCount > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
+                        title="Filter Lanjutan">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    @if($plottingFilterCount > 0)
+                        <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $plottingFilterCount }}</span>
+                    @endif
+                </button>
+            </div>
+
+            <div id="plotting-filter-advanced" class="admin-filter-panel grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 sm:gap-3 items-center pt-1 lg:pt-0">
                 <!-- Search -->
-                <div class="sm:col-span-2 lg:col-span-3 relative">
+                <div class="admin-desktop-only sm:col-span-2 lg:col-span-3 relative">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </div>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa, NISN/NIS, guru, atau DU/DI..." 
+                    <input type="text" id="plotting-search-main" name="search" value="{{ request('search') }}" placeholder="Cari siswa, NISN/NIS, guru, atau DU/DI..." 
                            class="w-full text-xs font-semibold pl-9.5 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
                 </div>
 
@@ -187,7 +216,94 @@
 
     <!-- Table Card -->
     <x-card noPadding>
-        <div class="overflow-x-auto custom-scrollbar">
+        {{-- Adaptive Mobile & Tablet Card Grid --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($studentPkls as $sp)
+                @php
+                    $stUser = $sp->student->user;
+                    $studentPhone = $stUser?->formatted_wa_number ?: ($stUser?->profile?->phone ?? null);
+                    $hasPhone = !empty($studentPhone) && \App\Services\WhatsAppGatewayService::isValidIndonesianNumber($studentPhone);
+                @endphp
+                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                    {{ substr($sp->student->user->name, 0, 1) }}
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-slate-900 text-xs truncate">{{ $sp->student->user->name }}</h4>
+                                    <p class="text-[10.5px] text-slate-500 truncate">{{ $sp->student->class->name ?? '-' }} &bull; {{ $sp->student->nisn }}</p>
+                                </div>
+                            </div>
+                            @if($sp->status === 'completed')
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">SELESAI</span>
+                            @elseif($sp->status === 'withdrawn')
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">BATAL</span>
+                            @elseif($sp->company && $sp->company->is_pkl_started)
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">AKTIF</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">BELUM MULAI</span>
+                            @endif
+                        </div>
+
+                        <div class="text-[10.5px] bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100 space-y-1">
+                            <div class="font-bold text-indigo-900 truncate">{{ $sp->company->name }}</div>
+                            <div class="flex items-center justify-between gap-2 text-slate-600">
+                                <span class="truncate">Guru: <strong class="text-slate-800">{{ $sp->teacher->user->name }}</strong></span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 text-slate-500">
+                                <span class="truncate">Mentor: {{ $sp->supervisor->user->name ?? 'Belum ada' }}</span>
+                                <span class="font-mono text-[10px] shrink-0">{{ $sp->effective_start_date ? $sp->effective_start_date->format('d/m/y') : '-' }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <form action="{{ route('adminsekolah.plotting.send-parent-link', $sp) }}" method="POST" class="inline"
+                              onsubmit="return confirm('Kirim otomatis link portal pemantauan orang tua untuk {{ addslashes($stUser->name ?? 'Siswa') }} ke nomor WhatsApp siswa ({{ $studentPhone ?: 'Belum Terdaftar' }})?')">
+                            @csrf
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg {{ $hasPhone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-500 border-slate-200' }} border text-[11px] font-bold cursor-pointer">
+                                Link Ortu
+                            </button>
+                        </form>
+                        <button type="button"
+                                onclick="openEditPlottingModal({{ json_encode([
+                                    'id' => $sp->id,
+                                    'student_name' => $sp->student->user->name ?? 'Siswa',
+                                    'company_name' => $sp->company->name ?? 'DU/DI',
+                                    'teacher_id' => $sp->teacher_id,
+                                    'supervisor_id' => $sp->supervisor_id,
+                                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                    'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                                    'update_url' => route('adminsekolah.plotting.reassign', $sp),
+                                    'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
+                                ]) }})"
+                                class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer text-center">
+                            Edit Jadwal
+                        </button>
+                        <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 cursor-pointer">
+                                Unplot
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full py-8">
+                    <x-empty-state 
+                        title="Belum Ada Plotting Penugasan" 
+                        description="Hubungkan siswa dengan mitra industri DU/DI dan guru pembimbing sekolah."
+                        actionLabel="+ Plotting Siswa Sekarang"
+                        actionClick="openPlottingModal()"
+                    />
+                </div>
+            @endforelse
+        </div>
+
+        <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[1020px]">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>

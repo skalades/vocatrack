@@ -177,7 +177,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Terdata" 
             :value="$stats['total']" 
@@ -232,12 +232,29 @@
     </div>
 
     <!-- Filter Card: Jurusan, Rombel, Status, & Search -->
+    @php
+        $plFilterCount = ($currentMajor !== 'all' ? 1 : 0)
+            + ($currentClass !== 'all' ? 1 : 0)
+            + ($currentTokenStatus !== 'all' ? 1 : 0)
+            + ($currentPortalStatus !== 'all' ? 1 : 0);
+    @endphp
     <x-card>
-        <form method="GET" action="{{ route($routePrefix) }}" id="parent-filter-form" class="space-y-4">
-            
+        <form method="GET" action="{{ route($routePrefix) }}" id="parent-filter-form" class="space-y-3 sm:space-y-4">
+            <div class="admin-mobile-flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700">Filter Data Link Orang Tua</span>
+                <button type="button"
+                        onclick="document.getElementById('parent-filter-grid').classList.toggle('is-open')"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer {{ $plFilterCount > 0 || $currentSearch ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}">
+                    <span>Filter</span>
+                    @if($plFilterCount > 0)
+                        <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $plFilterCount }}</span>
+                    @endif
+                </button>
+            </div>
+
             @if($roleType === 'guru')
                 <!-- Scope Bimbingan vs Seluruh Siswa Rombel -->
-                <div class="flex items-center gap-4 p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700">
+                <div class="flex flex-wrap items-center gap-4 p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[11px]">Cakupan Data:</span>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="radio" name="scope" value="bimbingan" {{ $currentScope === 'bimbingan' ? 'checked' : '' }} onchange="this.form.submit()" class="text-indigo-600 focus:ring-indigo-500">
@@ -250,7 +267,8 @@
                 </div>
             @endif
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div id="parent-filter-grid" class="{{ $roleType === 'admin' ? 'admin-filter-panel' : 'grid' }} grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+
                 <!-- Dropdown Jurusan -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Jurusan</label>
@@ -350,7 +368,71 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto custom-scrollbar">
+        @if($roleType === 'admin')
+        {{-- Adaptive Mobile & Tablet Card Grid (Admin Sekolah) --}}
+        <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
+            @forelse($students as $st)
+                @php
+                    $spkl = $st->activePkl;
+                    $hasToken = !empty($st->parent_token);
+                    $waMessage = app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st);
+                @endphp
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" onchange="updateBatchBarState()">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-900 text-xs truncate">{{ $st->user->name }}</h4>
+                                <p class="text-[10.5px] text-slate-500 truncate">{{ $st->class->name ?? '-' }} &bull; {{ $spkl?->company?->name ?? 'Belum plotting' }}</p>
+                            </div>
+                        </div>
+                        @if(!$hasToken)
+                            <x-badge variant="warning" size="xs">Belum Ada</x-badge>
+                        @elseif($st->is_parent_portal_active)
+                            <x-badge variant="success" size="xs">Aktif</x-badge>
+                        @else
+                            <x-badge variant="danger" size="xs">Nonaktif</x-badge>
+                        @endif
+                    </div>
+
+                    @if($hasToken)
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                            <button type="button" onclick="copyInputText('input-token-{{ $st->id }}', this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer">
+                                <span class="copy-label">Salin Link</span>
+                            </button>
+                            <button type="button" onclick="copyTextToClipboard({{ json_encode($waMessage) }}, this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold cursor-pointer">
+                                Pesan WA
+                            </button>
+                            <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST" class="inline" onsubmit="return confirm('Buat ulang tautan untuk {{ $st->user->name }}?')">
+                                @csrf
+                                <button type="submit" class="p-1.5 rounded-xl bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" title="Perbarui Token">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                </button>
+                            </form>
+                            <form action="{{ route($routePrefix . '.toggle', $st) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="p-1.5 rounded-xl border cursor-pointer {{ $st->is_parent_portal_active ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-emerald-50 text-emerald-600 border-emerald-200' }}" title="{{ $st->is_parent_portal_active ? 'Nonaktifkan' : 'Aktifkan' }}">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $st->is_parent_portal_active ? 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636' : 'M5 13l4 4L19 7' }}"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    @else
+                        <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[11px] text-amber-700 italic">Link belum digenerate</span>
+                            <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="px-3 py-1 rounded-xl bg-amber-500 text-white text-[11px] font-bold cursor-pointer">+ Buat Link</button>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            @empty
+                <div class="col-span-full py-6 text-center text-xs text-slate-500">Tidak ada data siswa ditemukan.</div>
+            @endforelse
+        </div>
+        @endif
+
+        <div class="{{ $roleType === 'admin' ? 'admin-desktop-only' : '' }} overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-xs min-w-[1080px]" id="parent-links-table">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>

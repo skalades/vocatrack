@@ -53,9 +53,22 @@
         </div>
     @endif
 
+    <!-- Mobile Switcher: Export vs Import ZIP -->
+    <div class="admin-mobile-flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/70 border border-slate-200">
+        <button type="button" data-archive-tab="export" onclick="switchArchiveMobileTab('export')"
+                class="archive-m-tab flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer">
+            1. Export ZIP
+        </button>
+        <button type="button" data-archive-tab="import" onclick="switchArchiveMobileTab('import')"
+                class="archive-m-tab flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 cursor-pointer">
+            2. Import ZIP
+        </button>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {{-- CARD 1: EXPORT ZIP --}}
+        <div id="archive-sec-export">
         <x-card title="1. Export Paket Siswa (.ZIP)" subtitle="Jalankan di server/domain lama untuk membungkus riwayat 1 siswa.">
             <form action="{{ route('adminsekolah.student-archive.export') }}" method="POST" class="space-y-4">
                 @csrf
@@ -106,8 +119,10 @@
                 </div>
             </form>
         </x-card>
+        </div>
 
         {{-- CARD 2: IMPORT ZIP --}}
+        <div id="archive-sec-import" data-mobile-tab-hidden="1">
         <x-card title="2. Import Paket Siswa (.ZIP)" subtitle="Jalankan di server/domain baru untuk memulihkan data siswa ke penempatan aktif.">
             <form action="{{ route('adminsekolah.student-archive.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
@@ -169,6 +184,7 @@
                 </div>
             </form>
         </x-card>
+        </div>
 
     </div>
 
@@ -176,6 +192,23 @@
 
 @push('scripts')
 <script>
+    function switchArchiveMobileTab(tab) {
+        const exp = document.getElementById('archive-sec-export');
+        const imp = document.getElementById('archive-sec-import');
+        if (tab === 'import') {
+            exp?.setAttribute('data-mobile-tab-hidden', '1');
+            imp?.removeAttribute('data-mobile-tab-hidden');
+        } else {
+            imp?.setAttribute('data-mobile-tab-hidden', '1');
+            exp?.removeAttribute('data-mobile-tab-hidden');
+        }
+        document.querySelectorAll('.archive-m-tab').forEach(btn => {
+            const active = btn.dataset.archiveTab === tab;
+            btn.className = active
+                ? 'archive-m-tab flex-1 py-2 px-3 rounded-xl text-xs font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer'
+                : 'archive-m-tab flex-1 py-2 px-3 rounded-xl text-xs font-bold text-slate-600 cursor-pointer';
+        });
+    }
     function filterStudentSelect(inputId, selectId, keepFirstOption = false) {
         const input = document.getElementById(inputId);
         const select = document.getElementById(selectId);

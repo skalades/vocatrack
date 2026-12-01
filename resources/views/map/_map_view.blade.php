@@ -61,7 +61,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Mitra Terpetakan" 
             :value="$mapData['stats']['total_mapped'] . ' Industri'" 
@@ -109,7 +109,16 @@
 
     <!-- Filter Card -->
     <x-card>
-        <form method="GET" action="{{ route($routePrefix) }}" id="map-filter-form" class="space-y-4">
+        <form method="GET" action="{{ route($routePrefix) }}" id="map-filter-form" class="space-y-3 sm:space-y-4">
+            @if($roleType === 'admin')
+                <div class="admin-mobile-flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">Tanggal: {{ \Carbon\Carbon::parse($currentDate)->format('d/m/Y') }}</span>
+                    <button type="button" onclick="document.getElementById('map-filter-panel').classList.toggle('is-open')"
+                            class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                        Filter Peta
+                    </button>
+                </div>
+            @endif
             @if($roleType === 'guru')
                 <div class="flex items-center gap-4 p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[11px]">Cakupan Guru:</span>
@@ -124,7 +133,7 @@
                 </div>
             @endif
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div id="map-filter-panel" class="{{ $roleType === 'admin' ? 'admin-filter-panel' : 'grid' }} grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <!-- Tanggal -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Monitoring</label>
@@ -240,7 +249,7 @@
             </div>
 
             <!-- Leaflet Map Div -->
-            <div id="pkl-leaflet-map" class="w-full h-[620px] bg-slate-100 relative"></div>
+            <div id="pkl-leaflet-map" class="w-full h-[340px] sm:h-[480px] lg:h-[620px] bg-slate-100 relative"></div>
 
             <!-- Map Floating Legend Overlay -->
             <div class="absolute bottom-4 left-4 z-20 bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-slate-200/80 shadow-lg text-[11px] font-semibold text-slate-700 space-y-1.5 pointer-events-auto">
@@ -265,7 +274,7 @@
         </div>
 
         <!-- Right: Company Directory List Panel (4 cols) -->
-        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-[680px]">
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-[380px] lg:h-[680px]">
             <div class="p-4 bg-slate-50 border-b border-slate-200/80 space-y-2.5">
                 <div class="flex items-center justify-between">
                     <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Direktori Industri</h3>
