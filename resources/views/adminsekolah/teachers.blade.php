@@ -384,7 +384,7 @@
 
 <!-- Modal Add Teacher -->
 <div id="modal-add-teacher" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto animate-in fade-in duration-150">
+    <div class="bg-white w-full max-w-md rounded-3xl p-4 sm:p-6 shadow-2xl border border-slate-100 max-h-[92dvh] overflow-y-auto animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Guru Pembimbing</h3>
@@ -450,7 +450,7 @@
 
 <!-- Modal Edit Teacher -->
 <div id="modal-edit-teacher" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto animate-in fade-in duration-150">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-4 sm:p-6 shadow-2xl border border-slate-100 max-h-[92dvh] overflow-y-auto animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Guru Pembimbing</h3>

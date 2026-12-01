@@ -51,6 +51,7 @@ class AdminMobileLayoutTest extends TestCase
         $followUp->assertSee('data-admin-view="mobile"', false);
         $followUp->assertSee('admin-mobile-grid', false);
         $followUp->assertSee('admin-desktop-only', false);
+        $followUp->assertDontSee('<main class="flex-1 flex flex-col p-3 sm:p-6 lg:p-8 overflow-y-auto animate-fade-in', false);
 
         // 3. Switch back to auto/desktop mode
         $backRes = $this->actingAs($user)->get(route('adminsekolah.dashboard', ['view' => 'auto']));

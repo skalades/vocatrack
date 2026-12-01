@@ -674,6 +674,9 @@ body[data-admin-view="desktop"] .admin-filter-panel { display: grid !important; 
 body[data-admin-view="mobile"] [data-mobile-tab-hidden="1"] { display: none !important; }
 
 /* Mobile-safe modals across small screens (320px+) & mobile preview */
+body[data-app="school"] [id^="modal-"] {
+    z-index: 70 !important;
+}
 @media (max-width: 639.98px) {
     body[data-app="school"] [id^="modal-"] {
         padding: 0.5rem !important;

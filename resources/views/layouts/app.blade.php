@@ -358,7 +358,7 @@
             </div>
 
             <!-- Content Area -->
-            <main class="flex-1 flex flex-col p-3 sm:p-6 lg:p-8 overflow-y-auto animate-fade-in {{ $role === 'guru-pembimbing' ? 'pb-28 lg:pb-8' : ($role === 'admin-sekolah' ? 'admin-dock-spacer pb-24 lg:pb-8' : '') }}">
+            <main class="flex-1 flex flex-col p-3 sm:p-6 lg:p-8 overflow-y-auto {{ $role === 'guru-pembimbing' ? 'pb-28 lg:pb-8' : ($role === 'admin-sekolah' ? 'admin-dock-spacer pb-24 lg:pb-8' : '') }}">
                 <div class="max-w-[1600px] mx-auto w-full flex-1 flex flex-col">
                     <!-- Global Platform Announcements / Broadcasts -->
                     @php
