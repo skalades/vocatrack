@@ -597,7 +597,13 @@ class TeacherController extends Controller
                 'student.user', 
                 'student.class.major', 
                 'company',
-                'journals' => fn($q) => $q->orderBy('date', 'desc')->with(['photos', 'approvals.approver'])
+                'journals' => fn($q) => $q->orderBy('date', 'desc')->with([
+                    'photos',
+                    'approvals.approver',
+                    'studentPkl.student.user',
+                    'studentPkl.student.class',
+                    'studentPkl.company',
+                ])
             ])
             ->get();
         $spklIds = $studentPkls->pluck('id');

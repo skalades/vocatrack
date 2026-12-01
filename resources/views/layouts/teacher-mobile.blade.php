@@ -77,7 +77,12 @@
         @endif
 
         <!-- Global Teacher Mobile Hero Header (Style Identik Dashboard Guru & Siswa) -->
-        <x-teacher.mobile-hero-header />
+        @php
+            $heroViewData = collect(get_defined_vars())
+                ->except(['__env', 'app', '__path', '__data', 'obLevel', 'errors', 'slot', 'attributes'])
+                ->all();
+        @endphp
+        <x-teacher.mobile-hero-header :view-data="$heroViewData" />
 
         <!-- Flash Messages -->
         @if(session('success'))

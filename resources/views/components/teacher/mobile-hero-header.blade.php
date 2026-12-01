@@ -1,4 +1,5 @@
 @props([
+    'viewData' => [],
     'teacherName' => null,
     'totalStudents' => null,
     'totalCompanies' => null,
@@ -11,7 +12,7 @@
 ])
 
 @php
-    $shared = $__env->getShared();
+    $shared = array_merge($__env->getShared(), is_array($viewData ?? null) ? $viewData : []);
     $teacherUser = auth()->user();
     $teacher = $teacherUser?->teacher;
     $teacherName = $teacherName ?? ($teacherUser?->name ?? 'Guru Pembimbing');
@@ -123,7 +124,7 @@
         $journalStats = $shared['stats'] ?? [];
         $journalsObj = $shared['journals'] ?? null;
         $studentPklsList = $shared['studentPkls'] ?? collect();
-        $totalJournals = $journalsObj ? $journalsObj->total() : 0;
+        $totalJournals = $journalStats['total'] ?? ($journalsObj ? $journalsObj->total() : 0);
         $pendingGuru = $journalStats['pending_guru'] ?? 0;
         $approvedCount = $journalStats['approved'] ?? 0;
         $revisionCount = $journalStats['revision'] ?? 0;

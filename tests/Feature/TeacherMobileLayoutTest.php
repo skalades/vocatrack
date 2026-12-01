@@ -150,4 +150,52 @@ class TeacherMobileLayoutTest extends TestCase
         $desktop->assertDontSee('data-teacher-shell', false);
         $desktop->assertSee('Selamat Datang,', false);
     }
+
+    public function test_teacher_mobile_hero_header_receives_controller_journal_stats(): void
+    {
+        $user = User::where('role', 'guru-pembimbing')
+            ->whereHas('teacher.studentPkls')
+            ->first();
+
+        if (!$user) {
+            $this->markTestSkipped('Guru pembimbing with placements not seeded');
+        }
+
+        $spkl = $user->teacher->studentPkls()->first();
+
+        \App\Models\Journal::create([
+            'school_id' => $spkl->school_id,
+            'student_pkl_id' => $spkl->id,
+            'date' => now()->subDays(3)->toDateString(),
+            'activity_description' => 'Membuat laporan PKL harian uji coba #1',
+            'status' => 'review_guru',
+        ]);
+        \App\Models\Journal::create([
+            'school_id' => $spkl->school_id,
+            'student_pkl_id' => $spkl->id,
+            'date' => now()->subDays(2)->toDateString(),
+            'activity_description' => 'Membuat laporan PKL harian uji coba #2',
+            'status' => 'approved',
+        ]);
+        \App\Models\Journal::create([
+            'school_id' => $spkl->school_id,
+            'student_pkl_id' => $spkl->id,
+            'date' => now()->subDay()->toDateString(),
+            'activity_description' => 'Membuat laporan PKL harian uji coba #3',
+            'status' => 'revision',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('guru.journals', ['view' => 'mobile']));
+        $response->assertOk();
+
+        // Hero header must display non-zero stats forwarded from controller (not 0/0 Jurnal)
+        $response->assertDontSee('/0 Jurnal', false);
+        $expectedApproved = \App\Models\Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->where('status', 'approved')->count();
+        $expectedTotal = \App\Models\Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->count();
+        $this->assertGreaterThanOrEqual(3, $expectedTotal);
+        $this->assertGreaterThanOrEqual(1, $expectedApproved);
+
+        $html = $response->getContent();
+        $this->assertStringContainsString("{$expectedApproved}<span class=\"text-white/50 text-xs\">/{$expectedTotal}</span> Jurnal", $html);
+    }
 }
