@@ -118,6 +118,7 @@ class StudentScheduleService
 
         $override = $this->resolveOverride($spkl, $dateString, $activeGroup, $preloadedOverrides);
         $workHours = $this->resolveWorkHours($spkl, $company, $activeGroup, $override);
+        $isCrossDay = $this->isCrossDayWorkHours($workHours);
 
         if ($override) {
             $isWorkDay = $override->override_type === 'work';
@@ -138,6 +139,7 @@ class StudentScheduleService
                 'work_group' => $activeGroup,
                 'assignment' => $activeAssignment,
                 'work_hours' => $workHours,
+                'is_cross_day' => $isCrossDay,
             ];
         }
 
@@ -155,6 +157,7 @@ class StudentScheduleService
                 'work_group' => $activeGroup,
                 'assignment' => $activeAssignment,
                 'work_hours' => $workHours,
+                'is_cross_day' => $isCrossDay,
             ];
         }
 
@@ -174,6 +177,7 @@ class StudentScheduleService
                 'work_group' => $activeGroup,
                 'assignment' => $activeAssignment,
                 'work_hours' => $workHours,
+                'is_cross_day' => $isCrossDay,
             ];
         }
 
@@ -192,6 +196,214 @@ class StudentScheduleService
             'work_group' => null,
             'assignment' => null,
             'work_hours' => $workHours,
+            'is_cross_day' => $isCrossDay,
+        ];
+    }
+
+    /**
+     * Cek apakah konfigurasi jam kerja bersifat lintas hari / shift malam (jam pulang < jam mulai masuk).
+     *
+     * @param  array<string, string>|null  $workHours
+     */
+    public function isCrossDayWorkHours(?array $workHours): bool
+    {
+        if (!$this->hasCompleteWorkHours($workHours)) {
+            return false;
+        }
+
+        return substr($workHours['checkout_start'], 0, 8) < substr($workHours['checkin_start'], 0, 8);
+    }
+
+    /**
+     * Hitung jendela waktu Carbon (mulai, batas telat, batas alfa, dan jam pulang) untuk tanggal shift tertentu.
+     * Otomatis memajukan jam yang melewati tengah malam (+1 hari) pada shift lintas hari.
+     *
+     * @param  array<string, string>  $workHours
+     * @return array{start: Carbon, late: Carbon, alfa: Carbon, checkout_start: Carbon, is_cross_day: bool}
+     */
+    public function computeShiftWindow(Carbon $shiftDate, array $workHours): array
+    {
+        $dateStr = $shiftDate->toDateString();
+        $startTime = $workHours['checkin_start'] ?? '06:00:00';
+        $lateTime = $workHours['checkin_late'] ?? '08:00:00';
+        $alfaTime = $workHours['checkin_alfa'] ?? '11:00:00';
+        $checkoutTime = $workHours['checkout_start'] ?? '16:00:00';
+
+        $isCrossDay = $this->isCrossDayWorkHours($workHours);
+
+        $start = Carbon::parse("{$dateStr} {$startTime}");
+        $late = Carbon::parse("{$dateStr} {$lateTime}");
+        $alfa = Carbon::parse("{$dateStr} {$alfaTime}");
+        $checkout = Carbon::parse("{$dateStr} {$checkoutTime}");
+
+        if ($isCrossDay) {
+            if ($lateTime < $startTime) {
+                $late->addDay();
+            }
+            if ($alfaTime < $startTime) {
+                $alfa->addDay();
+            }
+            $checkout->addDay();
+        }
+
+        return [
+            'start' => $start,
+            'late' => $late,
+            'alfa' => $alfa,
+            'checkout_start' => $checkout,
+            'is_cross_day' => $isCrossDay,
+        ];
+    }
+
+    /**
+     * Batch-preload penugasan, override, dan hari libur sekolah untuk rentang tanggal (mis. rekap bulanan).
+     *
+     * @param  Collection<int, StudentPkl>  $placements
+     * @return array{
+     *     assignments_by_spkl: Collection,
+     *     overrides_by_company_date: Collection,
+     *     holidays_by_school_date: Collection
+     * }
+     */
+    public function preloadForRange(Collection $placements, Carbon $startDate, Carbon $endDate): array
+    {
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+        $spklIds = $placements->pluck('id')->filter()->unique()->values()->all();
+        $companyIds = $placements->pluck('company_id')->filter()->unique()->values()->all();
+        $schoolIds = $placements->pluck('school_id')->filter()->unique()->values()->all();
+
+        $assignmentsBySpkl = empty($spklIds)
+            ? collect()
+            : StudentWorkGroupAssignment::withoutGlobalScopes()
+                ->with('workGroup')
+                ->whereIn('student_pkl_id', $spklIds)
+                ->where(function ($q) use ($endStr) {
+                    $q->whereNull('start_date')->orWhereDate('start_date', '<=', $endStr);
+                })
+                ->where(function ($q) use ($startStr) {
+                    $q->whereNull('end_date')->orWhereDate('end_date', '>=', $startStr);
+                })
+                ->orderByDesc('start_date')
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('student_pkl_id');
+
+        $overridesByCompanyDate = empty($companyIds)
+            ? collect()
+            : CompanyScheduleOverride::withoutGlobalScopes()
+                ->with('targetWorkGroup')
+                ->whereIn('company_id', $companyIds)
+                ->whereDate('override_date', '>=', $startStr)
+                ->whereDate('override_date', '<=', $endStr)
+                ->get()
+                ->groupBy(fn (CompanyScheduleOverride $o) => $o->company_id . ':' . $o->override_date->toDateString());
+
+        $holidaysBySchoolDate = empty($schoolIds)
+            ? collect()
+            : SchoolHoliday::withoutGlobalScopes()
+                ->whereIn('school_id', $schoolIds)
+                ->whereDate('holiday_date', '>=', $startStr)
+                ->whereDate('holiday_date', '<=', $endStr)
+                ->get()
+                ->keyBy(fn (SchoolHoliday $h) => $h->school_id . ':' . $h->holiday_date->toDateString());
+
+        return [
+            'assignments_by_spkl' => $assignmentsBySpkl,
+            'overrides_by_company_date' => $overridesByCompanyDate,
+            'holidays_by_school_date' => $holidaysBySchoolDate,
+        ];
+    }
+
+    /**
+     * Hitung ringkasan kehadiran & hari kerja efektif seorang siswa dalam rentang tanggal,
+     * menghormati pola shift ganjil-genap, hari libur, rotasi, dan override.
+     *
+     * @param  Collection<int, \App\Models\Attendance>  $attendances
+     * @param  array<string, mixed>  $rangePreload
+     * @return array<string, mixed>
+     */
+    public function computeAttendanceSummary(
+        StudentPkl $spkl,
+        Collection $attendances,
+        Carbon $startDate,
+        Carbon $endDate,
+        array $rangePreload = [],
+        ?Carbon $referenceNow = null
+    ): array {
+        $now = $referenceNow ?? Carbon::now();
+        $today = $now->copy()->startOfDay();
+
+        $assignments = isset($rangePreload['assignments_by_spkl'])
+            ? $rangePreload['assignments_by_spkl']->get($spkl->id, collect())
+            : ($spkl->relationLoaded('workGroupAssignments') ? $spkl->workGroupAssignments : null);
+        $overridesByCompanyDate = $rangePreload['overrides_by_company_date'] ?? null;
+        $holidaysBySchoolDate = $rangePreload['holidays_by_school_date'] ?? null;
+
+        $attByDate = $attendances->keyBy(fn ($a) => Carbon::parse($a->date)->toDateString());
+
+        $scheduledTotalInRange = 0;
+        $scheduledElapsedDays = 0;
+        $presentCount = 0;
+        $presentStatuses = ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'];
+
+        $cursor = $startDate->copy()->startOfDay();
+        $end = $endDate->copy()->startOfDay();
+        $isPklStarted = (bool) ($spkl->company?->is_pkl_started ?? true);
+
+        while ($cursor->lte($end)) {
+            $dateStr = $cursor->toDateString();
+            $att = $attByDate->get($dateStr);
+
+            if ($att && in_array($att->status, $presentStatuses, true)) {
+                $presentCount++;
+            }
+
+            if ($isPklStarted && $spkl->coversDate($cursor)) {
+                $ctx = [];
+                if ($assignments !== null) {
+                    $ctx['assignments'] = $assignments;
+                }
+                if ($overridesByCompanyDate !== null && $spkl->company_id) {
+                    $ctx['overrides'] = $overridesByCompanyDate->get($spkl->company_id . ':' . $dateStr, collect());
+                }
+                if ($holidaysBySchoolDate !== null) {
+                    $h = $holidaysBySchoolDate->get($spkl->school_id . ':' . $dateStr);
+                    $ctx['is_school_holiday'] = $h !== null;
+                    $ctx['holiday_title'] = $h?->title;
+                }
+
+                $daySchedule = $this->resolveDaySchedule($spkl, $cursor, $ctx);
+                if ($daySchedule['is_work_day']) {
+                    $scheduledTotalInRange++;
+
+                    $isPastDay = $cursor->lt($today);
+                    $isCountedToday = $cursor->equalTo($today) && (
+                        $att !== null || (!$daySchedule['is_cross_day'] && $now->greaterThanOrEqualTo(
+                            $this->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
+                        ))
+                    );
+
+                    if ($isPastDay || $isCountedToday) {
+                        $scheduledElapsedDays++;
+                    }
+                }
+            }
+
+            $cursor->addDay();
+        }
+
+        // Pastikan hari libur yang kebetulan sudah punya catatan absensi (mis. masuk lembur/khusus) tidak terbuang
+        $recordedCount = $attByDate->count();
+        $denominator = max($scheduledElapsedDays, $recordedCount);
+        $rate = $denominator > 0 ? (int) min(100, round(($presentCount / $denominator) * 100)) : null;
+
+        return [
+            'scheduled_total_days' => $scheduledTotalInRange,
+            'scheduled_elapsed_days' => $scheduledElapsedDays,
+            'denominator_days' => $denominator,
+            'present_count' => $presentCount,
+            'attendance_rate' => $rate,
         ];
     }
 

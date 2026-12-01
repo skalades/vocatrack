@@ -92,26 +92,32 @@ class StudentController extends Controller
             'luar_kantor' => 0,
             'alfa' => 0,
             'total_masuk' => 0,
+            'scheduled_total_days' => 0,
+            'scheduled_elapsed_days' => 0,
         ];
+        $attendanceRate = 100;
 
         if ($spkl) {
-            $todayAttendance = Attendance::where('student_pkl_id', $spkl->id)
-                ->forDate($today)
-                ->first();
+            $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
 
             $todayJournal = Journal::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
                 ->first();
 
-            $dayStatus = $attendanceService->getDayAttendanceStatus($spkl);
+            $dayStatus = $attendanceService->getDayAttendanceStatus($spkl, null, $todayAttendance);
 
             // Monthly stats
-            $startOfMonth = Carbon::today()->startOfMonth()->toDateString();
-            $endOfMonth = Carbon::today()->endOfMonth()->toDateString();
+            $monthStart = Carbon::today()->startOfMonth();
+            $monthEnd = Carbon::today()->endOfMonth();
 
             $monthAttendances = Attendance::where('student_pkl_id', $spkl->id)
-                ->whereBetween('date', [$startOfMonth, $endOfMonth])
+                ->whereDate('date', '>=', $monthStart->toDateString())
+                ->whereDate('date', '<=', $monthEnd->toDateString())
                 ->get();
+
+            $scheduleService = app(\App\Services\StudentScheduleService::class);
+            $rangePreload = $scheduleService->preloadForRange(collect([$spkl]), $monthStart, $monthEnd);
+            $scheduleSummary = $scheduleService->computeAttendanceSummary($spkl, $monthAttendances, $monthStart, $monthEnd, $rangePreload);
 
             $hadir = $monthAttendances->where('status', 'hadir')->count();
             $terlambat = $monthAttendances->where('status', 'terlambat')->count();
@@ -127,7 +133,11 @@ class StudentController extends Controller
                 'luar_kantor' => $luarKantor,
                 'alfa' => $monthAttendances->where('status', 'alfa')->count(),
                 'total_masuk' => $hadir + $terlambat + $dinasLuar + $luarKantor,
+                'scheduled_total_days' => $scheduleSummary['scheduled_total_days'],
+                'scheduled_elapsed_days' => $scheduleSummary['scheduled_elapsed_days'],
             ];
+
+            $attendanceRate = $scheduleSummary['attendance_rate'] ?? 100;
         }
 
         // Pengumuman tersaring berdasarkan peran & jurusan siswa
@@ -162,9 +172,6 @@ class StudentController extends Controller
             $currentWeek = max(1, (int) ceil($dayNumber / 7));
         }
 
-        $totalDays = ($stats['total_masuk'] ?? 0) + ($stats['alfa'] ?? 0) + ($stats['izin'] ?? 0) + ($stats['sakit'] ?? 0);
-        $attendanceRate = $totalDays > 0 ? (int) round((($stats['total_masuk'] ?? 0) / $totalDays) * 100) : 94;
-
         $completedJournalsCount = $spkl ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count() : 18;
         $targetJournalsCount = max($completedJournalsCount, 20);
         $isPklStarted = (bool) ($spkl?->company?->is_pkl_started ?? false) || (bool) ($spkl?->isTestStudent());
@@ -195,9 +202,7 @@ class StudentController extends Controller
         }
 
         if ($spkl) {
-            $todayAttendance = Attendance::where('student_pkl_id', $spkl->id)
-                ->forDate($today)
-                ->first();
+            $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
 
             $todayJournal = Journal::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
@@ -212,7 +217,7 @@ class StudentController extends Controller
                 ->take(10)
                 ->get();
 
-            $dayStatus = $attendanceService->getDayAttendanceStatus($spkl);
+            $dayStatus = $attendanceService->getDayAttendanceStatus($spkl, null, $todayAttendance);
         }
 
         $isPklStarted = (bool) ($spkl?->company?->is_pkl_started ?? false) || (bool) ($spkl?->isTestStudent());

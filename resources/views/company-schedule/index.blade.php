@@ -485,16 +485,28 @@
 
     <!-- Section 4: Matriks Kalender Bulanan -->
     <x-card noPadding class="overflow-hidden">
-        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
                 <h3 class="text-sm font-extrabold text-slate-900">4. Matriks Pratinjau Jadwal Bulanan ({{ $monthStart->isoFormat('MMMM Y') }})</h3>
-                <p class="text-xs text-slate-500 font-medium">Arahkan kursor ke sel tanggal untuk melihat grup, jam kerja, atau alasan override/libur.</p>
+                <p class="text-xs text-slate-500 font-medium">Arahkan kursor ke sel tanggal untuk melihat grup, jam kerja, atau alasan override/libur. Anda juga dapat mengunduh atau mengimpor jadwal dari Excel.</p>
             </div>
-            <form method="GET" action="{{ $routes['index'] }}" class="flex items-center gap-2">
-                <input type="month" name="month" value="{{ $monthStart->format('Y-m') }}"
-                       class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">
-                <x-button type="submit" variant="secondary" size="sm">Tampilkan</x-button>
-            </form>
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="GET" action="{{ $routes['index'] }}" class="flex items-center gap-2">
+                    <input type="month" name="month" value="{{ $monthStart->format('Y-m') }}"
+                           class="text-xs font-bold px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">
+                    <x-button type="submit" variant="secondary" size="sm">Tampilkan</x-button>
+                </form>
+                <a href="{{ $routes['export_excel'] . '?month=' . $monthStart->format('Y-m') }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Unduh Excel</span>
+                </a>
+                <button type="button" onclick="document.getElementById('modal-import-matrix').classList.remove('hidden')"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>Import Excel</span>
+                </button>
+            </div>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
@@ -560,6 +572,51 @@
             </table>
         </div>
     </x-card>
+</div>
+
+<!-- Modal Import Matriks Excel -->
+<div id="modal-import-matrix" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Import Matriks Jadwal Excel</h3>
+                <p class="text-xs text-slate-500 font-medium">Mendukung format kolom tanggal 1–31 bertanda ✓/teks maupun sel berwarna</p>
+            </div>
+            <button type="button" onclick="document.getElementById('modal-import-matrix').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form action="{{ $routes['import_excel'] }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+            @csrf
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Bulan Jadwal</label>
+                <input type="month" name="month" required value="{{ $monthStart->format('Y-m') }}"
+                       class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Berkas Excel / CSV (.xlsx, .xls, .csv)</label>
+                <input type="file" name="file" required accept=".xlsx,.xls,.csv"
+                       class="w-full text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700">
+                <p class="text-[10.5px] text-slate-400 mt-1">Tips: Unduh matriks Excel terlebih dahulu jika butuh template resmi, atau unggah langsung file jadwal DU/DI yang memiliki kolom NAMA &amp; tanggal 1–31.</p>
+            </div>
+
+            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="hidden" name="auto_create_groups" value="0">
+                <input type="checkbox" name="auto_create_groups" value="1" checked class="w-4 h-4 mt-0.5 rounded text-indigo-600">
+                <div>
+                    <span class="block text-xs font-bold text-slate-800">Buat grup shift otomatis jika terdeteksi</span>
+                    <span class="block text-[10.5px] text-slate-500">Jika ada baris judul GROUP A / GROUP B atau kolom GRUP SHIFT, sistem otomatis membentuk grup &amp; pola ganjil-genapnya.</span>
+                </div>
+            </label>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-import-matrix').classList.add('hidden')">Batal</x-button>
+                <x-button type="submit" variant="primary" size="md">Proses Import</x-button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Modal Tambah / Edit Grup Kerja -->

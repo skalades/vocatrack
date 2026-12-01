@@ -48,18 +48,17 @@ class AttendanceService
             ]);
         }
 
-        // 2. Resolve Work Hours & Check Late Status (mempertimbangkan grup shift & override tanggal)
+        // 2. Resolve Work Hours & Check Late Status (mempertimbangkan grup shift, override, & shift lintas hari)
         $scheduleService = app(StudentScheduleService::class);
         $daySchedule = $scheduleService->resolveDaySchedule($spkl, $now);
         $workHours = $daySchedule['work_hours'];
+        $shiftWindow = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $workHours);
 
-        $checkinStart = Carbon::createFromTimeString($workHours['checkin_start']);
-        if (!$isTestStudent && $now->lessThan($checkinStart)) {
+        if (!$isTestStudent && $now->lessThan($shiftWindow['start'])) {
             throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul ' . substr($workHours['checkin_start'], 0, 5) . ' WIB.']);
         }
 
-        $lateLimit = Carbon::createFromTimeString($workHours['checkin_late']);
-        $status = $now->lessThanOrEqualTo($lateLimit) ? 'hadir' : 'terlambat';
+        $status = $now->lessThanOrEqualTo($shiftWindow['late']) ? 'hadir' : 'terlambat';
 
         $checkoutNotes = null;
         if ($isTestStudent) {
@@ -148,12 +147,32 @@ class AttendanceService
             $isMockDetected = false;
         }
 
-        // 2. Atomic check-out with pessimistic lock
+        // 2. Atomic check-out with pessimistic lock (mendukung shift lintas hari dari check-in kemarin)
         return DB::transaction(function () use ($spkl, $today, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected) {
+            $scheduleService = app(StudentScheduleService::class);
+
             $attendance = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
                 ->lockForUpdate()
                 ->first();
+
+            $shiftDate = $now->copy()->startOfDay();
+
+            if (!$attendance) {
+                $yesterday = $now->copy()->subDay()->startOfDay();
+                $yesterdayAttendance = Attendance::where('student_pkl_id', $spkl->id)
+                    ->forDate($yesterday->toDateString())
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($yesterdayAttendance && !$yesterdayAttendance->checkout_time && in_array($yesterdayAttendance->status, ['hadir', 'terlambat'], true)) {
+                    $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
+                    if (!empty($yesterdaySchedule['is_cross_day'])) {
+                        $attendance = $yesterdayAttendance;
+                        $shiftDate = $yesterday;
+                    }
+                }
+            }
 
             if (!$attendance) {
                 throw ValidationException::withMessages(['checkout' => 'Anda belum melakukan check-in hari ini.']);
@@ -163,10 +182,11 @@ class AttendanceService
                 throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
             }
 
-            $workHours = app(StudentScheduleService::class)->resolveWorkHours($spkl, $spkl->company);
-            $checkoutStart = Carbon::createFromTimeString($workHours['checkout_start']);
+            $shiftSchedule = $scheduleService->resolveDaySchedule($spkl, $shiftDate);
+            $workHours = $shiftSchedule['work_hours'];
+            $shiftWindow = $scheduleService->computeShiftWindow($shiftDate, $workHours);
 
-            if ($now->lessThan($checkoutStart)) {
+            if ($now->lessThan($shiftWindow['checkout_start'])) {
                 throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul ' . substr($workHours['checkout_start'], 0, 5) . ' WIB.']);
             }
 
@@ -235,21 +255,63 @@ class AttendanceService
     }
 
     /**
+     * Temukan record presensi aktif untuk ditampilkan di UI siswa (termasuk sesi shift malam dari kemarin yang belum pulang).
+     */
+    public function findActiveAttendanceForDisplay(StudentPkl $spkl, ?Carbon $now = null): ?Attendance
+    {
+        $now ??= Carbon::now();
+        $todayStr = $now->toDateString();
+
+        $todayAtt = Attendance::where('student_pkl_id', $spkl->id)
+            ->forDate($todayStr)
+            ->first();
+
+        if ($todayAtt) {
+            return $todayAtt;
+        }
+
+        $yesterday = $now->copy()->subDay()->startOfDay();
+        $yesterdayAtt = Attendance::where('student_pkl_id', $spkl->id)
+            ->forDate($yesterday->toDateString())
+            ->first();
+
+        if ($yesterdayAtt && !$yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
+            $scheduleService = app(StudentScheduleService::class);
+            $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
+
+            if (!empty($yesterdaySchedule['is_cross_day'])) {
+                $todaySchedule = $scheduleService->resolveDaySchedule($spkl, $now->copy()->startOfDay());
+                $todayStart = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $todaySchedule['work_hours'])['start'];
+
+                if (!$todaySchedule['is_work_day'] || $now->lessThan($todayStart)) {
+                    return $yesterdayAtt;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Resolve comprehensive day status (holidays, weekends, work groups, overrides, work hours, checkout status) for student UI.
      */
-    public function getDayAttendanceStatus(StudentPkl $spkl, ?Carbon $date = null): array
+    public function getDayAttendanceStatus(StudentPkl $spkl, ?Carbon $date = null, ?Attendance $activeAttendance = null): array
     {
         $date = $date ?? Carbon::today();
-        $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, $date);
+        $scheduleService = app(StudentScheduleService::class);
+        $shiftDate = $activeAttendance?->date ? Carbon::parse($activeAttendance->date)->startOfDay() : $date->copy()->startOfDay();
+
+        $schedule = $scheduleService->resolveDaySchedule($spkl, $shiftDate);
         $workHours = $schedule['work_hours'] ?? null;
         $now = Carbon::now();
         $canCheckout = false;
         $checkoutStartTime = null;
+        $isCrossDay = (bool) ($schedule['is_cross_day'] ?? false);
 
         if ($workHours && isset($workHours['checkout_start'])) {
             $checkoutStartTime = substr($workHours['checkout_start'], 0, 5);
-            $checkoutStart = Carbon::createFromTimeString($workHours['checkout_start']);
-            $canCheckout = $now->greaterThanOrEqualTo($checkoutStart);
+            $shiftWindow = $scheduleService->computeShiftWindow($shiftDate, $workHours);
+            $canCheckout = $now->greaterThanOrEqualTo($shiftWindow['checkout_start']);
         }
 
         $group = $schedule['work_group'];
@@ -259,6 +321,7 @@ class AttendanceService
             'is_calendar_holiday' => $schedule['is_calendar_holiday'],
             'holiday_title' => $schedule['holiday_title'],
             'is_work_day' => $schedule['is_work_day'],
+            'is_cross_day' => $isCrossDay,
             'day_name' => $date->locale('id')->isoFormat('dddd'),
             'work_hours' => $workHours,
             'can_checkout' => $canCheckout,

@@ -108,24 +108,29 @@
 
                     <!-- Clock + Shift Card -->
                     @php
-                        $nowTimeStr = \Carbon\Carbon::now()->format('H:i:s');
+                        $nowCarbon = \Carbon\Carbon::now();
                         $wh = $dayStatus['work_hours'] ?? null;
                         $shiftStartStr = $wh['checkin_start'] ?? '06:00:00';
                         $shiftLateStr = $wh['checkin_late'] ?? '08:00:00';
                         $shiftOutStr = $wh['checkout_start'] ?? '16:00:00';
                         $shiftStartLabel = str_replace(':', '.', substr($shiftLateStr, 0, 5));
                         $shiftOutLabel = str_replace(':', '.', substr($shiftOutStr, 0, 5));
-                        $isDayOff = ($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true);
+                        $isCrossDay = (bool) ($dayStatus['is_cross_day'] ?? ($shiftOutStr < $shiftStartStr));
+                        $isActiveUnclosedSession = $todayAttendance && !$todayAttendance->checkout_time;
+                        $isDayOff = !$isActiveUnclosedSession && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true));
                         $activeGroupName = $dayStatus['work_group']['name'] ?? null;
 
-                        $nowMinutes = ((int) date('H')) * 60 + (int) date('i');
-                        $startParts = explode(':', $shiftStartStr);
-                        $startMinutes = ((int) ($startParts[0] ?? 6)) * 60 + (int) ($startParts[1] ?? 0);
-                        $outParts = explode(':', $shiftOutStr);
-                        $outMinutes = ((int) ($outParts[0] ?? 16)) * 60 + (int) ($outParts[1] ?? 0);
+                        $shiftAnchorDate = $todayAttendance?->date
+                            ? \Carbon\Carbon::parse($todayAttendance->date)->toDateString()
+                            : $nowCarbon->toDateString();
+                        $winStart = \Carbon\Carbon::parse("{$shiftAnchorDate} {$shiftStartStr}");
+                        $winOut = \Carbon\Carbon::parse("{$shiftAnchorDate} {$shiftOutStr}");
+                        if ($isCrossDay) {
+                            $winOut->addDay();
+                        }
 
-                        $isBeforeShift = !$isDayOff && ($nowMinutes < $startMinutes);
-                        $isAfterShift = !$isDayOff && ($nowMinutes >= $outMinutes);
+                        $isBeforeShift = !$isDayOff && $nowCarbon->lt($winStart);
+                        $isAfterShift = !$isDayOff && $nowCarbon->gte($winOut);
                         $isShiftRunning = !$isDayOff && !$isBeforeShift && !$isAfterShift;
                     @endphp
                     <div class="flex items-stretch rounded-[22px] bg-white/[0.07] border border-white/10 backdrop-blur-xs">
@@ -156,7 +161,7 @@
                                 <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
                                     <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] {{ $isShiftRunning ? 'animate-pulse' : 'opacity-60' }}"></span>
                                     @if($isBeforeShift)
-                                        Mulai {{ max(1, $startMinutes - $nowMinutes) }} mnt lagi
+                                        Mulai {{ max(1, (int) $nowCarbon->diffInMinutes($winStart)) }} mnt lagi
                                     @elseif($isAfterShift)
                                         Shift selesai
                                     @else
@@ -398,9 +403,12 @@
                         <circle data-ring cx="26" cy="26" r="22" fill="none" stroke="#0F7A66" stroke-width="5" stroke-linecap="round"
                                 stroke-dasharray="138" stroke-dashoffset="{{ 138 - (138 * ($attendanceRate / 100)) }}"/>
                     </svg>
-                    <div class="flex flex-col">
+                    <div class="flex flex-col min-w-0">
                         <span class="text-xs text-[#5A6B65] font-semibold">Kehadiran</span>
                         <span data-counter class="font-space text-2xl font-bold leading-tight text-[#10211D]">{{ $attendanceRate }}%</span>
+                        @if(($stats['scheduled_elapsed_days'] ?? 0) > 0)
+                            <span class="text-[10px] font-semibold text-[#5A6B65] truncate">{{ $stats['total_masuk'] ?? 0 }}/{{ $stats['scheduled_elapsed_days'] }} hari jadwal</span>
+                        @endif
                     </div>
                 </div>
 

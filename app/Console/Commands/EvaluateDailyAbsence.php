@@ -17,101 +17,142 @@ class EvaluateDailyAbsence extends Command
 
     public function handle(HolidayService $holidayService, StudentScheduleService $scheduleService): int
     {
-        $today = Carbon::today();
+        $now = Carbon::now();
+        $today = $now->copy()->startOfDay();
         $todayString = $today->toDateString();
+        $yesterday = $today->copy()->subDay();
+        $yesterdayString = $yesterday->toDateString();
 
         $this->info("Memulai evaluasi kehadiran untuk tanggal: {$todayString}");
 
         $alfaCount = 0;
-        $holidaySchoolCache = []; // Cache school holiday status: [school_id => bool]
+        $holidaySchoolCache = []; // Cache school holiday status: [school_id:date => bool]
 
         // Scalable chunking to avoid OOM and batch lookups to prevent N+1 queries
         StudentPkl::with(['company', 'school', 'pklPeriod'])
             ->where('status', 'active')
-            ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $scheduleService, $today, $todayString) {
+            ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $scheduleService, $now, $today, $todayString, $yesterday, $yesterdayString) {
                 $spklIds = $activeStudentPkls->pluck('id');
-                $schedulePreload = $scheduleService->preloadForPlacements($activeStudentPkls, $today);
+                $todayPreload = $scheduleService->preloadForPlacements($activeStudentPkls, $today);
+                $yesterdayPreload = $scheduleService->preloadForPlacements($activeStudentPkls, $yesterday);
 
-                // Batch fetch today's attendance and active requests for the whole chunk
-                $existingAttendanceIds = Attendance::whereIn('student_pkl_id', $spklIds)
+                $existingTodayIds = Attendance::whereIn('student_pkl_id', $spklIds)
                     ->forDate($todayString)
                     ->pluck('student_pkl_id')
                     ->flip();
 
-                $approvedRequests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
+                $existingYesterdayIds = Attendance::whereIn('student_pkl_id', $spklIds)
+                    ->forDate($yesterdayString)
+                    ->pluck('student_pkl_id')
+                    ->flip();
+
+                $approvedTodayRequests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
                     ->where('status', 'approved')
                     ->whereDate('start_date', '<=', $todayString)
                     ->whereDate('end_date', '>=', $todayString)
                     ->get()
                     ->keyBy('student_pkl_id');
 
+                $approvedYesterdayRequests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
+                    ->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $yesterdayString)
+                    ->whereDate('end_date', '>=', $yesterdayString)
+                    ->get()
+                    ->keyBy('student_pkl_id');
+
                 foreach ($activeStudentPkls as $spkl) {
-                    // Lewati penempatan yang belum masuk tanggal mulai atau sudah melewati tanggal selesai
-                    if (!$spkl->isPklActiveToday()) {
-                        continue;
-                    }
-
                     $company = $spkl->company;
-                    if (!$company) {
+                    if (!$company || !$company->is_pkl_started) {
                         continue;
                     }
 
-                    // 0. Check whether company has started PKL
-                    // Jika belum mulai, siswa dianulir / belum diwajibkan absen dan tidak dicatat alfa
-                    if (!$company->is_pkl_started) {
+                    // A. Evaluasi shift lintas hari (kemarin) yang baru selesai pagi ini
+                    if ($spkl->coversDate($yesterday) && !isset($existingYesterdayIds[$spkl->id])) {
+                        $yHolidayKey = $spkl->school_id . ':' . $yesterdayString;
+                        if (!array_key_exists($yHolidayKey, $holidaySchoolCache)) {
+                            $holidaySchoolCache[$yHolidayKey] = $holidayService->isHoliday($spkl->school_id, $yesterday);
+                        }
+
+                        $ySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday, [
+                            'is_school_holiday' => $holidaySchoolCache[$yHolidayKey],
+                            'assignments' => $yesterdayPreload['assignments_by_spkl']->get($spkl->id, collect()),
+                            'overrides' => $yesterdayPreload['overrides_by_company']->get($company->id, collect()),
+                        ]);
+
+                        if (!empty($ySchedule['is_cross_day']) && !$ySchedule['is_effective_holiday'] && $ySchedule['is_work_day']) {
+                            $yWindow = $scheduleService->computeShiftWindow($yesterday, $ySchedule['work_hours']);
+                            if ($now->greaterThanOrEqualTo($yWindow['checkout_start'])) {
+                                $alfaCount += $this->recordAbsenceOrLeave(
+                                    $spkl,
+                                    $yesterdayString,
+                                    $approvedYesterdayRequests->get($spkl->id)
+                                );
+                            }
+                        }
+                    }
+
+                    // B. Evaluasi hari ini (khusus shift non-lintas-hari)
+                    if (!$spkl->isPklActiveToday() || isset($existingTodayIds[$spkl->id])) {
                         continue;
                     }
 
-                    // 1. Check school holiday status (memoized O(1) lookup per school)
-                    if (!array_key_exists($spkl->school_id, $holidaySchoolCache)) {
-                        $holidaySchoolCache[$spkl->school_id] = $holidayService->isHoliday($spkl->school_id, $today);
+                    $tHolidayKey = $spkl->school_id . ':' . $todayString;
+                    if (!array_key_exists($tHolidayKey, $holidaySchoolCache)) {
+                        $holidaySchoolCache[$tHolidayKey] = $holidayService->isHoliday($spkl->school_id, $today);
                     }
 
-                    // 2. Resolusi jadwal efektif siswa (shift grup, rotasi periode, override tanggal, & kebijakan libur)
                     $schedule = $scheduleService->resolveDaySchedule($spkl, $today, [
-                        'is_school_holiday' => $holidaySchoolCache[$spkl->school_id],
-                        'assignments' => $schedulePreload['assignments_by_spkl']->get($spkl->id, collect()),
-                        'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
+                        'is_school_holiday' => $holidaySchoolCache[$tHolidayKey],
+                        'assignments' => $todayPreload['assignments_by_spkl']->get($spkl->id, collect()),
+                        'overrides' => $todayPreload['overrides_by_company']->get($company->id, collect()),
                     ]);
+
+                    // Shift lintas hari hari ini belum selesai sampai besok pagi -> tunda evaluasi ke besok
+                    if (!empty($schedule['is_cross_day'])) {
+                        continue;
+                    }
 
                     if ($schedule['is_effective_holiday'] || !$schedule['is_work_day']) {
                         continue;
                     }
 
-                    // Check if attendance already logged today (O(1) memory lookup)
-                    if (isset($existingAttendanceIds[$spkl->id])) {
-                        continue;
-                    }
-
-                    // Check if there is an approved attendance request for today (O(1) memory lookup)
-                    $hasApprovedRequest = $approvedRequests->get($spkl->id);
-
-                    if ($hasApprovedRequest) {
-                        // Record mapped attendance based on request
-                        Attendance::create([
-                            'school_id' => $spkl->school_id,
-                            'student_pkl_id' => $spkl->id,
-                            'date' => $todayString,
-                            'status' => $hasApprovedRequest->type,
-                            'checkout_notes' => 'Otomatis dari pengajuan: ' . $hasApprovedRequest->type,
-                        ]);
-                        continue;
-                    }
-
-                    // Record as ALFA
-                    Attendance::create([
-                        'school_id' => $spkl->school_id,
-                        'student_pkl_id' => $spkl->id,
-                        'date' => $todayString,
-                        'status' => 'alfa',
-                    ]);
-
-                    $alfaCount++;
+                    $alfaCount += $this->recordAbsenceOrLeave(
+                        $spkl,
+                        $todayString,
+                        $approvedTodayRequests->get($spkl->id)
+                    );
                 }
             });
 
         $this->info("Evaluasi selesai. Total siswa ditandai alfa: {$alfaCount}");
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Catat izin/sakit dari pengajuan yang disetujui atau tandai alfa. Mengembalikan 1 jika alfa, 0 jika izin.
+     */
+    protected function recordAbsenceOrLeave(StudentPkl $spkl, string $dateString, ?AttendanceRequest $approvedRequest): int
+    {
+        if ($approvedRequest) {
+            Attendance::create([
+                'school_id' => $spkl->school_id,
+                'student_pkl_id' => $spkl->id,
+                'date' => $dateString,
+                'status' => $approvedRequest->type,
+                'checkout_notes' => 'Otomatis dari pengajuan: ' . $approvedRequest->type,
+            ]);
+
+            return 0;
+        }
+
+        Attendance::create([
+            'school_id' => $spkl->school_id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $dateString,
+            'status' => 'alfa',
+        ]);
+
+        return 1;
     }
 }

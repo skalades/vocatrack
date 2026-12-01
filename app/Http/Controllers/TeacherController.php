@@ -204,12 +204,14 @@ class TeacherController extends Controller
             ];
         });
 
-        // ---------- Statistik per siswa (selama periode) ----------
-        $attStats = Attendance::whereIn('student_pkl_id', $spklIds)
-            ->selectRaw('student_pkl_id, status, COUNT(*) as c')
-            ->groupBy('student_pkl_id', 'status')
+        // ---------- Statistik per siswa (selama periode, berbasis jadwal efektif per siswa) ----------
+        $allStudentAttendances = Attendance::whereIn('student_pkl_id', $spklIds)
+            ->select(['student_pkl_id', 'date', 'status'])
             ->get()
             ->groupBy('student_pkl_id');
+        $minStartDate = $studentPkls->map(fn ($sp) => $sp->effective_start_date)->filter()->min() ?? $today->copy()->startOfMonth();
+        $rangePreload = $scheduleService->preloadForRange($studentPkls, $minStartDate->copy()->startOfDay(), $today->copy()->startOfDay());
+
         $journalStats = Journal::whereIn('student_pkl_id', $spklIds)
             ->selectRaw('student_pkl_id, status, COUNT(*) as c, MAX(date) as last_date')
             ->groupBy('student_pkl_id', 'status')
@@ -226,13 +228,20 @@ class TeacherController extends Controller
             ->groupBy('student_pkl_id')
             ->pluck('c', 'student_pkl_id');
 
-        $studentInsights = $studentPkls->map(function ($sp) use ($attStats, $journalStats, $lastCheckins, $openIncidentsBySpkl, $presentStates, $today, $todayRows) {
-            $att = $attStats->get($sp->id, collect());
+        $studentInsights = $studentPkls->map(function ($sp) use ($allStudentAttendances, $rangePreload, $scheduleService, $journalStats, $lastCheckins, $openIncidentsBySpkl, $presentStates, $today, $todayRows) {
+            $attRecords = $allStudentAttendances->get($sp->id, collect());
             $jr = $journalStats->get($sp->id, collect());
-            $attCount = fn (array $st) => (int) $att->whereIn('status', $st)->sum('c');
+            $attCount = fn (array $st) => (int) $attRecords->whereIn('status', $st)->count();
             $jrCount = fn (array $st) => (int) $jr->whereIn('status', $st)->sum('c');
 
-            $totalAtt = (int) $att->sum('c');
+            $rangeStart = ($sp->effective_start_date ?? $today->copy()->startOfMonth())->copy()->startOfDay();
+            $summary = $scheduleService->computeAttendanceSummary(
+                $sp,
+                $attRecords,
+                $rangeStart->gt($today) ? $today->copy()->startOfDay() : $rangeStart,
+                $today->copy()->startOfDay(),
+                $rangePreload
+            );
             $present = $attCount($presentStates);
             $lastJournal = $jr->max('last_date');
             $daysSinceJournal = $lastJournal ? Carbon::parse($lastJournal)->diffInDays($today) : null;
@@ -251,7 +260,8 @@ class TeacherController extends Controller
             return [
                 'spkl' => $sp,
                 'today' => $todayRows->firstWhere('spkl.id', $sp->id),
-                'attendance_rate' => $totalAtt > 0 ? (int) round($present / $totalAtt * 100) : null,
+                'attendance_rate' => $summary['attendance_rate'],
+                'scheduled_days' => $summary['denominator_days'],
                 'present' => $present,
                 'late' => $attCount(['terlambat']),
                 'leave' => $attCount(['izin', 'sakit']),

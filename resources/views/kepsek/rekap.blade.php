@@ -163,14 +163,16 @@
                         <th class="py-2.5 px-2 bg-purple-50 text-purple-900 border-r border-slate-200 font-mono font-bold">S</th>
                         <th class="py-2.5 px-2 bg-teal-50 text-teal-900 border-r border-slate-200 font-mono font-bold">DL</th>
                         <th class="py-2.5 px-2 bg-indigo-50 text-indigo-900 border-r border-slate-200 font-mono font-bold">LK</th>
-                        <th class="py-2.5 px-2 bg-rose-50 text-rose-900 font-mono font-bold">A</th>
+                        <th class="py-2.5 px-2 bg-rose-50 text-rose-900 border-r border-slate-200 font-mono font-bold">A</th>
+                        <th class="py-2.5 px-2 bg-slate-100 text-slate-800 border-r border-slate-200 font-mono font-bold" title="Hari Kerja Efektif Sesuai Shift">Wajib</th>
+                        <th class="py-2.5 px-2 bg-emerald-100 text-emerald-900 font-mono font-bold">% Hadir</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-[11px] font-medium text-slate-700">
-                    @forelse($studentPkls as $sp)
+                    @forelse(($rekapRows ?? []) as $item)
                         @php
-                            $attMap = $sp->attendances->keyBy(fn($a) => \Carbon\Carbon::parse($a->date)->day);
-                            $h = 0; $t = 0; $i = 0; $s = 0; $dl = 0; $lk = 0; $a = 0;
+                            $sp = $item['spkl'];
+                            $c = $item['counts'];
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
                             <td class="py-2.5 px-4 text-left sticky left-0 bg-white group-hover:bg-slate-50 z-10 border-r border-slate-200 shadow-sm transition-colors">
@@ -180,34 +182,15 @@
                                     </div>
                                     <div class="min-w-0">
                                         <span class="font-bold text-slate-900 block truncate max-w-[150px] sm:max-w-[180px]">{{ $sp->student->user->name }}</span>
-                                        <span class="text-[9px] font-mono text-slate-400 block">{{ $sp->student->nisn }}</span>
+                                        <span class="text-[9px] font-mono text-slate-400 block">{{ $sp->student->nisn }} • {{ $item['group_name'] }}</span>
                                     </div>
                                 </div>
                             </td>
                             @for($d = 1; $d <= $daysInMonth; $d++)
                                 @php
                                     $isWeekend = $weekendDays[$d] ?? false;
-                                    $record = $attMap[$d] ?? null;
-                                    $code = '-';
-                                    if ($record) {
-                                        $code = match ($record->status) {
-                                            'hadir' => 'H',
-                                            'terlambat' => 'T',
-                                            'izin' => 'I',
-                                            'sakit' => 'S',
-                                            'dinas_luar' => 'DL',
-                                            'luar_kantor' => 'LK',
-                                            'alfa' => 'A',
-                                            default => '-'
-                                        };
-                                        if ($code === 'H') $h++;
-                                        elseif ($code === 'T') $t++;
-                                        elseif ($code === 'I') $i++;
-                                        elseif ($code === 'S') $s++;
-                                        elseif ($code === 'DL') $dl++;
-                                        elseif ($code === 'LK') $lk++;
-                                        elseif ($code === 'A') $a++;
-                                    }
+                                    $cell = $item['cells'][$d] ?? ['code' => '-', 'is_off' => false];
+                                    $code = $cell['code'];
                                     $cellColor = match($code) {
                                         'H' => 'text-emerald-700 font-black bg-emerald-50/50',
                                         'T' => 'text-amber-700 font-black bg-amber-50/50',
@@ -216,24 +199,29 @@
                                         'DL' => 'text-teal-700 font-black bg-teal-50/50',
                                         'LK' => 'text-indigo-700 font-black bg-indigo-50/50',
                                         'A' => 'text-rose-700 font-black bg-rose-50/50',
+                                        'OFF' => 'bg-slate-100/80 text-slate-400 font-semibold',
                                         default => ($isWeekend ? 'bg-slate-100/60 text-slate-300 font-normal' : 'text-slate-300 font-normal')
                                     };
                                 @endphp
                                 <td class="py-2 px-0.5 border-r border-slate-100 font-mono text-[10px] {{ $cellColor }}">
-                                    {{ $code }}
+                                    {{ $code === 'OFF' ? '·' : $code }}
                                 </td>
                             @endfor
-                            <td class="py-2.5 px-2 font-bold font-mono text-emerald-800 bg-emerald-50/40 border-r border-slate-200">{{ $h }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-amber-800 bg-amber-50/40 border-r border-slate-200">{{ $t }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-sky-800 bg-sky-50/40 border-r border-slate-200">{{ $i }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-purple-800 bg-purple-50/40 border-r border-slate-200">{{ $s }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-teal-800 bg-teal-50/40 border-r border-slate-200">{{ $dl }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-indigo-800 bg-indigo-50/40 border-r border-slate-200">{{ $lk }}</td>
-                            <td class="py-2.5 px-2 font-bold font-mono text-rose-800 bg-rose-50/40">{{ $a }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-emerald-800 bg-emerald-50/40 border-r border-slate-200">{{ $c['H'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-amber-800 bg-amber-50/40 border-r border-slate-200">{{ $c['T'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-sky-800 bg-sky-50/40 border-r border-slate-200">{{ $c['I'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-purple-800 bg-purple-50/40 border-r border-slate-200">{{ $c['S'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-teal-800 bg-teal-50/40 border-r border-slate-200">{{ $c['DL'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-indigo-800 bg-indigo-50/40 border-r border-slate-200">{{ $c['LK'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-rose-800 bg-rose-50/40 border-r border-slate-200">{{ $c['A'] }}</td>
+                            <td class="py-2.5 px-2 font-bold font-mono text-slate-700 bg-slate-50 border-r border-slate-200">{{ $item['scheduled_days'] }}</td>
+                            <td class="py-2.5 px-2 font-extrabold font-mono text-emerald-900 bg-emerald-50/70">
+                                {{ $item['attendance_rate'] !== null ? ($item['attendance_rate'] . '%') : '-' }}
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $daysInMonth + 8 }}" class="py-12">
+                            <td colspan="{{ $daysInMonth + 10 }}" class="py-12">
                                 <x-empty-state 
                                     title="Tidak Ada Siswa Terdaftar" 
                                     description="Tidak ada data siswa PKL terdaftar pada rombel kelas yang dipilih."

@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentPkl;
 use App\Models\SupervisionVisit;
 use App\Services\AnnouncementService;
+use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -112,25 +113,17 @@ class KepsekController extends Controller
         $classes = SchoolClass::where('school_id', $schoolId)->with('major')->get();
         $selectedClassId = $request->get('class_id', $classes->first()?->id);
 
-        $startOfMonth = Carbon::parse($month)->startOfMonth();
-        $endOfMonth = Carbon::parse($month)->endOfMonth();
-        $daysInMonth = $startOfMonth->daysInMonth;
+        $rekap = $this->buildRekapMatrix($schoolId, $selectedClassId ? (int) $selectedClassId : null, $month);
 
-        $studentPkls = StudentPkl::where('school_id', $schoolId)
-            ->whereHas('student', fn($q) => $q->where('class_id', $selectedClassId))
-            ->with(['student.user', 'attendances' => function ($q) use ($startOfMonth, $endOfMonth) {
-                $q->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()]);
-            }])
-            ->get();
-
-        return view('kepsek.rekap', compact(
-            'classes',
-            'selectedClassId',
-            'month',
-            'daysInMonth',
-            'studentPkls',
-            'startOfMonth'
-        ));
+        return view('kepsek.rekap', [
+            'classes' => $classes,
+            'selectedClassId' => $selectedClassId,
+            'month' => $month,
+            'daysInMonth' => $rekap['daysInMonth'],
+            'studentPkls' => $rekap['studentPkls'],
+            'rekapRows' => $rekap['rows'],
+            'startOfMonth' => $rekap['startOfMonth'],
+        ]);
     }
 
     public function exportRekap(Request $request)
@@ -140,77 +133,49 @@ class KepsekController extends Controller
         $selectedClassId = $request->get('class_id');
 
         $schoolClass = SchoolClass::where('school_id', $schoolId)->findOrFail($selectedClassId);
-
-        $startOfMonth = Carbon::parse($month)->startOfMonth();
-        $endOfMonth = Carbon::parse($month)->endOfMonth();
-        $daysInMonth = $startOfMonth->daysInMonth;
-
-        $studentPkls = StudentPkl::where('school_id', $schoolId)
-            ->whereHas('student', fn($q) => $q->where('class_id', $selectedClassId))
-            ->with(['student.user', 'attendances' => function ($q) use ($startOfMonth, $endOfMonth) {
-                $q->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()]);
-            }])
-            ->get();
+        $rekap = $this->buildRekapMatrix($schoolId, $schoolClass->id, $month);
+        $daysInMonth = $rekap['daysInMonth'];
+        $rows = $rekap['rows'];
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => "attachment; filename=Rekap_Presensi_{$schoolClass->name}_{$month}.csv",
         ];
 
-        $callback = function () use ($studentPkls, $daysInMonth, $month) {
+        $callback = function () use ($rows, $daysInMonth) {
             $file = fopen('php://output', 'w');
             // UTF-8 BOM
             fputs($file, "\xEF\xBB\xBF");
 
-            $header = ['NISN', 'Nama Siswa'];
+            $header = ['NISN', 'Nama Siswa', 'Grup Shift'];
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $header[] = (string) $d;
             }
-            $header = array_merge($header, ['Total Hadir', 'Terlambat', 'Izin', 'Sakit', 'Dinas Luar', 'Luar Kantor', 'Alfa']);
+            $header = array_merge($header, ['Total Hadir', 'Terlambat', 'Izin', 'Sakit', 'Dinas Luar', 'Luar Kantor', 'Alfa', 'Hari Kerja Efektif', 'Persentase Kehadiran (%)']);
             fputcsv($file, $header);
 
-            foreach ($studentPkls as $spkl) {
+            foreach ($rows as $item) {
+                $spkl = $item['spkl'];
                 $row = [
                     $spkl->student->nisn,
                     $spkl->student->user->name,
+                    $item['group_name'],
                 ];
 
-                $attMap = $spkl->attendances->keyBy(fn($a) => Carbon::parse($a->date)->day);
-
-                $h = 0; $t = 0; $i = 0; $s = 0; $dl = 0; $lk = 0; $a = 0;
-
                 for ($d = 1; $d <= $daysInMonth; $d++) {
-                    if (isset($attMap[$d])) {
-                        $code = match ($attMap[$d]->status) {
-                            'hadir' => 'H',
-                            'terlambat' => 'T',
-                            'izin' => 'I',
-                            'sakit' => 'S',
-                            'dinas_luar' => 'DL',
-                            'luar_kantor' => 'LK',
-                            'alfa' => 'A',
-                            default => '-'
-                        };
-                        $row[] = $code;
-                        if ($code === 'H') $h++;
-                        elseif ($code === 'T') $t++;
-                        elseif ($code === 'I') $i++;
-                        elseif ($code === 'S') $s++;
-                        elseif ($code === 'DL') $dl++;
-                        elseif ($code === 'LK') $lk++;
-                        elseif ($code === 'A') $a++;
-                    } else {
-                        $row[] = '-';
-                    }
+                    $row[] = $item['cells'][$d]['code'] ?? '-';
                 }
 
-                $row[] = $h;
-                $row[] = $t;
-                $row[] = $i;
-                $row[] = $s;
-                $row[] = $dl;
-                $row[] = $lk;
-                $row[] = $a;
+                $c = $item['counts'];
+                $row[] = $c['H'];
+                $row[] = $c['T'];
+                $row[] = $c['I'];
+                $row[] = $c['S'];
+                $row[] = $c['DL'];
+                $row[] = $c['LK'];
+                $row[] = $c['A'];
+                $row[] = $item['scheduled_days'];
+                $row[] = $item['attendance_rate'] !== null ? ($item['attendance_rate'] . '%') : '-';
 
                 fputcsv($file, $row);
             }
@@ -219,5 +184,109 @@ class KepsekController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Bangun matriks rekap bulanan berbasis jadwal efektif masing-masing siswa (termasuk shift ganjil-genap & override).
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildRekapMatrix(int $schoolId, ?int $classId, string $month): array
+    {
+        $startOfMonth = Carbon::parse($month)->startOfMonth();
+        $endOfMonth = Carbon::parse($month)->endOfMonth();
+        $daysInMonth = $startOfMonth->daysInMonth;
+
+        $studentPkls = $classId
+            ? StudentPkl::where('school_id', $schoolId)
+                ->whereHas('student', fn ($q) => $q->where('class_id', $classId))
+                ->with([
+                    'student.user',
+                    'company',
+                    'pklPeriod',
+                    'attendances' => function ($q) use ($startOfMonth, $endOfMonth) {
+                        $q->whereDate('date', '>=', $startOfMonth->toDateString())
+                            ->whereDate('date', '<=', $endOfMonth->toDateString());
+                    },
+                ])
+                ->get()
+            : collect();
+
+        $scheduleService = app(StudentScheduleService::class);
+        $rangePreload = $scheduleService->preloadForRange($studentPkls, $startOfMonth, $endOfMonth);
+        $today = Carbon::today();
+
+        $rows = $studentPkls->map(function (StudentPkl $spkl) use ($startOfMonth, $endOfMonth, $daysInMonth, $scheduleService, $rangePreload, $today) {
+            $attMap = $spkl->attendances->keyBy(fn ($a) => Carbon::parse($a->date)->day);
+            $counts = ['H' => 0, 'T' => 0, 'I' => 0, 'S' => 0, 'DL' => 0, 'LK' => 0, 'A' => 0];
+            $cells = [];
+
+            for ($d = 1; $d <= $daysInMonth; $d++) {
+                $dateObj = $startOfMonth->copy()->day($d);
+                $dateStr = $dateObj->toDateString();
+                $record = $attMap[$d] ?? null;
+
+                $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id . ':' . $dateStr);
+                $daySchedule = $scheduleService->resolveDaySchedule($spkl, $dateObj, [
+                    'is_school_holiday' => $holiday !== null,
+                    'holiday_title' => $holiday?->title,
+                    'assignments' => $rangePreload['assignments_by_spkl']->get($spkl->id, collect()),
+                    'overrides' => $spkl->company_id
+                        ? $rangePreload['overrides_by_company_date']->get($spkl->company_id . ':' . $dateStr, collect())
+                        : collect(),
+                ]);
+
+                $isOffDay = !$spkl->coversDate($dateObj) || !$daySchedule['is_work_day'] || $daySchedule['is_effective_holiday'];
+                $code = '-';
+                if ($record) {
+                    $code = match ($record->status) {
+                        'hadir' => 'H',
+                        'terlambat' => 'T',
+                        'izin' => 'I',
+                        'sakit' => 'S',
+                        'dinas_luar' => 'DL',
+                        'luar_kantor' => 'LK',
+                        'alfa' => 'A',
+                        default => '-',
+                    };
+                    if (isset($counts[$code])) {
+                        $counts[$code]++;
+                    }
+                } elseif ($isOffDay) {
+                    $code = 'OFF';
+                }
+
+                $cells[$d] = [
+                    'code' => $code,
+                    'is_off' => $isOffDay && !$record,
+                ];
+            }
+
+            $summary = $scheduleService->computeAttendanceSummary(
+                $spkl,
+                $spkl->attendances,
+                $startOfMonth,
+                $endOfMonth,
+                $rangePreload
+            );
+
+            $activeAssignment = $scheduleService->resolveActiveAssignment(
+                $spkl,
+                $today->between($startOfMonth, $endOfMonth) ? $today : $startOfMonth,
+                $rangePreload['assignments_by_spkl']->get($spkl->id, collect())
+            );
+
+            return [
+                'spkl' => $spkl,
+                'group_name' => $activeAssignment?->workGroup?->name ?? 'Default DU/DI',
+                'cells' => $cells,
+                'counts' => $counts,
+                'scheduled_days' => $summary['scheduled_total_days'],
+                'denominator_days' => $summary['denominator_days'],
+                'attendance_rate' => $summary['attendance_rate'],
+            ];
+        });
+
+        return compact('startOfMonth', 'endOfMonth', 'daysInMonth', 'studentPkls', 'rows');
     }
 }

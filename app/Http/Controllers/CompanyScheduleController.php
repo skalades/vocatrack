@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\CompanyScheduleMatrixExport;
+use App\Imports\CompanyScheduleMatrixImport;
 use App\Models\Company;
 use App\Models\CompanyScheduleOverride;
 use App\Models\CompanyWorkGroup;
@@ -15,13 +17,17 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CompanyScheduleController extends Controller
 {
     public static function registerRoutes(string $baseUri, string $namePrefix): void
     {
         Route::get($baseUri, [self::class, 'index'])->name($namePrefix);
+        Route::get($baseUri . '/export-excel', [self::class, 'exportMatrix'])->name($namePrefix . '.export');
+        Route::post($baseUri . '/import-excel', [self::class, 'importMatrix'])->name($namePrefix . '.import');
         Route::post($baseUri . '/groups', [self::class, 'storeGroup'])->name($namePrefix . '.groups.store');
         Route::put($baseUri . '/groups/{group}', [self::class, 'updateGroup'])->name($namePrefix . '.groups.update');
         Route::delete($baseUri . '/groups/{group}', [self::class, 'destroyGroup'])->name($namePrefix . '.groups.destroy');
@@ -281,6 +287,75 @@ class CompanyScheduleController extends Controller
         return back()->with('success', 'Override jadwal tanggal khusus berhasil dihapus.');
     }
 
+    public function exportMatrix(Request $request)
+    {
+        $ctx = $this->resolveContext($request);
+        $company = $ctx['company']->loadMissing('school');
+
+        $monthParam = $request->query('month', Carbon::today()->format('Y-m'));
+        try {
+            $monthStart = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+        } catch (\Throwable) {
+            $monthStart = Carbon::today()->startOfMonth();
+        }
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $studentPkls = StudentPkl::withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->where('school_id', $company->school_id)
+            ->where('status', 'active')
+            ->with(['student.user', 'student.class.major', 'workGroupAssignments.workGroup'])
+            ->get()
+            ->sortBy(fn (StudentPkl $sp) => mb_strtolower($sp->student?->user?->name ?? ''))
+            ->values();
+
+        $matrix = $this->buildMonthlyMatrix($company, $studentPkls, $monthStart, $monthEnd);
+        $slug = Str::slug($company->name, '_');
+        $filename = "Jadwal_Shift_{$slug}_{$monthStart->format('Y-m')}.xlsx";
+
+        return Excel::download(new CompanyScheduleMatrixExport($company, $monthStart, $matrix), $filename);
+    }
+
+    public function importMatrix(Request $request, CompanyScheduleMatrixImport $importer)
+    {
+        $ctx = $this->resolveContext($request);
+        $company = $ctx['company'];
+
+        $request->validate([
+            'month' => ['required', 'date_format:Y-m'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
+            'auto_create_groups' => ['nullable', 'boolean'],
+        ]);
+
+        $monthStart = Carbon::createFromFormat('Y-m', $request->input('month'))->startOfMonth();
+
+        try {
+            $result = $importer->import(
+                $company,
+                $request->file('file')->getRealPath(),
+                $monthStart,
+                $request->boolean('auto_create_groups', true),
+                Auth::id()
+            );
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        $msg = "Import matriks berhasil ({$monthStart->isoFormat('MMMM Y')}): {$result['matched_students']} siswa cocok, {$result['overrides_applied']} penyesuaian tanggal diterapkan";
+        if ($result['groups_created'] > 0) {
+            $msg .= ", {$result['groups_created']} grup baru dibuat";
+        }
+        if (!empty($result['unmatched_names'])) {
+            $preview = implode(', ', array_slice($result['unmatched_names'], 0, 5));
+            $extra = count($result['unmatched_names']) > 5 ? ' (+' . (count($result['unmatched_names']) - 5) . ' lainnya)' : '';
+            $msg .= ". Tidak ditemukan di DU/DI ini: {$preview}{$extra}";
+        }
+
+        return redirect()
+            ->to($this->buildRouteMap($ctx['routePrefix'], $company)['index'] . '?month=' . $monthStart->format('Y-m'))
+            ->with('success', $msg);
+    }
+
     /**
      * Validasi dan normalisasi payload pembuatan/pembaruan grup kerja.
      *
@@ -515,6 +590,8 @@ class CompanyScheduleController extends Controller
             'prefix' => $routePrefix,
             'company_param' => $companyParam,
             'index' => route($routePrefix, $companyParam),
+            'export_excel' => route($routePrefix . '.export', $companyParam),
+            'import_excel' => route($routePrefix . '.import', $companyParam),
             'groups_store' => route($routePrefix . '.groups.store', $companyParam),
             'groups_update_template' => route($routePrefix . '.groups.update', array_merge($companyParam, ['group' => '__ID__'])),
             'assign' => route($routePrefix . '.assign', $companyParam),

@@ -453,4 +453,272 @@ class CompanyWorkGroupScheduleTest extends TestCase
             ->assertSee('Off Shift Hari Ini');
         Carbon::setTestNow();
     }
+
+    public function test_cross_day_night_shift_supports_next_day_checkout_and_deferred_alfa(): void
+    {
+        $nightGroup = CompanyWorkGroup::create([
+            'school_id' => $this->school->id,
+            'company_id' => $this->company->id,
+            'name' => 'Shift Malam',
+            'color' => 'purple',
+            'schedule_type' => 'odd_dates',
+            'excluded_weekdays' => [7],
+            'override_hours' => true,
+            'custom_work_hours' => [
+                'checkin_start' => '21:00:00',
+                'checkin_late' => '22:00:00',
+                'checkin_alfa' => '23:30:00',
+                'checkout_start' => '06:00:00',
+            ],
+            'is_active' => true,
+        ]);
+
+        $scheduleService = app(StudentScheduleService::class);
+        $attendanceService = app(AttendanceService::class);
+
+        $scheduleService->assignWorkGroup($this->spklA, $nightGroup, null, null, 'Shift Malam', $this->adminUser->id);
+        $scheduleService->assignWorkGroup($this->spklB, $nightGroup, null, null, 'Shift Malam', $this->adminUser->id);
+
+        // 1 Des 2026 jam 21:30 -> Siswa A check-in (hadir)
+        Carbon::setTestNow(Carbon::parse('2026-12-01 21:30:00'));
+        $attA = $attendanceService->recordCheckIn($this->spklA, []);
+        $this->assertEquals('hadir', $attA->status);
+        $this->assertEquals('2026-12-01', $attA->date->toDateString());
+
+        // 1 Des 2026 jam 23:45 -> EvaluateDailyAbsence TIDAK boleh langsung meng-alfa Siswa B karena shift malam baru selesai besok 06:00
+        Carbon::setTestNow(Carbon::parse('2026-12-01 23:45:00'));
+        $this->artisan('vokatrack:evaluate-absence')->assertSuccessful();
+        $this->assertFalse(Attendance::where('student_pkl_id', $this->spklB->id)->whereDate('date', '2026-12-01')->exists());
+
+        // 2 Des 2026 jam 05:30 -> Belum boleh check-out karena jam pulang 06:00
+        Carbon::setTestNow(Carbon::parse('2026-12-02 05:30:00'));
+        $activeDisplay = $attendanceService->findActiveAttendanceForDisplay($this->spklA);
+        $this->assertNotNull($activeDisplay);
+        $this->assertEquals($attA->id, $activeDisplay->id);
+        $dayStatusBefore = $attendanceService->getDayAttendanceStatus($this->spklA, null, $activeDisplay);
+        $this->assertTrue($dayStatusBefore['is_cross_day']);
+        $this->assertFalse($dayStatusBefore['can_checkout']);
+
+        $earlyRejected = false;
+        try {
+            $attendanceService->recordCheckOut($this->spklA, []);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $earlyRejected = true;
+        }
+        $this->assertTrue($earlyRejected, 'Check-out sebelum 06:00 pada shift malam harus ditolak.');
+
+        // 2 Des 2026 jam 06:15 -> Check-out berhasil menutup sesi check-in tanggal 1 Des!
+        Carbon::setTestNow(Carbon::parse('2026-12-02 06:15:00'));
+        $dayStatusAfter = $attendanceService->getDayAttendanceStatus($this->spklA, null, $activeDisplay);
+        $this->assertTrue($dayStatusAfter['can_checkout']);
+        $checkedOut = $attendanceService->recordCheckOut($this->spklA, []);
+        $this->assertEquals('2026-12-01', $checkedOut->date->toDateString());
+        $this->assertEquals('06:15:00', $checkedOut->checkout_time);
+
+        // 2 Des 2026 jam 07:00 -> EvaluateDailyAbsence sekarang menandai Siswa B ALFA untuk shift tanggal 1 Des
+        Carbon::setTestNow(Carbon::parse('2026-12-02 07:00:00'));
+        $this->artisan('vokatrack:evaluate-absence')->assertSuccessful();
+        $this->assertTrue(
+            Attendance::where('student_pkl_id', $this->spklB->id)
+                ->whereDate('date', '2026-12-01')
+                ->where('status', 'alfa')
+                ->exists()
+        );
+
+        Carbon::setTestNow();
+    }
+
+    public function test_effective_workdays_denominator_is_used_in_student_home_and_kepsek_rekap(): void
+    {
+        $this->createOddEvenGroups();
+        $scheduleService = app(StudentScheduleService::class);
+
+        // Simulasikan posisi tanggal 10 Des 2026 malam:
+        // Group A (ganjil): jadwal berjalan Des 1..10 = 1, 3, 5, 7, 9 (5 hari). Total Des = 14 hari.
+        // Group B (genap): jadwal berjalan Des 1..10 = 2, 4, 8, 10 (4 hari; tgl 6 Minggu libur). Total Des = 13 hari.
+        Carbon::setTestNow(Carbon::parse('2026-12-10 20:00:00'));
+
+        foreach (['2026-12-01', '2026-12-03', '2026-12-05', '2026-12-07'] as $d) {
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklA->id,
+                'date' => $d,
+                'status' => 'hadir',
+                'checkin_time' => '07:00:00',
+            ]);
+        }
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklA->id,
+            'date' => '2026-12-09',
+            'status' => 'alfa',
+        ]);
+
+        foreach (['2026-12-02', '2026-12-04', '2026-12-08', '2026-12-10'] as $d) {
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklB->id,
+                'date' => $d,
+                'status' => 'hadir',
+                'checkin_time' => '13:00:00',
+            ]);
+        }
+
+        $summaryA = $scheduleService->computeAttendanceSummary(
+            $this->spklA,
+            Attendance::where('student_pkl_id', $this->spklA->id)->get(),
+            Carbon::parse('2026-12-01'),
+            Carbon::parse('2026-12-31')
+        );
+        $summaryB = $scheduleService->computeAttendanceSummary(
+            $this->spklB,
+            Attendance::where('student_pkl_id', $this->spklB->id)->get(),
+            Carbon::parse('2026-12-01'),
+            Carbon::parse('2026-12-31')
+        );
+
+        $this->assertEquals(14, $summaryA['scheduled_total_days']);
+        $this->assertEquals(5, $summaryA['scheduled_elapsed_days']);
+        $this->assertEquals(80, $summaryA['attendance_rate']);
+
+        $this->assertEquals(13, $summaryB['scheduled_total_days']);
+        $this->assertEquals(4, $summaryB['scheduled_elapsed_days']);
+        $this->assertEquals(100, $summaryB['attendance_rate']);
+
+        // Beranda Siswa A menampilkan 80% dan 4/5 hari jadwal
+        $this->actingAs($this->studentUserA);
+        $this->get(route('student.home'))
+            ->assertOk()
+            ->assertSee('80%')
+            ->assertSee('4/5 hari jadwal');
+
+        // Rekap Kepala Sekolah menampilkan hari kerja efektif per shift & persentase akurat
+        $kepsek = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Kepala Sekolah',
+            'email' => 'kepsek@shift.test',
+            'password' => bcrypt('password'),
+            'role' => 'kepala-sekolah',
+            'is_active' => true,
+        ]);
+        $this->actingAs($kepsek);
+        $this->get(route('kepsek.rekap', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Group A (Ganjil)')
+            ->assertSee('Group B (Genap)')
+            ->assertSee('80%')
+            ->assertSee('100%');
+
+        $csvResponse = $this->get(route('kepsek.rekap.export', [
+            'class_id' => $this->spklA->student->class_id,
+            'month' => '2026-12',
+        ]));
+        $csvResponse->assertOk();
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('Hari Kerja Efektif', $csvContent);
+        $this->assertStringContainsString('80%', $csvContent);
+        $this->assertStringContainsString('100%', $csvContent);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_excel_matrix_export_and_color_based_import_work_end_to_end(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        // 1. Export Excel (.xlsx)
+        $exportResponse = $this->get(route('adminsekolah.companies.schedule.export', [
+            'company' => $this->company,
+            'month' => '2026-12',
+        ]));
+        $exportResponse->assertOk();
+        $this->assertStringContainsString('spreadsheetml', (string) $exportResponse->headers->get('content-type'));
+
+        // 2. Bangun file Excel berformat mirip gambar (judul GROUP A / GROUP B + sel berwarna tanpa teks)
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A1', 'JADWAL PRAKTEK KERJA LAPANGAN');
+        $sheet->setCellValue('A2', 'BULAN : DESEMBER 2026');
+        $sheet->setCellValue('A3', 'NAMA');
+        $sheet->setCellValue('B3', 'ASAL SEKOLAH');
+        for ($d = 1; $d <= 31; $d++) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(2 + $d);
+            $sheet->setCellValue("{$col}3", $d);
+        }
+
+        // Row 4: GROUP A
+        $sheet->setCellValue('A4', 'GROUP A');
+        // Row 5: 1. Atisyah Rahma -> warna biru pada tanggal ganjil non-Minggu + pengecualian masuk di 2 Des
+        $sheet->setCellValue('A5', '1. ATISYAH RAHMA');
+        $sheet->setCellValue('B5', 'SMKN 9 GARUT');
+
+        // Row 6: GROUP B
+        $sheet->setCellValue('A6', 'GROUP B');
+        // Row 7: 1. Ahmad Yusuf -> warna oranye pada tanggal genap non-Minggu
+        $sheet->setCellValue('A7', '1. AHMAD YUSUF');
+        $sheet->setCellValue('B7', 'SMKN 2 GARUT');
+
+        $sundays = [6, 13, 20, 27];
+        for ($d = 1; $d <= 31; $d++) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(2 + $d);
+            if (in_array($d, $sundays, true)) {
+                foreach ([4, 5, 6, 7] as $r) {
+                    $sheet->getStyle("{$col}{$r}")->getFill()
+                        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                        ->getStartColor()->setRGB('FF6B6B');
+                }
+                continue;
+            }
+
+            if ($d % 2 === 1 || $d === 2) {
+                $sheet->getStyle("{$col}5")->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setRGB('8EA9DB');
+            }
+            if ($d % 2 === 0) {
+                $sheet->getStyle("{$col}7")->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setRGB('F4B084');
+            }
+        }
+
+        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_matrix_import_' . uniqid() . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($tmpPath);
+
+        try {
+            $uploaded = new \Illuminate\Http\UploadedFile(
+                $tmpPath,
+                'jadwal_desember_2026.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                null,
+                true
+            );
+
+            $importResponse = $this->post(route('adminsekolah.companies.schedule.import', $this->company), [
+                'month' => '2026-12',
+                'file' => $uploaded,
+                'auto_create_groups' => '1',
+            ]);
+            $importResponse->assertSessionHasNoErrors();
+
+            $groupA = CompanyWorkGroup::where('company_id', $this->company->id)->where('name', 'GROUP A')->firstOrFail();
+            $groupB = CompanyWorkGroup::where('company_id', $this->company->id)->where('name', 'GROUP B')->firstOrFail();
+            $this->assertEquals('even_dates', $groupB->schedule_type);
+
+            $scheduleService = app(StudentScheduleService::class);
+            // Atisyah: 1 Des (ganjil) masuk, 2 Des (pengecualian biru) masuk, 4 Des (genap) libur, 6 Des (Minggu merah) libur
+            $this->assertTrue($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-01'))['is_work_day']);
+            $this->assertTrue($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-02'))['is_work_day']);
+            $this->assertFalse($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-04'))['is_work_day']);
+            $this->assertFalse($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-06'))['is_work_day']);
+
+            // Ahmad: 2 Des (genap) masuk, 3 Des (ganjil) libur, 13 Des (Minggu merah) libur
+            $this->assertTrue($scheduleService->resolveDaySchedule($this->spklB, Carbon::parse('2026-12-02'))['is_work_day']);
+            $this->assertFalse($scheduleService->resolveDaySchedule($this->spklB, Carbon::parse('2026-12-03'))['is_work_day']);
+            $this->assertFalse($scheduleService->resolveDaySchedule($this->spklB, Carbon::parse('2026-12-13'))['is_work_day']);
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
 }
