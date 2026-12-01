@@ -156,7 +156,7 @@ class StudentController extends Controller
 
         $completedJournalsCount = $spkl ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count() : 18;
         $targetJournalsCount = max($completedJournalsCount, 20);
-        $isPklStarted = (bool) ($spkl?->company?->is_pkl_started ?? false) || (bool) ($spkl?->isTestStudent());
+        $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
 
         return view('student.home', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'stats', 'announcements', 'unreadAnnouncements',
@@ -202,7 +202,7 @@ class StudentController extends Controller
             $dayStatus = $attendanceService->getDayAttendanceStatus($spkl, null, $todayAttendance);
         }
 
-        $isPklStarted = (bool) ($spkl?->company?->is_pkl_started ?? false) || (bool) ($spkl?->isTestStudent());
+        $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
         $mode = $request->query('mode', (!$todayAttendance ? 'checkin' : ($request->has('checkout') ? 'checkout' : 'ticket')));
 
         return view('student.attendance', compact('spkl', 'student', 'todayAttendance', 'todayJournal', 'history', 'pendingRequests', 'dayStatus', 'dayNumber', 'isPklStarted', 'mode'));
@@ -215,7 +215,7 @@ class StudentController extends Controller
             return back()->withErrors(['time' => 'Anda tidak memiliki penugasan PKL aktif untuk melakukan presensi.']);
         }
 
-        if (!$spkl->company?->is_pkl_started && !$spkl->isTestStudent()) {
+        if (!$spkl->isAttendanceOpenForDate()) {
             $msg = 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Anda belum diwajibkan melakukan presensi.';
             if ($request->wantsJson()) {
                 return response()->json(['message' => $msg, 'errors' => ['time' => [$msg]]], 422);
@@ -307,7 +307,7 @@ class StudentController extends Controller
             return back()->withErrors(['checkout' => 'Anda tidak memiliki penugasan PKL aktif.']);
         }
 
-        if (!$spkl->company?->is_pkl_started && !$spkl->isTestStudent()) {
+        if (!$spkl->isAttendanceOpenForDate()) {
             $msg = 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Anda belum diwajibkan melakukan presensi pulang.';
             if ($request->wantsJson()) {
                 return response()->json(['message' => $msg, 'errors' => ['checkout' => [$msg]]], 422);
@@ -605,7 +605,7 @@ class StudentController extends Controller
                 ->get();
         }
 
-        $isPklStarted = (bool) ($spkl?->company?->is_pkl_started ?? false);
+        $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
 
         return view('student.journals', compact('spkl', 'student', 'journals', 'todayJournal', 'statusCounts', 'currentWeek', 'weeklyDays', 'learningObjectives', 'isPklStarted'));
     }
@@ -617,7 +617,7 @@ class StudentController extends Controller
             return $this->journalErrorResponse($request, ['date' => 'Anda tidak memiliki penugasan PKL aktif untuk mengisi jurnal.']);
         }
 
-        if (!$spkl->company?->is_pkl_started && !$spkl->isTestStudent()) {
+        if (!$spkl->isAttendanceOpenForDate()) {
             return $this->journalErrorResponse($request, [
                 'date' => 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Pengisian jurnal belum diwajibkan.'
             ]);

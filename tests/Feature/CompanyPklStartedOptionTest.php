@@ -133,4 +133,45 @@ class CompanyPklStartedOptionTest extends TestCase
         $homeResponse->assertDontSee('PKL Belum Dimulai');
         $homeResponse->assertSee('Presensi Masuk');
     }
+
+    public function test_attendance_stays_closed_before_effective_start_date_even_if_company_started(): void
+    {
+        $studentUser = User::where('role', 'siswa')->first();
+        $spkl = StudentPkl::where('student_id', $studentUser->student->id)->where('status', 'active')->first();
+        $company = $spkl->company;
+
+        $futureStart = Carbon::today()->addDays(10)->toDateString();
+        $futureEnd = Carbon::today()->addDays(90)->toDateString();
+
+        $company->update([
+            'is_pkl_started' => true,
+            'default_start_date' => $futureStart,
+            'default_end_date' => $futureEnd,
+        ]);
+        $spkl->update([
+            'start_date' => $futureStart,
+            'end_date' => $futureEnd,
+        ]);
+
+        $homeResponse = $this->actingAs($studentUser)->get(route('student.home'));
+        $homeResponse->assertStatus(200);
+        $homeResponse->assertSee('PKL Belum Dimulai');
+        $homeResponse->assertDontSee('Presensi Masuk');
+
+        $attendanceResponse = $this->actingAs($studentUser)->get(route('student.attendance'));
+        $attendanceResponse->assertStatus(200);
+
+        $checkinResponse = $this->actingAs($studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'accuracy' => 10,
+        ]);
+        $checkinResponse->assertSessionHasErrors(['time']);
+
+        $journalResponse = $this->actingAs($studentUser)->postJson(route('student.journal.store'), [
+            'date' => Carbon::today()->toDateString(),
+            'activity_description' => 'Mencoba isi jurnal sebelum mulai PKL',
+        ]);
+        $journalResponse->assertStatus(422);
+    }
 }

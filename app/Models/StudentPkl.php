@@ -129,6 +129,23 @@ class StudentPkl extends Model
     }
 
     /**
+     * Cek apakah siswa dapat melakukan presensi & jurnal pada tanggal tertentu
+     * (perusahaan sudah mulai & tanggal berada dalam rentang penempatan, atau mode uji coba aktif).
+     */
+    public function isAttendanceOpenForDate(?\Carbon\Carbon $date = null): bool
+    {
+        if ($this->isTestStudent()) {
+            return true;
+        }
+
+        if (!$this->company?->is_pkl_started) {
+            return false;
+        }
+
+        return $this->coversDate($date);
+    }
+
+    /**
      * Cek apakah rentang tanggal penempatan baru bertabrakan dengan penempatan lain
      * milik siswa yang sama dalam periode PKL yang sama.
      */

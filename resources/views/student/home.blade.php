@@ -255,7 +255,7 @@
             </div>
 
             <!-- Primary Action CTA Button -->
-            @if($spkl && !$spkl->company?->is_pkl_started && !$spkl->isTestStudent())
+            @if($spkl && !$isPklStarted)
                 <!-- Banner Status PKL Belum Dimulai -->
                 <div class="mt-3.5 p-4 rounded-3xl bg-[#F4FAF6] border border-[#D5EADB] text-[#0B2B25] flex flex-col gap-2.5">
                     <div class="flex items-center justify-between">
