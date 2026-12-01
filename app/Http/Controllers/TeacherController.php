@@ -23,6 +23,7 @@ use App\Services\IncidentReportService;
 use App\Services\JournalService;
 use App\Services\SecureFileService;
 use App\Services\SupervisionService;
+use App\Services\TeacherMonitoringService;
 use App\Services\WhatsAppGatewayService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -368,7 +369,8 @@ class TeacherController extends Controller
         $finalScores = $studentInsights->pluck('final_score')->filter();
         $avgFinalScore = $finalScores->count() ? round($finalScores->avg(), 1) : null;
 
-        $recentAnnouncements = $announcementService->getLatestForUser($user, 3);
+        $recentAnnouncements = $announcementService->getLatestForUser($user, null);
+        $unreadAnnouncements = $announcementService->getUnreadPopupPayloadsForUser($user);
 
         $pendingResetRequests = \App\Models\StudentPasswordResetRequest::where('teacher_id', $teacher->id)
             ->where('status', 'pending')
@@ -413,6 +415,7 @@ class TeacherController extends Controller
             'avgFinalScore',
             'studentPkls',
             'recentAnnouncements',
+            'unreadAnnouncements',
             'pendingResetRequests'
         ));
     }
@@ -474,47 +477,12 @@ class TeacherController extends Controller
                 'context' => "Siswa Bimbingan {$user->name}",
             ]);
     }
-    public function monitoring(Request $request)
+    public function monitoring(Request $request, TeacherMonitoringService $monitoringService)
     {
         $teacher = $this->getTeacher();
-        $spklIds = StudentPkl::where('teacher_id', $teacher->id)->pluck('id');
+        $data = $monitoringService->getMonitoringData($teacher, $request->only(['date', 'status']));
 
-        $query = Attendance::whereIn('student_pkl_id', $spklIds)
-            ->with(['studentPkl.student.user', 'studentPkl.company'])
-            ->orderBy('date', 'desc');
-
-        if ($request->filled('date')) {
-            $query->where('date', $request->date);
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $attendances = $query->paginate(20)->withQueryString();
-
-        $baseStatsQuery = Attendance::whereIn('student_pkl_id', $spklIds);
-        if ($request->filled('date')) {
-            $baseStatsQuery->where('date', $request->date);
-        }
-        $stats = [
-            'total' => (clone $baseStatsQuery)->count(),
-            'hadir' => (clone $baseStatsQuery)->where('status', 'hadir')->count(),
-            'late' => (clone $baseStatsQuery)->where('status', 'terlambat')->count(),
-            'leave' => (clone $baseStatsQuery)->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count(),
-        ];
-
-        $pendingResetRequests = \App\Models\StudentPasswordResetRequest::where('teacher_id', $teacher->id)
-            ->where('status', 'pending')
-            ->with('student.user')
-            ->latest()
-            ->get();
-
-        $myStudents = StudentPkl::where('teacher_id', $teacher->id)
-            ->whereIn('status', ['assigned', 'active'])
-            ->with(['student.user', 'company'])
-            ->get();
-
-        return view('teacher.monitoring', compact('attendances', 'stats', 'pendingResetRequests', 'myStudents'));
+        return view('teacher.monitoring', $data);
     }
 
     public function overrideAttendance(Request $request, AttendanceService $attendanceService)

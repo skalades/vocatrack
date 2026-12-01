@@ -387,6 +387,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     Route::post('/announcements', [AnnouncementController::class, 'guruStore'])->name('guru.announcements.store');
     Route::put('/announcements/{announcement}', [AnnouncementController::class, 'guruUpdate'])->name('guru.announcements.update');
     Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'guruDestroy'])->name('guru.announcements.destroy');
+    Route::post('/announcements/{announcement}/read', [AnnouncementController::class, 'markAsRead'])->name('guru.announcements.read');
 
     // Link Monitoring Portal Orang Tua Siswa Bimbingan (Batch & Export per Jurusan & Rombel)
     Route::get('/parent-links', [ParentLinkController::class, 'guruIndex'])->name('guru.parent-links');

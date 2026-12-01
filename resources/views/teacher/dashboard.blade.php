@@ -798,31 +798,40 @@
 
             {{-- Pengumuman --}}
             <section class="bg-white rounded-3xl border border-slate-200/70 p-5 space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Pengumuman</h3>
-                    <a href="{{ route('guru.announcements') }}" class="inline-flex items-center gap-1 text-xs font-bold text-[#12382F] hover:underline">Kelola {!! $chevron !!}</a>
-                </div>
-                @forelse($recentAnnouncements as $ann)
-                    <button type="button" onclick='openDashboardAnnouncementModal(@json($ann))' class="w-full text-left flex items-start gap-3 p-2.5 -mx-1 rounded-2xl hover:bg-slate-50 transition-colors">
-                        @if($ann->image_path)
-                            <img src="{{ $ann->image_url }}" alt="" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0">
-                        @else
-                            <span class="w-11 h-11 rounded-xl bg-slate-100 text-[#12382F] flex items-center justify-center shrink-0">
-                                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.9v13.3a1.8 1.8 0 01-3.4.6l-2.2-6.1M18 13a3 3 0 100-6M5.4 13.7A4 4 0 017 6h1.8c4.1 0 7.6-1.2 9.2-3v14c-1.5-1.8-5.1-3-9.2-3H7a4 4 0 01-1.6-.3z"/></svg>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h3 class="text-base font-extrabold text-slate-900 tracking-tight truncate">Pengumuman</h3>
+                        @if($recentAnnouncements->isNotEmpty())
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#EBF6F0] text-[#12382F] shrink-0">
+                                {{ $recentAnnouncements->count() }}
                             </span>
                         @endif
-                        <span class="min-w-0 flex-1">
-                            <span class="flex items-center gap-1.5">
-                                <span class="text-[9px] font-extrabold uppercase text-[#12382F] tracking-wider">{{ $ann->category_label }}</span>
-                                @if($ann->is_pinned)<span class="text-[9px] font-bold text-amber-700">· Disematkan</span>@endif
+                    </div>
+                    <a href="{{ route('guru.announcements') }}" class="inline-flex items-center gap-1 text-xs font-bold text-[#12382F] hover:underline shrink-0">Kelola {!! $chevron !!}</a>
+                </div>
+                <div class="space-y-1 max-h-96 overflow-y-auto pr-1 custom-scrollbar">
+                    @forelse($recentAnnouncements as $ann)
+                        <button type="button" onclick='openDashboardAnnouncementModal(@json($ann))' class="w-full text-left flex items-start gap-3 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors cursor-pointer">
+                            @if($ann->image_path)
+                                <img src="{{ $ann->image_url }}" alt="" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0">
+                            @else
+                                <span class="w-11 h-11 rounded-xl bg-slate-100 text-[#12382F] flex items-center justify-center shrink-0">
+                                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.9v13.3a1.8 1.8 0 01-3.4.6l-2.2-6.1M18 13a3 3 0 100-6M5.4 13.7A4 4 0 017 6h1.8c4.1 0 7.6-1.2 9.2-3v14c-1.5-1.8-5.1-3-9.2-3H7a4 4 0 01-1.6-.3z"/></svg>
+                                </span>
+                            @endif
+                            <span class="min-w-0 flex-1">
+                                <span class="flex items-center gap-1.5">
+                                    <span class="text-[9px] font-extrabold uppercase text-[#12382F] tracking-wider">{{ $ann->category_label }}</span>
+                                    @if($ann->is_pinned)<span class="text-[9px] font-bold text-amber-700">· Disematkan</span>@endif
+                                </span>
+                                <span class="text-xs font-bold text-slate-900 block line-clamp-1">{{ $ann->title }}</span>
+                                <span class="text-[10px] text-slate-400 block">{{ $ann->author->name ?? 'Sekolah' }} · {{ ($ann->published_at ?? $ann->created_at)->diffForHumans() }}</span>
                             </span>
-                            <span class="text-xs font-bold text-slate-900 block line-clamp-1">{{ $ann->title }}</span>
-                            <span class="text-[10px] text-slate-400 block">{{ $ann->author->name ?? 'Sekolah' }} · {{ ($ann->published_at ?? $ann->created_at)->diffForHumans() }}</span>
-                        </span>
-                    </button>
-                @empty
-                    <p class="text-[11px] text-slate-500">Belum ada pengumuman aktif. <a href="{{ route('guru.announcements') }}" class="font-bold text-[#12382F] hover:underline">Tulis pengumuman</a></p>
-                @endforelse
+                        </button>
+                    @empty
+                        <p class="text-[11px] text-slate-500">Belum ada pengumuman aktif. <a href="{{ route('guru.announcements') }}" class="font-bold text-[#12382F] hover:underline">Tulis pengumuman</a></p>
+                    @endforelse
+                </div>
             </section>
 
             {{-- PWA & Notifikasi Web Push Guru --}}
@@ -831,6 +840,12 @@
     </div>
 </div>
 @endif
+
+<!-- Modal Auto-Popup Pengumuman Belum Dibaca (Berlaku untuk Mobile & Desktop) -->
+<x-announcement-auto-popup
+    :unread-announcements="$unreadAnnouncements ?? collect()"
+    :read-url-template="route('guru.announcements.read', '__ID__')"
+/>
 
 <!-- Modal Detail Pengumuman Dashboard -->
 <div id="modal-dashboard-announcement" onclick="if(event.target === this) closeDashboardAnnouncementModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">

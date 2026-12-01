@@ -144,25 +144,7 @@ class StudentController extends Controller
         $announcements = $announcementService->getLatestForUser(Auth::user(), 6);
 
         // Pengumuman belum dibaca untuk popup antrean beranda
-        $unreadAnnouncements = $announcementService->getUnreadForUser(Auth::user())
-            ->map(function ($ann) {
-                return [
-                    'id' => $ann->id,
-                    'title' => $ann->title,
-                    'content' => $ann->content,
-                    'category' => $ann->category,
-                    'category_label' => $ann->category_label,
-                    'category_badge' => $ann->category_badge_variant,
-                    'target_scope' => $ann->target_scope_description,
-                    'major_name' => $ann->major?->name,
-                    'image_url' => $ann->image_url,
-                    'author_name' => $ann->author?->name ?? 'Pihak Sekolah',
-                    'author_role' => $ann->author?->role ?? '-',
-                    'published_at' => $ann->published_at ? $ann->published_at->isoFormat('dddd, D MMMM Y • HH:mm') : $ann->created_at->isoFormat('dddd, D MMMM Y • HH:mm'),
-                    'is_pinned' => (bool) $ann->is_pinned,
-                ];
-            })
-            ->values();
+        $unreadAnnouncements = $announcementService->getUnreadPopupPayloadsForUser(Auth::user());
 
         $dayNumber = 27;
         $currentWeek = 6;

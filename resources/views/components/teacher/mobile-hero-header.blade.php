@@ -114,6 +114,7 @@
         $hadirCount = $monitoringStats['hadir'] ?? 0;
         $lateCount = $monitoringStats['late'] ?? 0;
         $leaveCount = $monitoringStats['leave'] ?? 0;
+        $belumAbsenCount = $monitoringStats['unrecorded'] ?? 0;
         $currentDate = request('date', '');
         $currentStatus = request('status', '');
         $verifTotal = (int) ($pendingRequests ?? 0) + (int) ($pendingJournals ?? 0);
@@ -1001,30 +1002,36 @@
             @endif
 
         @elseif($isMonitoring)
-            <!-- Monitoring 4 KPI Quick Filters in Header Strip -->
-            <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+            <!-- Monitoring 5 KPI Quick Filters in Header Strip -->
+            <div class="grid grid-cols-5 gap-1 pt-0.5">
                 <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate])) }}" 
                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ !$currentStatus ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
                     <span class="font-space text-sm font-bold leading-none tabular-nums">{{ $totalLog }}</span>
-                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ !$currentStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
+                    <span class="text-[8.5px] uppercase tracking-wider font-extrabold mt-1 {{ !$currentStatus ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Total</span>
                 </a>
 
                 <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => 'hadir'])) }}" 
                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $currentStatus === 'hadir' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
                     <span class="font-space text-sm font-bold leading-none tabular-nums {{ $currentStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-emerald-400' }}">{{ $hadirCount }}</span>
-                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $currentStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
+                    <span class="text-[8.5px] uppercase tracking-wider font-extrabold mt-1 {{ $currentStatus === 'hadir' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Hadir</span>
                 </a>
 
                 <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => 'terlambat'])) }}" 
                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $currentStatus === 'terlambat' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
                     <span class="font-space text-sm font-bold leading-none tabular-nums {{ $currentStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-amber-300' }}">{{ $lateCount }}</span>
-                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ $currentStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
+                    <span class="text-[8.5px] uppercase tracking-wider font-extrabold mt-1 {{ $currentStatus === 'terlambat' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Telat</span>
                 </a>
 
                 <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => 'izin'])) }}" 
                    class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ in_array($currentStatus, ['izin', 'sakit', 'dinas_luar']) ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
                     <span class="font-space text-sm font-bold leading-none tabular-nums {{ in_array($currentStatus, ['izin', 'sakit', 'dinas_luar']) ? 'text-[#0B2B25]' : 'text-sky-300' }}">{{ $leaveCount }}</span>
-                    <span class="text-[9px] uppercase tracking-wider font-extrabold mt-1 {{ in_array($currentStatus, ['izin', 'sakit', 'dinas_luar']) ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Izin</span>
+                    <span class="text-[8.5px] uppercase tracking-wider font-extrabold mt-1 {{ in_array($currentStatus, ['izin', 'sakit', 'dinas_luar']) ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Izin</span>
+                </a>
+
+                <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => 'belum_absen'])) }}" 
+                   class="flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all {{ $currentStatus === 'belum_absen' ? 'bg-[#C6F26B] text-[#0B2B25] shadow-xs' : 'bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/10' }}">
+                    <span class="font-space text-sm font-bold leading-none tabular-nums {{ $currentStatus === 'belum_absen' ? 'text-[#0B2B25]' : ($belumAbsenCount > 0 ? 'text-rose-300' : 'text-white/70') }}">{{ $belumAbsenCount }}</span>
+                    <span class="text-[8.5px] uppercase tracking-wider font-extrabold mt-1 {{ $currentStatus === 'belum_absen' ? 'text-[#0B2B25]' : 'text-[#A9C2B9]' }}">Belum</span>
                 </a>
             </div>
 

@@ -1,8 +1,18 @@
 @php
     $currentStatus = request('status', '');
     $currentDate = request('date', '');
+    $unrecordedStudents = $unrecordedStudents ?? collect();
+    $unrecordedCount = $stats['unrecorded'] ?? $unrecordedStudents->count();
+    $unrecordedTargetDate = $unrecordedTargetDate ?? \Carbon\Carbon::today()->toDateString();
+    $unrecordedDateIsToday = $unrecordedDateIsToday ?? true;
+    $unrecordedDateIsFuture = $unrecordedDateIsFuture ?? false;
+    $unrecordedDateLabel = $unrecordedDateIsToday
+        ? 'Hari Ini'
+        : \Carbon\Carbon::parse($unrecordedTargetDate)->isoFormat('dddd, D MMM Y');
+
     $statusOptions = [
         ''            => 'Semua',
+        'belum_absen' => 'Belum Absen',
         'hadir'       => 'Hadir',
         'terlambat'   => 'Terlambat',
         'izin'        => 'Izin',
@@ -106,17 +116,93 @@
                 $url = route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => $val]));
             @endphp
             <a href="{{ $url }}" 
-               class="shrink-0 px-3.5 py-1.5 rounded-full text-[11.5px] font-bold transition-all {{ $isActive ? 'bg-[#0B2B25] text-[#C6F26B] shadow-xs' : 'bg-white text-slate-600 border border-slate-200/90 hover:bg-slate-50 hover:text-slate-900 shadow-2xs' }}">
-                {{ $label }}
+               class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11.5px] font-bold transition-all {{ $isActive ? 'bg-[#0B2B25] text-[#C6F26B] shadow-xs' : 'bg-white text-slate-600 border border-slate-200/90 hover:bg-slate-50 hover:text-slate-900 shadow-2xs' }}">
+                <span>{{ $label }}</span>
+                @if($val === 'belum_absen' && $unrecordedCount > 0)
+                    <span class="px-1.5 py-0.2 rounded-full text-[9.5px] font-extrabold leading-tight {{ $isActive ? 'bg-[#C6F26B] text-[#0B2B25]' : 'bg-rose-100 text-rose-700' }}">
+                        {{ $unrecordedCount }}
+                    </span>
+                @endif
             </a>
         @endforeach
     </div>
 
     <!-- ============================================================== -->
-    <!-- 4. DAFTAR REKAMAN PRESENSI SISWA BINAAN                        -->
+    <!-- 4. DAFTAR SISWA BELUM ABSEN & REKAMAN PRESENSI                 -->
     <!-- ============================================================== -->
-    <div class="space-y-2.5">
-        @forelse($attendances as $a)
+    @if($currentStatus === 'belum_absen')
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full {{ $unrecordedCount > 0 ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500' }} shrink-0"></span>
+                <span class="text-[11px] font-bold text-slate-700 truncate">
+                    Status {{ $unrecordedDateLabel }} ({{ \Carbon\Carbon::parse($unrecordedTargetDate)->format('d/m/Y') }})
+                </span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 {{ $unrecordedCount > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200' }}">
+                {{ $unrecordedCount }} Siswa
+            </span>
+        </div>
+
+        <div class="space-y-2.5">
+            @forelse($unrecordedStudents as $item)
+                @include('teacher.partials.unrecorded-mobile-card', ['item' => $item])
+            @empty
+                <div class="py-10 px-5 bg-white rounded-[24px] border border-slate-200/80 text-center shadow-2xs">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3 shadow-2xs">
+                        <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <h4 class="font-space font-bold text-sm text-slate-800">Semua Siswa Sudah Absen</h4>
+                    <p class="text-xs text-slate-500 max-w-[270px] mx-auto mt-1 leading-relaxed">
+                        @if($unrecordedDateIsFuture)
+                            Tanggal yang dipilih belum tiba, sehingga belum ada kewajiban presensi.
+                        @else
+                            Seluruh siswa binaan aktif yang terjadwal pada {{ $unrecordedDateLabel }} sudah tercatat presensi atau memiliki izin resmi.
+                        @endif
+                    </p>
+                </div>
+            @endforelse
+        </div>
+    @else
+        @if(!$currentStatus && $unrecordedStudents->isNotEmpty())
+            <section class="rounded-[22px] bg-rose-50/70 border border-rose-200/80 p-3 space-y-2.5 shadow-2xs">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button"
+                            onclick="const body = document.getElementById('mobileUnrecordedSectionBody'); const icon = document.getElementById('mobileUnrecordedChevron'); body.classList.toggle('hidden'); icon.classList.toggle('rotate-180');"
+                            class="flex items-center gap-2 min-w-0 text-left cursor-pointer">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                        <div class="min-w-0">
+                            <h4 class="text-xs font-extrabold text-rose-950 truncate font-space">
+                                Belum Absen ({{ $unrecordedCount }} Siswa)
+                            </h4>
+                            <p class="text-[10px] text-rose-700 font-medium truncate">
+                                {{ $unrecordedDateLabel }} &bull; Ketuk untuk sembunyikan/tampilkan
+                            </p>
+                        </div>
+                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="{{ route('guru.monitoring', array_filter(['date' => $currentDate, 'status' => 'belum_absen'])) }}"
+                           class="px-2.5 py-1 rounded-xl bg-white border border-rose-200 text-rose-700 font-extrabold text-[10px] hover:bg-rose-100/70 transition-colors">
+                            Fokus
+                        </a>
+                        <button type="button"
+                                onclick="const body = document.getElementById('mobileUnrecordedSectionBody'); const icon = document.getElementById('mobileUnrecordedChevron'); body.classList.toggle('hidden'); icon.classList.toggle('rotate-180');"
+                                class="p-1 rounded-lg text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+                                aria-label="Tampilkan atau sembunyikan siswa belum absen">
+                            <svg id="mobileUnrecordedChevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="mobileUnrecordedSectionBody" class="space-y-2.5 pt-0.5">
+                    @foreach($unrecordedStudents as $item)
+                        @include('teacher.partials.unrecorded-mobile-card', ['item' => $item])
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        <div class="space-y-2.5">
+            @forelse($attendances as $a)
             @php
                 $badge = $statusBadges[$a->status] ?? ['label' => ucfirst(str_replace('_', ' ', $a->status)), 'class' => 'bg-slate-100 text-slate-700 border-slate-200', 'dot' => 'bg-slate-400'];
                 $studentName = $a->studentPkl->student->user->name ?? 'Siswa';
@@ -213,36 +299,44 @@
                 </div>
             </div>
         @empty
-            <!-- State Kosong yang Elegan & Selaras Tema VokaTrack -->
-            <div class="py-10 px-5 bg-white rounded-[24px] border border-slate-200/80 text-center shadow-2xs">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3 shadow-2xs">
-                    <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            @if(!$currentStatus && $unrecordedStudents->isNotEmpty())
+                <div class="py-6 px-4 bg-white rounded-[22px] border border-slate-200/80 text-center shadow-2xs">
+                    <p class="text-xs font-bold text-slate-700">Belum Ada Siswa yang Check-in</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Rekaman siswa yang sudah presensi akan muncul di sini.</p>
                 </div>
-                <h4 class="font-space font-bold text-sm text-slate-800">Belum Ada Catatan Presensi</h4>
-                <p class="text-xs text-slate-500 max-w-[270px] mx-auto mt-1 leading-relaxed">
+            @else
+                <!-- State Kosong yang Elegan & Selaras Tema VokaTrack -->
+                <div class="py-10 px-5 bg-white rounded-[24px] border border-slate-200/80 text-center shadow-2xs">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3 shadow-2xs">
+                        <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    </div>
+                    <h4 class="font-space font-bold text-sm text-slate-800">Belum Ada Catatan Presensi</h4>
+                    <p class="text-xs text-slate-500 max-w-[270px] mx-auto mt-1 leading-relaxed">
+                        @if(request()->filled('date') || request()->filled('status'))
+                            Tidak ditemukan rekaman presensi siswa dengan kriteria filter yang sedang aktif.
+                        @else
+                            Belum ada rekaman presensi siswa binaan yang tersimpan dalam sistem.
+                        @endif
+                    </p>
                     @if(request()->filled('date') || request()->filled('status'))
-                        Tidak ditemukan rekaman presensi siswa dengan kriteria filter yang sedang aktif.
-                    @else
-                        Belum ada rekaman presensi siswa binaan yang tersimpan dalam sistem.
+                        <a href="{{ route('guru.monitoring') }}" class="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-xs shadow-xs hover:bg-[#12382F] transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Reset Semua Filter</span>
+                        </a>
                     @endif
-                </p>
-                @if(request()->filled('date') || request()->filled('status'))
-                    <a href="{{ route('guru.monitoring') }}" class="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-xs shadow-xs hover:bg-[#12382F] transition-all">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>Reset Semua Filter</span>
-                    </a>
-                @endif
-            </div>
+                </div>
+            @endif
         @endforelse
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 5. MOBILE PAGINATION                                           -->
-    <!-- ============================================================== -->
-    @if($attendances->hasPages())
-        <div class="pt-2">
-            <x-pagination :paginator="$attendances" />
         </div>
+
+        <!-- ============================================================== -->
+        <!-- 5. MOBILE PAGINATION                                           -->
+        <!-- ============================================================== -->
+        @if($attendances->hasPages())
+            <div class="pt-2">
+                <x-pagination :paginator="$attendances" />
+            </div>
+        @endif
     @endif
 
     <!-- ============================================================== -->

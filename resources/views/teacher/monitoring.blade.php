@@ -60,7 +60,14 @@
     @endif
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    @php
+        $unrecordedStudents = $unrecordedStudents ?? collect();
+        $unrecordedTargetDate = $unrecordedTargetDate ?? \Carbon\Carbon::today()->toDateString();
+        $unrecordedDateIsToday = $unrecordedDateIsToday ?? true;
+        $unrecordedDateIsFuture = $unrecordedDateIsFuture ?? false;
+        $unrecordedCount = $stats['unrecorded'] ?? $unrecordedStudents->count();
+    @endphp
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <x-stat-card 
             title="Total Log Kehadiran" 
             :value="$stats['total'] ?? $attendances->total()" 
@@ -104,6 +111,20 @@
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </x-slot:icon>
         </x-stat-card>
+
+        <a href="{{ route('guru.monitoring', array_filter(['date' => request('date'), 'status' => 'belum_absen'])) }}" class="block focus:outline-none">
+            <x-stat-card 
+                title="Belum Absen" 
+                :value="$unrecordedCount" 
+                :subtitle="$unrecordedDateIsToday ? 'Belum check-in hari ini' : 'Belum check-in tgl dipilih'"
+                :color="$unrecordedCount > 0 ? 'rose' : 'emerald'"
+                class="{{ request('status') === 'belum_absen' ? 'ring-2 ring-rose-500 border-rose-300' : '' }}"
+            >
+                <x-slot:icon>
+                    <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </x-slot:icon>
+            </x-stat-card>
+        </a>
     </div>
 
     <!-- Filter Card -->
@@ -119,6 +140,7 @@
                 <select name="status" 
                         class="w-full text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-800">
                     <option value="">-- Semua Status Kehadiran --</option>
+                    <option value="belum_absen" {{ request('status') === 'belum_absen' ? 'selected' : '' }}>Belum Absen ({{ $unrecordedCount }})</option>
                     <option value="hadir" {{ request('status') === 'hadir' ? 'selected' : '' }}>Hadir Tepat Waktu</option>
                     <option value="terlambat" {{ request('status') === 'terlambat' ? 'selected' : '' }}>Terlambat</option>
                     <option value="izin" {{ request('status') === 'izin' ? 'selected' : '' }}>Izin Resmi</option>
@@ -141,7 +163,26 @@
         </form>
     </x-card>
 
-    <!-- Table Card -->
+    @if(request('status') === 'belum_absen')
+        @include('teacher.partials.unrecorded-desktop-section', [
+            'unrecordedStudents' => $unrecordedStudents,
+            'unrecordedTargetDate' => $unrecordedTargetDate,
+            'unrecordedDateIsToday' => $unrecordedDateIsToday,
+            'unrecordedDateIsFuture' => $unrecordedDateIsFuture,
+            'isDedicatedFilter' => true,
+        ])
+    @else
+        @if(!request()->filled('status') && $unrecordedStudents->isNotEmpty())
+            @include('teacher.partials.unrecorded-desktop-section', [
+                'unrecordedStudents' => $unrecordedStudents,
+                'unrecordedTargetDate' => $unrecordedTargetDate,
+                'unrecordedDateIsToday' => $unrecordedDateIsToday,
+                'unrecordedDateIsFuture' => $unrecordedDateIsFuture,
+                'isDedicatedFilter' => false,
+            ])
+        @endif
+
+        <!-- Table Card -->
     <x-card noPadding>
         {{-- Mobile Responsive Card List (Visible on Mobile screens, hidden on Desktop) --}}
         <div class="block lg:hidden p-3.5 space-y-3 bg-slate-50/50">
@@ -399,6 +440,7 @@
             </div>
         @endif
     </x-card>
+    @endif
 
     <!-- Modal Reusable Detail Presensi -->
     <x-attendance-detail-modal />

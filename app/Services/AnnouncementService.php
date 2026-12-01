@@ -57,17 +57,21 @@ class AnnouncementService
     }
 
     /**
-     * Get latest announcements for widget/card view (e.g. mobile beranda).
+     * Get latest announcements for widget/card view. Pass null to return all active scoped announcements.
      */
-    public function getLatestForUser(User $user, int $limit = 5): Collection
+    public function getLatestForUser(User $user, ?int $limit = 5): Collection
     {
-        return Announcement::query()
+        $query = Announcement::query()
             ->with(['author.profile', 'major'])
             ->active()
             ->forUser($user)
-            ->pinnedFirst()
-            ->limit($limit)
-            ->get();
+            ->pinnedFirst();
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
     }
 
     /**
@@ -80,6 +84,34 @@ class AnnouncementService
             ->unreadForUser($user)
             ->pinnedFirst()
             ->get();
+    }
+
+    /**
+     * Format unread announcements into popup modal payloads shared across portals.
+     */
+    public function getUnreadPopupPayloadsForUser(User $user): Collection
+    {
+        return $this->getUnreadForUser($user)
+            ->map(function (Announcement $ann) {
+                $timestamp = $ann->published_at ?? $ann->created_at;
+
+                return [
+                    'id' => $ann->id,
+                    'title' => $ann->title,
+                    'content' => $ann->content,
+                    'category' => $ann->category,
+                    'category_label' => $ann->category_label,
+                    'category_badge' => $ann->category_badge_variant,
+                    'target_scope' => $ann->target_scope_description,
+                    'major_name' => $ann->major?->name,
+                    'image_url' => $ann->image_url,
+                    'author_name' => $ann->author?->name ?? 'Pihak Sekolah',
+                    'author_role' => $ann->author?->role ?? '-',
+                    'published_at' => $timestamp->isoFormat('dddd, D MMMM Y • HH:mm'),
+                    'is_pinned' => (bool) $ann->is_pinned,
+                ];
+            })
+            ->values();
     }
 
     /**
@@ -129,6 +161,7 @@ class AnnouncementService
             'published_at' => Carbon::now(),
         ]);
 
+        $this->markAsRead($announcement, $author);
         $this->notifyTargetedUsers($announcement);
 
         return $announcement;
