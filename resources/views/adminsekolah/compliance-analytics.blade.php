@@ -32,17 +32,14 @@
         badge="ANALITIK EKSEKUTIF"
     >
         <x-button type="button" variant="secondary" size="sm" onclick="window.location.href='{{ route('adminsekolah.attendance-monitoring') }}'">
-            <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Monitoring Harian</span>
+            Monitoring Harian
         </x-button>
 
         <div class="relative inline-block" id="export-dropdown-wrap">
             <x-button type="button" variant="lime" size="sm" onclick="document.getElementById('export-menu').classList.toggle('hidden')">
-                <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>Ekspor CSV</span>
-                <svg class="w-3.5 h-3.5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                Ekspor CSV
             </x-button>
-            <div id="export-menu" class="hidden absolute right-0 mt-2 w-52 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700">
+            <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700">
                 <a href="{{ route('adminsekolah.compliance-analytics.export', array_merge($exportParams, ['scope' => 'classes'])) }}"
                    class="block px-4 py-2 text-xs font-semibold hover:bg-slate-50">
                     Rekap Kepatuhan Kelas
@@ -123,79 +120,112 @@
             </div>
         </form>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-            <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EEF6DF] text-[#0B2B25] font-bold border border-[#CDE4A3]">
-                    Basis Jadwal Efektif
-                </span>
-                <span>
-                    Evaluasi periode <strong>{{ $window['start']->isoFormat('D MMM Y') }}</strong> s/d <strong>{{ $window['end']->isoFormat('D MMM Y') }}</strong> ({{ $window['total_days'] }} hari).
-                    Hanya menghitung hari kerja pada perusahaan yang sudah berstatus <strong>Mulai PKL</strong> serta menghormati tanggal mulai efektif siswa, shift grup, dan hari libur.
-                </span>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+            <div>
+                Rentang aktif: <strong>{{ $window['start']->isoFormat('D MMM Y') }}</strong> s/d <strong>{{ $window['end']->isoFormat('D MMM Y') }}</strong> ({{ $window['total_days'] }} hari).
+                Perhitungan hanya mengikutsertakan siswa pada DU/DI yang sudah berstatus <strong>Mulai PKL</strong>.
             </div>
-            <div class="font-semibold text-slate-600">
-                {{ $summary['started_companies_count'] }}/{{ $summary['total_companies_count'] }} DU/DI Sudah Mulai
+            <div class="font-bold text-slate-700">
+                {{ $summary['started_companies_count'] }}/{{ $summary['total_companies_count'] }} Perusahaan Sudah Mulai PKL
             </div>
         </div>
     </div>
 
-    <!-- KPI Cards -->
+    <!-- KPI Cards (Clean typographic cards without decorative icon boxes) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card
             title="Kelas Paling Patuh"
             :value="$summary['top_class'] ? $summary['top_class']['class_name'] : 'Belum Ada'"
-            :subtitle="$summary['top_class'] ? ('Skor ' . $summary['top_class']['compliance_score'] . '% • Hadir ' . $summary['top_class']['attendance_rate'] . '%') : 'Menunggu jadwal mulai efektif perusahaan'"
+            :subtitle="$summary['top_class'] ? ('Skor ' . $summary['top_class']['compliance_score'] . '% • Hadir ' . $summary['top_class']['attendance_rate'] . '% • Jurnal ' . $summary['top_class']['journal_rate'] . '%') : 'Menunggu jadwal mulai efektif perusahaan'"
             color="forest"
-        >
-            <x-slot:icon>
-                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-            </x-slot:icon>
-        </x-stat-card>
+        />
 
         <x-stat-card
             title="Kehadiran Efektif Sekolah"
             :value="$summary['overall_attendance_rate'] !== null ? ($summary['overall_attendance_rate'] . '%') : '-'"
-            :subtitle="$summary['started_students_count'] . ' siswa aktif mulai • ' . $summary['not_started_students_count'] . ' menunggu mulai'"
+            :subtitle="$summary['started_students_count'] . ' siswa wajib aktif • ' . $summary['not_started_students_count'] . ' belum mulai PKL'"
             color="emerald"
-        >
-            <x-slot:icon>
-                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </x-slot:icon>
-        </x-stat-card>
+        />
 
         <x-stat-card
             title="Kepatuhan Jurnal Harian"
             :value="$summary['overall_journal_rate'] !== null ? ($summary['overall_journal_rate'] . '%') : '-'"
-            :subtitle="'Ketepatan waktu hadir: ' . ($summary['overall_punctuality_rate'] !== null ? $summary['overall_punctuality_rate'] . '%' : '-')"
+            :subtitle="'Ketepatan waktu masuk: ' . ($summary['overall_punctuality_rate'] !== null ? $summary['overall_punctuality_rate'] . '%' : '-')"
             color="blue"
-        >
-            <x-slot:icon>
-                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-            </x-slot:icon>
-        </x-stat-card>
+        />
 
         <x-stat-card
             title="Guru Patuh vs Pasif"
             :value="$summary['compliant_teachers_count'] . ' / ' . $summary['passive_teachers_count']"
-            :subtitle="$summary['active_workload_teachers_count'] . ' guru memiliki beban aktif'"
+            :subtitle="'Dari ' . $summary['active_workload_teachers_count'] . ' guru yang memiliki beban bimbingan aktif'"
             :color="$summary['passive_teachers_count'] > 0 ? 'amber' : 'emerald'"
-        >
-            <x-slot:icon>
-                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            </x-slot:icon>
-        </x-stat-card>
+        />
     </div>
+
+    <!-- Panduan & Metodologi Perhitungan -->
+    <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <summary class="px-5 py-3.5 cursor-pointer list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+            <div>
+                <span class="text-xs font-extrabold text-slate-900">Panduan &amp; Rumus Penilaian Analitik</span>
+                <span class="text-xs text-slate-500 ml-2">Klik untuk melihat cara sistem menghitung jadwal mulai efektif perusahaan, skor kelas, dan kategori guru patuh/pasif.</span>
+            </div>
+            <span class="text-[11px] font-bold text-[#0B2B25] bg-[#EEF6DF] border border-[#CDE4A3] px-2.5 py-1 rounded-lg shrink-0 group-open:hidden">
+                Lihat Penjelasan
+            </span>
+            <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg shrink-0 hidden group-open:inline-block">
+                Tutup
+            </span>
+        </summary>
+        <div class="px-5 pb-5 pt-2 border-t border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600 leading-relaxed">
+            <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+                <h4 class="font-extrabold text-slate-900">1. Jadwal Mulai Efektif Perusahaan</h4>
+                <p>
+                    Setiap siswa hanya diwajibkan absen dan mengisi jurnal jika perusahaannya sudah berstatus <strong>Mulai PKL</strong>.
+                    Tanggal mulai efektif dihitung berurutan dari: <em>Tanggal Mulai Khusus Siswa &rarr; Tanggal Mulai Default Perusahaan &rarr; Awal Periode PKL</em>.
+                </p>
+                <p class="text-[11px] text-slate-500">
+                    Hari libur sekolah, hari off shift/grup kerja, dan izin/sakit yang disetujui otomatis dikecualikan dari pembagi agar perbandingan antar kelas adil.
+                </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+                <h4 class="font-extrabold text-slate-900">2. Rumus Skor Kepatuhan Kelas (0–100%)</h4>
+                <ul class="space-y-1 text-[11px]">
+                    <li><strong>40% Kehadiran Efektif:</strong> Hadir/terlambat/dinas dibagi total hari wajib non-izin.</li>
+                    <li><strong>25% Ketepatan Waktu:</strong> Proporsi hadir tepat waktu dibanding terlambat.</li>
+                    <li><strong>25% Jurnal Harian:</strong> Jurnal terkirim (non-draft) pada hari kerja wajib.</li>
+                    <li><strong>10% Absen Pulang:</strong> Siswa yang melakukan check-out setelah check-in.</li>
+                </ul>
+                <p class="text-[11px] text-slate-500">
+                    Kategori: <strong>Patuh</strong> (&ge; 85%), <strong>Cukup</strong> (70–84,9%), <strong>Perhatian</strong> (&lt; 70%).
+                </p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
+                <h4 class="font-extrabold text-slate-900">3. Kriteria Guru Patuh vs Pasif</h4>
+                <ul class="space-y-1 text-[11px]">
+                    <li><strong>35% Review Jurnal:</strong> Ketuntasan review jurnal yang sudah masuk tahap guru (jurnal yang masih tertahan di DU/DI tidak membebani guru).</li>
+                    <li><strong>25% Supervisi:</strong> Realisasi target kunjungan monitoring lapangan.</li>
+                    <li><strong>15% Respon Izin/Sakit:</strong> Persentase permohonan izin/sakit yang telah diproses.</li>
+                    <li><strong>25% Kepatuhan Siswa:</strong> Rata-rata skor kepatuhan siswa bimbingannya.</li>
+                </ul>
+                <p class="text-[11px] text-slate-500">
+                    Penalti diberikan jika ada jurnal menumpuk tanpa aksi review, kendala SOS terbengkalai, atau eskalasi admin berulang. Guru dengan siswa yang belum mulai PKL ditandai <strong>Belum Ada Beban Aktif</strong>.
+                </p>
+            </div>
+        </div>
+    </details>
 
     <!-- Spotlight Grid: Kelas & Guru -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Spotlight Kelas -->
         <x-card
-            title="Sorotan Kepatuhan Kelas"
-            subtitle="Perbandingan kelas paling patuh dan kelas yang perlu pendampingan ekstra"
+            title="Ringkasan Peringkat Kelas"
+            subtitle="Kelas dengan kepatuhan tertinggi dan kelas yang perlu pendampingan wali kelas / pembimbing"
         >
             <x-slot:headerActions>
-                <button type="button" onclick="switchAnalyticsTab('classes')" class="text-xs font-bold text-indigo-600 hover:text-indigo-700">
-                    Lihat Tabel Kelas &rarr;
+                <button type="button" onclick="switchAnalyticsTab('classes')" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+                    Lihat Tabel Lengkap &rarr;
                 </button>
             </x-slot:headerActions>
 
@@ -209,15 +239,15 @@
                     <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 space-y-3">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Top 3 Paling Patuh</span>
-                            <x-badge variant="success" size="xs">Terbaik</x-badge>
+                            <x-badge variant="success" size="xs" :dot="false">Terbaik</x-badge>
                         </div>
                         <div class="space-y-2.5">
                             @foreach($topClasses as $idx => $cls)
-                                <div class="bg-white rounded-xl p-2.5 border border-emerald-100 shadow-2xs">
+                                <div class="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <p class="text-xs font-extrabold text-slate-900 truncate">#{{ $idx + 1 }} {{ $cls['class_name'] }}</p>
-                                            <p class="text-[10px] text-slate-500 truncate">{{ $cls['major_code'] }} &bull; {{ $cls['started_students_count'] }} siswa aktif</p>
+                                            <p class="text-[10px] text-slate-500 truncate">{{ $cls['major_code'] }} &bull; {{ $cls['started_students_count'] }} siswa aktif &bull; {{ $cls['effective_work_days'] }} hari wajib</p>
                                         </div>
                                         <span class="text-sm font-black text-emerald-700 shrink-0">{{ $cls['compliance_score'] }}%</span>
                                     </div>
@@ -232,12 +262,12 @@
                     <div class="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-4 space-y-3">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">Butuh Perhatian</span>
-                            <x-badge variant="danger" size="xs">Prioritas</x-badge>
+                            <x-badge variant="danger" size="xs" :dot="false">Prioritas</x-badge>
                         </div>
                         <div class="space-y-2.5">
                             @foreach($attentionClasses as $cls)
                                 @php $isLow = $cls['compliance_score'] < 75; @endphp
-                                <div class="bg-white rounded-xl p-2.5 border {{ $isLow ? 'border-rose-200' : 'border-slate-200' }} shadow-2xs">
+                                <div class="bg-white rounded-xl p-3 border {{ $isLow ? 'border-rose-200' : 'border-slate-200' }} shadow-2xs">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <p class="text-xs font-extrabold text-slate-900 truncate">{{ $cls['class_name'] }}</p>
@@ -260,11 +290,11 @@
 
         <!-- Spotlight Guru Pembimbing -->
         <x-card
-            title="Sorotan Guru Pembimbing (Patuh vs Pasif)"
-            subtitle="Diukur dari review jurnal, respon izin/sakit, realisasi supervisi, dan kendala siswa"
+            title="Ringkasan Guru Pembimbing (Patuh vs Pasif)"
+            subtitle="Menampilkan guru paling responsif dan guru dengan antrean tugas / kepasifan pembimbingan"
         >
             <x-slot:headerActions>
-                <button type="button" onclick="switchAnalyticsTab('teachers')" class="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+                <button type="button" onclick="switchAnalyticsTab('teachers')" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer">
                     Lihat Semua Guru &rarr;
                 </button>
             </x-slot:headerActions>
@@ -279,7 +309,7 @@
                     <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Paling Patuh &amp; Aktif</span>
-                            <x-badge variant="success" size="xs">{{ $topTeachers->count() }}</x-badge>
+                            <x-badge variant="success" size="xs" :dot="false">{{ $topTeachers->count() }} Guru</x-badge>
                         </div>
                         @forelse($topTeachers->take(4) as $t)
                             <div class="bg-white rounded-xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2">
@@ -299,7 +329,7 @@
                     <div class="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Indikasi Pasif / Perlu Follow-up</span>
-                            <x-badge variant="warning" size="xs">{{ $passiveTeachers->count() }}</x-badge>
+                            <x-badge variant="warning" size="xs" :dot="false">{{ $passiveTeachers->count() }} Guru</x-badge>
                         </div>
                         @forelse($passiveTeachers->take(4) as $t)
                             <div class="bg-white rounded-xl p-2.5 border border-amber-200/70 space-y-1">
@@ -311,7 +341,7 @@
                                 </div>
                                 @if(!empty($t['passivity_reasons']))
                                     <p class="text-[10px] text-rose-700 font-medium leading-snug">
-                                        &bull; {{ $t['passivity_reasons'][0] }}
+                                        {{ $t['passivity_reasons'][0] }}
                                     </p>
                                 @endif
                             </div>
@@ -355,12 +385,11 @@
 
         <!-- TAB 1: Kelas -->
         <div id="tab-panel-classes" class="tab-panel p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="rounded-2xl bg-slate-50 border border-slate-200/70 px-4 py-3 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-sm font-extrabold text-slate-900">Peringkat Kepatuhan per Kelas</h3>
-                    <p class="text-xs text-slate-500">
-                        Bobot skor komposit: 40% Kehadiran Efektif + 25% Ketepatan Waktu + 25% Jurnal Harian + 10% Absen Pulang.
-                    </p>
+                    <strong class="text-slate-900">Cara Membaca Tabel Kelas:</strong>
+                    Kolom <em>Hari Wajib</em> adalah total akumulasi hari kerja efektif seluruh siswa yang perusahaannya sudah mulai PKL di kelas tersebut.
+                    Kelas dengan perusahaan yang belum mulai PKL tidak dianggap alfa.
                 </div>
             </div>
 
@@ -374,11 +403,11 @@
                                 <th class="py-3 px-3">#</th>
                                 <th class="py-3 px-3">Kelas &amp; Wali Kelas</th>
                                 <th class="py-3 px-3">Siswa &amp; Mulai Efektif</th>
-                                <th class="py-3 px-3 text-right">Hari Wajib</th>
-                                <th class="py-3 px-3 text-right">Kehadiran</th>
-                                <th class="py-3 px-3 text-right">Tepat Waktu</th>
-                                <th class="py-3 px-3 text-right">Jurnal</th>
-                                <th class="py-3 px-3 text-right">Absen Pulang</th>
+                                <th class="py-3 px-3 text-right" title="Total hari kerja wajib seluruh siswa aktif mulai di kelas ini">Hari Wajib</th>
+                                <th class="py-3 px-3 text-right" title="Persentase hadir/terlambat/dinas dari hari wajib">Kehadiran</th>
+                                <th class="py-3 px-3 text-right" title="Persentase absen masuk tepat waktu (tidak terlambat)">Tepat Waktu</th>
+                                <th class="py-3 px-3 text-right" title="Persentase hari wajib yang diisi jurnal non-draft">Jurnal</th>
+                                <th class="py-3 px-3 text-right" title="Persentase siswa yang melengkapi absen pulang">Absen Pulang</th>
                                 <th class="py-3 px-3 text-right">Alfa</th>
                                 <th class="py-3 px-3 text-right">Skor Kepatuhan</th>
                             </tr>
@@ -409,7 +438,7 @@
                                         </div>
                                         <div class="text-[11px] text-slate-500">
                                             @if($cls['earliest_effective_start'])
-                                                Efektif: {{ \Carbon\Carbon::parse($cls['earliest_effective_start'])->format('d/m/Y') }}
+                                                Mulai efektif: {{ \Carbon\Carbon::parse($cls['earliest_effective_start'])->format('d/m/Y') }}
                                                 @if($cls['latest_effective_start'] && $cls['latest_effective_start'] !== $cls['earliest_effective_start'])
                                                     – {{ \Carbon\Carbon::parse($cls['latest_effective_start'])->format('d/m/Y') }}
                                                 @endif
@@ -429,7 +458,7 @@
                                             @if($cls['compliance_score'] !== null)
                                                 <span class="font-black text-slate-900">{{ $cls['compliance_score'] }}%</span>
                                             @endif
-                                            <x-badge :variant="$tierBadge['variant']" size="xs">{{ $tierBadge['label'] }}</x-badge>
+                                            <x-badge :variant="$tierBadge['variant']" size="xs" :dot="false">{{ $tierBadge['label'] }}</x-badge>
                                         </div>
                                     </td>
                                 </tr>
@@ -442,19 +471,17 @@
 
         <!-- TAB 2: Guru Pembimbing -->
         <div id="tab-panel-teachers" class="tab-panel hidden p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h3 class="text-sm font-extrabold text-slate-900">Evaluasi Kepatuhan &amp; Keaktifan Guru Pembimbing</h3>
-                    <p class="text-xs text-slate-500">
-                        Menggabungkan ketuntasan review jurnal siap-guru, persetujuan izin/sakit, realisasi supervisi, penanganan kendala, dan kepatuhan siswa bimbingan.
-                    </p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-200/70 px-4 py-3">
+                <div class="text-xs text-slate-600">
+                    <strong class="text-slate-900">Evaluasi Guru Pembimbing:</strong>
+                    Kolom <em>Jurnal Pending</em> hanya menghitung jurnal yang sudah siap direview guru (jurnal yang masih menunggu pembimbing DU/DI tidak dihitung sebagai tunggakan guru).
                 </div>
 
-                <form method="GET" action="{{ route('adminsekolah.compliance-analytics') }}" class="flex items-center gap-2">
+                <form method="GET" action="{{ route('adminsekolah.compliance-analytics') }}" class="flex items-center gap-2 shrink-0">
                     @foreach(request()->except(['teacher_status']) as $k => $v)
                         <input type="hidden" name="{{ $k }}" value="{{ $v }}">
                     @endforeach
-                    <select name="teacher_status" onchange="this.form.submit()" class="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white">
+                    <select name="teacher_status" onchange="this.form.submit()" class="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white">
                         <option value="all" {{ $analytics['teacher_status'] === 'all' ? 'selected' : '' }}>Semua Status Guru</option>
                         <option value="patuh" {{ $analytics['teacher_status'] === 'patuh' ? 'selected' : '' }}>Patuh &amp; Aktif</option>
                         <option value="cukup" {{ $analytics['teacher_status'] === 'cukup' ? 'selected' : '' }}>Cukup Aktif</option>
@@ -478,7 +505,7 @@
                                 <th class="py-3 px-3 text-right">Izin/Sakit Pending</th>
                                 <th class="py-3 px-3 text-right">Supervisi</th>
                                 <th class="py-3 px-3 text-right">Eskalasi / SOS</th>
-                                <th class="py-3 px-3">Catatan Kepatuhan</th>
+                                <th class="py-3 px-3">Diagnosis Kepatuhan</th>
                                 <th class="py-3 px-3 text-right">Skor &amp; Status</th>
                                 <th class="py-3 px-3 text-right">Kontak</th>
                             </tr>
@@ -539,14 +566,14 @@
                                             @if($t['score'] !== null)
                                                 <span class="font-black text-slate-900">{{ $t['score'] }}%</span>
                                             @endif
-                                            <x-badge :variant="$tVariant" size="xs">{{ $t['status_label'] }}</x-badge>
+                                            <x-badge :variant="$tVariant" size="xs" :dot="false">{{ $t['status_label'] }}</x-badge>
                                         </div>
                                     </td>
                                     <td class="py-3 px-3 text-right">
                                         @if($t['teacher_wa_url'])
                                             <a href="{{ $t['teacher_wa_url'] }}" target="_blank" rel="noopener"
-                                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                                                WA
+                                               class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                                                WhatsApp
                                             </a>
                                         @else
                                             <span class="text-[11px] text-slate-400">-</span>
@@ -562,11 +589,9 @@
 
         <!-- TAB 3: Perusahaan DU/DI & Jadwal Mulai Efektif -->
         <div id="tab-panel-companies" class="tab-panel hidden p-5 space-y-4">
-            <div>
-                <h3 class="text-sm font-extrabold text-slate-900">Jadwal Mulai Efektif &amp; Kepatuhan per Perusahaan (DU/DI)</h3>
-                <p class="text-xs text-slate-500">
-                    Memantau status aktif mulai PKL per mitra DU/DI, tanggal mulai efektif, pola hari kerja, kepatuhan siswa, dan antrean review jurnal di pembimbing industri.
-                </p>
+            <div class="rounded-2xl bg-slate-50 border border-slate-200/70 px-4 py-3 text-xs text-slate-600">
+                <strong class="text-slate-900">Jadwal Mulai Efektif &amp; Antrean DU/DI:</strong>
+                Menunjukkan perusahaan mana yang sudah menandai PKL dimulai, tanggal mulai efektif siswa di perusahaan tersebut, serta berapa jurnal yang masih tertahan di pembimbing industri (<em>Antrean DU/DI</em>).
             </div>
 
             @if($companies->isEmpty())
@@ -596,9 +621,9 @@
                                     </td>
                                     <td class="py-3 px-3">
                                         @if($c['is_pkl_started'])
-                                            <x-badge variant="success" size="xs">Sudah Mulai</x-badge>
+                                            <x-badge variant="success" size="xs" :dot="false">Sudah Mulai</x-badge>
                                         @else
-                                            <x-badge variant="warning" size="xs">Belum Mulai</x-badge>
+                                            <x-badge variant="warning" size="xs" :dot="false">Belum Mulai</x-badge>
                                         @endif
                                     </td>
                                     <td class="py-3 px-3">
@@ -632,7 +657,7 @@
                 <div class="space-y-3">
                     <div>
                         <h3 class="text-sm font-extrabold text-slate-900">Tren Kepatuhan Harian (Maks. 14 Hari Terakhir di Rentang)</h3>
-                        <p class="text-xs text-slate-500">Persentase siswa wajib masuk yang hadir dan mengisi jurnal harian.</p>
+                        <p class="text-xs text-slate-500">Perbandingan jumlah siswa wajib masuk terhadap realisasi kehadiran &amp; pengisian jurnal tiap hari.</p>
                     </div>
                     <div class="space-y-2.5">
                         @foreach($dailyTrend->reverse()->take(14)->reverse() as $day)
@@ -663,7 +688,7 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h3 class="text-sm font-extrabold text-slate-900">Top 10 Siswa Butuh Intervensi</h3>
-                            <p class="text-xs text-slate-500">Siswa yang sudah mulai PKL dengan catatan alfa terbanyak atau kepatuhan &lt; 75%.</p>
+                            <p class="text-xs text-slate-500">Siswa yang sudah mulai PKL dengan catatan alfa terbanyak atau skor kepatuhan &lt; 75%.</p>
                         </div>
                         <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700">
                             Eskalasi Harian &rarr;
@@ -685,7 +710,7 @@
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
                                         @if($s['alfa_count'] > 0)
-                                            <x-badge variant="danger" size="xs">{{ $s['alfa_count'] }} Alfa</x-badge>
+                                            <x-badge variant="danger" size="xs" :dot="false">{{ $s['alfa_count'] }} Alfa</x-badge>
                                         @endif
                                         <span class="font-mono font-bold text-slate-700">{{ $s['compliance_score'] ?? '-' }}%</span>
                                     </div>
