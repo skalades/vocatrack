@@ -266,6 +266,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing
     Route::get('/compliance-analytics', [AdminSekolahComplianceAnalyticsController::class, 'index'])->name('adminsekolah.compliance-analytics');
     Route::get('/compliance-analytics/export', [AdminSekolahComplianceAnalyticsController::class, 'export'])->name('adminsekolah.compliance-analytics.export');
+    Route::get('/compliance-analytics/pdf', [AdminSekolahComplianceAnalyticsController::class, 'exportPdf'])->name('adminsekolah.compliance-analytics.pdf');
 
     // Penugasan & Monitoring Supervisi Lapangan
     Route::get('/supervisions', [AdminSekolahSupervisionController::class, 'index'])->name('adminsekolah.supervisions');

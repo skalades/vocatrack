@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\AdminSekolah;
 
 use App\Models\Major;
+use App\Models\School;
 use App\Services\AdminComplianceAnalyticsService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ComplianceAnalyticsController extends BaseAdminSekolahController
 {
@@ -181,5 +185,69 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Unduh laporan komprehensif analitik kepatuhan PKL dalam format PDF beserta cover.
+     */
+    public function exportPdf(Request $request, AdminComplianceAnalyticsService $analyticsService)
+    {
+        $schoolId = $this->getSchoolId();
+        $school = School::find($schoolId);
+
+        $analytics = $analyticsService->getAnalytics($schoolId, $request->only([
+            'pkl_period_id',
+            'major_id',
+            'range_preset',
+            'start_date',
+            'end_date',
+            'teacher_status',
+        ]));
+
+        $majorLabel = 'Semua Jurusan';
+        if (!empty($analytics['major_id'])) {
+            $major = Major::where('school_id', $schoolId)->find($analytics['major_id']);
+            if ($major) {
+                $majorLabel = ($major->code ? $major->code . ' — ' : '') . $major->name;
+            }
+        }
+
+        $teacherStatusLabel = match ($analytics['teacher_status'] ?? 'all') {
+            'patuh' => 'Patuh & Aktif',
+            'cukup' => 'Cukup Aktif',
+            'pasif' => 'Pasif / Perlu Perhatian',
+            'belum_aktif' => 'Belum Ada Beban Aktif',
+            default => 'Semua Status Guru',
+        };
+
+        $logoPath = null;
+        if ($school?->logo_path) {
+            $candidate = storage_path('app/public/' . ltrim($school->logo_path, '/'));
+            if (is_file($candidate)) {
+                $logoPath = $candidate;
+            }
+        }
+        if (!$logoPath && is_file(public_path('images/logo.png'))) {
+            $logoPath = public_path('images/logo.png');
+        }
+        $nadirLogoPath = is_file(public_path('images/nadir-logo.png'))
+            ? public_path('images/nadir-logo.png')
+            : null;
+
+        $dateLabel = $analytics['window']['start_str'] . '_sd_' . $analytics['window']['end_str'];
+        $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$dateLabel}.pdf";
+
+        $pdf = Pdf::loadView('reports.compliance_analytics_pdf', [
+            'school' => $school,
+            'analytics' => $analytics,
+            'majorLabel' => $majorLabel,
+            'teacherStatusLabel' => $teacherStatusLabel,
+            'logoPath' => $logoPath,
+            'nadirLogoPath' => $nadirLogoPath,
+            'generatedAt' => Carbon::now(),
+            'generatedBy' => Auth::user()?->name ?? 'Admin Sekolah',
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
     }
 }

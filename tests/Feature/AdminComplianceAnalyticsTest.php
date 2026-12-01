@@ -410,6 +410,16 @@ class AdminComplianceAnalyticsTest extends TestCase
             $exportResponse->assertOk();
             $this->assertStringContainsString('text/csv', (string) $exportResponse->headers->get('Content-Type'));
         }
+
+        $pdfResponse = $this->get(route('adminsekolah.compliance-analytics.pdf', [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]));
+
+        $pdfResponse->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('Content-Type'));
     }
 
     public function test_non_admin_cannot_access_admin_compliance_analytics(): void

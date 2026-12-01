@@ -35,6 +35,10 @@
             Monitoring Harian
         </x-button>
 
+        <x-button type="button" variant="secondary" size="sm" onclick="window.location.href='{{ route('adminsekolah.compliance-analytics.pdf', $exportParams) }}'">
+            Unduh Laporan PDF
+        </x-button>
+
         <div class="relative inline-block" id="export-dropdown-wrap">
             <x-button type="button" variant="lime" size="sm" onclick="document.getElementById('export-menu').classList.toggle('hidden')">
                 Ekspor CSV
