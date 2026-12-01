@@ -10,7 +10,7 @@
 ])
 
 <div id="{{ $modalId }}" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto hidden">
-    <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-100 overflow-hidden my-8">
+    <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-100 max-h-[92dvh] overflow-y-auto my-0 sm:my-8">
         <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
             <div>
                 <h3 class="text-base sm:text-lg font-black text-slate-900">{{ $title }}</h3>
@@ -81,8 +81,8 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">Pilih Perusahaan (DU/DI) & Siswa Target <span class="text-rose-500">*</span></label>
                         <p class="text-[11px] text-slate-500">Centang satu atau beberapa DU/DI. Siswa yang sudah selesai pada tahap ini otomatis dikunci.</p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <input type="text" oninput="filterAssignmentCompanies('{{ $modalId }}', this.value)" placeholder="Cari nama DU/DI..." class="text-xs px-3 py-1.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-indigo-500">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" oninput="filterAssignmentCompanies('{{ $modalId }}', this.value)" placeholder="Cari nama DU/DI..." class="text-xs px-3 py-1.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 min-w-0 flex-1 sm:flex-initial">
                         <span id="{{ $modalId }}-summary" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap">0 siswa dipilih</span>
                     </div>
                 </div>

@@ -212,7 +212,7 @@
 
 <!-- Modal Tambah Hari Libur -->
 <div id="modal-add-holiday" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs hidden p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-100 animate-in fade-in zoom-in duration-200">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto border border-slate-100 animate-in fade-in zoom-in duration-200">
         <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-800">Tambah Hari Libur Sekolah</h3>
             <button type="button" onclick="document.getElementById('modal-add-holiday').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">

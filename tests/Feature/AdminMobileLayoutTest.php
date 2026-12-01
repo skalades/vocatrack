@@ -89,5 +89,9 @@ class AdminMobileLayoutTest extends TestCase
             $res->assertOk();
             $res->assertSee('aria-label="Navigasi Cepat Admin"', false);
         }
+
+        $companiesRes = $this->actingAs($user)->get(route('adminsekolah.companies', ['view' => 'mobile']));
+        $companiesRes->assertOk();
+        $companiesRes->assertSee('id="modal-student-cards"', false);
     }
 }

@@ -392,7 +392,7 @@
 
 <!-- Modal Detail Siswa + Eskalasi ke Guru Pembimbing -->
 <div id="modal-detail-escalation" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white w-full max-w-3xl rounded-3xl p-6 shadow-2xl border border-slate-100 my-8 space-y-5 max-h-[92vh] overflow-y-auto">
+    <div class="bg-white w-full max-w-3xl rounded-3xl p-4 sm:p-6 shadow-2xl border border-slate-100 my-0 sm:my-8 space-y-5 max-h-[92dvh] overflow-y-auto">
         <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">Detail &amp; Eskalasi Harian</span>

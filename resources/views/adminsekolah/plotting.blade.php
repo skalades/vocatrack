@@ -465,7 +465,7 @@
 
 <!-- Modal Add Plotting (Scalable & Multi-Jurusan Ready) -->
 <div id="modal-add-plotting" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-2xl rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto animate-in fade-in duration-150">
+    <div class="bg-white w-full max-w-2xl rounded-3xl p-4 sm:p-6 shadow-2xl border border-slate-100 max-h-[92dvh] overflow-y-auto animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Plotting Penempatan Siswa PKL</h3>
@@ -692,7 +692,7 @@
 
 <!-- Modal Edit Plotting & Jadwal DU/DI -->
 <div id="modal-edit-plotting" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in duration-150">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Jadwal & Pembimbing PKL</h3>
@@ -1125,7 +1125,7 @@
 
 <!-- Modal Form Period (Add / Edit) -->
 <div id="modal-period-form" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-60 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in fade-in duration-150">
+    <div class="bg-white w-full max-w-md rounded-3xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <h3 id="period-form-title" class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Periode PKL Baru</h3>
             <button type="button" onclick="document.getElementById('modal-period-form').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">

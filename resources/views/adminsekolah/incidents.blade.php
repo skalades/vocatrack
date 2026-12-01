@@ -188,7 +188,7 @@
 
             <!-- Modal Followup (Admin) -->
             <div id="modal-admin-followup-{{ $inc->id }}" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs hidden p-4">
-                <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+                <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
                     <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                         <h4 class="text-sm font-bold text-slate-800">Tindak Lanjut Admin: {{ $inc->studentPkl->student->user->name }}</h4>
                         <button type="button" onclick="document.getElementById('modal-admin-followup-{{ $inc->id }}').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">

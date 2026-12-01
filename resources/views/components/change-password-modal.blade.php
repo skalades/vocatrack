@@ -1,6 +1,6 @@
 <!-- Modal Ubah Kata Sandi Mandiri (Universal untuk Seluruh Level Pengguna) -->
 <div id="modal-change-password" onclick="if(event.target === this) closeChangePasswordModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 space-y-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 space-y-4">
         <!-- Header -->
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="flex items-center space-x-2.5">

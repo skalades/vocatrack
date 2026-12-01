@@ -825,7 +825,7 @@
                     </span>
                     <span class="text-indigo-950 font-medium">Daftar siswa magang aktif yang ditempatkan di mitra industri ini.</span>
                 </div>
-                <div class="flex items-center space-x-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" onclick="openBatchReassignModal()"
                             class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-bold hover:bg-indigo-50 transition shadow-xs flex items-center space-x-1.5 cursor-pointer">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -837,23 +837,31 @@
                 </div>
             </div>
 
-            <!-- Student List Table -->
-            <div class="overflow-x-auto custom-scrollbar border border-slate-200/80 rounded-2xl">
-                <table class="w-full text-left text-xs min-w-[720px]">
-                    <thead class="bg-slate-50 text-slate-500 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200/80">
-                        <tr>
-                            <th class="py-3 px-4">Nama Siswa</th>
-                            <th class="py-3 px-3">Kelas & Jurusan</th>
-                            <th class="py-3 px-3">Guru Pembimbing</th>
-                            <th class="py-3 px-3">Mentor DU/DI</th>
-                            <th class="py-3 px-3 text-center">Status</th>
-                            <th class="py-3 px-4 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="modal-student-tbody" class="divide-y divide-slate-100 text-slate-700 font-medium">
-                        <!-- Populated by JavaScript -->
-                    </tbody>
-                </table>
+            <!-- Student List Wrapper -->
+            <div id="modal-students-list-wrap">
+                <!-- Student List Mobile Cards -->
+                <div id="modal-student-cards" class="admin-mobile-grid grid-cols-1 gap-2.5">
+                    <!-- Populated by JavaScript -->
+                </div>
+
+                <!-- Student List Table (Desktop) -->
+                <div id="modal-student-table-wrap" class="admin-desktop-only overflow-x-auto custom-scrollbar border border-slate-200/80 rounded-2xl">
+                    <table class="w-full text-left text-xs min-w-[720px]">
+                        <thead class="bg-slate-50 text-slate-500 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200/80">
+                            <tr>
+                                <th class="py-3 px-4">Nama Siswa</th>
+                                <th class="py-3 px-3">Kelas & Jurusan</th>
+                                <th class="py-3 px-3">Guru Pembimbing</th>
+                                <th class="py-3 px-3">Mentor DU/DI</th>
+                                <th class="py-3 px-3 text-center">Status</th>
+                                <th class="py-3 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modal-student-tbody" class="divide-y divide-slate-100 text-slate-700 font-medium">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <div id="modal-students-empty" class="hidden p-8 text-center rounded-2xl bg-slate-50 border border-slate-200/80">
@@ -980,7 +988,7 @@
 
 <!-- Modal 1: Ganti Pembimbing Siswa Tertentu -->
 <div id="modal-single-reassign" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-60 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between p-5 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Ganti Pembimbing Siswa</h3>
@@ -1040,7 +1048,7 @@
 
 <!-- Modal 2: Ganti Pembimbing Massal / Batch Reassign -->
 <div id="modal-batch-reassign" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-60 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between p-5 border-b border-slate-100">
             <div>
                 <h3 id="batch-reassign-modal-title" class="text-base font-extrabold text-slate-900 tracking-tight">Ganti Pembimbing Massal</h3>
@@ -1115,7 +1123,7 @@
 
 <!-- Modal 3: Edit Data Mentor DU/DI -->
 <div id="modal-edit-supervisor" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-60 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between p-5 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Data Mentor DU/DI</h3>
@@ -1177,7 +1185,7 @@
 
 <!-- Modal 4: Hapus Mentor DU/DI (Aman Dengan Opsi Reassign) -->
 <div id="modal-remove-supervisor" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-60 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between p-5 border-b border-slate-100">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Hapus Akun Mentor DU/DI</h3>
@@ -1375,42 +1383,58 @@
         document.getElementById('modal-badge-student-count').textContent = students.length;
 
         const studentTbody = document.getElementById('modal-student-tbody');
+        const studentCards = document.getElementById('modal-student-cards');
+        const studentsListWrap = document.getElementById('modal-students-list-wrap');
         const studentsEmpty = document.getElementById('modal-students-empty');
         studentTbody.innerHTML = '';
+        if (studentCards) studentCards.innerHTML = '';
+
+        const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
 
         if (students.length > 0) {
             studentsEmpty.classList.add('hidden');
-            studentTbody.closest('div').classList.remove('hidden');
+            if (studentsListWrap) studentsListWrap.classList.remove('hidden');
 
             students.forEach((st, index) => {
+                const nameSafe = escHtml(st.name || '-');
+                const initialSafe = escHtml((st.name || '?').charAt(0));
+                const nisnSafe = escHtml(st.nisn || '-');
+                const classSafe = escHtml(st.class || '-');
+                const teacherSafe = escHtml(st.teacher_name || '-');
+                const supervisorSafe = escHtml(st.supervisor_name || '-');
+                const statusSafe = escHtml(st.status || '-');
+                const unplotUrlSafe = escHtml(st.unplot_url || '');
+
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50/70 transition-colors";
                 tr.innerHTML = `
                     <td class="py-3 px-4">
                         <div class="flex items-center space-x-2.5">
                             <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
-                                ${st.name.charAt(0)}
+                                ${initialSafe}
                             </div>
                             <div class="min-w-0">
-                                <span class="font-bold text-slate-900 block truncate">${st.name}</span>
-                                <span class="text-[10px] text-slate-400 font-mono block">NISN: ${st.nisn}</span>
+                                <span class="font-bold text-slate-900 block truncate">${nameSafe}</span>
+                                <span class="text-[10px] text-slate-400 font-mono block">NISN: ${nisnSafe}</span>
                             </div>
                         </div>
                     </td>
                     <td class="py-3 px-3">
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                            ${st.class}
+                            ${classSafe}
                         </span>
                     </td>
                     <td class="py-3 px-3">
-                        <span class="font-semibold text-slate-800 block text-xs">${st.teacher_name}</span>
+                        <span class="font-semibold text-slate-800 block text-xs">${teacherSafe}</span>
                     </td>
                     <td class="py-3 px-3">
-                        <span class="font-medium text-slate-700 block text-xs">${st.supervisor_name}</span>
+                        <span class="font-medium text-slate-700 block text-xs">${supervisorSafe}</span>
                     </td>
                     <td class="py-3 px-3 text-center">
                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            ${st.status}
+                            ${statusSafe}
                         </span>
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
@@ -1419,7 +1443,7 @@
                                 title="Ganti guru pembimbing atau mentor untuk siswa ini">
                             Ganti Pembimbing
                         </button>
-                        <button type="button" onclick="submitUnplot('${st.unplot_url}', '${st.name}')"
+                        <button type="button" data-url="${unplotUrlSafe}" data-name="${nameSafe}" onclick="submitUnplot(this.dataset.url, this.dataset.name)"
                                 class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
                                 title="Batalkan penugasan siswa dari mitra ini">
                             Unplot
@@ -1427,9 +1451,55 @@
                     </td>
                 `;
                 studentTbody.appendChild(tr);
+
+                if (studentCards) {
+                    const card = document.createElement('div');
+                    card.className = "rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs";
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                    ${initialSafe}
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-900 text-xs truncate">${nameSafe}</p>
+                                    <p class="text-[10px] text-slate-400 font-mono">NISN: ${nisnSafe}</p>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                ${statusSafe}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 gap-1.5 text-[11px] bg-slate-50/80 rounded-xl p-2.5 border border-slate-100">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-semibold">Kelas</span>
+                                <span class="font-bold text-indigo-700 text-right">${classSafe}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-semibold">Guru Pembimbing</span>
+                                <span class="font-semibold text-slate-800 text-right">${teacherSafe}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-semibold">Mentor DU/DI</span>
+                                <span class="font-medium text-slate-700 text-right">${supervisorSafe}</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-0.5">
+                            <button type="button" onclick="openSingleReassignModal(${index})"
+                                    class="px-2.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer text-center">
+                                Ganti Pembimbing
+                            </button>
+                            <button type="button" data-url="${unplotUrlSafe}" data-name="${nameSafe}" onclick="submitUnplot(this.dataset.url, this.dataset.name)"
+                                    class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200 hover:bg-rose-100 transition cursor-pointer text-center">
+                                Unplot
+                            </button>
+                        </div>
+                    `;
+                    studentCards.appendChild(card);
+                }
             });
         } else {
-            studentTbody.closest('div').classList.add('hidden');
+            if (studentsListWrap) studentsListWrap.classList.add('hidden');
             studentsEmpty.classList.remove('hidden');
         }
 

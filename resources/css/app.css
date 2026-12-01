@@ -685,13 +685,23 @@ body[data-admin-view="mobile"] [data-mobile-tab-hidden="1"] { display: none !imp
         margin-bottom: 0 !important;
         border-radius: 1.5rem 1.5rem 1rem 1rem !important;
     }
+    body[data-app="school"] [id^="modal-"] > div:not(.flex-col) {
+        overflow-y: auto !important;
+    }
 }
 body[data-admin-view="mobile"] [id^="modal-"] {
     padding: 0.75rem !important;
+    align-items: flex-end !important;
 }
 body[data-admin-view="mobile"] [id^="modal-"] > div {
     max-width: 480px !important;
     max-height: 90dvh !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-radius: 1.5rem 1.5rem 1rem 1rem !important;
+}
+body[data-admin-view="mobile"] [id^="modal-"] > div:not(.flex-col) {
+    overflow-y: auto !important;
 }
 
 /* Admin Dock active animation */
