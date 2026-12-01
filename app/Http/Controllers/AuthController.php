@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SchoolSetting;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Http\Request;
@@ -55,15 +57,7 @@ class AuthController extends Controller
         ]);
 
         $rawIdentifier = trim($request->input('email'));
-        $email = Str::lower($rawIdentifier);
-
-        // Dukungan login cerdas bagi Siswa menggunakan NISN
-        if (!filter_var($rawIdentifier, FILTER_VALIDATE_EMAIL)) {
-            $student = Student::where('nisn', $rawIdentifier)->with('user')->first();
-            if ($student && $student->user) {
-                $email = Str::lower($student->user->email);
-            }
-        }
+        $email = $this->resolveLoginEmail($rawIdentifier);
 
         $throttleKey = $this->throttleKey($email, $request->ip());
 
@@ -383,6 +377,56 @@ class AuthController extends Controller
         );
 
         return back()->with('success', 'Data kontak WhatsApp dan preferensi notifikasi berhasil diperbarui.');
+    }
+
+    /**
+     * Resolusi identifier login (email, NISN siswa, NIP guru pembimbing, atau NIP kepala sekolah) ke email akun.
+     */
+    protected function resolveLoginEmail(string $rawIdentifier): string
+    {
+        $trimmed = trim($rawIdentifier);
+        if ($trimmed === '' || $trimmed === '-' || filter_var($trimmed, FILTER_VALIDATE_EMAIL)) {
+            return Str::lower($trimmed);
+        }
+
+        // 1. Cek NISN Siswa
+        $student = Student::where('nisn', $trimmed)->with('user')->first();
+        if ($student && $student->user) {
+            return Str::lower($student->user->email);
+        }
+
+        // 2. Cek NIP Guru Pembimbing & Kepala Sekolah (mendukung input dengan/tanpa spasi)
+        $compactNip = preg_replace('/\s+/', '', $trimmed) ?? $trimmed;
+        if ($compactNip !== '' && $compactNip !== '-') {
+            $candidates = array_values(array_unique([$trimmed, $compactNip]));
+
+            $teacher = Teacher::whereIn('nip', $candidates)
+                ->with('user')
+                ->get()
+                ->sortByDesc(fn (Teacher $t) => (bool) $t->user?->is_active)
+                ->first();
+
+            if ($teacher && $teacher->user) {
+                return Str::lower($teacher->user->email);
+            }
+
+            $kepsekSetting = SchoolSetting::where('key', 'kepsek_nip')
+                ->whereIn('value', $candidates)
+                ->first();
+
+            if ($kepsekSetting) {
+                $kepsekUser = User::where('school_id', $kepsekSetting->school_id)
+                    ->where('role', 'kepala-sekolah')
+                    ->orderByDesc('is_active')
+                    ->first();
+
+                if ($kepsekUser) {
+                    return Str::lower($kepsekUser->email);
+                }
+            }
+        }
+
+        return Str::lower($trimmed);
     }
 }
 

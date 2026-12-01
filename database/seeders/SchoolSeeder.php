@@ -53,7 +53,7 @@ class SchoolSeeder extends Seeder
             'kop_header_line2' => 'DINAS PENDIDIKAN - CABANG DINAS PENDIDIKAN WILAYAH XI',
             'kop_header_line3' => 'SEKOLAH MENENGAH KEJURUAN NEGERI 2 GARUT',
             'kepsek_name' => 'Nur Al Purkon, S.Pd., M.Si.',
-            'kepsek_nip' => '197108251998021004',
+            'kepsek_nip' => '197010091997021002',
         ];
 
         foreach ($settings as $key => $val) {

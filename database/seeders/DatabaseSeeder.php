@@ -47,6 +47,7 @@ class DatabaseSeeder extends Seeder
             \Database\Seeders\TeknikInstalasiTenagaListrikPklSeeder::class,
             \Database\Seeders\TeknikPermesinanPklSeeder::class,
             \Database\Seeders\Smkn2GarutMasterStudentSeeder::class,
+            \Database\Seeders\Smkn2GarutTeacherNipSyncSeeder::class,
         ];
         $insertAt = 3;
         foreach ($optionalSmkn2Seeders as $optionalSeeder) {

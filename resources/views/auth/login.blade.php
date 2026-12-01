@@ -140,7 +140,7 @@
                     <div class="mb-6">
                         <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#2E6B4F]">Masuk Akun</p>
                         <h2 class="font-space text-2xl font-bold text-[#10211D] mt-1">Selamat Datang</h2>
-                        <p class="text-xs sm:text-sm text-[#647A70] mt-1 font-medium">Masukkan email/NISN dan kata sandi untuk melanjutkan.</p>
+                        <p class="text-xs sm:text-sm text-[#647A70] mt-1 font-medium">Masukkan email, NISN, atau NIP dan kata sandi untuk melanjutkan.</p>
                     </div>
 
                     <!-- Flash Alerts -->
@@ -170,7 +170,7 @@
                         @csrf
 
                         <div>
-                            <label for="email" class="block text-xs font-bold text-[#34473F] mb-1.5">Alamat Email atau NISN</label>
+                            <label for="email" class="block text-xs font-bold text-[#34473F] mb-1.5">Alamat Email / NISN / NIP</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#8B9F95]">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -178,7 +178,7 @@
                                     </svg>
                                 </div>
                                 <input type="text" id="email" name="email" value="{{ old('email') }}" required autofocus
-                                       placeholder="nama@sekolah.sch.id / NISN"
+                                       placeholder="nama@sekolah.sch.id / NISN / NIP"
                                        autocomplete="username email"
                                        autocapitalize="none"
                                        autocorrect="off"

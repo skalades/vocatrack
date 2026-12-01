@@ -67,7 +67,7 @@ class UserAndRoleSeeder extends Seeder
         ]);
         $tc1 = Teacher::create([
             'user_id' => $guru1->id,
-            'nip' => '198702142011011003',
+            'nip' => '199402122025211138',
         ]);
         $majorGp = Major::where('code', 'GP')->first();
         if ($majorGp) {
