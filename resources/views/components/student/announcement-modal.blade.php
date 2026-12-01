@@ -2,7 +2,7 @@
 
 <!-- Modal Detail Pengumuman (Floating Centered Modal Dialog) -->
 <div id="announcement-modal" onclick="if(event.target === this) handleAnnouncementModalClose()"
-     class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex flex-col justify-start sm:justify-center items-center p-3 pt-14 sm:pt-16 transition-all"
+     class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex flex-col justify-center items-center p-3 sm:p-4 transition-all"
      aria-modal="true" role="dialog">
     <div class="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl border border-slate-200/80 max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 my-auto">
 

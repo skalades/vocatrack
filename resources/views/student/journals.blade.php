@@ -296,7 +296,7 @@
 
 <!-- Modal Detail Jurnal Siswa -->
 <div id="modal-journal-detail" onclick="if(event.target === this) closeJournalDetail()" 
-     class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex flex-col justify-start sm:justify-center items-center p-3 pt-14 sm:pt-16 transition-all">
+     class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex flex-col justify-center items-center p-3 sm:p-4 transition-all">
     <div class="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl max-h-[85vh] flex flex-col border border-slate-200/80 overflow-hidden my-auto transform animate-in zoom-in-95 duration-200">
         
         <!-- Modal Sticky Header -->

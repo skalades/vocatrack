@@ -1,5 +1,5 @@
-<!-- Modal Form Lapor Kendala & SOS Siswa (Floating Top/Centered Modal Dialog) -->
-<div id="modal-incident-report" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs hidden flex flex-col justify-start sm:justify-center items-center p-3 pt-14 sm:pt-16 transition-all">
+<!-- Modal Form Lapor Kendala & SOS Siswa (Floating Centered Modal Dialog) -->
+<div id="modal-incident-report" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs hidden flex flex-col justify-center items-center p-3 sm:p-4 transition-all">
     <div class="bg-white rounded-3xl shadow-2xl max-w-[400px] w-full overflow-hidden border border-slate-200/80 max-h-[85vh] flex flex-col animate-in zoom-in-95 duration-150">
         <!-- Modal Header -->
         <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">

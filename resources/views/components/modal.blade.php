@@ -6,11 +6,11 @@
 ])
 
 <div id="{{ $id }}" 
-     class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 transition-all duration-200" 
+     class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 transition-all duration-200" 
      onclick="if(event.target === this) this.classList.add('hidden')"
      role="dialog" 
      aria-modal="true">
-    <div class="bg-white rounded-t-3xl sm:rounded-2xl {{ $maxWidth }} w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-0 sm:my-8 max-h-[92dvh] flex flex-col">
+    <div class="bg-white rounded-2xl {{ $maxWidth }} w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-0 max-h-[90dvh] flex flex-col">
         <!-- Modal Header -->
         <div class="px-4 py-3.5 sm:px-6 sm:py-4 bg-[#0B2B25] text-white flex items-center justify-between border-b border-[#12382F] shrink-0">
             <div class="min-w-0 pr-2">

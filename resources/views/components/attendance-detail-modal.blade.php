@@ -35,11 +35,8 @@
 </style>
 
 <!-- Modal Detail Presensi & Geofencing GPS (Modular Reusable Component) -->
-<div id="attendance-detail-modal" onclick="if(event.target === this) closeAttendanceDetailModal()" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-200">
-    <div class="bg-white w-full max-w-3xl rounded-t-[32px] sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col border-t sm:border border-slate-200/80 animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 overflow-hidden" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 16px));">
-        
-        <!-- Mobile Bottom-Sheet Pull Handle Bar -->
-        <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mt-2.5 mb-1 sm:hidden shrink-0"></div>
+<div id="attendance-detail-modal" onclick="if(event.target === this) closeAttendanceDetailModal()" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 transition-all duration-200">
+    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col border border-slate-200/80 animate-in zoom-in-95 duration-200 overflow-hidden">
 
         <!-- Header -->
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/60">

@@ -1,5 +1,5 @@
 <!-- Dialog sistem bertema VokaTrack Mobile (pengganti alert()/confirm() bawaan browser) -->
-<div id="vt-dialog" class="hidden fixed inset-0 z-[85] font-sans flex flex-col justify-start sm:justify-center items-center p-3 pt-14 sm:pt-16 transition-all" role="dialog" aria-modal="true" aria-labelledby="vt-dialog-title">
+<div id="vt-dialog" class="hidden fixed inset-0 z-[85] font-sans flex flex-col justify-center items-center p-3 sm:p-4 transition-all" role="dialog" aria-modal="true" aria-labelledby="vt-dialog-title">
     <div id="vt-dialog-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs opacity-0 transition-opacity duration-200"></div>
 
     <div id="vt-dialog-panel"

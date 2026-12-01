@@ -168,8 +168,8 @@
 
 <!-- Modal Add Company (Dengan Fitur Buat Akun Pembimbing Lapangan Sekaligus) -->
 <div id="modal-add-company" onclick="if(event.target === this) this.classList.add('hidden')"
-     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
-    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
+     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
+    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90dvh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 shrink-0">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Mitra Perusahaan (DU/DI)</h3>
@@ -335,8 +335,8 @@
 
 <!-- Modal Edit Company -->
 <div id="modal-edit-company" onclick="if(event.target === this) this.classList.add('hidden')"
-     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
-    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
+     class="{{ $isTeacherMobileModal ? 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4' : 'hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto' }}">
+    <div class="{{ $isTeacherMobileModal ? 'bg-white w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90dvh] flex flex-col' : 'bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-100 my-8' }}">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 shrink-0">
             <div>
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Data Mitra Perusahaan</h3>
