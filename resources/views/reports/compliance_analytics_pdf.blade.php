@@ -27,14 +27,12 @@
         .cover-page {
             page-break-after: always;
             width: 100%;
-            height: 297mm;
             background-color: #ffffff;
-            position: relative;
         }
         .cover-banner {
             background-color: #0B2B25;
             color: #ffffff;
-            padding: 42px 46px 36px 46px;
+            padding: 36px 40px 30px 40px;
             border-bottom: 6px solid #C6F26B;
         }
         .cover-badge {
@@ -47,14 +45,15 @@
             text-transform: uppercase;
             padding: 4px 12px;
             border-radius: 12px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
         .cover-school-table {
             width: 100%;
             border-collapse: collapse;
         }
         .cover-logo-cell {
-            width: 68px;
+            width: 74px;
+            padding-right: 16px;
             vertical-align: middle;
         }
         .cover-logo-box {
@@ -82,7 +81,7 @@
             margin: 0;
         }
         .cover-body {
-            padding: 44px 46px 30px 46px;
+            padding: 34px 40px 20px 40px;
         }
         .cover-kicker {
             font-size: 9pt;
@@ -177,10 +176,7 @@
             line-height: 1.65;
         }
         .cover-footer {
-            position: absolute;
-            bottom: 24px;
-            left: 46px;
-            right: 46px;
+            margin: 26px 40px 0 40px;
             border-top: 1px solid #cbd5e1;
             padding-top: 10px;
             font-size: 8pt;
@@ -200,15 +196,17 @@
             font-size: 11.5pt;
             font-weight: bold;
             color: #0B2B25;
-            margin: 16px 0 4px 0;
+            margin: 14px 0 4px 0;
             padding: 5px 10px;
             background-color: #EEF6DF;
             border-left: 4px solid #0B2B25;
+            page-break-after: avoid;
         }
         .section-desc {
             font-size: 8.5pt;
             color: #475569;
             margin: 0 0 10px 0;
+            page-break-after: avoid;
         }
         .summary-grid-table {
             width: 100%;
@@ -259,8 +257,10 @@
         }
         .data-table {
             width: 100%;
+            table-layout: fixed;
+            word-wrap: break-word;
             border-collapse: collapse;
-            font-size: 7.8pt;
+            font-size: 7.6pt;
             margin-bottom: 14px;
         }
         .data-table thead {
@@ -626,9 +626,9 @@
                 <td class="text-right font-bold">{{ $cls['alfa_count'] }}</td>
                 <td class="text-right">
                     @if($cls['compliance_score'] !== null)
-                        <span class="font-bold">{{ $cls['compliance_score'] }}%</span>
+                        <div class="font-bold">{{ $cls['compliance_score'] }}%</div>
                     @endif
-                    <span class="badge {{ $badgeCls }}">{{ $tierLbl }}</span>
+                    <div><span class="badge {{ $badgeCls }}">{{ $tierLbl }}</span></div>
                 </td>
             </tr>
         @empty
@@ -782,6 +782,16 @@
 </table>
 
 <!-- ==================== BAGIAN 5: TREN & SISWA BERISIKO + PENGESAHAN ==================== -->
+<div class="page-break"></div>
+<div class="page-header-strip">
+    <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td><strong>{{ $school->name ?? 'SMK' }}</strong> — Tren Harian &amp; Siswa Butuh Intervensi</td>
+            <td style="text-align: right;">Periode Evaluasi: {{ $window['start']->format('d/m/Y') }} – {{ $window['end']->format('d/m/Y') }}</td>
+        </tr>
+    </table>
+</div>
+
 <div class="section-heading">5. Tren Kepatuhan Harian &amp; Siswa Butuh Intervensi</div>
 <p class="section-desc">
     Ringkasan tren harian (maksimal 14 hari terakhir dalam rentang) serta daftar siswa aktif dengan catatan alfa tertinggi atau skor kepatuhan di bawah 75%.
@@ -850,8 +860,8 @@
                 Mengetahui,<br>
                 <strong>Kepala {{ $school->name ?? 'Sekolah' }}</strong>
                 <div class="sig-space"></div>
-                <strong>................................................</strong><br>
-                <span class="muted">NIP. ........................................</span>
+                <strong>{{ $kepsekName ?? 'Kepala Sekolah' }}</strong><br>
+                <span class="muted">NIP. {{ $kepsekNip ?? '-' }}</span>
             </td>
             <td>
                 {{ $generatedAt->isoFormat('D MMMM Y') }}<br>

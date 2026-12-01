@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AdminSekolah;
 
 use App\Models\Major;
 use App\Models\School;
+use App\Models\User;
 use App\Services\AdminComplianceAnalyticsService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -234,6 +235,12 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             ? public_path('images/nadir-logo.png')
             : null;
 
+        $kepsekUser = User::where('school_id', $schoolId)
+            ->where('role', 'kepala-sekolah')
+            ->first();
+        $kepsekName = $school?->getSetting('kepsek_name') ?: ($kepsekUser?->name ?? 'Kepala Sekolah');
+        $kepsekNip = $school?->getSetting('kepsek_nip') ?: '-';
+
         $dateLabel = $analytics['window']['start_str'] . '_sd_' . $analytics['window']['end_str'];
         $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$dateLabel}.pdf";
 
@@ -244,6 +251,8 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             'teacherStatusLabel' => $teacherStatusLabel,
             'logoPath' => $logoPath,
             'nadirLogoPath' => $nadirLogoPath,
+            'kepsekName' => $kepsekName,
+            'kepsekNip' => $kepsekNip,
             'generatedAt' => Carbon::now(),
             'generatedBy' => Auth::user()?->name ?? 'Admin Sekolah',
         ])->setPaper('a4', 'portrait');
