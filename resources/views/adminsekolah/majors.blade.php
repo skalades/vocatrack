@@ -80,7 +80,7 @@
     </div>
 
     <!-- Dual Master Grid: Jurusan & Kelas -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
         <!-- Jurusan (Majors) Card -->
         <x-card 
@@ -228,7 +228,7 @@
                     actionClick="document.getElementById('modal-add-class').classList.remove('hidden')"
                 />
             @else
-                <div class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
+                <div class="divide-y divide-slate-100">
                     @foreach($classes as $c)
                         <div class="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 group">
                             <div class="flex items-center space-x-3.5 min-w-0">

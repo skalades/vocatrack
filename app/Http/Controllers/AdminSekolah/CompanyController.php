@@ -37,7 +37,8 @@ class CompanyController extends BaseAdminSekolahController
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('contact_person', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%")
-                  ->orWhereHas('studentPkls.teacher.user', fn($tq) => $tq->where('name', 'like', "%{$search}%"));
+                  ->orWhereHas('studentPkls.teacher.user', fn($tq) => $tq->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('studentPkls.student.user', fn($sq) => $sq->where('name', 'like', "%{$search}%"));
             });
         }
 

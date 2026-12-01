@@ -251,7 +251,7 @@ class TeacherSearchAndFilterTest extends TestCase
             ->assertOk()
             ->assertSee('data-searchable-select', false);
 
-        // 4. Perusahaan DU/DI Admin Sekolah: pencarian perusahaan berdasarkan guru + pencarian modal guru
+        // 4. Perusahaan DU/DI Admin Sekolah: pencarian perusahaan berdasarkan guru & siswa + pencarian modal guru
         $this->actingAs($this->adminUser)
             ->get(route('adminsekolah.companies', ['search' => 'Zamzam']))
             ->assertOk()
@@ -259,6 +259,12 @@ class TeacherSearchAndFilterTest extends TestCase
             ->assertDontSee('CV Digital Karsa')
             ->assertSee('id="modal-teacher-search"', false)
             ->assertSee('data-searchable-select', false);
+
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.companies', ['search' => 'Siswa Satu']))
+            ->assertOk()
+            ->assertSee('PT Nusantara Audio')
+            ->assertDontSee('CV Digital Karsa');
 
         // 5. Siswa Kajur: pencarian nama guru + filter teacher_id + searchable select
         $kajurUser = $teacherB->user;
