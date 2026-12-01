@@ -261,6 +261,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
 
     // Monitoring Absensi & Jurnal Harian + Eskalasi Guru Pembimbing
     Route::get('/attendance-monitoring', [AdminSekolahAttendanceMonitoringController::class, 'index'])->name('adminsekolah.attendance-monitoring');
+    Route::get('/attendance-monitoring/pdf', [AdminSekolahAttendanceMonitoringController::class, 'exportPdf'])->name('adminsekolah.attendance-monitoring.pdf');
     Route::post('/attendance-monitoring/escalate', [AdminSekolahAttendanceMonitoringController::class, 'escalate'])->name('adminsekolah.attendance-monitoring.escalate');
 
     // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing

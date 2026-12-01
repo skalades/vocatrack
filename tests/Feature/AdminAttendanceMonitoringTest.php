@@ -306,4 +306,82 @@ class AdminAttendanceMonitoringTest extends TestCase
         $response->assertSessionHasErrors('student_pkl_id');
         $this->assertDatabaseCount('attendance_escalations', 0);
     }
+
+    public function test_admin_can_export_pdf_grouped_and_separated_by_major(): void
+    {
+        $this->actingAs($this->adminUser);
+        $date = '2026-11-26';
+
+        // 1. Pastikan route download PDF berjalan dan menghasilkan application/pdf
+        $pdfResponse = $this->get(route('adminsekolah.attendance-monitoring.pdf', ['date' => $date]));
+        $pdfResponse->assertOk();
+        $this->assertEquals('application/pdf', $pdfResponse->headers->get('content-type'));
+        $this->assertStringContainsString(
+            'Laporan_Monitoring_Absensi_Jurnal_Per_Jurusan_2026-11-26.pdf',
+            (string) $pdfResponse->headers->get('content-disposition')
+        );
+
+        // 2. Pastikan data service terkelompok & terpisah per jurusan (default needs_attention)
+        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+        $pdfData = $service->getDailyMonitoringPdfData($this->school->id, ['date' => $date]);
+
+        $this->assertEquals('needs_attention', $pdfData['compliance']);
+        $this->assertEquals(2, $pdfData['total_exported']);
+        $this->assertCount(2, $pdfData['major_groups']);
+
+        $rplGroup = $pdfData['major_groups']->firstWhere('major_id', $this->majorRpl->id);
+        $tkjGroup = $pdfData['major_groups']->firstWhere('major_id', $this->majorTkj->id);
+
+        $this->assertNotNull($rplGroup);
+        $this->assertNotNull($tkjGroup);
+        $this->assertCount(1, $rplGroup['rows']);
+        $this->assertCount(1, $tkjGroup['rows']);
+
+        $this->assertEquals('Siswa Belum Masuk', $rplGroup['rows'][0]['student_name']);
+        $this->assertEquals('PT Alpha Digital', $rplGroup['rows'][0]['company_name']);
+        $this->assertEquals('Bu Pembimbing', $rplGroup['rows'][0]['teacher_name']);
+        $this->assertEquals('Belum Absen Masuk', $rplGroup['rows'][0]['checkin_status_label']);
+        $this->assertEquals('Belum Isi Jurnal', $rplGroup['rows'][0]['journal_status_label']);
+
+        $this->assertEquals('Siswa Belum Pulang', $tkjGroup['rows'][0]['student_name']);
+        $this->assertEquals('PT Beta Jaringan', $tkjGroup['rows'][0]['company_name']);
+        $this->assertEquals('Bu Pembimbing', $tkjGroup['rows'][0]['teacher_name']);
+
+        // 3. Verifikasi isi view HTML PDF memisahkan per jurusan & menampilkan isi jurnal saat compliance=all
+        $allPdfData = $service->getDailyMonitoringPdfData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'all',
+        ]);
+        $html = view('reports.attendance_monitoring_pdf', [
+            'school' => $this->school,
+            'monitoring' => $allPdfData,
+            'majorLabel' => 'Semua Jurusan (Dipisah Per Jurusan)',
+            'companyLabel' => 'Semua Perusahaan (DU/DI)',
+            'teacherLabel' => 'Semua Guru Pembimbing',
+            'complianceLabel' => 'Semua Siswa Aktif',
+            'searchQuery' => '',
+            'logoPath' => null,
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+        ])->render();
+
+        $this->assertStringContainsString('JURUSAN: RPL — Rekayasa Perangkat Lunak', $html);
+        $this->assertStringContainsString('JURUSAN: TKJ — Teknik Komputer Jaringan', $html);
+        $this->assertStringContainsString('class="page-break"', $html);
+        $this->assertStringContainsString('Membuat API endpoint monitoring PKL.', $html);
+        $this->assertStringContainsString('PT Alpha Digital', $html);
+        $this->assertStringContainsString('PT Beta Jaringan', $html);
+        $this->assertStringContainsString('Bu Pembimbing', $html);
+
+        // 4. Filter per jurusan tunggal pada route PDF
+        $singleMajorResponse = $this->get(route('adminsekolah.attendance-monitoring.pdf', [
+            'date' => $date,
+            'major_id' => $this->majorTkj->id,
+        ]));
+        $singleMajorResponse->assertOk();
+        $this->assertStringContainsString(
+            'Laporan_Monitoring_Absensi_Jurnal_TKJ_2026-11-26.pdf',
+            (string) $singleMajorResponse->headers->get('content-disposition')
+        );
+    }
 }

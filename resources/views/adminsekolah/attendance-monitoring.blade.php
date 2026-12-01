@@ -4,6 +4,16 @@
 @section('page_subtitle', 'Pantau siswa yang belum absen masuk, belum absen pulang, atau belum mengisi jurnal serta lakukan eskalasi ke Guru Pembimbing')
 
 @section('content')
+@php
+    $pdfBaseParams = array_filter([
+        'date' => $date,
+        'major_id' => request('major_id'),
+        'company_id' => request('company_id'),
+        'teacher_id' => request('teacher_id'),
+        'search' => request('search'),
+    ], fn ($v) => $v !== null && $v !== '');
+    $defaultPdfCompliance = $compliance === 'all' ? 'needs_attention' : $compliance;
+@endphp
 <div class="w-full space-y-6">
 
     <x-page-header
@@ -11,7 +21,11 @@
         subtitle="Audit kepatuhan harian siswa per jurusan atau perusahaan, lihat detail pembimbing, dan kirim pengingat eskalasi ke Guru Pembimbing."
         badge="ADMINISTRASI SEKOLAH"
     >
-        <x-button type="button" variant="lime" size="sm" onclick="window.location.href='{{ route('adminsekolah.compliance-analytics') }}'">
+        <x-button type="button" variant="lime" size="sm" onclick="window.location.href='{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => $defaultPdfCompliance])) }}'">
+            <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Export PDF Per Jurusan</span>
+        </x-button>
+        <x-button type="button" variant="secondary" size="sm" onclick="window.location.href='{{ route('adminsekolah.compliance-analytics') }}'">
             <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
             <span>Analitik Kepatuhan</span>
         </x-button>
@@ -195,26 +209,64 @@
             ];
         @endphp
 
-        <div class="flex lg:flex-wrap items-center gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100 overflow-x-auto no-scrollbar">
-            @foreach($tabs as $key => $tab)
-                @php
-                    $isActiveTab = $compliance === $key;
-                    $activeTabClass = match($tab['color']) {
-                        'rose' => 'bg-rose-600 text-white border-rose-600',
-                        'amber' => 'bg-amber-500 text-white border-amber-500',
-                        'emerald' => 'bg-emerald-600 text-white border-emerald-600',
-                        'slate' => 'bg-slate-700 text-white border-slate-700',
-                        default => 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]',
-                    };
-                @endphp
-                <a href="{{ route('adminsekolah.attendance-monitoring', array_merge($baseFilterParams, ['compliance' => $key])) }}"
-                   class="shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full sm:rounded-xl text-[11px] sm:text-xs font-bold border transition-colors {{ $isActiveTab ? $activeTabClass : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' }}">
-                    <span>{{ $tab['label'] }}</span>
-                    <span class="px-1.5 py-0.5 rounded-full sm:rounded-md text-[10px] {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
-                        {{ $tab['count'] }}
-                    </span>
-                </a>
-            @endforeach
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+            <div class="flex lg:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+                @foreach($tabs as $key => $tab)
+                    @php
+                        $isActiveTab = $compliance === $key;
+                        $activeTabClass = match($tab['color']) {
+                            'rose' => 'bg-rose-600 text-white border-rose-600',
+                            'amber' => 'bg-amber-500 text-white border-amber-500',
+                            'emerald' => 'bg-emerald-600 text-white border-emerald-600',
+                            'slate' => 'bg-slate-700 text-white border-slate-700',
+                            default => 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]',
+                        };
+                    @endphp
+                    <a href="{{ route('adminsekolah.attendance-monitoring', array_merge($baseFilterParams, ['compliance' => $key])) }}"
+                       class="shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full sm:rounded-xl text-[11px] sm:text-xs font-bold border transition-colors {{ $isActiveTab ? $activeTabClass : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' }}">
+                        <span>{{ $tab['label'] }}</span>
+                        <span class="px-1.5 py-0.5 rounded-full sm:rounded-md text-[10px] {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200' }}">
+                            {{ $tab['count'] }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="relative shrink-0" id="att-pdf-dropdown-wrap">
+                <button type="button"
+                        onclick="document.getElementById('att-pdf-menu').classList.toggle('hidden')"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0B2B25] text-[#C6F26B] hover:bg-[#124239] border border-[#0B2B25] transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Opsi Export PDF</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="att-pdf-menu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700">
+                    <div class="px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                        Export PDF Dipisah Per Jurusan
+                    </div>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'needs_attention'])) }}"
+                       class="block px-3.5 py-2 text-xs font-bold text-[#0B2B25] hover:bg-emerald-50/70">
+                        Belum Absen &amp; Belum Jurnal ({{ $stats['needs_attention'] }})
+                    </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'missing_checkin'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold hover:bg-slate-50">
+                        Belum Absen Masuk ({{ $stats['missing_checkin'] }})
+                    </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'missing_checkout'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold hover:bg-slate-50">
+                        Belum Absen Pulang ({{ $stats['missing_checkout'] }})
+                    </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'missing_journal'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold hover:bg-slate-50">
+                        Belum Isi Jurnal ({{ $stats['missing_journal'] }})
+                    </a>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'all'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                        Semua Siswa Aktif ({{ $stats['total'] }})
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -786,6 +838,14 @@
             document.getElementById('escalate-note').focus();
         }
     };
+
+    document.addEventListener('click', function (event) {
+        const wrap = document.getElementById('att-pdf-dropdown-wrap');
+        const menu = document.getElementById('att-pdf-menu');
+        if (wrap && menu && !wrap.contains(event.target)) {
+            menu.classList.add('hidden');
+        }
+    });
 </script>
 @endpush
 @endsection

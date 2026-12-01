@@ -38,6 +38,129 @@ class AdminAttendanceMonitoringService
      */
     public function getDailyMonitoringData(int $schoolId, array $filters = [], int $perPage = 25): array
     {
+        $collected = $this->collectEvaluatedMonitoring($schoolId, $filters);
+        $sortedRows = $this->filterAndSortRows($collected['evaluated_rows'], $collected['compliance']);
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $paginator = new LengthAwarePaginator(
+            $sortedRows->forPage($page, $perPage)->values(),
+            $sortedRows->count(),
+            $perPage,
+            $page,
+            [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+                'query' => request()->query(),
+            ]
+        );
+
+        return [
+            'date' => $collected['date'],
+            'is_school_holiday' => $collected['is_school_holiday'],
+            'rows' => $paginator,
+            'stats' => $collected['stats'],
+            'compliance' => $collected['compliance'],
+        ];
+    }
+
+    /**
+     * Siapkan data laporan PDF monitoring harian yang dikelompokkan & dipisahkan per jurusan.
+     *
+     * @return array{
+     *     date: string,
+     *     date_carbon: Carbon,
+     *     is_school_holiday: bool,
+     *     compliance: string,
+     *     stats: array<string, int>,
+     *     major_summary: Collection,
+     *     major_groups: Collection,
+     *     total_exported: int
+     * }
+     */
+    public function getDailyMonitoringPdfData(int $schoolId, array $filters = []): array
+    {
+        if (!isset($filters['compliance']) || $filters['compliance'] === '') {
+            $filters['compliance'] = 'needs_attention';
+        }
+
+        $collected = $this->collectEvaluatedMonitoring($schoolId, $filters);
+        $evaluatedRows = $collected['evaluated_rows'];
+        $filteredRows = $this->filterAndSortRows($evaluatedRows, $collected['compliance'], true);
+
+        $allByMajor = $evaluatedRows->groupBy(fn (array $row) => $row['major_id'] ? (string) $row['major_id'] : 'none');
+        $filteredByMajor = $filteredRows->groupBy(fn (array $row) => $row['major_id'] ? (string) $row['major_id'] : 'none');
+
+        $sortedMajorKeys = $allByMajor->keys()->sort(function (string $a, string $b) use ($allByMajor) {
+            if ($a === 'none') {
+                return 1;
+            }
+            if ($b === 'none') {
+                return -1;
+            }
+            $nameA = mb_strtolower($allByMajor->get($a)->first()['major_name'] ?? '');
+            $nameB = mb_strtolower($allByMajor->get($b)->first()['major_name'] ?? '');
+            return strcmp($nameA, $nameB);
+        })->values();
+
+        $hasSpecificMajor = !empty($filters['major_id']) && $filters['major_id'] !== 'all';
+
+        $majorSummary = collect();
+        $majorGroups = collect();
+
+        foreach ($sortedMajorKeys as $majorKey) {
+            $majorAllRows = $allByMajor->get($majorKey, collect());
+            $majorFilteredRows = $filteredByMajor->get($majorKey, collect())->values();
+            $sample = $majorAllRows->first();
+
+            $majorName = ($sample['major_name'] ?? '-') !== '-' ? $sample['major_name'] : 'Tanpa Jurusan';
+            $majorCode = ($sample['major_code'] ?? '-') !== '-' ? $sample['major_code'] : null;
+            $majorLabel = $majorCode ? "{$majorCode} — {$majorName}" : $majorName;
+
+            $majorStats = [
+                'total' => $majorAllRows->count(),
+                'expected' => $majorAllRows->where('is_exempt', false)->count(),
+                'missing_checkin' => $majorAllRows->where('missing_checkin', true)->count(),
+                'missing_checkout' => $majorAllRows->where('missing_checkout', true)->count(),
+                'missing_journal' => $majorAllRows->where('missing_journal', true)->count(),
+                'needs_attention' => $majorAllRows->where('needs_attention', true)->count(),
+                'complete' => $majorAllRows->where('is_complete', true)->count(),
+                'exempt' => $majorAllRows->where('is_exempt', true)->count(),
+                'exported_count' => $majorFilteredRows->count(),
+            ];
+
+            $groupPayload = [
+                'major_key' => $majorKey,
+                'major_id' => $sample['major_id'] ?? null,
+                'major_code' => $majorCode,
+                'major_name' => $majorName,
+                'major_label' => $majorLabel,
+                'stats' => $majorStats,
+                'rows' => $majorFilteredRows,
+            ];
+
+            $majorSummary->push($groupPayload);
+
+            if ($majorFilteredRows->isNotEmpty() || $hasSpecificMajor) {
+                $majorGroups->push($groupPayload);
+            }
+        }
+
+        return [
+            'date' => $collected['date'],
+            'date_carbon' => $collected['date_carbon'],
+            'is_school_holiday' => $collected['is_school_holiday'],
+            'compliance' => $collected['compliance'],
+            'stats' => $collected['stats'],
+            'major_summary' => $majorSummary,
+            'major_groups' => $majorGroups,
+            'total_exported' => $filteredRows->count(),
+        ];
+    }
+
+    /**
+     * Ambil dan evaluasi seluruh penempatan aktif pada tanggal pantau sesuai filter relasi.
+     */
+    protected function collectEvaluatedMonitoring(int $schoolId, array $filters = []): array
+    {
         $date = !empty($filters['date']) ? Carbon::parse($filters['date']) : Carbon::today();
         $dateString = $date->toDateString();
         $isSchoolHoliday = $this->holidayService->isHoliday($schoolId, $date);
@@ -152,6 +275,21 @@ class AdminAttendanceMonitoringService
             'exempt' => $evaluatedRows->where('is_exempt', true)->count(),
         ];
 
+        return [
+            'date' => $dateString,
+            'date_carbon' => $date,
+            'is_school_holiday' => $isSchoolHoliday,
+            'evaluated_rows' => $evaluatedRows,
+            'stats' => $stats,
+            'compliance' => $compliance,
+        ];
+    }
+
+    /**
+     * Filter baris monitoring berdasarkan status kepatuhan dan urutkan secara konsisten.
+     */
+    protected function filterAndSortRows(Collection $evaluatedRows, string $compliance, bool $sortByClassFirst = false): Collection
+    {
         $filteredRows = match ($compliance) {
             'missing_checkin' => $evaluatedRows->where('missing_checkin', true),
             'missing_checkout' => $evaluatedRows->where('missing_checkout', true),
@@ -162,31 +300,18 @@ class AdminAttendanceMonitoringService
             default => $evaluatedRows,
         };
 
-        // Urutkan siswa yang butuh perhatian ke posisi paling atas
-        $sortedRows = $filteredRows->sortBy([
-            fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'],
-            fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name'])),
-        ])->values();
-
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $paginator = new LengthAwarePaginator(
-            $sortedRows->forPage($page, $perPage)->values(),
-            $sortedRows->count(),
-            $perPage,
-            $page,
-            [
-                'path' => LengthAwarePaginator::resolveCurrentPath(),
-                'query' => request()->query(),
+        $comparators = $sortByClassFirst
+            ? [
+                fn (array $a, array $b) => strnatcasecmp($a['class_name'], $b['class_name']),
+                fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'],
+                fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name'])),
             ]
-        );
+            : [
+                fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'],
+                fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name'])),
+            ];
 
-        return [
-            'date' => $dateString,
-            'is_school_holiday' => $isSchoolHoliday,
-            'rows' => $paginator,
-            'stats' => $stats,
-            'compliance' => $compliance,
-        ];
+        return $filteredRows->sortBy($comparators)->values();
     }
 
     /**
