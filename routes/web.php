@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminSekolah\AttendanceMonitoringController as AdminSek
 use App\Http\Controllers\AdminSekolah\BillingController as AdminSekolahBillingController;
 use App\Http\Controllers\AdminSekolah\CertificateController as AdminSekolahCertificateController;
 use App\Http\Controllers\AdminSekolah\CompanyController as AdminSekolahCompanyController;
+use App\Http\Controllers\AdminSekolah\ComplianceAnalyticsController as AdminSekolahComplianceAnalyticsController;
 use App\Http\Controllers\AdminSekolah\DashboardController as AdminSekolahDashboardController;
 use App\Http\Controllers\AdminSekolah\HolidayController as AdminSekolahHolidayController;
 use App\Http\Controllers\AdminSekolah\IncidentController as AdminSekolahIncidentController;
@@ -261,6 +262,10 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     // Monitoring Absensi & Jurnal Harian + Eskalasi Guru Pembimbing
     Route::get('/attendance-monitoring', [AdminSekolahAttendanceMonitoringController::class, 'index'])->name('adminsekolah.attendance-monitoring');
     Route::post('/attendance-monitoring/escalate', [AdminSekolahAttendanceMonitoringController::class, 'escalate'])->name('adminsekolah.attendance-monitoring.escalate');
+
+    // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing
+    Route::get('/compliance-analytics', [AdminSekolahComplianceAnalyticsController::class, 'index'])->name('adminsekolah.compliance-analytics');
+    Route::get('/compliance-analytics/export', [AdminSekolahComplianceAnalyticsController::class, 'export'])->name('adminsekolah.compliance-analytics.export');
 
     // Penugasan & Monitoring Supervisi Lapangan
     Route::get('/supervisions', [AdminSekolahSupervisionController::class, 'index'])->name('adminsekolah.supervisions');

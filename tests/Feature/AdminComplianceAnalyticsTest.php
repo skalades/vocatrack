@@ -1,0 +1,452 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Attendance;
+use App\Models\AttendanceEscalation;
+use App\Models\Company;
+use App\Models\Journal;
+use App\Models\JournalApproval;
+use App\Models\Major;
+use App\Models\PklPeriod;
+use App\Models\Profile;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\StudentPkl;
+use App\Models\SupervisionAssignment;
+use App\Models\SupervisionAssignmentStudent;
+use App\Models\Teacher;
+use App\Models\User;
+use App\Services\AdminComplianceAnalyticsService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdminComplianceAnalyticsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected School $school;
+    protected User $adminUser;
+    protected PklPeriod $period;
+    protected Major $majorRpl;
+    protected SchoolClass $classCompliantA;
+    protected SchoolClass $classLateStartB;
+    protected SchoolClass $classLowD;
+    protected SchoolClass $classNotStartedC;
+    protected Teacher $teacherCompliant;
+    protected Teacher $teacherPassive;
+    protected Teacher $teacherIdle;
+    protected Company $companyEarly;
+    protected Company $companyMidStart;
+    protected Company $companyNotStarted;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Jumat, 27 Nov 2026 pukul 14:00 (sudah melewati batas alfa hari ini)
+        Carbon::setTestNow(Carbon::parse('2026-11-27 14:00:00'));
+
+        $this->school = School::create([
+            'npsn' => '20268899',
+            'name' => 'SMK Negeri Analitik',
+            'address' => 'Jl. Industri No. 10',
+            'phone' => '021-88997766',
+            'email' => 'analitik@test.sch.id',
+            'is_active' => true,
+        ]);
+
+        $this->adminUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Admin Analitik',
+            'email' => 'admin@analitik.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'admin-sekolah',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $this->adminUser->id, 'gender' => 'L']);
+
+        $this->majorRpl = Major::create([
+            'school_id' => $this->school->id,
+            'code' => 'RPL',
+            'name' => 'Rekayasa Perangkat Lunak',
+        ]);
+
+        $this->classCompliantA = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'major_id' => $this->majorRpl->id,
+            'name' => 'XII RPL 1',
+            'grade_level' => 'XII',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->classLateStartB = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'major_id' => $this->majorRpl->id,
+            'name' => 'XII RPL 2',
+            'grade_level' => 'XII',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->classLowD = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'major_id' => $this->majorRpl->id,
+            'name' => 'XII RPL 3',
+            'grade_level' => 'XII',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->classNotStartedC = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'major_id' => $this->majorRpl->id,
+            'name' => 'XII RPL 4',
+            'grade_level' => 'XII',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->teacherCompliant = $this->makeTeacher('Guru Patuh', 'guru.patuh@analitik.sch.id', '19800101');
+        $this->teacherPassive = $this->makeTeacher('Guru Pasif', 'guru.pasif@analitik.sch.id', '19800102');
+        $this->teacherIdle = $this->makeTeacher('Guru Belum Aktif', 'guru.idle@analitik.sch.id', '19800103');
+
+        $this->companyEarly = Company::create([
+            'school_id' => $this->school->id,
+            'created_by_user_id' => $this->adminUser->id,
+            'name' => 'PT Mulai Senin',
+            'address' => 'Bandung',
+            'contact_person' => 'HRD A',
+            'phone' => '0811111111',
+            'work_days' => '5_days',
+            'default_start_date' => '2026-11-23',
+            'is_pkl_started' => true,
+            'requires_industry_approval' => false,
+        ]);
+
+        $this->companyMidStart = Company::create([
+            'school_id' => $this->school->id,
+            'created_by_user_id' => $this->adminUser->id,
+            'name' => 'PT Mulai Rabu',
+            'address' => 'Cimahi',
+            'contact_person' => 'HRD B',
+            'phone' => '0822222222',
+            'work_days' => '5_days',
+            'default_start_date' => '2026-11-25',
+            'is_pkl_started' => true,
+            'requires_industry_approval' => false,
+        ]);
+
+        $this->companyNotStarted = Company::create([
+            'school_id' => $this->school->id,
+            'created_by_user_id' => $this->adminUser->id,
+            'name' => 'PT Belum Mulai',
+            'address' => 'Garut',
+            'contact_person' => 'HRD C',
+            'phone' => '0833333333',
+            'work_days' => '5_days',
+            'default_start_date' => '2026-12-01',
+            'is_pkl_started' => false,
+            'requires_industry_approval' => true,
+        ]);
+
+        $this->period = PklPeriod::create([
+            'school_id' => $this->school->id,
+            'name' => 'PKL Gelombang 1',
+            'start_date' => '2026-11-01',
+            'end_date' => '2027-02-28',
+            'is_active' => true,
+        ]);
+
+        // Siswa XII RPL 1 di PT Mulai Senin (23-27 Nov = 5 hari wajib, hadir semua + checkout + jurnal + disetujui guru)
+        $spklA = $this->makePlacement('Siswa Patuh A', '101', $this->classCompliantA, $this->companyEarly, $this->teacherCompliant);
+        foreach (['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'] as $d) {
+            $this->recordPresentAndJournal($spklA, $d, 'approved', $this->teacherCompliant->user);
+        }
+
+        // Siswa XII RPL 2 di PT Mulai Rabu (25-27 Nov = 3 hari wajib efektif, hadir semua -> tetap 100%)
+        $spklB = $this->makePlacement('Siswa Mulai Rabu', '102', $this->classLateStartB, $this->companyMidStart, $this->teacherCompliant);
+        foreach (['2026-11-25', '2026-11-26', '2026-11-27'] as $d) {
+            $this->recordPresentAndJournal($spklB, $d, 'approved', $this->teacherCompliant->user);
+        }
+
+        // Siswa XII RPL 3 di PT Mulai Senin (5 hari wajib, hanya hadir 1 hari, jurnal review_guru menumpuk ke Guru Pasif)
+        $spklD = $this->makePlacement('Siswa Bolos D', '103', $this->classLowD, $this->companyEarly, $this->teacherPassive);
+        $this->recordPresentAndJournal($spklD, '2026-11-23', 'review_guru', null);
+
+        // Siswa XII RPL 4 di PT Belum Mulai (tidak boleh dihitung alfa/0%)
+        $this->makePlacement('Siswa Menunggu Mulai', '104', $this->classNotStartedC, $this->companyNotStarted, $this->teacherIdle);
+
+        // Supervisi Guru Patuh (selesai) vs Guru Pasif (pending + eskalasi)
+        $assignCompliant = SupervisionAssignment::create([
+            'school_id' => $this->school->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacherCompliant->id,
+            'assigned_by' => $this->adminUser->id,
+            'stage' => 'monitoring_1',
+            'scheduled_date' => '2026-11-26',
+        ]);
+        SupervisionAssignmentStudent::create([
+            'supervision_assignment_id' => $assignCompliant->id,
+            'student_pkl_id' => $spklA->id,
+            'company_id' => $this->companyEarly->id,
+            'pkl_period_id' => $this->period->id,
+            'stage' => 'monitoring_1',
+            'completed_at' => now(),
+        ]);
+
+        $assignPassive = SupervisionAssignment::create([
+            'school_id' => $this->school->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacherPassive->id,
+            'assigned_by' => $this->adminUser->id,
+            'stage' => 'monitoring_1',
+            'scheduled_date' => '2026-11-24',
+        ]);
+        SupervisionAssignmentStudent::create([
+            'supervision_assignment_id' => $assignPassive->id,
+            'student_pkl_id' => $spklD->id,
+            'company_id' => $this->companyEarly->id,
+            'pkl_period_id' => $this->period->id,
+            'stage' => 'monitoring_1',
+            'completed_at' => null,
+        ]);
+
+        foreach (['2026-11-24', '2026-11-25', '2026-11-26'] as $escDate) {
+            AttendanceEscalation::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $spklD->id,
+                'teacher_id' => $this->teacherPassive->id,
+                'escalated_by_user_id' => $this->adminUser->id,
+                'date' => $escDate,
+                'missing_types' => ['checkin', 'journal'],
+                'sent_in_app' => true,
+                'sent_whatsapp' => false,
+            ]);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    protected function makeTeacher(string $name, string $email, string $nip): Teacher
+    {
+        $user = User::create([
+            'school_id' => $this->school->id,
+            'name' => $name,
+            'email' => $email,
+            'wa_number' => '0812' . $nip,
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $user->id, 'gender' => 'L', 'phone' => '0812' . $nip]);
+
+        return Teacher::create(['user_id' => $user->id, 'nip' => $nip]);
+    }
+
+    protected function makePlacement(
+        string $name,
+        string $nisSuffix,
+        SchoolClass $class,
+        Company $company,
+        Teacher $teacher
+    ): StudentPkl {
+        $user = User::create([
+            'school_id' => $this->school->id,
+            'name' => $name,
+            'email' => "siswa{$nisSuffix}@analitik.sch.id",
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $user->id, 'gender' => 'L']);
+
+        $student = Student::create([
+            'user_id' => $user->id,
+            'class_id' => $class->id,
+            'nis' => '20' . $nisSuffix,
+            'nisn' => '0088770' . $nisSuffix,
+        ]);
+
+        return StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $student->id,
+            'company_id' => $company->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $teacher->id,
+            'status' => 'active',
+        ]);
+    }
+
+    protected function recordPresentAndJournal(
+        StudentPkl $spkl,
+        string $date,
+        string $journalStatus,
+        ?User $teacherApprover
+    ): void {
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '07:45:00',
+            'checkout_time' => '16:15:00',
+        ]);
+
+        $journal = Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $date,
+            'activity_description' => 'Menyelesaikan modul praktik industri.',
+            'status' => $journalStatus,
+        ]);
+
+        if ($journalStatus === 'approved' && $teacherApprover) {
+            JournalApproval::create([
+                'journal_id' => $journal->id,
+                'approver_id' => $teacherApprover->id,
+                'role_level' => 'guru-pembimbing',
+                'status' => 'approved',
+                'created_at' => Carbon::parse($date . ' 17:00:00'),
+            ]);
+        }
+    }
+
+    public function test_compliance_analytics_respects_effective_company_start_date_and_teacher_activity(): void
+    {
+        $service = app(AdminComplianceAnalyticsService::class);
+
+        $data = $service->getAnalytics($this->school->id, [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]);
+
+        $classes = $data['classes']->keyBy('class_name');
+
+        // XII RPL 1 (mulai 23 Nov): 5 hari wajib, semua hadir + jurnal
+        $rpl1 = $classes->get('XII RPL 1');
+        $this->assertNotNull($rpl1);
+        $this->assertSame(5, $rpl1['effective_work_days']);
+        $this->assertEquals(100.0, $rpl1['compliance_score']);
+        $this->assertSame('patuh', $rpl1['tier']);
+
+        // XII RPL 2 (mulai efektif perusahaan 25 Nov): hanya 3 hari wajib efektif, hadir 3/3 = 100%
+        $rpl2 = $classes->get('XII RPL 2');
+        $this->assertNotNull($rpl2);
+        $this->assertSame(3, $rpl2['effective_work_days']);
+        $this->assertEquals(100.0, $rpl2['attendance_rate']);
+        $this->assertEquals(100.0, $rpl2['compliance_score']);
+
+        // XII RPL 3 (mulai 23 Nov, hadir 1 dari 5 hari): 4 alfa -> skor rendah
+        $rpl3 = $classes->get('XII RPL 3');
+        $this->assertNotNull($rpl3);
+        $this->assertSame(5, $rpl3['effective_work_days']);
+        $this->assertSame(4, $rpl3['alfa_count']);
+        $this->assertEquals(20.0, $rpl3['attendance_rate']);
+        $this->assertSame('perlu_perhatian', $rpl3['tier']);
+
+        // XII RPL 4 (perusahaan belum mulai): tidak dihukum alfa, status not_started
+        $rpl4 = $classes->get('XII RPL 4');
+        $this->assertNotNull($rpl4);
+        $this->assertSame(0, $rpl4['effective_work_days']);
+        $this->assertNull($rpl4['compliance_score']);
+        $this->assertSame('not_started', $rpl4['tier']);
+
+        // Evaluasi Guru Pembimbing
+        $teachers = $data['all_teachers']->keyBy('teacher_name');
+
+        $tPatuh = $teachers->get('Guru Patuh');
+        $this->assertSame('patuh', $tPatuh['status']);
+        $this->assertSame(8, $tPatuh['reviewed_journals_window']);
+        $this->assertSame(0, $tPatuh['pending_journals']);
+        $this->assertEquals(100.0, $tPatuh['supervision_rate']);
+
+        $tPasif = $teachers->get('Guru Pasif');
+        $this->assertSame('pasif', $tPasif['status']);
+        $this->assertSame(1, $tPasif['pending_journals']);
+        $this->assertSame(0, $tPasif['reviewed_journals_window']);
+        $this->assertSame(3, $tPasif['escalations_count']);
+        $this->assertNotEmpty($tPasif['passivity_reasons']);
+
+        $tIdle = $teachers->get('Guru Belum Aktif');
+        $this->assertSame('belum_aktif', $tIdle['status']);
+        $this->assertNull($tIdle['score']);
+    }
+
+    public function test_admin_can_view_compliance_analytics_page_and_export_csv(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $response = $this->get(route('adminsekolah.compliance-analytics', [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Analitik Kepatuhan Kelas')
+            ->assertSee('XII RPL 1')
+            ->assertSee('XII RPL 2')
+            ->assertSee('XII RPL 3')
+            ->assertSee('Guru Patuh')
+            ->assertSee('Guru Pasif')
+            ->assertSee('PT Mulai Rabu');
+
+        foreach (['classes', 'teachers', 'companies'] as $scope) {
+            $exportResponse = $this->get(route('adminsekolah.compliance-analytics.export', [
+                'scope' => $scope,
+                'pkl_period_id' => $this->period->id,
+                'range_preset' => 'custom',
+                'start_date' => '2026-11-23',
+                'end_date' => '2026-11-27',
+            ]));
+
+            $exportResponse->assertOk();
+            $this->assertStringContainsString('text/csv', (string) $exportResponse->headers->get('Content-Type'));
+        }
+    }
+
+    public function test_non_admin_cannot_access_admin_compliance_analytics(): void
+    {
+        $this->actingAs($this->teacherCompliant->user);
+
+        $this->get(route('adminsekolah.compliance-analytics'))
+            ->assertForbidden();
+    }
+
+    public function test_multi_tenant_isolation_excludes_other_school_data(): void
+    {
+        $otherSchool = School::create([
+            'npsn' => '99887766',
+            'name' => 'SMK Sekolah Lain',
+            'address' => 'Surabaya',
+            'phone' => '031-11223344',
+            'email' => 'lain@test.sch.id',
+            'is_active' => true,
+        ]);
+        $otherMajor = Major::create([
+            'school_id' => $otherSchool->id,
+            'code' => 'TKJ',
+            'name' => 'TKJ Lain',
+        ]);
+        SchoolClass::create([
+            'school_id' => $otherSchool->id,
+            'major_id' => $otherMajor->id,
+            'name' => 'XII TKJ RAHASIA',
+            'grade_level' => 'XII',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $this->actingAs($this->adminUser);
+
+        $this->get(route('adminsekolah.compliance-analytics'))
+            ->assertOk()
+            ->assertDontSee('XII TKJ RAHASIA');
+    }
+}

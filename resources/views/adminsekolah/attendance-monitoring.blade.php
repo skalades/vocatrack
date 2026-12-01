@@ -11,6 +11,10 @@
         subtitle="Audit kepatuhan harian siswa per jurusan atau perusahaan, lihat detail pembimbing, dan kirim pengingat eskalasi ke Guru Pembimbing."
         badge="ADMINISTRASI SEKOLAH"
     >
+        <x-button type="button" variant="lime" size="sm" onclick="window.location.href='{{ route('adminsekolah.compliance-analytics') }}'">
+            <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+            <span>Analitik Kepatuhan</span>
+        </x-button>
         <x-button type="button" variant="secondary" size="sm" onclick="window.location.href='{{ route('adminsekolah.map', ['date' => $date]) }}'">
             <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
             <span>Peta Sebaran DU/DI</span>
