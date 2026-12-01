@@ -113,6 +113,10 @@
                     </div>
 
                     <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+                        <a href="{{ route('kajur.companies.schedule', $c) }}"
+                           class="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors">
+                            Jadwal &amp; Shift
+                        </a>
                         <button type="button" 
                                 onclick="openEditCompanyModal({{ json_encode([
                                     'id' => $c->id,

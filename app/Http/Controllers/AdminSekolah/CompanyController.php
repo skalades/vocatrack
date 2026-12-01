@@ -22,6 +22,7 @@ class CompanyController extends BaseAdminSekolahController
     {
         $schoolId = $this->getSchoolId();
         $query = Company::where('school_id', $schoolId)
+            ->withCount('workGroups')
             ->with([
                 'supervisors.user.profile',
                 'studentPkls.student.user.profile',

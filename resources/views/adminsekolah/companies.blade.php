@@ -269,6 +269,12 @@
                                         ])->values()->toArray(),
                                     ];
                                 @endphp
+                                <a href="{{ route('adminsekolah.companies.schedule', $cp) }}"
+                                   class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+                                   title="Atur jadwal shift ganjil-genap, jam per grup, rotasi & override tanggal">
+                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    Shift{{ ($cp->work_groups_count ?? 0) > 0 ? ' (' . $cp->work_groups_count . ')' : '' }}
+                                </a>
                                 <button type="button" 
                                         onclick="openEditCompanyModal({{ json_encode($modalData) }})"
                                         class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"

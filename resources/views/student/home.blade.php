@@ -108,10 +108,25 @@
 
                     <!-- Clock + Shift Card -->
                     @php
-                        $nowHour = (int) date('H');
-                        $nowMinute = (int) date('i');
-                        $isBeforeShift = ($nowHour < 8);
-                        $isShiftRunning = (!$isBeforeShift && $nowHour < 16);
+                        $nowTimeStr = \Carbon\Carbon::now()->format('H:i:s');
+                        $wh = $dayStatus['work_hours'] ?? null;
+                        $shiftStartStr = $wh['checkin_start'] ?? '06:00:00';
+                        $shiftLateStr = $wh['checkin_late'] ?? '08:00:00';
+                        $shiftOutStr = $wh['checkout_start'] ?? '16:00:00';
+                        $shiftStartLabel = str_replace(':', '.', substr($shiftLateStr, 0, 5));
+                        $shiftOutLabel = str_replace(':', '.', substr($shiftOutStr, 0, 5));
+                        $isDayOff = ($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true);
+                        $activeGroupName = $dayStatus['work_group']['name'] ?? null;
+
+                        $nowMinutes = ((int) date('H')) * 60 + (int) date('i');
+                        $startParts = explode(':', $shiftStartStr);
+                        $startMinutes = ((int) ($startParts[0] ?? 6)) * 60 + (int) ($startParts[1] ?? 0);
+                        $outParts = explode(':', $shiftOutStr);
+                        $outMinutes = ((int) ($outParts[0] ?? 16)) * 60 + (int) ($outParts[1] ?? 0);
+
+                        $isBeforeShift = !$isDayOff && ($nowMinutes < $startMinutes);
+                        $isAfterShift = !$isDayOff && ($nowMinutes >= $outMinutes);
+                        $isShiftRunning = !$isDayOff && !$isBeforeShift && !$isAfterShift;
                     @endphp
                     <div class="flex items-stretch rounded-[22px] bg-white/[0.07] border border-white/10 backdrop-blur-xs">
                         <div class="flex-1 min-w-0 px-4 py-3">
@@ -126,19 +141,29 @@
                             </div>
                         </div>
                         <div class="w-px my-3 bg-white/10"></div>
-                        <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5">
-                            <span class="text-[11px] text-[#A9C2B9] font-bold">Shift hari ini</span>
-                            <span class="text-[15px] font-bold text-white leading-tight tabular-nums">08.00 – 16.00</span>
-                            <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
-                                <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] {{ $isShiftRunning ? 'animate-pulse' : 'opacity-60' }}"></span>
-                                @if($isBeforeShift)
-                                    Mulai {{ max(1, (8 * 60) - ($nowHour * 60 + $nowMinute)) }} mnt lagi
-                                @elseif($nowHour >= 16)
-                                    Shift selesai
-                                @else
-                                    Berlangsung
-                                @endif
+                        <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5 max-w-[165px]">
+                            <span class="text-[11px] text-[#A9C2B9] font-bold truncate">
+                                {{ $activeGroupName ? $activeGroupName : 'Shift hari ini' }}
                             </span>
+                            @if($isDayOff)
+                                <span class="text-[15px] font-bold text-white leading-tight">Jadwal Libur</span>
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 truncate">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0"></span>
+                                    {{ $dayStatus['is_holiday'] ? 'Tanggal Merah' : 'Off Shift' }}
+                                </span>
+                            @else
+                                <span class="text-[15px] font-bold text-white leading-tight tabular-nums">{{ $shiftStartLabel }} – {{ $shiftOutLabel }}</span>
+                                <span class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#C6F26B]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] {{ $isShiftRunning ? 'animate-pulse' : 'opacity-60' }}"></span>
+                                    @if($isBeforeShift)
+                                        Mulai {{ max(1, $startMinutes - $nowMinutes) }} mnt lagi
+                                    @elseif($isAfterShift)
+                                        Shift selesai
+                                    @else
+                                        Berlangsung
+                                    @endif
+                                </span>
+                            @endif
                         </div>
                     </div>
 
@@ -241,6 +266,24 @@
                     <div class="h-11 rounded-2xl bg-[#EEF3F1] border border-[#CBD5CA]/60 flex items-center justify-center text-xs font-bold text-[#5A6B65] select-none">
                         Kewajiban Presensi & Jurnal Belum Aktif
                     </div>
+                </div>
+            @elseif(!$todayAttendance && !$spkl?->isTestStudent() && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true)))
+                <!-- Banner Status Hari Libur / Off Shift -->
+                <div class="mt-3.5 p-4 rounded-3xl bg-[#FFFDF6] border border-[#F3E2BA] text-[#0B2B25] flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF1D6] text-[#7A4B00] text-xs font-extrabold">
+                            <span class="w-2 h-2 rounded-full bg-[#D97706]"></span>
+                            {{ ($dayStatus['is_holiday'] ?? false) ? 'Hari Libur' : 'Off Shift Hari Ini' }}
+                        </span>
+                        @if(!empty($dayStatus['work_group']['name']))
+                            <span class="text-[11px] font-bold text-[#5A6B65] bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
+                                {{ $dayStatus['work_group']['name'] }}
+                            </span>
+                        @endif
+                    </div>
+                    <p class="text-xs leading-relaxed text-[#5A4B2C]">
+                        {{ $dayStatus['schedule_reason'] ?? 'Hari ini bukan jadwal masuk Anda di ' . ($spkl->company->name ?? 'DU/DI') . '.' }} Anda tidak diwajibkan presensi dan tidak tercatat alfa.
+                    </p>
                 </div>
             @elseif(!$todayAttendance)
                 <!-- Button to open Camera Verification -->

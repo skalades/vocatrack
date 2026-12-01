@@ -73,6 +73,16 @@ class Company extends Model
         return $this->belongsToMany(Major::class, 'company_major')->withTimestamps();
     }
 
+    public function workGroups(): HasMany
+    {
+        return $this->hasMany(CompanyWorkGroup::class)->orderBy('name');
+    }
+
+    public function scheduleOverrides(): HasMany
+    {
+        return $this->hasMany(CompanyScheduleOverride::class)->orderBy('override_date', 'desc');
+    }
+
     public const DAY_NAMES_SHORT = [
         1 => 'Sen',
         2 => 'Sel',
@@ -84,17 +94,28 @@ class Company extends Model
     ];
 
     /**
+     * Normalisasi daftar hari ISO-8601 (1=Senin .. 7=Minggu) menjadi array unik terurut.
+     *
+     * @param  array<int, mixed>  $rawDays
+     * @return array<int, int>
+     */
+    public static function normalizeIsoWeekdays(array $rawDays): array
+    {
+        $days = array_map('intval', $rawDays);
+        $days = array_values(array_unique(array_filter($days, fn (int $d) => $d >= 1 && $d <= 7)));
+        sort($days);
+
+        return $days;
+    }
+
+    /**
      * Daftar hari kerja ISO-8601 (1=Senin .. 7=Minggu) yang sudah dinormalisasi untuk mode custom.
      *
      * @return array<int, int>
      */
     public function getNormalizedCustomWorkDays(): array
     {
-        $days = array_map('intval', $this->custom_work_days ?? []);
-        $days = array_values(array_unique(array_filter($days, fn (int $d) => $d >= 1 && $d <= 7)));
-        sort($days);
-
-        return $days;
+        return self::normalizeIsoWeekdays($this->custom_work_days ?? []);
     }
 
     /**
@@ -148,24 +169,58 @@ class Company extends Model
     }
 
     /**
-     * Ringkasan jam kerja khusus jika override_hours aktif.
+     * Format ringkasan jam kerja khusus menjadi string singkat untuk UI.
      */
-    public function getCustomWorkHoursSummaryAttribute(): ?string
+    public static function formatWorkHoursSummary(bool $overrideHours, ?array $hours): ?string
     {
-        if (!$this->override_hours || !is_array($this->custom_work_hours)) {
+        if (!$overrideHours || !is_array($hours)) {
             return null;
         }
 
-        $start = $this->custom_work_hours['checkin_start'] ?? null;
-        $late = $this->custom_work_hours['checkin_late'] ?? null;
-        $out = $this->custom_work_hours['checkout_start'] ?? null;
+        $start = $hours['checkin_start'] ?? null;
+        $late = $hours['checkin_late'] ?? null;
+        $out = $hours['checkout_start'] ?? null;
 
         if (!$start || !$out) {
             return null;
         }
 
         $entryLabel = $late ? substr($late, 0, 5) : substr($start, 0, 5);
+
         return 'Masuk ' . substr($start, 0, 5) . ' (Batas ' . $entryLabel . ') - Pulang ' . substr($out, 0, 5);
+    }
+
+    /**
+     * Normalisasi payload jam kerja menjadi format H:i:s yang seragam.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, string>
+     */
+    public static function normalizeWorkHoursInput(array $input): array
+    {
+        $normalizeTime = function (?string $value, string $fallback): string {
+            $raw = trim((string) $value);
+            if ($raw === '') {
+                return $fallback;
+            }
+
+            return strlen($raw) === 5 ? $raw . ':00' : $raw;
+        };
+
+        return [
+            'checkin_start' => $normalizeTime($input['checkin_start'] ?? null, '06:00:00'),
+            'checkin_late' => $normalizeTime($input['checkin_late'] ?? null, '08:00:00'),
+            'checkin_alfa' => $normalizeTime($input['checkin_alfa'] ?? null, '11:00:00'),
+            'checkout_start' => $normalizeTime($input['checkout_start'] ?? null, '16:00:00'),
+        ];
+    }
+
+    /**
+     * Ringkasan jam kerja khusus jika override_hours aktif.
+     */
+    public function getCustomWorkHoursSummaryAttribute(): ?string
+    {
+        return self::formatWorkHoursSummary((bool) $this->override_hours, $this->custom_work_hours);
     }
 
     /**
@@ -194,31 +249,13 @@ class Company extends Model
         $customWorkDays = null;
 
         if ($workDays === 'custom') {
-            $days = array_map('intval', (array) $request->input('custom_work_days', []));
-            $days = array_values(array_unique(array_filter($days, fn (int $d) => $d >= 1 && $d <= 7)));
-            sort($days);
-            $customWorkDays = $days;
+            $customWorkDays = self::normalizeIsoWeekdays((array) $request->input('custom_work_days', []));
         }
 
         $overrideHours = $request->boolean('override_hours');
-        $customWorkHours = null;
-
-        if ($overrideHours) {
-            $normalizeTime = function (?string $value, string $fallback): string {
-                $raw = trim((string) $value);
-                if ($raw === '') {
-                    return $fallback;
-                }
-                return strlen($raw) === 5 ? $raw . ':00' : $raw;
-            };
-
-            $customWorkHours = [
-                'checkin_start' => $normalizeTime($request->input('checkin_start'), '06:00:00'),
-                'checkin_late' => $normalizeTime($request->input('checkin_late'), '08:00:00'),
-                'checkin_alfa' => $normalizeTime($request->input('checkin_alfa'), '11:00:00'),
-                'checkout_start' => $normalizeTime($request->input('checkout_start'), '16:00:00'),
-            ];
-        }
+        $customWorkHours = $overrideHours
+            ? self::normalizeWorkHoursInput($request->only(['checkin_start', 'checkin_late', 'checkin_alfa', 'checkout_start']))
+            : null;
 
         return [
             'work_days' => $workDays,

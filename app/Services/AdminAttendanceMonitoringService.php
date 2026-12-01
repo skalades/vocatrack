@@ -20,7 +20,8 @@ class AdminAttendanceMonitoringService
     public function __construct(
         protected HolidayService $holidayService,
         protected AttendanceService $attendanceService,
-        protected NotificationService $notificationService
+        protected NotificationService $notificationService,
+        protected StudentScheduleService $scheduleService
     ) {}
 
     /**
@@ -113,7 +114,7 @@ class AdminAttendanceMonitoringService
                 ->get()
                 ->groupBy('student_pkl_id');
 
-        $workHoursCache = [];
+        $schedulePreload = $this->scheduleService->preloadForPlacements($activePlacements, $date);
 
         $evaluatedRows = $activePlacements->map(function (StudentPkl $spkl) use (
             $date,
@@ -124,7 +125,7 @@ class AdminAttendanceMonitoringService
             $journals,
             $approvedRequests,
             $escalationsBySpkl,
-            &$workHoursCache
+            $schedulePreload
         ) {
             return $this->evaluatePlacementRow(
                 $spkl,
@@ -136,7 +137,7 @@ class AdminAttendanceMonitoringService
                 $journals->get($spkl->id),
                 $approvedRequests->get($spkl->id),
                 $escalationsBySpkl->get($spkl->id, collect()),
-                $workHoursCache
+                $schedulePreload
             );
         });
 
@@ -270,7 +271,7 @@ class AdminAttendanceMonitoringService
         ?Journal $journal,
         ?AttendanceRequest $approvedRequest,
         Collection $escalations,
-        array &$workHoursCache
+        array $schedulePreload = []
     ): array {
         $student = $spkl->student;
         $studentUser = $student?->user;
@@ -280,12 +281,21 @@ class AdminAttendanceMonitoringService
         $major = $class?->major;
 
         $isCompanyStarted = (bool) ($company?->is_pkl_started ?? false);
-        $isWorkDay = $company ? $company->isWorkDay($date) : true;
-        $isEffectiveHoliday = $isSchoolHoliday && !($company?->worksOnHolidays() ?? false);
-
-        $workHours = $company
-            ? ($workHoursCache[$company->id] ??= $this->attendanceService->resolveWorkHours($company, $schoolId))
+        $schedule = $company
+            ? $this->scheduleService->resolveDaySchedule($spkl, $date, [
+                'is_school_holiday' => $isSchoolHoliday,
+                'assignments' => isset($schedulePreload['assignments_by_spkl'])
+                    ? $schedulePreload['assignments_by_spkl']->get($spkl->id, collect())
+                    : null,
+                'overrides' => isset($schedulePreload['overrides_by_company'])
+                    ? $schedulePreload['overrides_by_company']->get($company->id, collect())
+                    : null,
+            ])
             : null;
+
+        $isWorkDay = $schedule['is_work_day'] ?? true;
+        $isEffectiveHoliday = $schedule['is_effective_holiday'] ?? $isSchoolHoliday;
+        $workHours = $schedule['work_hours'] ?? null;
 
         $isLeaveStatus = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
         $isApprovedLeave = $isLeaveStatus || (!$attendance && $approvedRequest !== null);
@@ -296,7 +306,7 @@ class AdminAttendanceMonitoringService
         } elseif ($isEffectiveHoliday) {
             $exemptReason = 'Libur Sekolah';
         } elseif (!$isWorkDay) {
-            $exemptReason = 'Hari Off DU/DI';
+            $exemptReason = $schedule['work_group'] ? 'Off Shift (' . $schedule['work_group']->name . ')' : 'Hari Off DU/DI';
         } elseif ($isApprovedLeave) {
             $leaveType = $attendance?->status ?? $approvedRequest?->type ?? 'izin';
             $exemptReason = 'Izin / ' . Str::title(str_replace('_', ' ', $leaveType));

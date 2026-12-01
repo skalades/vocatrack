@@ -46,6 +46,10 @@
                         </span>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="{{ route('kajur.companies.schedule', $c) }}"
+                           class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-[10.5px]">
+                            Shift
+                        </a>
                         <button type="button"
                                 onclick="openEditCompanyModal({{ json_encode([
                                     'id' => $c->id,

@@ -99,25 +99,30 @@ class TeacherController extends Controller
             ->groupBy('student_pkl_id');
 
         $isSchoolHoliday = $user->school_id ? $holidayService->isHoliday($user->school_id, $today) : false;
-        $workHoursCache = [];
+        $scheduleService = app(\App\Services\StudentScheduleService::class);
+        $schedulePreload = $scheduleService->preloadForPlacements($studentPkls, $today);
         $todayRows = collect();
 
         foreach ($studentPkls as $sp) {
             $att = $todayAttendances->get($sp->id);
             $company = $sp->company;
-            $isWorkDay = true;
-            $hours = null;
-            if ($company) {
-                $isWorkDay = $company->isWorkDay($today);
-                $hours = $workHoursCache[$company->id] ??= $attendanceService->resolveWorkHours($company, $sp->school_id);
-            }
+            $schedule = $company
+                ? $scheduleService->resolveDaySchedule($sp, $today, [
+                    'is_school_holiday' => $isSchoolHoliday,
+                    'assignments' => $schedulePreload['assignments_by_spkl']->get($sp->id, collect()),
+                    'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
+                ])
+                : null;
+            $isWorkDay = $schedule['is_work_day'] ?? true;
+            $isEffectiveHoliday = $schedule['is_effective_holiday'] ?? $isSchoolHoliday;
+            $hours = $schedule['work_hours'] ?? null;
 
             $state = 'belum';
             if ($att) {
                 $state = $att->status;
             } elseif ($sp->status !== 'active' || !$sp->coversDate($today) || ($company && !$company->is_pkl_started)) {
                 $state = 'belum_mulai';
-            } elseif ($isSchoolHoliday && !$company?->worksOnHolidays()) {
+            } elseif ($isEffectiveHoliday) {
                 $state = 'libur';
             } elseif (!$isWorkDay) {
                 $state = 'libur_dudi';

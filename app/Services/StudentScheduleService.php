@@ -1,0 +1,505 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Company;
+use App\Models\CompanyScheduleOverride;
+use App\Models\CompanyWorkGroup;
+use App\Models\SchoolHoliday;
+use App\Models\SchoolSetting;
+use App\Models\StudentPkl;
+use App\Models\StudentWorkGroupAssignment;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Resolver terpusat untuk jadwal hari kerja, shift grup, rotasi periode,
+ * override tanggal, dan jam kerja efektif setiap penempatan siswa PKL.
+ */
+class StudentScheduleService
+{
+    /** @var array<int, array<string, string>> */
+    protected array $schoolSettingsCache = [];
+
+    /** @var array<string, ?SchoolHoliday> */
+    protected array $holidayCache = [];
+
+    public function __construct(
+        protected HolidayService $holidayService
+    ) {}
+
+    /**
+     * Batch-preload penugasan shift dan override untuk sekumpulan penempatan pada tanggal tertentu
+     * agar pemanggil massal (cron, monitoring, map, dashboard guru) bebas N+1 query.
+     *
+     * @param  Collection<int, StudentPkl>  $placements
+     * @return array{
+     *     assignments_by_spkl: Collection<int, Collection<int, StudentWorkGroupAssignment>>,
+     *     overrides_by_company: Collection<int, Collection<int, CompanyScheduleOverride>>
+     * }
+     */
+    public function preloadForPlacements(Collection $placements, Carbon $date): array
+    {
+        $dateString = $date->toDateString();
+        $spklIds = $placements->pluck('id')->filter()->unique()->values()->all();
+        $companyIds = $placements->pluck('company_id')->filter()->unique()->values()->all();
+
+        $assignmentsBySpkl = empty($spklIds)
+            ? collect()
+            : StudentWorkGroupAssignment::withoutGlobalScopes()
+                ->with('workGroup')
+                ->whereIn('student_pkl_id', $spklIds)
+                ->where(function ($q) use ($dateString) {
+                    $q->whereNull('start_date')->orWhereDate('start_date', '<=', $dateString);
+                })
+                ->where(function ($q) use ($dateString) {
+                    $q->whereNull('end_date')->orWhereDate('end_date', '>=', $dateString);
+                })
+                ->orderByDesc('start_date')
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('student_pkl_id');
+
+        $overridesByCompany = empty($companyIds)
+            ? collect()
+            : CompanyScheduleOverride::withoutGlobalScopes()
+                ->with('targetWorkGroup')
+                ->whereIn('company_id', $companyIds)
+                ->whereDate('override_date', $dateString)
+                ->get()
+                ->groupBy('company_id');
+
+        return [
+            'assignments_by_spkl' => $assignmentsBySpkl,
+            'overrides_by_company' => $overridesByCompany,
+        ];
+    }
+
+    /**
+     * Resolusi lengkap status jadwal siswa pada tanggal tertentu.
+     *
+     * Urutan prioritas:
+     * 1. Override spesifik siswa (student_pkl_id)
+     * 2. Override grup kerja aktif siswa (work_group_id)
+     * 3. Override seluruh perusahaan (company_id)
+     * 4. Hari libur nasional / sekolah (kecuali worksOnHolidays aktif)
+     * 5. Pola rutin grup kerja (odd_dates, even_dates, weekly, rolling, inherit)
+     * 6. Jadwal default perusahaan (Company::isWorkDay)
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public function resolveDaySchedule(StudentPkl $spkl, ?Carbon $date = null, array $context = []): array
+    {
+        $date = ($date ?? Carbon::today())->copy();
+        $dateString = $date->toDateString();
+        $company = $spkl->company;
+
+        $holidayInfo = $this->resolveHolidayInfo($spkl->school_id, $date, $dateString, $context);
+        $isCalendarHoliday = $holidayInfo['is_calendar_holiday'];
+        $holidayTitle = $holidayInfo['holiday_title'];
+
+        $preloadedAssignments = $context['assignments'] ?? null;
+        $preloadedOverrides = $context['overrides'] ?? null;
+
+        $activeAssignment = $this->resolveActiveAssignment($spkl, $date, $preloadedAssignments);
+        $activeGroup = $activeAssignment?->workGroup;
+        if ($activeGroup && !$activeGroup->is_active) {
+            $activeGroup = null;
+        }
+
+        $worksOnHolidays = $activeGroup
+            ? $activeGroup->effectiveWorksOnHolidays($company)
+            : ($company ? $company->worksOnHolidays() : false);
+
+        $isEffectiveHoliday = $isCalendarHoliday && !$worksOnHolidays;
+
+        $override = $this->resolveOverride($spkl, $dateString, $activeGroup, $preloadedOverrides);
+        $workHours = $this->resolveWorkHours($spkl, $company, $activeGroup, $override);
+
+        if ($override) {
+            $isWorkDay = $override->override_type === 'work';
+            $scopePrefix = $override->student_pkl_id
+                ? 'student_override'
+                : ($override->work_group_id ? 'group_override' : 'company_override');
+
+            return [
+                'is_work_day' => $isWorkDay,
+                'is_effective_holiday' => $isWorkDay ? false : $isEffectiveHoliday,
+                'is_calendar_holiday' => $isCalendarHoliday,
+                'holiday_title' => $holidayTitle,
+                'works_on_holidays' => $worksOnHolidays,
+                'schedule_source' => $scopePrefix . '_' . $override->override_type,
+                'schedule_reason' => $override->reason ?: ($isWorkDay ? 'Masuk Khusus / Tukar Shift' : 'Libur Khusus / Override'),
+                'is_override' => true,
+                'override' => $override,
+                'work_group' => $activeGroup,
+                'assignment' => $activeAssignment,
+                'work_hours' => $workHours,
+            ];
+        }
+
+        if ($isEffectiveHoliday) {
+            return [
+                'is_work_day' => false,
+                'is_effective_holiday' => true,
+                'is_calendar_holiday' => $isCalendarHoliday,
+                'holiday_title' => $holidayTitle,
+                'works_on_holidays' => $worksOnHolidays,
+                'schedule_source' => 'holiday',
+                'schedule_reason' => $holidayTitle ?: 'Hari Libur Nasional / Sekolah',
+                'is_override' => false,
+                'override' => null,
+                'work_group' => $activeGroup,
+                'assignment' => $activeAssignment,
+                'work_hours' => $workHours,
+            ];
+        }
+
+        if ($activeGroup) {
+            $isWorkDay = $activeGroup->matchesRoutinePattern($date, $company);
+
+            return [
+                'is_work_day' => $isWorkDay,
+                'is_effective_holiday' => false,
+                'is_calendar_holiday' => $isCalendarHoliday,
+                'holiday_title' => $holidayTitle,
+                'works_on_holidays' => $worksOnHolidays,
+                'schedule_source' => 'group_pattern',
+                'schedule_reason' => $isWorkDay ? $activeGroup->name : 'Jadwal Off (' . $activeGroup->name . ')',
+                'is_override' => false,
+                'override' => null,
+                'work_group' => $activeGroup,
+                'assignment' => $activeAssignment,
+                'work_hours' => $workHours,
+            ];
+        }
+
+        $isWorkDay = $company ? $company->isWorkDay($date) : true;
+
+        return [
+            'is_work_day' => $isWorkDay,
+            'is_effective_holiday' => false,
+            'is_calendar_holiday' => $isCalendarHoliday,
+            'holiday_title' => $holidayTitle,
+            'works_on_holidays' => $worksOnHolidays,
+            'schedule_source' => 'company_default',
+            'schedule_reason' => $isWorkDay ? null : 'Hari Libur DU/DI',
+            'is_override' => false,
+            'override' => null,
+            'work_group' => null,
+            'assignment' => null,
+            'work_hours' => $workHours,
+        ];
+    }
+
+    /**
+     * Resolusi jam kerja efektif: Override -> Target Shift Override -> Grup Aktif -> Perusahaan -> Sekolah.
+     *
+     * @return array<string, string>
+     */
+    public function resolveWorkHours(
+        StudentPkl $spkl,
+        ?Company $company = null,
+        ?CompanyWorkGroup $activeGroup = null,
+        ?CompanyScheduleOverride $override = null
+    ): array {
+        $company ??= $spkl->company;
+
+        if ($override) {
+            if ($this->hasCompleteWorkHours($override->custom_work_hours)) {
+                return $override->custom_work_hours;
+            }
+
+            if ($override->target_work_group_id) {
+                $targetGroup = $override->relationLoaded('targetWorkGroup')
+                    ? $override->targetWorkGroup
+                    : CompanyWorkGroup::withoutGlobalScopes()->find($override->target_work_group_id);
+
+                if ($targetGroup && $targetGroup->override_hours && $this->hasCompleteWorkHours($targetGroup->custom_work_hours)) {
+                    return $targetGroup->custom_work_hours;
+                }
+            }
+        }
+
+        if ($activeGroup && $activeGroup->override_hours && $this->hasCompleteWorkHours($activeGroup->custom_work_hours)) {
+            return $activeGroup->custom_work_hours;
+        }
+
+        if ($company && $company->override_hours) {
+            $companyHours = is_string($company->custom_work_hours)
+                ? json_decode($company->custom_work_hours, true)
+                : $company->custom_work_hours;
+
+            if ($this->hasCompleteWorkHours($companyHours)) {
+                return $companyHours;
+            }
+        }
+
+        return $this->getSchoolDefaultHours((int) $spkl->school_id);
+    }
+
+    /**
+     * Resolusi penugasan grup kerja yang aktif untuk tanggal tertentu.
+     */
+    public function resolveActiveAssignment(
+        StudentPkl $spkl,
+        Carbon $date,
+        ?Collection $preloadedAssignments = null
+    ): ?StudentWorkGroupAssignment {
+        $assignments = $preloadedAssignments;
+
+        if ($assignments === null) {
+            if ($spkl->relationLoaded('workGroupAssignments')) {
+                $assignments = $spkl->workGroupAssignments;
+            } else {
+                $assignments = StudentWorkGroupAssignment::withoutGlobalScopes()
+                    ->with('workGroup')
+                    ->where('student_pkl_id', $spkl->id)
+                    ->orderByDesc('start_date')
+                    ->orderByDesc('id')
+                    ->get();
+            }
+        }
+
+        return $assignments->first(fn (StudentWorkGroupAssignment $assignment) => $assignment->coversDate($date));
+    }
+
+    /**
+     * Tetapkan atau rotasikan siswa ke grup kerja tertentu mulai tanggal efektif.
+     */
+    public function assignWorkGroup(
+        StudentPkl $spkl,
+        CompanyWorkGroup $group,
+        ?Carbon $startDate = null,
+        ?Carbon $endDate = null,
+        ?string $notes = null,
+        ?int $userId = null
+    ): StudentWorkGroupAssignment {
+        if ($group->company_id !== $spkl->company_id || $group->school_id !== $spkl->school_id) {
+            throw ValidationException::withMessages([
+                'work_group_id' => 'Grup kerja harus berada pada mitra DU/DI dan sekolah yang sama dengan siswa.',
+            ]);
+        }
+
+        if ($startDate && $endDate && $endDate->lt($startDate)) {
+            throw ValidationException::withMessages([
+                'end_date' => 'Tanggal selesai rotasi tidak boleh lebih awal dari tanggal mulai.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($spkl, $group, $startDate, $endDate, $notes, $userId) {
+            $existing = StudentWorkGroupAssignment::withoutGlobalScopes()
+                ->where('student_pkl_id', $spkl->id)
+                ->orderBy('start_date')
+                ->orderBy('id')
+                ->get();
+
+            if ($startDate === null && $endDate === null) {
+                // Penugasan dasar (tanpa periode): tutup/ganti penugasan terbuka yang masih berlaku
+                foreach ($existing as $item) {
+                    if ($item->start_date === null || $item->end_date === null) {
+                        $item->delete();
+                    }
+                }
+            } elseif ($startDate !== null) {
+                $effectiveStart = $startDate->copy()->startOfDay();
+                $dayBefore = $effectiveStart->copy()->subDay()->toDateString();
+
+                foreach ($existing as $item) {
+                    $itemStart = $item->start_date?->copy()->startOfDay();
+                    $itemEnd = $item->end_date?->copy()->startOfDay();
+
+                    // Jika penugasan lama mulai pada/setelah start baru dan kita assign terbuka ke depan, hapus yang bertabrakan
+                    if ($itemStart && $itemStart->gte($effectiveStart)) {
+                        if ($endDate === null || $itemStart->lte($endDate->copy()->startOfDay())) {
+                            $item->delete();
+                        }
+                        continue;
+                    }
+
+                    // Tutup penugasan sebelumnya sehari sebelum rotasi baru dimulai
+                    if ($itemEnd === null || $itemEnd->gte($effectiveStart)) {
+                        $item->update(['end_date' => $dayBefore]);
+                    }
+                }
+            }
+
+            return StudentWorkGroupAssignment::create([
+                'school_id' => $spkl->school_id,
+                'student_pkl_id' => $spkl->id,
+                'work_group_id' => $group->id,
+                'start_date' => $startDate?->toDateString(),
+                'end_date' => $endDate?->toDateString(),
+                'notes' => $notes,
+                'created_by_user_id' => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * Simpan atau perbarui override jadwal pada tanggal tertentu.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function upsertOverride(Company $company, array $data, ?int $userId = null): CompanyScheduleOverride
+    {
+        $overrideDate = Carbon::parse($data['override_date'])->toDateString();
+        $workGroupId = !empty($data['work_group_id']) ? (int) $data['work_group_id'] : null;
+        $studentPklId = !empty($data['student_pkl_id']) ? (int) $data['student_pkl_id'] : null;
+        $targetWorkGroupId = !empty($data['target_work_group_id']) ? (int) $data['target_work_group_id'] : null;
+
+        if ($studentPklId !== null) {
+            // Override level siswa tidak digabung dengan filter group agar targetnya spesifik ke siswa
+            $workGroupId = null;
+        }
+
+        $customHours = null;
+        if (($data['override_type'] ?? 'off') === 'work' && !empty($data['override_hours'])) {
+            $customHours = Company::normalizeWorkHoursInput([
+                'checkin_start' => $data['checkin_start'] ?? null,
+                'checkin_late' => $data['checkin_late'] ?? null,
+                'checkin_alfa' => $data['checkin_alfa'] ?? null,
+                'checkout_start' => $data['checkout_start'] ?? null,
+            ]);
+        }
+
+        return DB::transaction(function () use ($company, $overrideDate, $workGroupId, $studentPklId, $targetWorkGroupId, $customHours, $data, $userId) {
+            $existing = CompanyScheduleOverride::withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->whereDate('override_date', $overrideDate)
+                ->where('work_group_id', $workGroupId)
+                ->where('student_pkl_id', $studentPklId)
+                ->first();
+
+            $payload = [
+                'school_id' => $company->school_id,
+                'company_id' => $company->id,
+                'work_group_id' => $workGroupId,
+                'student_pkl_id' => $studentPklId,
+                'override_date' => $overrideDate,
+                'override_type' => $data['override_type'],
+                'target_work_group_id' => ($data['override_type'] === 'work') ? $targetWorkGroupId : null,
+                'custom_work_hours' => $customHours,
+                'reason' => $data['reason'] ?? null,
+                'created_by_user_id' => $userId,
+            ];
+
+            if ($existing) {
+                $existing->update($payload);
+
+                return $existing->fresh();
+            }
+
+            return CompanyScheduleOverride::create($payload);
+        });
+    }
+
+    /**
+     * @return array{is_calendar_holiday: bool, holiday_title: ?string}
+     */
+    protected function resolveHolidayInfo(int $schoolId, Carbon $date, string $dateString, array $context): array
+    {
+        if (array_key_exists('is_school_holiday', $context)) {
+            return [
+                'is_calendar_holiday' => (bool) $context['is_school_holiday'],
+                'holiday_title' => $context['holiday_title'] ?? null,
+            ];
+        }
+
+        $cacheKey = $schoolId . ':' . $dateString;
+        if (!array_key_exists($cacheKey, $this->holidayCache)) {
+            $isHoliday = $this->holidayService->isHoliday($schoolId, $date);
+            $this->holidayCache[$cacheKey] = $isHoliday
+                ? SchoolHoliday::withoutGlobalScopes()
+                    ->where('school_id', $schoolId)
+                    ->whereDate('holiday_date', $dateString)
+                    ->first()
+                : null;
+        }
+
+        $holiday = $this->holidayCache[$cacheKey];
+
+        return [
+            'is_calendar_holiday' => $holiday !== null || $this->holidayService->isHoliday($schoolId, $date),
+            'holiday_title' => $holiday?->title,
+        ];
+    }
+
+    protected function resolveOverride(
+        StudentPkl $spkl,
+        string $dateString,
+        ?CompanyWorkGroup $activeGroup,
+        ?Collection $preloadedOverrides
+    ): ?CompanyScheduleOverride {
+        if ($preloadedOverrides !== null) {
+            $studentOverride = $preloadedOverrides->first(
+                fn (CompanyScheduleOverride $o) => (int) $o->student_pkl_id === (int) $spkl->id
+            );
+            if ($studentOverride) {
+                return $studentOverride;
+            }
+
+            if ($activeGroup) {
+                $groupOverride = $preloadedOverrides->first(
+                    fn (CompanyScheduleOverride $o) => $o->student_pkl_id === null && (int) $o->work_group_id === (int) $activeGroup->id
+                );
+                if ($groupOverride) {
+                    return $groupOverride;
+                }
+            }
+
+            return $preloadedOverrides->first(
+                fn (CompanyScheduleOverride $o) => $o->student_pkl_id === null && $o->work_group_id === null
+            );
+        }
+
+        $overrides = CompanyScheduleOverride::withoutGlobalScopes()
+            ->with('targetWorkGroup')
+            ->where('company_id', $spkl->company_id)
+            ->whereDate('override_date', $dateString)
+            ->where(function ($q) use ($spkl, $activeGroup) {
+                $q->where('student_pkl_id', $spkl->id)
+                    ->orWhere(function ($sub) {
+                        $sub->whereNull('student_pkl_id')->whereNull('work_group_id');
+                    });
+
+                if ($activeGroup) {
+                    $q->orWhere(function ($sub) use ($activeGroup) {
+                        $sub->whereNull('student_pkl_id')->where('work_group_id', $activeGroup->id);
+                    });
+                }
+            })
+            ->get();
+
+        return $this->resolveOverride($spkl, $dateString, $activeGroup, $overrides);
+    }
+
+    /**
+     * @param  mixed  $hours
+     */
+    protected function hasCompleteWorkHours(mixed $hours): bool
+    {
+        return is_array($hours) && isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function getSchoolDefaultHours(int $schoolId): array
+    {
+        if (!isset($this->schoolSettingsCache[$schoolId])) {
+            $settings = SchoolSetting::allForSchool($schoolId);
+            $this->schoolSettingsCache[$schoolId] = [
+                'checkin_start' => $settings['checkin_start'] ?? '06:00:00',
+                'checkin_late' => $settings['checkin_late'] ?? '08:00:00',
+                'checkin_alfa' => $settings['checkin_alfa'] ?? '11:00:00',
+                'checkout_start' => $settings['checkout_start'] ?? '16:00:00',
+            ];
+        }
+
+        return $this->schoolSettingsCache[$schoolId];
+    }
+}

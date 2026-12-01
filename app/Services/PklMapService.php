@@ -25,7 +25,7 @@ class PklMapService
         $isToday = ($date === Carbon::today()->toDateString());
         $isPast = ($date < Carbon::today()->toDateString());
 
-        $attendanceService = app(AttendanceService::class);
+        $scheduleService = app(StudentScheduleService::class);
         $holidayService = app(HolidayService::class);
         $isSchoolHoliday = $holidayService->isHoliday($schoolId, $dateObj);
         $currentTime = Carbon::now()->format('H:i:s');
@@ -55,6 +55,7 @@ class PklMapService
             'studentPkls.student.class.major',
             'studentPkls.teacher.user',
             'studentPkls.pklPeriod',
+            'studentPkls.company',
             'studentPkls.attendances' => function ($q) use ($date) {
                 $q->forDate($date);
             },
@@ -62,6 +63,8 @@ class PklMapService
 
         // Ambil ID semua studentPkl untuk query insiden/SOS terbuka sekaligus (Mencegah N+1)
         $allSpklIds = $companies->flatMap(fn($c) => $c->studentPkls->pluck('id'))->unique()->values()->all();
+        $allActiveSpkls = $companies->flatMap(fn($c) => $c->studentPkls);
+        $schedulePreload = $scheduleService->preloadForPlacements($allActiveSpkls, $dateObj);
 
         $openIncidentsMap = IncidentReport::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $allSpklIds)
@@ -125,12 +128,6 @@ class PklMapService
             $companyHasOpenIncident = false;
             $incidentSubjects = [];
 
-            $companyWorkHours = $attendanceService->resolveWorkHours($company, $schoolId);
-            $companyAlfaCutoff = $companyWorkHours['checkin_alfa'] ?? '11:00:00';
-            $isPastCompanyAlfaCutoff = $isToday ? ($currentTime >= $companyAlfaCutoff) : $isPast;
-            $isCompanyWorkDay = $company->isWorkDay($dateObj);
-            $isCompanyHoliday = $isSchoolHoliday && !$company->worksOnHolidays();
-
             $studentsList = [];
 
             foreach ($spkls as $spkl) {
@@ -145,6 +142,17 @@ class PklMapService
                     }
                 }
 
+                $schedule = $scheduleService->resolveDaySchedule($spkl, $dateObj, [
+                    'is_school_holiday' => $isSchoolHoliday,
+                    'assignments' => $schedulePreload['assignments_by_spkl']->get($spkl->id, collect()),
+                    'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
+                ]);
+                $studentWorkHours = $schedule['work_hours'];
+                $studentAlfaCutoff = $studentWorkHours['checkin_alfa'] ?? '11:00:00';
+                $isPastStudentAlfaCutoff = $isToday ? ($currentTime >= $studentAlfaCutoff) : $isPast;
+                $isStudentWorkDay = $schedule['is_work_day'];
+                $isStudentHoliday = $schedule['is_effective_holiday'];
+
                 // Tentukan status kehadiran siswa
                 if ($att) {
                     $status = $att->status;
@@ -155,12 +163,12 @@ class PklMapService
                     $isWithinRadius = null;
                     if (!$company->is_pkl_started) {
                         $status = 'belum_mulai';
-                    } elseif ($isCompanyHoliday || !$isCompanyWorkDay) {
+                    } elseif ($isStudentHoliday || !$isStudentWorkDay) {
                         $status = 'libur';
                     } elseif ($isPast) {
                         $status = 'alfa';
                     } elseif ($isToday) {
-                        $status = $isPastCompanyAlfaCutoff ? 'alfa' : 'belum_absen';
+                        $status = $isPastStudentAlfaCutoff ? 'alfa' : 'belum_absen';
                     } else {
                         $status = 'belum_mulai';
                     }

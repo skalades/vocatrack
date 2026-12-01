@@ -329,4 +329,17 @@ class StudentPkl extends Model
         return $this->belongsToMany(SupervisionVisit::class, 'supervision_visit_students')
             ->withTimestamps();
     }
+
+    public function workGroupAssignments(): HasMany
+    {
+        return $this->hasMany(StudentWorkGroupAssignment::class)
+            ->orderByDesc('start_date')
+            ->orderByDesc('id');
+    }
+
+    public function scheduleOverrides(): HasMany
+    {
+        return $this->hasMany(CompanyScheduleOverride::class)
+            ->orderByDesc('override_date');
+    }
 }

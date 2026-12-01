@@ -18,6 +18,7 @@ use App\Http\Controllers\AdminSekolah\TeacherController as AdminSekolahTeacherCo
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateVerificationController;
+use App\Http\Controllers\CompanyScheduleController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\KajurController;
 use App\Http\Controllers\LandingController;
@@ -248,6 +249,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::put('/companies/{company}/supervisors/{supervisor}', [AdminSekolahCompanyController::class, 'updateCompanySupervisor'])->name('adminsekolah.companies.supervisors.update');
     Route::delete('/companies/{company}/supervisors/{supervisor}', [AdminSekolahCompanyController::class, 'destroyCompanySupervisor'])->name('adminsekolah.companies.supervisors.destroy');
     Route::post('/companies/{company}/reassign-batch', [AdminSekolahCompanyController::class, 'reassignCompanyBatch'])->name('adminsekolah.companies.reassign-batch');
+    CompanyScheduleController::registerRoutes('/companies/{company}/schedule', 'adminsekolah.companies.schedule');
 
     // Plotting PKL
     Route::get('/plotting', [AdminSekolahPlottingController::class, 'plotting'])->name('adminsekolah.plotting');
@@ -405,6 +407,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
     Route::post('/companies', [KajurController::class, 'storeCompany'])->name('kajur.companies.store');
     Route::put('/companies/{company}', [KajurController::class, 'updateCompany'])->name('kajur.companies.update');
     Route::delete('/companies/{company}', [KajurController::class, 'destroyCompany'])->name('kajur.companies.destroy');
+    CompanyScheduleController::registerRoutes('/companies/{company}/schedule', 'kajur.companies.schedule');
 
     // Siswa & Plotting PKL Jurusan
     Route::get('/students', [KajurController::class, 'students'])->name('kajur.students');
@@ -465,6 +468,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('d
     Route::get('/assessments', [SupervisorController::class, 'assessments'])->name('dudi.assessments');
     Route::post('/assessments', [SupervisorController::class, 'storeAssessment'])->name('dudi.assessments.store');
     Route::get('/pengumuman', [AnnouncementController::class, 'dudiIndex'])->name('dudi.announcements');
+    CompanyScheduleController::registerRoutes('/schedule', 'dudi.schedule');
 });
 
 // 6. Kepala Sekolah Routes

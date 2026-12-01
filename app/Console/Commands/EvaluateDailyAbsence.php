@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\StudentPkl;
 use App\Services\HolidayService;
+use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -14,11 +15,10 @@ class EvaluateDailyAbsence extends Command
     protected $signature = 'vokatrack:evaluate-absence';
     protected $description = 'Evaluasi otomatis ketidakhadiran siswa PKL (alfa) pada akhir jam kerja';
 
-    public function handle(HolidayService $holidayService): int
+    public function handle(HolidayService $holidayService, StudentScheduleService $scheduleService): int
     {
         $today = Carbon::today();
         $todayString = $today->toDateString();
-        $dayOfWeek = $today->dayOfWeekIso; // 1 (Mon) to 7 (Sun)
 
         $this->info("Memulai evaluasi kehadiran untuk tanggal: {$todayString}");
 
@@ -28,12 +28,13 @@ class EvaluateDailyAbsence extends Command
         // Scalable chunking to avoid OOM and batch lookups to prevent N+1 queries
         StudentPkl::with(['company', 'school', 'pklPeriod'])
             ->where('status', 'active')
-            ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $today, $todayString, $dayOfWeek) {
+            ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $scheduleService, $today, $todayString) {
                 $spklIds = $activeStudentPkls->pluck('id');
+                $schedulePreload = $scheduleService->preloadForPlacements($activeStudentPkls, $today);
 
                 // Batch fetch today's attendance and active requests for the whole chunk
                 $existingAttendanceIds = Attendance::whereIn('student_pkl_id', $spklIds)
-                    ->where('date', $todayString)
+                    ->forDate($todayString)
                     ->pluck('student_pkl_id')
                     ->flip();
 
@@ -66,16 +67,14 @@ class EvaluateDailyAbsence extends Command
                         $holidaySchoolCache[$spkl->school_id] = $holidayService->isHoliday($spkl->school_id, $today);
                     }
 
-                    // Jika hari ini libur sekolah/tanggal merah nasional, lewati evaluasi alfa
-                    // KECUALI jika perusahaan menerapkan 7 hari kerja penuh (on-project) yang tetap wajib masuk kerja.
-                    if ($holidaySchoolCache[$spkl->school_id] && !$company->worksOnHolidays()) {
-                        continue;
-                    }
+                    // 2. Resolusi jadwal efektif siswa (shift grup, rotasi periode, override tanggal, & kebijakan libur)
+                    $schedule = $scheduleService->resolveDaySchedule($spkl, $today, [
+                        'is_school_holiday' => $holidaySchoolCache[$spkl->school_id],
+                        'assignments' => $schedulePreload['assignments_by_spkl']->get($spkl->id, collect()),
+                        'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
+                    ]);
 
-                    // 2. Check work days: 5_days (Mon-Fri), 6_days (Mon-Sat), or 7_days (Mon-Sun on-project)
-                    $isWorkDay = $company->isWorkDay($today);
-
-                    if (!$isWorkDay) {
+                    if ($schedule['is_effective_holiday'] || !$schedule['is_work_day']) {
                         continue;
                     }
 

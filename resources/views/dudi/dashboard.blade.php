@@ -74,6 +74,9 @@
                             <span class="min-w-5 h-5 px-1.5 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10px] font-extrabold flex items-center justify-center">{{ $pendingRequests }}</span>
                         @endif
                     </a>
+                    <a href="{{ route('dudi.schedule') }}" data-ripple class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white text-xs font-bold transition-colors">
+                        <span>Jadwal &amp; Shift</span>
+                    </a>
                 </div>
             </div>
 

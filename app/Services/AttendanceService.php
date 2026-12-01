@@ -48,8 +48,10 @@ class AttendanceService
             ]);
         }
 
-        // 2. Resolve Work Hours & Check Late Status
-        $workHours = $this->resolveWorkHours($company, $spkl->school_id);
+        // 2. Resolve Work Hours & Check Late Status (mempertimbangkan grup shift & override tanggal)
+        $scheduleService = app(StudentScheduleService::class);
+        $daySchedule = $scheduleService->resolveDaySchedule($spkl, $now);
+        $workHours = $daySchedule['work_hours'];
 
         $checkinStart = Carbon::createFromTimeString($workHours['checkin_start']);
         if (!$isTestStudent && $now->lessThan($checkinStart)) {
@@ -161,7 +163,7 @@ class AttendanceService
                 throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
             }
 
-            $workHours = $this->resolveWorkHours($spkl->company, $spkl->school_id);
+            $workHours = app(StudentScheduleService::class)->resolveWorkHours($spkl, $spkl->company);
             $checkoutStart = Carbon::createFromTimeString($workHours['checkout_start']);
 
             if ($now->lessThan($checkoutStart)) {
@@ -233,33 +235,13 @@ class AttendanceService
     }
 
     /**
-     * Resolve comprehensive day status (holidays, weekends, work hours, checkout status) for student UI.
+     * Resolve comprehensive day status (holidays, weekends, work groups, overrides, work hours, checkout status) for student UI.
      */
     public function getDayAttendanceStatus(StudentPkl $spkl, ?Carbon $date = null): array
     {
         $date = $date ?? Carbon::today();
-        $dateString = $date->toDateString();
-        $holidayService = app(HolidayService::class);
-        $isHoliday = $holidayService->isHoliday($spkl->school_id, $date);
-        $holiday = null;
-        if ($isHoliday) {
-            $holiday = \App\Models\SchoolHoliday::withoutGlobalScopes()
-                ->where('school_id', $spkl->school_id)
-                ->where('holiday_date', $dateString)
-                ->first();
-        }
-
-        $company = $spkl->company;
-        $dayOfWeek = $date->dayOfWeekIso; // 1 (Mon) - 7 (Sun)
-        $isWorkDay = true;
-        if ($company) {
-            $isWorkDay = $company->isWorkDay($date);
-        }
-
-        // Jika perusahaan menerapkan 7 hari kerja (on-project), tanggal merah/libur sekolah tidak membebaskan siswa dari kewajiban kerja
-        $isEffectiveHoliday = $isHoliday && !($company?->worksOnHolidays());
-
-        $workHours = $company ? $this->resolveWorkHours($company, $spkl->school_id) : null;
+        $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, $date);
+        $workHours = $schedule['work_hours'] ?? null;
         $now = Carbon::now();
         $canCheckout = false;
         $checkoutStartTime = null;
@@ -270,15 +252,27 @@ class AttendanceService
             $canCheckout = $now->greaterThanOrEqualTo($checkoutStart);
         }
 
+        $group = $schedule['work_group'];
+
         return [
-            'is_holiday' => $isEffectiveHoliday,
-            'is_calendar_holiday' => $isHoliday,
-            'holiday_title' => $holiday?->title,
-            'is_work_day' => $isWorkDay,
+            'is_holiday' => $schedule['is_effective_holiday'],
+            'is_calendar_holiday' => $schedule['is_calendar_holiday'],
+            'holiday_title' => $schedule['holiday_title'],
+            'is_work_day' => $schedule['is_work_day'],
             'day_name' => $date->locale('id')->isoFormat('dddd'),
             'work_hours' => $workHours,
             'can_checkout' => $canCheckout,
             'checkout_start_time' => $checkoutStartTime,
+            'schedule_source' => $schedule['schedule_source'],
+            'schedule_reason' => $schedule['schedule_reason'],
+            'is_override' => $schedule['is_override'],
+            'work_group' => $group ? [
+                'id' => $group->id,
+                'name' => $group->name,
+                'color' => $group->color,
+                'schedule_type' => $group->schedule_type,
+                'schedule_label' => $group->schedule_label,
+            ] : null,
         ];
     }
 
@@ -501,8 +495,8 @@ class AttendanceService
 
         // If status is hadir/terlambat and no checkin time provided, default to work hours or now
         if (in_array($status, ['hadir', 'terlambat'], true) && empty($checkinTime)) {
-            $company = $spkl->company;
-            $workHours = $company ? $this->resolveWorkHours($company, $spkl->school_id) : null;
+            $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, Carbon::parse($date));
+            $workHours = $schedule['work_hours'] ?? null;
             $checkinTime = $workHours['checkin_start'] ?? '07:30:00';
         }
 
