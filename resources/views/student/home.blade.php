@@ -429,21 +429,55 @@
 
             <!-- Journal Reminder Card -->
             @if(!$todayJournal)
-                <a href="{{ route('student.journals') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-amber-300 transition-colors">
-                    <span class="w-11 h-11 rounded-[14px] bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 20h9"/>
-                            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                @if(!$todayAttendance)
+                    <a href="{{ route('student.attendance') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-amber-300 transition-colors">
+                        <span class="w-11 h-11 rounded-[14px] bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center shrink-0">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"/>
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                            </svg>
+                        </span>
+                        <span class="flex-1 flex flex-col min-w-0">
+                            <span class="text-sm font-bold text-[#10211D] truncate">Presensi masuk diperlukan</span>
+                            <span class="text-xs text-[#5A6B65] truncate">Absen masuk dulu sebelum mengisi jurnal</span>
+                        </span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                            <path d="m9 18 6-6-6-6"/>
                         </svg>
-                    </span>
-                    <span class="flex-1 flex flex-col min-w-0">
-                        <span class="text-sm font-bold text-[#10211D] truncate">Jurnal hari ini belum diisi</span>
-                        <span class="text-xs text-[#5A6B65] truncate">Isi sebelum presensi pulang</span>
-                    </span>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
-                        <path d="m9 18 6-6-6-6"/>
-                    </svg>
-                </a>
+                    </a>
+                @elseif(!$todayAttendance->isPresentForJournal())
+                    <a href="{{ route('student.journals') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-slate-300 transition-colors">
+                        <span class="w-11 h-11 rounded-[14px] bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M12 16v-4M12 8h.01"/>
+                            </svg>
+                        </span>
+                        <span class="flex-1 flex flex-col min-w-0">
+                            <span class="text-sm font-bold text-[#10211D] truncate">Status hari ini: {{ ucfirst($todayAttendance->status) }}</span>
+                            <span class="text-xs text-[#5A6B65] truncate">Tidak perlu mengisi jurnal harian</span>
+                        </span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </a>
+                @else
+                    <a href="{{ route('student.journals') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-amber-300 transition-colors">
+                        <span class="w-11 h-11 rounded-[14px] bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center shrink-0">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"/>
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                            </svg>
+                        </span>
+                        <span class="flex-1 flex flex-col min-w-0">
+                            <span class="text-sm font-bold text-[#10211D] truncate">Jurnal hari ini belum diisi</span>
+                            <span class="text-xs text-[#5A6B65] truncate">Isi sebelum presensi pulang</span>
+                        </span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </a>
+                @endif
             @else
                 <a href="{{ route('student.journals') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-emerald-300 transition-colors">
                     <span class="w-11 h-11 rounded-[14px] bg-[#DDF3EC] text-[#0B5E4E] flex items-center justify-center shrink-0">

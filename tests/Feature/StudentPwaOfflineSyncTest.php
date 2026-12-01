@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
@@ -82,6 +83,13 @@ class StudentPwaOfflineSyncTest extends TestCase
     public function test_offline_sync_receives_json_on_success_with_original_date(): void
     {
         $yesterday = Carbon::yesterday()->toDateString();
+        Attendance::create([
+            'school_id' => $this->spkl->school_id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $yesterday,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
 
         $response = $this->actingAs($this->studentUser)
             ->withHeaders(['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'])
@@ -131,6 +139,14 @@ class StudentPwaOfflineSyncTest extends TestCase
 
     public function test_regular_form_submission_still_redirects(): void
     {
+        Attendance::create([
+            'school_id' => $this->spkl->school_id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => Carbon::today()->toDateString(),
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
         $this->actingAs($this->studentUser)
             ->post(route('student.journal.store'), [
                 'date' => Carbon::today()->toDateString(),

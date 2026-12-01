@@ -5,6 +5,26 @@
 @php
     $studentName = auth()->user()->name ?? 'Raka Pratama';
     $todayStr = \Carbon\Carbon::today()->toDateString();
+    $canFillToday = (bool) ($canFillTodayJournal ?? false);
+    $eligibilityReason = $journalEligibility['reason_code'] ?? null;
+    $todayLoIds = ($todayJournal ?? null) ? $todayJournal->learningObjectives->pluck('id')->toArray() : [];
+    $editingDate = old('date', $todayStr);
+    $editingRevisionJournal = ($editingDate !== $todayStr && isset($spkl) && $spkl)
+        ? \App\Models\Journal::where('student_pkl_id', $spkl->id)->forDate($editingDate)->where('status', 'revision')->first()
+        : null;
+    $isInitialRevisionMode = (bool) $editingRevisionJournal;
+    $initialCanEdit = $canFillToday || $isInitialRevisionMode;
+    $defaultButtonText = !($isPklStarted ?? false)
+        ? 'PKL Belum Dimulai'
+        : (!$canFillToday
+            ? match($eligibilityReason) {
+                'izin' => 'Izin — Tidak Perlu Isi Jurnal',
+                'sakit' => 'Sakit — Tidak Perlu Isi Jurnal',
+                'alfa' => 'Alfa — Tidak Dapat Isi Jurnal',
+                default => 'Presensi Masuk Terlebih Dahulu',
+            }
+            : 'Simpan Jurnal');
+    $initialSubmitText = $isInitialRevisionMode ? 'Kirim Revisi Jurnal' : $defaultButtonText;
 @endphp
 
 @section('content')
@@ -75,14 +95,54 @@
                     <strong>Pelaksanaan PKL Belum Dimulai:</strong> Jadwal PKL di {{ $spkl->company->name ?? 'industri' }} belum resmi dimulai. Pengisian jurnal harian saat ini dianulir / belum diwajibkan.
                 </div>
             </div>
+        @elseif(!$canFillToday)
+            <div class="mt-4 p-4 rounded-3xl {{ $eligibilityReason === 'no_attendance' ? 'bg-[#FFFDF6] border-[#F3E2BA]' : 'bg-[#F4FAF6] border-[#D5EADB]' }} border text-[#0B2B25] flex flex-col gap-2.5">
+                <div class="flex items-start gap-3">
+                    <span class="w-8 h-8 rounded-full {{ $eligibilityReason === 'no_attendance' ? 'bg-[#FFF1D6] text-[#7A4B00]' : 'bg-[#E0EBF5] text-[#1E5680]' }} flex items-center justify-center shrink-0 font-bold">
+                        {{ $eligibilityReason === 'no_attendance' ? '!' : 'ℹ' }}
+                    </span>
+                    <div class="text-xs leading-relaxed text-[#36504A] flex-1">
+                        @if($eligibilityReason === 'no_attendance')
+                            <strong class="block text-[#10211D]">Presensi Masuk Diperlukan</strong>
+                            Anda belum melakukan presensi masuk hari ini. Silakan lakukan presensi masuk terlebih dahulu sebelum mengisi jurnal harian.
+                        @else
+                            <strong class="block text-[#10211D]">Status Presensi Hari Ini: {{ ucfirst($eligibilityReason ?? '-') }}</strong>
+                            {{ $journalEligibility['message'] ?? 'Anda tidak diwajibkan mengisi jurnal harian pada status presensi ini.' }}
+                        @endif
+                        @if(($statusCounts['revision'] ?? 0) > 0)
+                            <span class="block mt-1 text-[#7A4B00] font-semibold">
+                                Anda memiliki {{ $statusCounts['revision'] }} jurnal berstatus Revisi — ketuk pada Riwayat Jurnal di bawah untuk memperbaikinya.
+                            </span>
+                        @endif
+                    </div>
+                </div>
+                @if($eligibilityReason === 'no_attendance')
+                    <a href="{{ route('student.attendance') }}" class="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full bg-[#0B2B25] hover:bg-[#12382F] text-white text-xs font-bold transition-colors self-start">
+                        <span>Presensi Masuk Sekarang</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </a>
+                @endif
+            </div>
         @endif
 
         <div class="mt-5 bg-white rounded-[26px] p-4 flex flex-col gap-3 shadow-[0_10px_30px_rgba(11,43,37,0.1)] border border-slate-100">
             
             <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" class="flex flex-col gap-3">
                 @csrf
-                <input type="hidden" name="date" value="{{ $todayStr }}">
+                <input type="hidden" name="date" id="journal-date-input" value="{{ old('date', $todayStr) }}">
                 <input type="hidden" name="action_type" id="journal-action-type" value="submit">
+
+                <div id="journal-revision-banner" class="{{ $isInitialRevisionMode ? '' : 'hidden ' }}p-3 rounded-2xl bg-[#FFF1D6] border border-amber-200 text-[#7A4B00] flex items-center justify-between gap-2">
+                    <div class="text-xs leading-snug min-w-0">
+                        <strong class="block">Mode Revisi Jurnal</strong>
+                        <span id="journal-revision-date-label" class="block truncate">{{ $editingRevisionJournal ? 'Tanggal: ' . \Carbon\Carbon::parse($editingRevisionJournal->date)->isoFormat('dddd, D MMMM Y') : 'Memperbaiki jurnal' }}</span>
+                    </div>
+                    <button type="button" onclick="cancelJournalRevisionMode()" class="px-3 py-1.5 rounded-full bg-white text-[#7A4B00] border border-amber-300 text-[11px] font-bold shrink-0 cursor-pointer hover:bg-amber-50">
+                        Batal
+                    </button>
+                </div>
 
                 <!-- Kegiatan Hari Ini & Counter -->
                 <div class="flex flex-col gap-1.5">
@@ -91,8 +151,9 @@
                         <span id="char-counter" class="text-xs font-semibold text-[#5A6B65]">0 / 300</span>
                     </div>
                     <textarea id="kegiatan-input" name="activity_description" rows="3" required minlength="50"
+                              {{ !$initialCanEdit ? 'disabled' : '' }}
                               placeholder="Contoh: Memasang kabel UTP dan mengonfigurasi switch di ruang server."
-                              class="w-full min-h-[82px] border border-[#CBD5CA] rounded-2xl p-3 text-sm text-[#10211D] bg-[#F7F9F5] focus:bg-white focus:outline-none focus:border-[#0F7A66] transition-colors resize-none leading-relaxed">{{ old('activity_description', $todayJournal->activity_description ?? '') }}</textarea>
+                              class="w-full min-h-[82px] border border-[#CBD5CA] rounded-2xl p-3 text-sm text-[#10211D] bg-[#F7F9F5] focus:bg-white focus:outline-none focus:border-[#0F7A66] transition-colors resize-none leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed">{{ old('activity_description', $todayJournal->activity_description ?? '') }}</textarea>
                     <span id="min-char-hint" class="text-[11px] text-slate-400">Minimal 50 karakter uraian kegiatan teknis.</span>
                 </div>
 
@@ -108,9 +169,9 @@
                                 @php
                                     $isSelected = ($todayJournal && $todayJournal->learningObjectives->contains('id', $lo->id)) || in_array($lo->id, (array) old('learning_objective_ids', []));
                                 @endphp
-                                <label class="lo-chip shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-full font-bold text-xs border transition-all cursor-pointer select-none flex items-center gap-1.5 {{ $isSelected ? 'bg-[#0B2B25] text-white border-[#0B2B25] shadow-xs' : 'border-[#CBD5CA] bg-white text-[#10211D] hover:border-[#0B2B25]' }}"
+                                <label class="lo-chip shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-full font-bold text-xs border transition-all {{ !$initialCanEdit ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }} select-none flex items-center gap-1.5 {{ $isSelected ? 'bg-[#0B2B25] text-white border-[#0B2B25] shadow-xs' : 'border-[#CBD5CA] bg-white text-[#10211D] hover:border-[#0B2B25]' }}"
                                        title="{{ $lo->title }} ({{ $lo->element_name }})">
-                                    <input type="checkbox" name="learning_objective_ids[]" value="{{ $lo->id }}" {{ $isSelected ? 'checked' : '' }} class="hidden" onchange="handleLoChipChange(this)">
+                                    <input type="checkbox" name="learning_objective_ids[]" value="{{ $lo->id }}" {{ $isSelected ? 'checked' : '' }} {{ !$initialCanEdit ? 'disabled' : '' }} class="lo-chip-input hidden" onchange="handleLoChipChange(this)">
                                     <span class="font-mono text-[11px] opacity-80">{{ $lo->code }}</span>
                                     <span class="max-w-[200px] truncate">{{ $lo->title }}</span>
                                 </label>
@@ -139,14 +200,14 @@
 
                     <!-- Add Photo Trigger -->
                     <label for="journal-photos-input" id="journal-photo-label"
-                           class="w-[60px] h-[60px] rounded-[16px] border-2 border-dashed border-[#7C8D85] bg-[#F7F9F5] hover:bg-[#EEF2EC] text-[#0B5E4E] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all"
+                           class="w-[60px] h-[60px] rounded-[16px] border-2 border-dashed border-[#7C8D85] bg-[#F7F9F5] hover:bg-[#EEF2EC] text-[#0B5E4E] flex items-center justify-center shrink-0 {{ !$initialCanEdit ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'cursor-pointer active:scale-95' }} transition-all"
                            title="Ambil foto atau pilih dari galeri">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="12" y1="5" x2="12" y2="19"/>
                             <line x1="5" y1="12" x2="19" y2="12"/>
                         </svg>
                     </label>
-                    <input type="file" id="journal-photos-input" name="photos[]" accept="image/*,.heic,.heif,.HEIC,.HEIF" class="hidden" onchange="handleJournalPhotoSelected(this)">
+                    <input type="file" id="journal-photos-input" name="photos[]" accept="image/*,.heic,.heif,.HEIC,.HEIF" {{ !$initialCanEdit ? 'disabled' : '' }} class="hidden" onchange="handleJournalPhotoSelected(this)">
                     <input type="hidden" name="compressed_photos[]" id="journal-compressed-photo">
 
                     <div id="photo-helper-text" class="text-xs text-[#5A6B65] leading-relaxed flex-1">
@@ -155,14 +216,14 @@
                 </div>
 
                 <!-- Simpan Jurnal CTA Button -->
-                <button type="submit" {{ !$isPklStarted ? 'disabled' : '' }}
-                        class="mt-2 flex items-center justify-center gap-2.5 h-14 rounded-[28px] bg-[#0B2B25] hover:bg-[#12382F] text-white font-bold text-[15.5px] shadow-[0_8px_20px_rgba(11,43,37,0.2)] active:scale-95 transition-all {{ !$isPklStarted ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'cursor-pointer' }}">
-                    <span class="w-[26px] h-[26px] rounded-full {{ !$isPklStarted ? 'bg-slate-400 text-white' : 'bg-[#C6F26B] text-[#0B2B25]' }} flex items-center justify-center shrink-0">
+                <button type="submit" id="journal-submit-btn" {{ !$initialCanEdit ? 'disabled' : '' }}
+                        class="mt-2 flex items-center justify-center gap-2.5 h-14 rounded-[28px] bg-[#0B2B25] hover:bg-[#12382F] text-white font-bold text-[15.5px] shadow-[0_8px_20px_rgba(11,43,37,0.2)] active:scale-95 transition-all {{ !$initialCanEdit ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'cursor-pointer' }}">
+                    <span id="journal-submit-icon" class="w-[26px] h-[26px] rounded-full {{ !$initialCanEdit ? 'bg-slate-400 text-white' : 'bg-[#C6F26B] text-[#0B2B25]' }} flex items-center justify-center shrink-0">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="20 6 9 17 4 12"/>
                         </svg>
                     </span>
-                    <span>{{ !$isPklStarted ? 'PKL Belum Dimulai' : 'Simpan Jurnal' }}</span>
+                    <span id="journal-submit-label">{{ $initialSubmitText }}</span>
                 </button>
             </form>
 
@@ -189,6 +250,7 @@
 
                     $journalJson = [
                         'id' => $journal->id,
+                        'date' => $jDate->toDateString(),
                         'date_formatted' => $jDate->isoFormat('dddd, D MMMM Y'),
                         'description' => $journal->activity_description,
                         'status' => $journal->status,
@@ -213,7 +275,7 @@
                             'title' => $lo->title,
                             'element_name' => $lo->element_name,
                         ])->toArray(),
-                        'is_editable' => in_array($journal->status, ['draft', 'revision']),
+                        'is_editable' => $journal->status === 'revision' || ($journal->status === 'draft' && ($jDate->toDateString() !== $todayStr || $canFillToday)),
                     ];
                 @endphp
                 <div onclick="openJournalDetail(this)" 
@@ -735,19 +797,13 @@
                 }
             }
 
-            // Edit button (for draft or revision status)
+            // Edit button (for revision status, or draft when allowed)
             const editBtn = document.getElementById('jd-edit-btn');
             if (data.is_editable) {
                 editBtn.classList.remove('hidden');
                 editBtn.onclick = function() {
                     closeJournalDetail();
-                    const textareaEl = document.getElementById('kegiatan-input');
-                    if (textareaEl) {
-                        textareaEl.value = data.description;
-                        updateCounter();
-                        textareaEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        textareaEl.focus();
-                    }
+                    enterJournalEditMode(data);
                 };
             } else {
                 editBtn.classList.add('hidden');
@@ -758,6 +814,120 @@
         } catch (e) {
             console.error('Failed to open journal detail:', e);
         }
+    }
+
+    const journalFormDefaults = {
+        todayDate: @json($todayStr),
+        canFillToday: @json($canFillToday),
+        defaultDescription: @json(old('activity_description', $todayJournal->activity_description ?? '')),
+        defaultLoIds: @json(array_map('intval', old('learning_objective_ids', $todayLoIds))),
+        defaultSubmitText: @json($defaultButtonText),
+    };
+
+    function setJournalFormInteractivity(enabled, submitText) {
+        const textareaEl = document.getElementById('kegiatan-input');
+        const photoInput = document.getElementById('journal-photos-input');
+        const photoLabel = document.getElementById('journal-photo-label');
+        const submitBtn = document.getElementById('journal-submit-btn');
+        const submitIcon = document.getElementById('journal-submit-icon');
+        const submitLabel = document.getElementById('journal-submit-label');
+
+        if (textareaEl) textareaEl.disabled = !enabled;
+        if (photoInput) photoInput.disabled = !enabled;
+
+        document.querySelectorAll('.lo-chip-input').forEach((cb) => {
+            cb.disabled = !enabled;
+            const chip = cb.closest('label');
+            if (!chip) return;
+            chip.classList.toggle('opacity-60', !enabled);
+            chip.classList.toggle('cursor-not-allowed', !enabled);
+            chip.classList.toggle('cursor-pointer', enabled);
+        });
+
+        if (photoLabel) {
+            photoLabel.classList.toggle('opacity-50', !enabled);
+            photoLabel.classList.toggle('cursor-not-allowed', !enabled);
+            photoLabel.classList.toggle('pointer-events-none', !enabled);
+            photoLabel.classList.toggle('cursor-pointer', enabled);
+        }
+
+        if (submitBtn) {
+            submitBtn.disabled = !enabled;
+            submitBtn.classList.toggle('opacity-50', !enabled);
+            submitBtn.classList.toggle('cursor-not-allowed', !enabled);
+            submitBtn.classList.toggle('pointer-events-none', !enabled);
+            submitBtn.classList.toggle('cursor-pointer', enabled);
+        }
+
+        if (submitIcon) {
+            submitIcon.classList.toggle('bg-slate-400', !enabled);
+            submitIcon.classList.toggle('text-white', !enabled);
+            submitIcon.classList.toggle('bg-[#C6F26B]', enabled);
+            submitIcon.classList.toggle('text-[#0B2B25]', enabled);
+        }
+
+        if (submitLabel && submitText) {
+            submitLabel.textContent = submitText;
+        }
+    }
+
+    function syncLoCheckboxes(selectedIds) {
+        const idSet = new Set((selectedIds || []).map((id) => Number(id)));
+        document.querySelectorAll('.lo-chip-input').forEach((cb) => {
+            cb.checked = idSet.has(Number(cb.value));
+            handleLoChipChange(cb);
+        });
+    }
+
+    function enterJournalEditMode(data) {
+        const dateInput = document.getElementById('journal-date-input');
+        const textareaEl = document.getElementById('kegiatan-input');
+        const banner = document.getElementById('journal-revision-banner');
+        const bannerLabel = document.getElementById('journal-revision-date-label');
+
+        if (dateInput && data.date) {
+            dateInput.value = data.date;
+        }
+        if (textareaEl) {
+            textareaEl.value = data.description || '';
+            updateCounter();
+        }
+
+        const loIds = (data.learning_objectives || []).map((lo) => lo.id);
+        syncLoCheckboxes(loIds);
+
+        const isRevision = data.status === 'revision';
+        const allowEdit = isRevision || journalFormDefaults.canFillToday || (data.date && data.date !== journalFormDefaults.todayDate);
+        setJournalFormInteractivity(allowEdit, isRevision ? 'Kirim Revisi Jurnal' : journalFormDefaults.defaultSubmitText);
+
+        if (banner && bannerLabel) {
+            if (isRevision || (data.date && data.date !== journalFormDefaults.todayDate)) {
+                bannerLabel.textContent = `Tanggal: ${data.date_formatted}`;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        if (textareaEl) {
+            textareaEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (allowEdit) textareaEl.focus();
+        }
+    }
+
+    function cancelJournalRevisionMode() {
+        const dateInput = document.getElementById('journal-date-input');
+        const textareaEl = document.getElementById('kegiatan-input');
+        const banner = document.getElementById('journal-revision-banner');
+
+        if (dateInput) dateInput.value = journalFormDefaults.todayDate;
+        if (textareaEl) {
+            textareaEl.value = journalFormDefaults.defaultDescription || '';
+            updateCounter();
+        }
+        syncLoCheckboxes(journalFormDefaults.defaultLoIds);
+        if (banner) banner.classList.add('hidden');
+        setJournalFormInteractivity(journalFormDefaults.canFillToday, journalFormDefaults.defaultSubmitText);
     }
 
     function closeJournalDetail() {

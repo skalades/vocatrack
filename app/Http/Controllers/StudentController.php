@@ -15,6 +15,7 @@ use App\Services\AttendanceService;
 use App\Services\CertificateService;
 use App\Services\ImageCompressionService;
 use App\Services\IncidentReportService;
+use App\Services\JournalService;
 use App\Services\SecureFileService;
 use App\Services\StorageQuotaService;
 use Carbon\Carbon;
@@ -515,7 +516,7 @@ class StudentController extends Controller
         });
     }
 
-    public function journals(Request $request)
+    public function journals(Request $request, AttendanceService $attendanceService, JournalService $journalService)
     {
         $spkl = $this->getStudentPkl(false);
         $student = Auth::user()->student?->load('class.major');
@@ -543,6 +544,7 @@ class StudentController extends Controller
 
         $journals = collect();
         $todayJournal = null;
+        $todayAttendance = null;
         $statusCounts = [
             'all' => 0,
             'approved' => 0,
@@ -552,6 +554,8 @@ class StudentController extends Controller
         ];
 
         if ($spkl) {
+            $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
+
             $query = Journal::with(['photos', 'approvals.approver', 'learningObjectives'])
                 ->where('student_pkl_id', $spkl->id);
 
@@ -592,7 +596,7 @@ class StudentController extends Controller
 
             $todayJournal = Journal::with(['photos', 'learningObjectives'])
                 ->where('student_pkl_id', $spkl->id)
-                ->where('date', $today)
+                ->forDate($today)
                 ->first();
         }
 
@@ -606,11 +610,33 @@ class StudentController extends Controller
         }
 
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
+        $journalEligibility = ($spkl && $isPklStarted)
+            ? $journalService->evaluateStudentJournalEligibility($spkl, $today, $attendanceService)
+            : [
+                'allowed' => false,
+                'attendance' => $todayAttendance,
+                'reason_code' => $isPklStarted ? 'no_spkl' : 'pkl_not_started',
+                'message' => null,
+            ];
+        $canFillTodayJournal = $isPklStarted && (bool) ($journalEligibility['allowed'] ?? false);
 
-        return view('student.journals', compact('spkl', 'student', 'journals', 'todayJournal', 'statusCounts', 'currentWeek', 'weeklyDays', 'learningObjectives', 'isPklStarted'));
+        return view('student.journals', compact(
+            'spkl',
+            'student',
+            'journals',
+            'todayJournal',
+            'todayAttendance',
+            'statusCounts',
+            'currentWeek',
+            'weeklyDays',
+            'learningObjectives',
+            'isPklStarted',
+            'journalEligibility',
+            'canFillTodayJournal'
+        ));
     }
 
-    public function storeJournal(Request $request)
+    public function storeJournal(Request $request, JournalService $journalService, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
         if (!$spkl) {
@@ -701,58 +727,69 @@ class StudentController extends Controller
         $requiresIndustry = $spkl->company?->requires_industry_approval ?? true;
         $isDraft = $request->boolean('is_draft') || ($request->input('action_type') === 'draft');
         $status = $isDraft ? 'draft' : ($requiresIndustry ? 'submitted' : 'review_guru');
+        $targetDate = Carbon::parse($request->date)->toDateString();
+
+        $updateExisting = function (Journal $existing) use ($spkl, $targetDate, $request, $status, $requiresIndustry, $journalService, $attendanceService): Journal {
+            $isRevision = $existing->status === 'revision';
+            $hasApprovals = $existing->approvals()->where('status', 'approved')->exists();
+            if ($existing->status === 'approved' || ($requiresIndustry && $existing->status === 'review_guru') || (!$isRevision && $hasApprovals)) {
+                throw ValidationException::withMessages([
+                    'date' => 'Jurnal untuk tanggal ini sudah dalam tahap review pembimbing atau telah disetujui, sehingga tidak dapat disunting kembali.',
+                ]);
+            }
+
+            // Kelonggaran tanpa presensi masuk hari ini hanya berlaku untuk jurnal berstatus revisi
+            if (!$isRevision) {
+                $eligibility = $journalService->evaluateStudentJournalEligibility($spkl, $targetDate, $attendanceService);
+                if (!$eligibility['allowed']) {
+                    throw ValidationException::withMessages([
+                        'attendance' => $eligibility['message'],
+                    ]);
+                }
+            }
+
+            $existing->update([
+                'activity_description' => $request->activity_description,
+                'status' => $status,
+            ]);
+
+            return $existing;
+        };
 
         try {
-            $journal = DB::transaction(function () use ($spkl, $request, $status, $requiresIndustry) {
+            $journal = DB::transaction(function () use ($spkl, $targetDate, $request, $status, $journalService, $attendanceService, $updateExisting) {
                 $existing = Journal::where('student_pkl_id', $spkl->id)
-                    ->whereDate('date', $request->date)
+                    ->forDate($targetDate)
                     ->lockForUpdate()
                     ->first();
 
                 if ($existing) {
-                    $hasApprovals = $existing->approvals()->where('status', 'approved')->exists();
-                    if ($existing->status === 'approved' || ($requiresIndustry && $existing->status === 'review_guru') || $hasApprovals) {
-                        throw ValidationException::withMessages([
-                            'date' => 'Jurnal untuk tanggal ini sudah dalam tahap review pembimbing atau telah disetujui, sehingga tidak dapat disunting kembali.',
-                        ]);
-                    }
+                    return $updateExisting($existing);
+                }
 
-                    $existing->update([
-                        'activity_description' => $request->activity_description,
-                        'status' => $status,
+                $eligibility = $journalService->evaluateStudentJournalEligibility($spkl, $targetDate, $attendanceService);
+                if (!$eligibility['allowed']) {
+                    throw ValidationException::withMessages([
+                        'attendance' => $eligibility['message'],
                     ]);
-
-                    return $existing;
                 }
 
                 try {
                     return Journal::create([
                         'school_id' => $spkl->school_id,
                         'student_pkl_id' => $spkl->id,
-                        'date' => $request->date,
+                        'date' => $targetDate,
                         'activity_description' => $request->activity_description,
                         'status' => $status,
                     ]);
                 } catch (\Illuminate\Database\QueryException $e) {
                     if (str_contains($e->getMessage(), 'UNIQUE') || str_contains($e->getMessage(), 'Integrity constraint violation')) {
                         $existing = Journal::where('student_pkl_id', $spkl->id)
-                            ->whereDate('date', $request->date)
+                            ->forDate($targetDate)
                             ->lockForUpdate()
                             ->firstOrFail();
 
-                        $hasApprovals = $existing->approvals()->where('status', 'approved')->exists();
-                        if ($existing->status === 'approved' || ($requiresIndustry && $existing->status === 'review_guru') || $hasApprovals) {
-                            throw ValidationException::withMessages([
-                                'date' => 'Jurnal untuk tanggal ini sudah dalam tahap review atau telah disetujui.',
-                            ]);
-                        }
-
-                        $existing->update([
-                            'activity_description' => $request->activity_description,
-                            'status' => $status,
-                        ]);
-
-                        return $existing;
+                        return $updateExisting($existing);
                     }
                     throw $e;
                 }
@@ -848,18 +885,29 @@ class StudentController extends Controller
         return back()->withErrors($errors)->withInput();
     }
 
-    public function submitJournal(Journal $journal)
+    public function submitJournal(Journal $journal, JournalService $journalService, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
         if (!$spkl || $journal->student_pkl_id !== $spkl->id) {
             abort(403);
         }
 
-        return DB::transaction(function () use ($journal, $spkl) {
+        return DB::transaction(function () use ($journal, $spkl, $journalService, $attendanceService) {
             $lockedJournal = Journal::where('id', $journal->id)->lockForUpdate()->firstOrFail();
 
-            if (!in_array($lockedJournal->status, ['draft', 'revision'])) {
+            if (!in_array($lockedJournal->status, ['draft', 'revision'], true)) {
                 return back()->with('error', 'Status jurnal saat ini tidak dapat disubmit ulang.');
+            }
+
+            if ($lockedJournal->status !== 'revision') {
+                $eligibility = $journalService->evaluateStudentJournalEligibility(
+                    $spkl,
+                    $lockedJournal->date->toDateString(),
+                    $attendanceService
+                );
+                if (!$eligibility['allowed']) {
+                    return back()->with('error', $eligibility['message']);
+                }
             }
 
             $requiresIndustry = $spkl->company?->requires_industry_approval ?? true;

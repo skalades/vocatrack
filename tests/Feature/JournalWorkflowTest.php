@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
@@ -196,6 +197,14 @@ class JournalWorkflowTest extends TestCase
 
         $base64Png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => Carbon::today()->toDateString(),
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
         $response = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
             'activity_description' => 'Melakukan pengujian konfigurasi router mikrotik dan setting bandwidth manajemen jaringan.',
@@ -286,6 +295,14 @@ class JournalWorkflowTest extends TestCase
 
         $base64Png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => Carbon::today()->toDateString(),
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
         // Kirim request dengan compressed_photos dan photos berisi array string kosong / non-file dari browser
         $response = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
@@ -373,6 +390,14 @@ class JournalWorkflowTest extends TestCase
             'end_date' => '2026-12-31',
         ]);
 
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => Carbon::today()->toDateString(),
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
         // 1. Uji unggah berkas HEIC mentah dari kamera iPhone
         $heicFile = \Illuminate\Http\UploadedFile::fake()->create('IMG_8234.HEIC', 350, 'image/heic');
         $response1 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
@@ -391,6 +416,13 @@ class JournalWorkflowTest extends TestCase
 
         // 2. Uji unggah berkas HEIC ketika browser/server membaca MIME sebagai application/octet-stream
         $yesterday = Carbon::yesterday()->toDateString();
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $yesterday,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
         $octetHeic = \Illuminate\Http\UploadedFile::fake()->create('IMG_9999.heic', 500, 'application/octet-stream');
         $response2 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => $yesterday,

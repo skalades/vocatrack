@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Certificate;
 use App\Models\Company;
 use App\Models\IncidentFollowup;
@@ -204,8 +205,15 @@ class StudentAuditEnhancementTest extends TestCase
         ]);
         $responseFuture->assertSessionHasErrors(['date']);
 
-        // 2. Valid draft journal can be stored
+        // 2. Valid draft journal can be stored after check-in
         $today = Carbon::today()->toDateString();
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $today,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
         $responseDraft = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $today,
             'description' => 'Mengerjakan draft modul autentikasi dan otorisasi API pengguna sistem PKL.',

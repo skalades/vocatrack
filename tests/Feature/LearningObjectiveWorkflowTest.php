@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\LearningObjective;
@@ -333,6 +334,14 @@ class LearningObjectiveWorkflowTest extends TestCase
         ]);
 
         $today = Carbon::today()->toDateString();
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->studentPkl->id,
+            'date' => $today,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
 
         $response = $this->actingAs($this->studentUser)
             ->post(route('student.journal.store'), [

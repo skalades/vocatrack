@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
@@ -103,6 +104,14 @@ class JournalPhotoCompressionAuditTest extends TestCase
             'status' => 'active',
             'start_date' => '2026-01-01',
             'end_date' => '2026-12-31',
+        ]);
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => Carbon::today()->toDateString(),
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
         ]);
     }
 

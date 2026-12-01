@@ -11,6 +11,22 @@ class Attendance extends Model
 {
     use HasFactory, BelongsToSchool;
 
+    /**
+     * Status presensi yang menandakan siswa aktif bekerja/hadir di hari tersebut
+     * sehingga berhak dan berkewajiban mengisi jurnal harian.
+     */
+    public const PRESENT_STATUSES = ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'];
+
+    public static function isPresentStatus(?string $status): bool
+    {
+        return $status !== null && in_array($status, self::PRESENT_STATUSES, true);
+    }
+
+    public function isPresentForJournal(): bool
+    {
+        return self::isPresentStatus($this->status);
+    }
+
     protected $fillable = [
         'school_id',
         'student_pkl_id',

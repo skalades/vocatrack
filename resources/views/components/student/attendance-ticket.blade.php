@@ -321,7 +321,7 @@
 
         <!-- Action CTAs -->
         <div class="w-full max-w-[350px] flex flex-col gap-2.5 mt-5">
-            @if(!$hasTodayJournal)
+            @if(!$hasTodayJournal && (!$attendance || $attendance->isPresentForJournal()))
                 <a href="{{ route('student.journals') }}" 
                    class="flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all">
                     <span class="font-bold text-base">Isi Jurnal Hari Ini</span>

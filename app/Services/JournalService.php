@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Journal;
 use App\Models\JournalApproval;
+use App\Models\StudentPkl;
 use App\Models\User;
 use App\Notifications\JournalStatusUpdatedNotification;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -331,5 +334,67 @@ class JournalService
         if ($studentUser) {
             $studentUser->notify(new JournalStatusUpdatedNotification($journal, 'approved', $formattedNote));
         }
+    }
+
+    /**
+     * Evaluasi apakah siswa berhak mengisi/mengirim jurnal pada tanggal tertentu
+     * berdasarkan catatan presensi masuknya.
+     *
+     * @return array{allowed: bool, attendance: ?Attendance, reason_code: ?string, message: ?string}
+     */
+    public function evaluateStudentJournalEligibility(
+        StudentPkl $spkl,
+        string $targetDate,
+        ?AttendanceService $attendanceService = null
+    ): array {
+        $todayStr = Carbon::today()->toDateString();
+        $attendance = Attendance::where('student_pkl_id', $spkl->id)
+            ->forDate($targetDate)
+            ->first();
+
+        // Mendukung shift lintas hari yang check-in-nya dimulai kemarin dan masih aktif hari ini
+        if (!$attendance && $targetDate === $todayStr) {
+            $attendanceService ??= app(AttendanceService::class);
+            $activeDisplay = $attendanceService->findActiveAttendanceForDisplay($spkl);
+            if ($activeDisplay && $activeDisplay->isPresentForJournal()) {
+                $attendance = $activeDisplay;
+            }
+        }
+
+        if (!$attendance) {
+            $message = $targetDate === $todayStr
+                ? 'Anda belum melakukan presensi masuk hari ini. Silakan lakukan presensi masuk terlebih dahulu sebelum mengisi jurnal.'
+                : 'Anda tidak memiliki catatan presensi masuk pada tanggal tersebut, sehingga tidak dapat mengisi jurnal harian.';
+
+            return [
+                'allowed' => false,
+                'attendance' => null,
+                'reason_code' => 'no_attendance',
+                'message' => $message,
+            ];
+        }
+
+        if (!$attendance->isPresentForJournal()) {
+            $message = match ($attendance->status) {
+                'izin' => 'Anda tercatat Izin pada tanggal tersebut, sehingga tidak perlu mengisi jurnal harian.',
+                'sakit' => 'Anda tercatat Sakit pada tanggal tersebut, sehingga tidak perlu mengisi jurnal harian.',
+                'alfa' => 'Anda tercatat Alfa (tidak hadir) pada tanggal tersebut, sehingga tidak dapat mengisi jurnal harian.',
+                default => 'Status presensi Anda pada tanggal tersebut tidak memenuhi syarat untuk mengisi jurnal harian.',
+            };
+
+            return [
+                'allowed' => false,
+                'attendance' => $attendance,
+                'reason_code' => $attendance->status,
+                'message' => $message,
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'attendance' => $attendance,
+            'reason_code' => null,
+            'message' => null,
+        ];
     }
 }
