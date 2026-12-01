@@ -269,9 +269,12 @@ class AdminComplianceAnalyticsService
             $company = $spkl->company;
             $student = $spkl->student;
             $class = $student?->class;
-            $isStarted = (bool) ($company?->is_pkl_started ?? false);
+            $isCompanyStarted = (bool) ($company?->is_pkl_started ?? false);
             $effectiveStart = $spkl->effective_start_date?->copy()->startOfDay();
             $effectiveEnd = $spkl->effective_end_date?->copy()->startOfDay();
+            $isStarted = $isCompanyStarted
+                && (!$effectiveStart || $effectiveStart->lte($rangeEnd))
+                && (!$effectiveEnd || $effectiveEnd->gte($rangeStart));
 
             $attMap = $attendancesBySpkl->get($spkl->id, collect());
             $journalMap = $journalsBySpkl->get($spkl->id, collect());
