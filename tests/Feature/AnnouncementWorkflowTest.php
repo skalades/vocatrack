@@ -3,8 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Announcement;
+use App\Models\Company;
 use App\Models\Major;
+use App\Models\PklPeriod;
 use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\StudentPkl;
+use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\AnnouncementPublishedNotification;
@@ -410,5 +416,216 @@ class AnnouncementWorkflowTest extends TestCase
             $this->actingAs($kepsekUser)->get(route('kepsek.announcements'))->assertOk()->assertSee('Laporan Eksekutif Tengah Periode');
             $this->actingAs($kepsekUser)->get(route('kepsek.dashboard'))->assertOk()->assertSee('Laporan Eksekutif Tengah Periode');
         }
+    }
+
+    public function test_targeted_company_announcement_scopes_visibility_and_notifications_and_requires_major(): void
+    {
+        Notification::fake();
+
+        $admin = User::where('role', 'admin-sekolah')->first();
+        $schoolId = $admin->school_id;
+        $majors = Major::where('school_id', $schoolId)->take(2)->get();
+        $majorA = $majors[0];
+        $majorB = $majors[1] ?? Major::create(['school_id' => $schoolId, 'code' => 'OTH', 'name' => 'Jurusan Lain']);
+
+        $period = PklPeriod::where('school_id', $schoolId)->first();
+        $classA = SchoolClass::where('school_id', $schoolId)->where('major_id', $majorA->id)->first()
+            ?? SchoolClass::create(['school_id' => $schoolId, 'major_id' => $majorA->id, 'name' => 'XII Target A', 'academic_year' => '2026/2027']);
+
+        $companyA = Company::create([
+            'school_id' => $schoolId,
+            'name' => 'PT Mitra Sasaran A',
+            'address' => 'Garut',
+            'contact_person' => 'PIC A',
+            'phone' => '08111111111',
+            'is_pkl_started' => true,
+        ]);
+        $companyA->majors()->attach($majorA->id);
+
+        $companyB = Company::create([
+            'school_id' => $schoolId,
+            'name' => 'PT Mitra Lain B',
+            'address' => 'Garut',
+            'contact_person' => 'PIC B',
+            'phone' => '08222222222',
+            'is_pkl_started' => true,
+        ]);
+        $companyB->majors()->attach($majorA->id);
+
+        $companyOnlyMajorB = Company::create([
+            'school_id' => $schoolId,
+            'name' => 'PT Khusus Jurusan B',
+            'address' => 'Garut',
+            'contact_person' => 'PIC C',
+            'phone' => '08333333333',
+            'is_pkl_started' => true,
+        ]);
+        $companyOnlyMajorB->majors()->attach($majorB->id);
+
+        // Guru yang membimbing di Company A vs guru lain
+        $teacherAUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Guru Pembimbing Company A',
+            'email' => 'guru.compa@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherA = Teacher::create(['user_id' => $teacherAUser->id, 'nip' => '991001']);
+        $teacherA->majors()->attach($majorA->id);
+
+        $teacherBUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Guru Pembimbing Company B',
+            'email' => 'guru.compb@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherB = Teacher::create(['user_id' => $teacherBUser->id, 'nip' => '991002']);
+        $teacherB->majors()->attach($majorA->id);
+
+        // Siswa A di Company A, Siswa B di Company B (keduanya jurusan Major A)
+        $studentAUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Siswa Company A',
+            'email' => 'siswa.compa@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        $studentA = Student::create(['user_id' => $studentAUser->id, 'class_id' => $classA->id, 'nis' => '99101', 'nisn' => '0099101']);
+        StudentPkl::create([
+            'school_id' => $schoolId,
+            'student_id' => $studentA->id,
+            'company_id' => $companyA->id,
+            'pkl_period_id' => $period->id,
+            'teacher_id' => $teacherA->id,
+            'status' => 'active',
+        ]);
+
+        $studentBUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Siswa Company B',
+            'email' => 'siswa.compb@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        $studentB = Student::create(['user_id' => $studentBUser->id, 'class_id' => $classA->id, 'nis' => '99102', 'nisn' => '0099102']);
+        StudentPkl::create([
+            'school_id' => $schoolId,
+            'student_id' => $studentB->id,
+            'company_id' => $companyB->id,
+            'pkl_period_id' => $period->id,
+            'teacher_id' => $teacherB->id,
+            'status' => 'active',
+        ]);
+
+        // Mentor DUDI A & B
+        $dudiAUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Mentor Company A',
+            'email' => 'mentor.compa@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'pembimbing-dudi',
+            'is_active' => true,
+        ]);
+        Supervisor::create(['user_id' => $dudiAUser->id, 'company_id' => $companyA->id, 'position' => 'Mentor']);
+
+        $dudiBUser = User::create([
+            'school_id' => $schoolId,
+            'name' => 'Mentor Company B',
+            'email' => 'mentor.compb@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'pembimbing-dudi',
+            'is_active' => true,
+        ]);
+        Supervisor::create(['user_id' => $dudiBUser->id, 'company_id' => $companyB->id, 'position' => 'Mentor']);
+
+        // Guard 1: Ditolak jika target_company_id diisi tanpa target_major_id
+        $this->actingAs($admin)->post(route('adminsekolah.announcements.store'), [
+            'title' => 'Harus Gagal Tanpa Jurusan',
+            'category' => 'dudi',
+            'target_role' => 'all',
+            'target_company_id' => $companyA->id,
+            'content' => 'Konten',
+        ])->assertSessionHasErrors('target_company_id');
+
+        // Guard 2: Ditolak jika perusahaan tidak cocok dengan jurusan terpilih
+        $this->actingAs($admin)->post(route('adminsekolah.announcements.store'), [
+            'title' => 'Harus Gagal Beda Jurusan',
+            'category' => 'dudi',
+            'target_role' => 'all',
+            'target_major_id' => $majorA->id,
+            'target_company_id' => $companyOnlyMajorB->id,
+            'content' => 'Konten',
+        ])->assertSessionHasErrors('target_company_id');
+
+        // Sukses oleh Admin dengan target_major_id + target_company_id
+        $this->actingAs($admin)->post(route('adminsekolah.announcements.store'), [
+            'title' => 'Apel Pagi Khusus PT Mitra Sasaran A',
+            'category' => 'dudi',
+            'target_role' => 'all',
+            'target_major_id' => $majorA->id,
+            'target_company_id' => $companyA->id,
+            'content' => 'Harap berkumpul di gerbang utama PT Mitra Sasaran A.',
+        ])->assertRedirect(route('adminsekolah.announcements'));
+
+        $this->assertDatabaseHas('announcements', [
+            'title' => 'Apel Pagi Khusus PT Mitra Sasaran A',
+            'target_major_id' => $majorA->id,
+            'target_company_id' => $companyA->id,
+        ]);
+
+        // Verifikasi Notifikasi & Visibilitas
+        Notification::assertSentTo($studentAUser, AnnouncementPublishedNotification::class);
+        Notification::assertNotSentTo($studentBUser, AnnouncementPublishedNotification::class);
+        Notification::assertSentTo($teacherAUser, AnnouncementPublishedNotification::class);
+        Notification::assertNotSentTo($teacherBUser, AnnouncementPublishedNotification::class);
+        Notification::assertSentTo($dudiAUser, AnnouncementPublishedNotification::class);
+        Notification::assertNotSentTo($dudiBUser, AnnouncementPublishedNotification::class);
+
+        $this->actingAs($studentAUser)->get(route('student.announcements'))->assertOk()->assertSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        $this->actingAs($studentBUser)->get(route('student.announcements'))->assertOk()->assertDontSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        $this->actingAs($teacherAUser)->get(route('guru.announcements'))->assertOk()->assertSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        $this->actingAs($teacherBUser)->get(route('guru.announcements'))->assertOk()->assertDontSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        $this->actingAs($dudiAUser)->get(route('dudi.announcements'))->assertOk()->assertSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        $this->actingAs($dudiBUser)->get(route('dudi.announcements'))->assertOk()->assertDontSee('Apel Pagi Khusus PT Mitra Sasaran A');
+
+        $kepsekUser = User::where('role', 'kepala-sekolah')->where('school_id', $schoolId)->first();
+        if ($kepsekUser) {
+            Notification::assertNotSentTo($kepsekUser, AnnouncementPublishedNotification::class);
+            $this->actingAs($kepsekUser)->get(route('kepsek.announcements'))->assertOk()->assertDontSee('Apel Pagi Khusus PT Mitra Sasaran A');
+        }
+
+        // Guru juga bisa membuat pengumuman dengan target jurusan + target perusahaan
+        $this->actingAs($teacherAUser)->post(route('guru.announcements.store'), [
+            'title' => 'Jadwal Monitoring Khusus Company A',
+            'category' => 'kegiatan',
+            'target_role' => 'siswa',
+            'target_major_id' => $majorA->id,
+            'target_company_id' => $companyA->id,
+            'content' => 'Pembimbing akan berkunjung pukul 10.00 WIB.',
+        ])->assertRedirect(route('guru.announcements'));
+
+        $this->actingAs($studentAUser)->get(route('student.announcements'))->assertOk()->assertSee('Jadwal Monitoring Khusus Company A');
+        $this->actingAs($studentBUser)->get(route('student.announcements'))->assertOk()->assertDontSee('Jadwal Monitoring Khusus Company A');
+
+        // Jika target_major_id dikosongkan saat update, target_company_id ikut dibersihkan
+        $adminAnn = Announcement::where('title', 'Apel Pagi Khusus PT Mitra Sasaran A')->firstOrFail();
+        $this->actingAs($admin)->put(route('adminsekolah.announcements.update', $adminAnn), [
+            'title' => 'Apel Pagi Khusus PT Mitra Sasaran A',
+            'category' => 'dudi',
+            'target_role' => 'all',
+            'target_major_id' => '',
+            'target_company_id' => '',
+            'content' => 'Diubah menjadi pengumuman umum.',
+        ])->assertRedirect(route('adminsekolah.announcements'));
+
+        $adminAnn->refresh();
+        $this->assertNull($adminAnn->target_major_id);
+        $this->assertNull($adminAnn->target_company_id);
+        $this->actingAs($studentBUser)->get(route('student.announcements'))->assertOk()->assertSee('Apel Pagi Khusus PT Mitra Sasaran A');
     }
 }

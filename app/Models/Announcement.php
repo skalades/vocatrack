@@ -23,6 +23,7 @@ class Announcement extends Model
         'image_path',
         'target_role',
         'target_major_id',
+        'target_company_id',
         'is_pinned',
         'is_active',
         'published_at',
@@ -45,6 +46,11 @@ class Announcement extends Model
     public function major(): BelongsTo
     {
         return $this->belongsTo(Major::class, 'target_major_id');
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class, 'target_company_id');
     }
 
     public function reads(): HasMany
@@ -74,7 +80,7 @@ class Announcement extends Model
     }
 
     /**
-     * Scoping announcements specifically for a user based on role, category, and major.
+     * Scoping announcements specifically for a user based on role, major, and company.
      */
     public function scopeForUser(Builder $query, User $user): Builder
     {
@@ -87,49 +93,64 @@ class Announcement extends Model
 
         if ($role === 'siswa') {
             $majorId = $user->student?->class?->major_id;
+            $companyId = $user->student?->resolveActivePkl()?->company_id
+                ?? $user->student?->activePkl?->company_id;
 
             return $query->whereIn('target_role', ['all', 'siswa'])
-                ->where(function (Builder $sub) use ($majorId) {
-                    $sub->whereNull('target_major_id');
-                    if ($majorId) {
-                        $sub->orWhere('target_major_id', $majorId);
-                    }
-                });
+                ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_major_id', $majorId ? [$majorId] : []))
+                ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_company_id', $companyId ? [$companyId] : []));
         }
 
         if ($role === 'guru-pembimbing') {
             $majorIds = $user->teacher ? $user->teacher->accessibleMajorIds() : [];
+            $companyIds = $user->teacher
+                ? $user->teacher->studentPkls()
+                    ->whereNotIn('status', ['withdrawn', 'canceled'])
+                    ->pluck('company_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all()
+                : [];
 
-            return $query->where(function (Builder $roleQuery) use ($user, $majorIds) {
-                $roleQuery->where(function (Builder $targeted) use ($majorIds) {
+            return $query->where(function (Builder $roleQuery) use ($user, $majorIds, $companyIds) {
+                $roleQuery->where(function (Builder $targeted) use ($majorIds, $companyIds) {
                     $targeted->whereIn('target_role', ['all', 'guru-pembimbing'])
-                        ->where(function (Builder $sub) use ($majorIds) {
-                            $sub->whereNull('target_major_id');
-                            if (!empty($majorIds)) {
-                                $sub->orWhereIn('target_major_id', $majorIds);
-                            }
-                        });
+                        ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_major_id', $majorIds))
+                        ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_company_id', $companyIds));
                 })->orWhere('author_id', $user->id);
             });
         }
 
         if ($role === 'pembimbing-dudi') {
             $majorIds = $user->supervisor ? $user->supervisor->accessibleMajorIds() : [];
+            $companyId = $user->supervisor?->company_id;
 
             return $query->whereIn('target_role', ['all', 'pembimbing-dudi'])
-                ->where(function (Builder $sub) use ($majorIds) {
-                    $sub->whereNull('target_major_id');
-                    if (!empty($majorIds)) {
-                        $sub->orWhereIn('target_major_id', $majorIds);
-                    }
-                });
+                ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_major_id', $majorIds))
+                ->tap(fn (Builder $q) => $this->applyNullableColumnFilter($q, 'target_company_id', $companyId ? [$companyId] : []));
         }
 
         if ($role === 'kepala-sekolah') {
-            return $query->whereIn('target_role', ['all', 'kepala-sekolah']);
+            return $query->whereIn('target_role', ['all', 'kepala-sekolah'])
+                ->whereNull('target_company_id');
         }
 
-        return $query->where('target_role', 'all');
+        return $query->where('target_role', 'all')
+            ->whereNull('target_company_id');
+    }
+
+    /**
+     * Cocokkan kolom target nullable (null berarti terbuka untuk semua).
+     */
+    protected function applyNullableColumnFilter(Builder $query, string $column, array $allowedIds): void
+    {
+        $query->where(function (Builder $sub) use ($column, $allowedIds) {
+            $sub->whereNull($column);
+            if (!empty($allowedIds)) {
+                $sub->orWhereIn($column, $allowedIds);
+            }
+        });
     }
 
     public function getImageUrlAttribute(): ?string
@@ -175,9 +196,15 @@ class Announcement extends Model
 
     public function getTargetScopeDescriptionAttribute(): string
     {
-        $rolePart = $this->target_role_label;
-        $majorPart = $this->major ? "Jurusan {$this->major->name}" : 'Semua Jurusan';
+        $parts = [
+            $this->target_role_label,
+            $this->major ? "Jurusan {$this->major->name}" : 'Semua Jurusan',
+        ];
 
-        return "{$rolePart} • {$majorPart}";
+        if ($this->company) {
+            $parts[] = "DU/DI {$this->company->name}";
+        }
+
+        return implode(' • ', $parts);
     }
 }

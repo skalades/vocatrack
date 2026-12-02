@@ -159,17 +159,33 @@
                                             {{ strtoupper($ann->category_label) }}
                                         </x-badge>
                                     </div>
-                                    @if($ann->major)
-                                        <span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full truncate max-w-[120px]">
-                                            {{ $ann->major->name }}
-                                        </span>
+                                    @if($ann->major || $ann->company)
+                                        <div class="flex flex-wrap items-center justify-end gap-1">
+                                            @if($ann->major)
+                                                <span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full truncate max-w-[120px]">
+                                                    {{ $ann->major->name }}
+                                                </span>
+                                            @endif
+                                            @if($ann->company)
+                                                <span class="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full truncate max-w-[120px]">
+                                                    {{ $ann->company->name }}
+                                                </span>
+                                            @endif
+                                        </div>
                                     @endif
                                 </div>
-                            @elseif($ann->major)
-                                <div>
-                                    <span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full inline-block truncate max-w-[200px]">
-                                        Khusus: {{ $ann->major->name }}
-                                    </span>
+                            @elseif($ann->major || $ann->company)
+                                <div class="flex flex-wrap items-center gap-1">
+                                    @if($ann->major)
+                                        <span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full inline-block truncate max-w-[200px]">
+                                            Khusus: {{ $ann->major->name }}
+                                        </span>
+                                    @endif
+                                    @if($ann->company)
+                                        <span class="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full inline-block truncate max-w-[200px]">
+                                            DU/DI: {{ $ann->company->name }}
+                                        </span>
+                                    @endif
                                 </div>
                             @endif
 
@@ -201,6 +217,7 @@
                                 'image_url' => $ann->image_url,
                                 'author' => ['name' => $ann->author->name ?? 'Pihak Sekolah'],
                                 'major' => $ann->major ? ['name' => $ann->major->name] : null,
+                                'company' => $ann->company ? ['name' => $ann->company->name] : null,
                                 'published_at_human' => ($ann->published_at ?? $ann->created_at)->isoFormat('D MMM Y • HH:mm'),
                             ];
                         @endphp
@@ -277,7 +294,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Audiens <span class="text-rose-500">*</span></label>
-                    <select name="target_role" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
+                    <select name="target_role" id="guru-add-target-role" onchange="syncGuruAddAnnouncementTargets()" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
                         <option value="siswa">Khusus Siswa PKL</option>
                         <option value="all">Semua Pengguna</option>
                     </select>
@@ -285,7 +302,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Jurusan</label>
-                    <select name="target_major_id" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
+                    <select name="target_major_id" id="guru-add-target-major" onchange="syncGuruAddAnnouncementTargets()" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
                         <option value="">Semua Jurusan</option>
                         @foreach($majors as $m)
                             <option value="{{ $m->id }}">{{ $m->name }}</option>
@@ -293,6 +310,14 @@
                     </select>
                 </div>
             </div>
+
+            @include('announcements.partials.target-company-field', [
+                'wrapId' => 'guru-add-target-company-wrap',
+                'selectId' => 'guru-add-target-company',
+                'majorSelectId' => 'guru-add-target-major',
+                'roleSelectId' => 'guru-add-target-role',
+                'companies' => $companies ?? collect(),
+            ])
 
             <!-- Upload Gambar -->
             <div>
@@ -359,7 +384,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Audiens <span class="text-rose-500">*</span></label>
-                    <select name="target_role" id="guru-edit-target-role" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
+                    <select name="target_role" id="guru-edit-target-role" onchange="syncGuruEditAnnouncementTargets()" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
                         <option value="siswa">Khusus Siswa PKL</option>
                         <option value="all">Semua Pengguna</option>
                     </select>
@@ -367,7 +392,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Jurusan</label>
-                    <select name="target_major_id" id="guru-edit-target-major" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
+                    <select name="target_major_id" id="guru-edit-target-major" onchange="syncGuruEditAnnouncementTargets()" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900">
                         <option value="">Semua Jurusan</option>
                         @foreach($majors as $m)
                             <option value="{{ $m->id }}">{{ $m->name }}</option>
@@ -375,6 +400,14 @@
                     </select>
                 </div>
             </div>
+
+            @include('announcements.partials.target-company-field', [
+                'wrapId' => 'guru-edit-target-company-wrap',
+                'selectId' => 'guru-edit-target-company',
+                'majorSelectId' => 'guru-edit-target-major',
+                'roleSelectId' => 'guru-edit-target-role',
+                'companies' => $companies ?? collect(),
+            ])
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Ganti Foto / Gambar (Opsional)</label>
@@ -412,7 +445,20 @@
 </div>
 
 <script>
+    function syncGuruAddAnnouncementTargets(presetCompanyId = '') {
+        if (window.syncAnnouncementCompanyTarget) {
+            window.syncAnnouncementCompanyTarget('guru-add-target-major', 'guru-add-target-company-wrap', 'guru-add-target-company', 'guru-add-target-role', presetCompanyId);
+        }
+    }
+
+    function syncGuruEditAnnouncementTargets(presetCompanyId = '') {
+        if (window.syncAnnouncementCompanyTarget) {
+            window.syncAnnouncementCompanyTarget('guru-edit-target-major', 'guru-edit-target-company-wrap', 'guru-edit-target-company', 'guru-edit-target-role', presetCompanyId);
+        }
+    }
+
     function openGuruAddModal() {
+        syncGuruAddAnnouncementTargets('');
         document.getElementById('modal-guru-add-announcement').classList.remove('hidden');
     }
     function closeGuruAddModal() {
@@ -427,6 +473,7 @@
         document.getElementById('guru-edit-category').value = ann.category;
         document.getElementById('guru-edit-target-role').value = ann.target_role;
         document.getElementById('guru-edit-target-major').value = ann.target_major_id || '';
+        syncGuruEditAnnouncementTargets(ann.target_company_id || '');
         document.getElementById('guru-edit-content').value = ann.content;
         document.getElementById('guru-edit-pinned').checked = Boolean(ann.is_pinned);
 

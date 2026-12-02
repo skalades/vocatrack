@@ -147,7 +147,7 @@
                         </div>
                         <p class="text-[11px] text-slate-500 line-clamp-2">{{ Str::limit(strip_tags($ann->content), 100) }}</p>
                         <div class="text-[10px] text-slate-400 flex items-center justify-between gap-2">
-                            <span class="truncate">{{ $ann->target_role_label }} &bull; {{ $ann->major->name ?? 'Semua Jurusan' }}</span>
+                            <span class="truncate">{{ $ann->target_role_label }} &bull; {{ $ann->major->name ?? 'Semua Jurusan' }}{{ $ann->company ? ' • ' . $ann->company->name : '' }}</span>
                             <span class="font-mono shrink-0">{{ ($ann->published_at ?? $ann->created_at)->isoFormat('D MMM Y') }}</span>
                         </div>
                     </div>
@@ -236,13 +236,18 @@
                                     {{ $ann->target_role_label }}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3.5 px-4">
                                 @if($ann->major)
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 whitespace-nowrap">
                                         {{ $ann->major->name }}
                                     </span>
+                                    @if($ann->company)
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 mt-1 whitespace-nowrap">
+                                            {{ $ann->company->name }}
+                                        </span>
+                                    @endif
                                 @else
-                                    <span class="text-[11px] text-slate-400 font-medium">Semua Jurusan</span>
+                                    <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap">Semua Jurusan</span>
                                 @endif
                             </td>
                             <td class="py-3.5 px-4 whitespace-nowrap">
@@ -348,7 +353,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Audiens <span class="text-rose-500">*</span></label>
-                    <select name="target_role" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
+                    <select name="target_role" id="add-target-role" onchange="syncAdminAddAnnouncementTargets()" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
                         <option value="all">Semua Pengguna</option>
                         <option value="siswa">Khusus Siswa PKL</option>
                         <option value="guru-pembimbing">Guru Pembimbing</option>
@@ -359,7 +364,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Jurusan</label>
-                    <select name="target_major_id" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
+                    <select name="target_major_id" id="add-target-major" onchange="syncAdminAddAnnouncementTargets()" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
                         <option value="">Semua Jurusan</option>
                         @foreach($majors as $m)
                             <option value="{{ $m->id }}">{{ $m->name }}</option>
@@ -367,6 +372,14 @@
                     </select>
                 </div>
             </div>
+
+            @include('announcements.partials.target-company-field', [
+                'wrapId' => 'add-target-company-wrap',
+                'selectId' => 'add-target-company',
+                'majorSelectId' => 'add-target-major',
+                'roleSelectId' => 'add-target-role',
+                'companies' => $companies ?? collect(),
+            ])
 
             <!-- Upload Gambar / Banner -->
             <div>
@@ -440,7 +453,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Audiens <span class="text-rose-500">*</span></label>
-                    <select name="target_role" id="edit-target-role" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
+                    <select name="target_role" id="edit-target-role" onchange="syncAdminEditAnnouncementTargets()" required class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
                         <option value="all">Semua Pengguna</option>
                         <option value="siswa">Khusus Siswa PKL</option>
                         <option value="guru-pembimbing">Guru Pembimbing</option>
@@ -451,7 +464,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Target Jurusan</label>
-                    <select name="target_major_id" id="edit-target-major" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
+                    <select name="target_major_id" id="edit-target-major" onchange="syncAdminEditAnnouncementTargets()" class="w-full text-xs font-medium p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-900">
                         <option value="">Semua Jurusan</option>
                         @foreach($majors as $m)
                             <option value="{{ $m->id }}">{{ $m->name }}</option>
@@ -459,6 +472,14 @@
                     </select>
                 </div>
             </div>
+
+            @include('announcements.partials.target-company-field', [
+                'wrapId' => 'edit-target-company-wrap',
+                'selectId' => 'edit-target-company',
+                'majorSelectId' => 'edit-target-major',
+                'roleSelectId' => 'edit-target-role',
+                'companies' => $companies ?? collect(),
+            ])
 
             <!-- Current image preview & replace option -->
             <div>
@@ -508,7 +529,20 @@
 </div>
 
 <script>
+    function syncAdminAddAnnouncementTargets(presetCompanyId = '') {
+        if (window.syncAnnouncementCompanyTarget) {
+            window.syncAnnouncementCompanyTarget('add-target-major', 'add-target-company-wrap', 'add-target-company', 'add-target-role', presetCompanyId);
+        }
+    }
+
+    function syncAdminEditAnnouncementTargets(presetCompanyId = '') {
+        if (window.syncAnnouncementCompanyTarget) {
+            window.syncAnnouncementCompanyTarget('edit-target-major', 'edit-target-company-wrap', 'edit-target-company', 'edit-target-role', presetCompanyId);
+        }
+    }
+
     function openAddModal() {
+        syncAdminAddAnnouncementTargets('');
         document.getElementById('modal-add-announcement').classList.remove('hidden');
     }
     function closeAddModal() {
@@ -523,6 +557,7 @@
         document.getElementById('edit-category').value = ann.category;
         document.getElementById('edit-target-role').value = ann.target_role;
         document.getElementById('edit-target-major').value = ann.target_major_id || '';
+        syncAdminEditAnnouncementTargets(ann.target_company_id || '');
         document.getElementById('edit-content').value = ann.content;
         document.getElementById('edit-is-pinned').checked = Boolean(ann.is_pinned);
         document.getElementById('edit-is-active').checked = Boolean(ann.is_active);

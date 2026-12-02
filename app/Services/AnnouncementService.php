@@ -23,7 +23,7 @@ class AnnouncementService
     public function getAnnouncementsForUser(User $user, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = Announcement::query()
-            ->with(['author.profile', 'major'])
+            ->with(['author.profile', 'major', 'company'])
             ->forUser($user);
 
         // Siswa & DUDI only see active announcements
@@ -62,7 +62,7 @@ class AnnouncementService
     public function getLatestForUser(User $user, ?int $limit = 5): Collection
     {
         $query = Announcement::query()
-            ->with(['author.profile', 'major'])
+            ->with(['author.profile', 'major', 'company'])
             ->active()
             ->forUser($user)
             ->pinnedFirst();
@@ -80,7 +80,7 @@ class AnnouncementService
     public function getUnreadForUser(User $user): Collection
     {
         return Announcement::query()
-            ->with(['author.profile', 'major'])
+            ->with(['author.profile', 'major', 'company'])
             ->unreadForUser($user)
             ->pinnedFirst()
             ->get();
@@ -104,6 +104,7 @@ class AnnouncementService
                     'category_badge' => $ann->category_badge_variant,
                     'target_scope' => $ann->target_scope_description,
                     'major_name' => $ann->major?->name,
+                    'company_name' => $ann->company?->name,
                     'image_url' => $ann->image_url,
                     'author_name' => $ann->author?->name ?? 'Pihak Sekolah',
                     'author_role' => $ann->author?->role ?? '-',
@@ -147,6 +148,8 @@ class AnnouncementService
             $imagePath = $imageFile->storeAs($dir, $fileName, 'public');
         }
 
+        $targets = $this->resolveNormalizedTargets($data);
+
         $announcement = Announcement::create([
             'school_id' => $schoolId,
             'author_id' => $author->id,
@@ -154,8 +157,9 @@ class AnnouncementService
             'content' => $data['content'],
             'category' => $data['category'] ?? 'umum',
             'image_path' => $imagePath,
-            'target_role' => $data['target_role'] ?? 'all',
-            'target_major_id' => !empty($data['target_major_id']) ? $data['target_major_id'] : null,
+            'target_role' => $targets['target_role'],
+            'target_major_id' => $targets['target_major_id'],
+            'target_company_id' => $targets['target_company_id'],
             'is_pinned' => !empty($data['is_pinned']),
             'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : true,
             'published_at' => Carbon::now(),
@@ -168,7 +172,7 @@ class AnnouncementService
     }
 
     /**
-     * Kirim notifikasi in-app & Web Push ke seluruh pengguna target sesuai peran dan jurusan ketika pengumuman aktif diterbitkan.
+     * Kirim notifikasi in-app & Web Push ke seluruh pengguna target sesuai peran, jurusan, dan perusahaan ketika pengumuman aktif diterbitkan.
      */
     protected function notifyTargetedUsers(Announcement $announcement): void
     {
@@ -181,8 +185,13 @@ class AnnouncementService
             : [$announcement->target_role];
 
         $majorId = $announcement->target_major_id;
+        $companyId = $announcement->target_company_id;
 
         foreach ($targetRoles as $role) {
+            if ($companyId && $role === 'kepala-sekolah') {
+                continue;
+            }
+
             $query = User::query()
                 ->where('school_id', $announcement->school_id)
                 ->where('role', $role)
@@ -193,11 +202,75 @@ class AnnouncementService
             }
 
             $this->applyMajorScopeToUserQuery($query, $role, $majorId);
+            $this->applyCompanyScopeToUserQuery($query, $role, $companyId);
 
-            $query->chunkById(200, function (Collection $users) use ($announcement): void {
-                Notification::send($users, new AnnouncementPublishedNotification($announcement));
+            if ($companyId && $role === 'siswa') {
+                $query->with(['student.studentPkls.company', 'student.studentPkls.pklPeriod']);
+            }
+
+            $query->chunkById(200, function (Collection $users) use ($announcement, $role, $companyId): void {
+                $recipients = ($companyId && $role === 'siswa')
+                    ? $users->filter(fn (User $u) => (int) ($u->student?->resolveActivePkl()?->company_id) === (int) $companyId)
+                    : $users;
+
+                if ($recipients->isNotEmpty()) {
+                    Notification::send($recipients, new AnnouncementPublishedNotification($announcement));
+                }
             });
         }
+    }
+
+    /**
+     * Terapkan filter perusahaan pada query penerima notifikasi sesuai struktur relasi peran masing-masing.
+     */
+    protected function applyCompanyScopeToUserQuery(Builder $query, string $role, ?int $companyId): void
+    {
+        if (! $companyId) {
+            return;
+        }
+
+        if ($role === 'siswa') {
+            $query->whereHas('student.studentPkls', function (Builder $pq) use ($companyId): void {
+                $pq->where('company_id', $companyId)
+                    ->whereIn('status', ['assigned', 'active']);
+            });
+            return;
+        }
+
+        if ($role === 'guru-pembimbing') {
+            $query->whereHas('teacher.studentPkls', function (Builder $pq) use ($companyId): void {
+                $pq->where('company_id', $companyId)
+                    ->whereNotIn('status', ['withdrawn', 'canceled']);
+            });
+            return;
+        }
+
+        if ($role === 'pembimbing-dudi') {
+            $query->whereHas('supervisor', fn (Builder $sq) => $sq->where('company_id', $companyId));
+        }
+    }
+
+    /**
+     * Normalisasi target peran, jurusan, dan perusahaan agar tidak menyisakan target perusahaan tanpa jurusan.
+     *
+     * @return array{target_role: string, target_major_id: ?int, target_company_id: ?int}
+     */
+    protected function resolveNormalizedTargets(array $data, ?Announcement $existing = null): array
+    {
+        $targetRole = $data['target_role'] ?? $existing?->target_role ?? 'all';
+        $hasMajorKey = array_key_exists('target_major_id', $data);
+        $rawMajor = $hasMajorKey ? $data['target_major_id'] : $existing?->target_major_id;
+        $targetMajorId = ($targetRole !== 'kepala-sekolah' && !empty($rawMajor)) ? (int) $rawMajor : null;
+
+        $hasCompanyKey = array_key_exists('target_company_id', $data);
+        $rawCompany = $hasCompanyKey ? $data['target_company_id'] : $existing?->target_company_id;
+        $targetCompanyId = ($targetMajorId !== null && !empty($rawCompany)) ? (int) $rawCompany : null;
+
+        return [
+            'target_role' => $targetRole,
+            'target_major_id' => $targetMajorId,
+            'target_company_id' => $targetCompanyId,
+        ];
     }
 
     /**
@@ -259,13 +332,16 @@ class AnnouncementService
             $imagePath = $imageFile->storeAs($dir, $fileName, 'public');
         }
 
+        $targets = $this->resolveNormalizedTargets($data, $announcement);
+
         $announcement->update([
             'title' => $data['title'] ?? $announcement->title,
             'content' => $data['content'] ?? $announcement->content,
             'category' => $data['category'] ?? $announcement->category,
             'image_path' => $imagePath,
-            'target_role' => $data['target_role'] ?? $announcement->target_role,
-            'target_major_id' => !empty($data['target_major_id']) ? $data['target_major_id'] : null,
+            'target_role' => $targets['target_role'],
+            'target_major_id' => $targets['target_major_id'],
+            'target_company_id' => $targets['target_company_id'],
             'is_pinned' => isset($data['is_pinned']) ? (bool)$data['is_pinned'] : $announcement->is_pinned,
             'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : $announcement->is_active,
         ]);

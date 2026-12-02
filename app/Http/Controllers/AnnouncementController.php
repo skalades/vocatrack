@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\AnnouncementRead;
+use App\Models\Company;
 use App\Models\Major;
 use App\Services\AnnouncementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class AnnouncementController extends Controller
 {
@@ -22,6 +24,7 @@ class AnnouncementController extends Controller
     {
         $schoolId = Auth::user()->school_id;
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
+        $companies = Company::where('school_id', $schoolId)->with('majors')->orderBy('name')->get();
 
         $filters = [
             'category' => $request->get('category', 'all'),
@@ -40,7 +43,7 @@ class AnnouncementController extends Controller
             'important' => (clone $baseQuery)->where('category', 'penting')->count(),
         ];
 
-        return view('adminsekolah.announcements', compact('announcements', 'majors', 'stats', 'filters'));
+        return view('adminsekolah.announcements', compact('announcements', 'majors', 'companies', 'stats', 'filters'));
     }
 
     /**
@@ -55,6 +58,7 @@ class AnnouncementController extends Controller
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing,pembimbing-dudi,kepala-sekolah'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
+            'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
@@ -65,10 +69,7 @@ class AnnouncementController extends Controller
             'image.mimes' => 'Format gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
-        // Validate major belongs to school if selected
-        if ($request->filled('target_major_id')) {
-            Major::where('id', $request->target_major_id)->where('school_id', $schoolId)->firstOrFail();
-        }
+        $this->validateTargetScope($request, $schoolId);
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
@@ -95,6 +96,7 @@ class AnnouncementController extends Controller
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing,pembimbing-dudi,kepala-sekolah'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
+            'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
@@ -102,9 +104,7 @@ class AnnouncementController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        if ($request->filled('target_major_id')) {
-            Major::where('id', $request->target_major_id)->where('school_id', $schoolId)->firstOrFail();
-        }
+        $this->validateTargetScope($request, $schoolId);
 
         $this->announcementService->updateAnnouncement(
             $announcement,
@@ -156,6 +156,7 @@ class AnnouncementController extends Controller
     {
         $schoolId = Auth::user()->school_id;
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
+        $companies = Company::where('school_id', $schoolId)->with('majors')->orderBy('name')->get();
 
         $filters = [
             'category' => $request->get('category', 'all'),
@@ -170,7 +171,7 @@ class AnnouncementController extends Controller
             ->where('author_id', Auth::id())
             ->count();
 
-        return view('teacher.announcements', compact('announcements', 'majors', 'filters', 'myAnnouncementsCount'));
+        return view('teacher.announcements', compact('announcements', 'majors', 'companies', 'filters', 'myAnnouncementsCount'));
     }
 
     /**
@@ -185,14 +186,13 @@ class AnnouncementController extends Controller
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
+            'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
         ]);
 
-        if ($request->filled('target_major_id')) {
-            Major::where('id', $request->target_major_id)->where('school_id', $schoolId)->firstOrFail();
-        }
+        $this->validateTargetScope($request, $schoolId);
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
@@ -218,11 +218,14 @@ class AnnouncementController extends Controller
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
+            'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
             'is_pinned' => ['nullable', 'boolean'],
         ]);
+
+        $this->validateTargetScope($request, Auth::user()->school_id);
 
         $this->announcementService->updateAnnouncement(
             $announcement,
@@ -363,7 +366,7 @@ class AnnouncementController extends Controller
             $this->announcementService->markAsRead($announcement, $user);
         }
 
-        $announcement->load(['author.profile', 'major']);
+        $announcement->load(['author.profile', 'major', 'company']);
 
         if (request()->wantsJson()) {
             return response()->json([
@@ -376,6 +379,7 @@ class AnnouncementController extends Controller
                 'target_role_label' => $announcement->target_role_label,
                 'target_scope' => $announcement->target_scope_description,
                 'major_name' => $announcement->major?->name ?? 'Semua Jurusan',
+                'company_name' => $announcement->company?->name,
                 'image_url' => $announcement->image_url,
                 'author_name' => $announcement->author?->name ?? 'Pihak Sekolah',
                 'author_role' => $announcement->author?->role ?? '-',
@@ -422,7 +426,7 @@ class AnnouncementController extends Controller
             return response()->json(['has_announcement' => false]);
         }
 
-        $latest->load(['author.profile', 'major']);
+        $latest->load(['author.profile', 'major', 'company']);
 
         return response()->json([
             'has_announcement' => true,
@@ -435,11 +439,43 @@ class AnnouncementController extends Controller
             'target_role_label' => $latest->target_role_label,
             'target_scope' => $latest->target_scope_description,
             'major_name' => $latest->major?->name ?? 'Semua Jurusan',
+            'company_name' => $latest->company?->name,
             'image_url' => $latest->image_url,
             'author_name' => $latest->author?->name ?? 'Pihak Sekolah',
             'author_role' => $latest->author?->role ?? '-',
             'published_at' => $latest->published_at ? $latest->published_at->isoFormat('dddd, D MMMM Y • HH:mm') : $latest->created_at->isoFormat('dddd, D MMMM Y • HH:mm'),
             'is_pinned' => $latest->is_pinned,
         ]);
+    }
+
+    /**
+     * Validasi bahwa target jurusan & target perusahaan milik sekolah yang sama serta konsisten.
+     */
+    protected function validateTargetScope(Request $request, int $schoolId): void
+    {
+        if ($request->filled('target_major_id')) {
+            Major::where('id', $request->target_major_id)
+                ->where('school_id', $schoolId)
+                ->firstOrFail();
+        }
+
+        if ($request->filled('target_company_id')) {
+            if (! $request->filled('target_major_id')) {
+                throw ValidationException::withMessages([
+                    'target_company_id' => 'Pilih target jurusan terlebih dahulu sebelum memilih target perusahaan.',
+                ]);
+            }
+
+            $company = Company::where('id', $request->target_company_id)
+                ->where('school_id', $schoolId)
+                ->with('majors')
+                ->firstOrFail();
+
+            if (! $company->matchesMajorOrCrossMajor($request->target_major_id)) {
+                throw ValidationException::withMessages([
+                    'target_company_id' => 'Perusahaan yang dipilih tidak sesuai dengan target jurusan tersebut.',
+                ]);
+            }
+        }
     }
 }
