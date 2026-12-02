@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\Company;
+use App\Models\Journal;
 use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\Profile;
@@ -378,5 +379,205 @@ class MultiCompanyPerPeriodPklTest extends TestCase
         $resB->assertSessionHasNoErrors();
 
         $this->assertEquals(2, StudentPkl::where('student_id', $this->student->id)->count());
+    }
+
+    public function test_transfer_placement_cuts_off_previous_company_without_affecting_peers_and_keeps_history(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $this->companyA->update([
+            'default_start_date' => '2026-12-01',
+            'default_end_date' => '2027-03-31',
+        ]);
+
+        // Siswa kedua di perusahaan yang sama (tetap lanjut sampai Maret 2027)
+        $peerUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Rezky Ramadhani',
+            'email' => 'rezky@multitest.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $peerUser->id, 'gender' => 'L']);
+        $peerStudent = Student::create([
+            'user_id' => $peerUser->id,
+            'class_id' => $this->student->class_id,
+            'nis' => '1002',
+            'nisn' => '0011223355',
+        ]);
+
+        $spklStudent = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'company_id' => $this->companyA->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacher->id,
+            'status' => 'active',
+        ]);
+
+        $spklPeer = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $peerStudent->id,
+            'company_id' => $this->companyA->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacher->id,
+            'status' => 'active',
+        ]);
+
+        // Riwayat presensi & jurnal Desember di perusahaan A
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'student_pkl_id' => $spklStudent->id,
+            'company_id' => $this->companyA->id,
+            'date' => '2026-12-10',
+            'check_in_time' => '07:45:00',
+            'status' => 'hadir',
+        ]);
+        Journal::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'student_pkl_id' => $spklStudent->id,
+            'company_id' => $this->companyA->id,
+            'date' => '2026-12-10',
+            'activity_title' => 'Servis berkala',
+            'activity_description' => 'Ganti oli dan cek rem',
+            'status' => 'approved',
+        ]);
+
+        // Admin memindahkan siswa ke Perusahaan B mulai 1 Jan 2027
+        $response = $this->post(route('adminsekolah.plotting.transfer', $spklStudent), [
+            'target_company_id' => $this->companyB->id,
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-03-31',
+            'teacher_id' => $this->teacher->id,
+        ]);
+        $response->assertSessionHasNoErrors();
+
+        $spklStudent->refresh();
+        $spklPeer->refresh();
+        $this->companyA->refresh();
+
+        // Penempatan lama siswa dipotong per 31 Des 2026; teman & default perusahaan tetap 31 Mar 2027
+        $this->assertEquals('2026-12-01', $spklStudent->effective_start_date?->toDateString());
+        $this->assertEquals('2026-12-31', $spklStudent->effective_end_date?->toDateString());
+        $this->assertEquals('2027-03-31', $spklPeer->effective_end_date?->toDateString());
+        $this->assertEquals('2027-03-31', $this->companyA->default_end_date?->toDateString());
+
+        // Penempatan baru terbentuk untuk 1 Jan - 31 Mar 2027
+        $newPlacement = StudentPkl::where('student_id', $this->student->id)
+            ->where('company_id', $this->companyB->id)
+            ->first();
+        $this->assertNotNull($newPlacement);
+        $this->assertEquals('2027-01-01', $newPlacement->effective_start_date?->toDateString());
+        $this->assertEquals('2027-03-31', $newPlacement->effective_end_date?->toDateString());
+
+        // Catatan Desember tetap aman menempel di penempatan lama; target nilai & sertifikat pindah ke perusahaan ke-2
+        $this->assertEquals(1, $spklStudent->attendances()->count());
+        $this->assertEquals(1, $spklStudent->journals()->count());
+        $this->assertFalse($spklStudent->isAssessmentTarget());
+        $this->assertTrue($newPlacement->isAssessmentTarget());
+
+        // Status terhitung & penempatan aktif otomatis berganti sesuai tanggal berjalan
+        Carbon::setTestNow(Carbon::parse('2026-12-15 09:00:00'));
+        $this->assertEquals('active', $spklStudent->computed_status);
+        $this->assertEquals($spklStudent->id, $this->student->resolveActivePkl()?->id);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-05 09:00:00'));
+        $this->assertEquals('completed', $spklStudent->computed_status);
+        $this->assertEquals('SELESAI', $spklStudent->computed_status_label);
+        $this->assertEquals($newPlacement->id, $this->student->resolveActivePkl()?->id);
+        Carbon::setTestNow();
+
+        // Halaman Companies & Plotting tetap render normal dan memuat aksi Pindah DU/DI
+        $this->get(route('adminsekolah.companies'))
+            ->assertOk()
+            ->assertSee('Pindah DU/DI');
+        $this->get(route('adminsekolah.plotting'))
+            ->assertOk()
+            ->assertSee('Pindah DU/DI');
+    }
+
+    public function test_transfer_placement_rejects_conflicting_activity_or_same_company_or_already_graded(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $spkl = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'company_id' => $this->companyA->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacher->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2027-03-31',
+            'status' => 'active',
+        ]);
+
+        // Gagal jika target perusahaan sama
+        $this->post(route('adminsekolah.plotting.transfer', $spkl), [
+            'target_company_id' => $this->companyA->id,
+            'start_date' => '2027-01-01',
+        ])->assertSessionHasErrors('target_company_id');
+
+        // Gagal jika tanggal pindah <= tanggal mulai penempatan lama
+        $this->post(route('adminsekolah.plotting.transfer', $spkl), [
+            'target_company_id' => $this->companyB->id,
+            'start_date' => '2026-12-01',
+        ])->assertSessionHasErrors('start_date');
+
+        // Gagal jika sudah ada presensi pada atau setelah tanggal pindah
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'student_pkl_id' => $spkl->id,
+            'company_id' => $this->companyA->id,
+            'date' => '2027-01-02',
+            'check_in_time' => '08:00:00',
+            'status' => 'hadir',
+        ]);
+
+        $this->post(route('adminsekolah.plotting.transfer', $spkl), [
+            'target_company_id' => $this->companyB->id,
+            'start_date' => '2027-01-01',
+        ])->assertSessionHasErrors('start_date');
+
+        // Gagal jika sudah ada penilaian di penempatan saat ini
+        app(AssessmentService::class)->saveSupervisorAssessment($spkl, [
+            'score_dudi_discipline' => 88,
+            'score_dudi_technical' => 85,
+            'score_dudi_initiative' => 87,
+        ]);
+
+        $this->post(route('adminsekolah.plotting.transfer', $spkl), [
+            'target_company_id' => $this->companyB->id,
+            'start_date' => '2027-01-10',
+        ])->assertSessionHasErrors('student_pkl_id');
+
+        // Gagal lintas sekolah (403)
+        $otherSchool = School::create([
+            'npsn' => '20199999',
+            'name' => 'SMK Lain',
+            'address' => 'Jl. Lain',
+            'phone' => '021-112233',
+            'email' => 'smklain@test.sch.id',
+            'is_active' => true,
+        ]);
+        $otherAdmin = User::create([
+            'school_id' => $otherSchool->id,
+            'name' => 'Admin Lain',
+            'email' => 'admin@lain.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'admin-sekolah',
+            'is_active' => true,
+        ]);
+        $this->actingAs($otherAdmin)
+            ->post(route('adminsekolah.plotting.transfer', $spkl), [
+                'target_company_id' => $this->companyB->id,
+                'start_date' => '2027-01-10',
+            ])->assertNotFound();
+
+        $this->actingAs($this->adminUser);
+        $this->assertEquals(1, StudentPkl::where('student_id', $this->student->id)->count());
     }
 }

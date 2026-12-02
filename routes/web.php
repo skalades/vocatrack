@@ -257,6 +257,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::post('/plotting', [AdminSekolahPlottingController::class, 'storePlotting'])->name('adminsekolah.plotting.store');
     Route::post('/plotting/{studentPkl}/send-parent-link', [AdminSekolahPlottingController::class, 'sendParentLink'])->name('adminsekolah.plotting.send-parent-link');
     Route::put('/plotting/{studentPkl}/reassign', [AdminSekolahPlottingController::class, 'reassignPlotting'])->name('adminsekolah.plotting.reassign');
+    Route::post('/plotting/{studentPkl}/transfer', [AdminSekolahPlottingController::class, 'transferPlotting'])->name('adminsekolah.plotting.transfer');
     Route::delete('/plotting/{studentPkl}', [AdminSekolahPlottingController::class, 'destroyPlotting'])->name('adminsekolah.plotting.destroy');
 
     // Monitoring Absensi & Jurnal Harian + Eskalasi Guru Pembimbing

@@ -236,11 +236,11 @@
                                     <p class="text-[10.5px] text-slate-500 truncate">{{ $sp->student->class->name ?? '-' }} &bull; {{ $sp->student->nisn }}</p>
                                 </div>
                             </div>
-                            @if($sp->status === 'completed')
+                            @if($sp->computed_status === 'completed')
                                 <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">SELESAI</span>
-                            @elseif($sp->status === 'withdrawn')
+                            @elseif($sp->computed_status === 'withdrawn')
                                 <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">BATAL</span>
-                            @elseif($sp->company && $sp->company->is_pkl_started)
+                            @elseif($sp->computed_status === 'active')
                                 <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">AKTIF</span>
                             @else
                                 <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">BELUM MULAI</span>
@@ -267,21 +267,40 @@
                                 Link Ortu
                             </button>
                         </form>
-                        <button type="button"
-                                onclick="openEditPlottingModal({{ json_encode([
-                                    'id' => $sp->id,
-                                    'student_name' => $sp->student->user->name ?? 'Siswa',
-                                    'company_name' => $sp->company->name ?? 'DU/DI',
-                                    'teacher_id' => $sp->teacher_id,
-                                    'supervisor_id' => $sp->supervisor_id,
-                                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
-                                    'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
-                                    'update_url' => route('adminsekolah.plotting.reassign', $sp),
-                                    'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
-                                ]) }})"
-                                class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer text-center">
-                            Edit Jadwal
-                        </button>
+                                <button type="button"
+                                        onclick="openEditPlottingModal({{ json_encode([
+                                            'id' => $sp->id,
+                                            'student_name' => $sp->student->user->name ?? 'Siswa',
+                                            'company_name' => $sp->company->name ?? 'DU/DI',
+                                            'teacher_id' => $sp->teacher_id,
+                                            'supervisor_id' => $sp->supervisor_id,
+                                            'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                            'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                                            'update_url' => route('adminsekolah.plotting.reassign', $sp),
+                                            'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
+                                        ]) }})"
+                                        class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer text-center">
+                                    Edit Jadwal
+                                </button>
+                                @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
+                                    <button type="button"
+                                            onclick="openTransferPlottingModal({{ json_encode([
+                                                'student_name' => $sp->student->user->name ?? 'Siswa',
+                                                'nisn' => $sp->student->nisn ?? '-',
+                                                'class_name' => $sp->student->class->name ?? '-',
+                                                'major_id' => $sp->student->class->major_id ?? null,
+                                                'major_code' => $sp->student->class->major->code ?? '-',
+                                                'company_id' => $sp->company_id,
+                                                'company_name' => $sp->company->name ?? 'DU/DI',
+                                                'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                                                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                                'teacher_id' => $sp->teacher_id,
+                                                'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                                            ]) }})"
+                                            class="py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 cursor-pointer text-center">
+                                        Pindah DU/DI
+                                    </button>
+                                @endif
                         <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
                             @csrf
                             @method('DELETE')
@@ -372,17 +391,17 @@
                                 @endif
                             </td>
                             <td class="py-3.5 px-6 text-center min-w-[120px] whitespace-nowrap">
-                                @if($sp->status === 'completed')
+                                @if($sp->computed_status === 'completed')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200" title="Penugasan PKL telah selesai">
                                         <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
                                         SELESAI
                                     </span>
-                                @elseif($sp->status === 'withdrawn')
+                                @elseif($sp->computed_status === 'withdrawn')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200" title="Penugasan PKL dibatalkan">
                                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                                         BATAL
                                     </span>
-                                @elseif($sp->company && $sp->company->is_pkl_started)
+                                @elseif($sp->computed_status === 'active')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs" title="Pelaksanaan PKL Sudah Mulai: Presensi dan jurnal kegiatan industri aktif berjalan">
                                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                                         AKTIF
@@ -429,6 +448,26 @@
                                         title="Ubah Jadwal atau Guru Pembimbing">
                                     Edit Jadwal
                                 </button>
+                                @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
+                                    <button type="button"
+                                            onclick="openTransferPlottingModal({{ json_encode([
+                                                'student_name' => $sp->student->user->name ?? 'Siswa',
+                                                'nisn' => $sp->student->nisn ?? '-',
+                                                'class_name' => $sp->student->class->name ?? '-',
+                                                'major_id' => $sp->student->class->major_id ?? null,
+                                                'major_code' => $sp->student->class->major->code ?? '-',
+                                                'company_id' => $sp->company_id,
+                                                'company_name' => $sp->company->name ?? 'DU/DI',
+                                                'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                                                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                                'teacher_id' => $sp->teacher_id,
+                                                'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                                            ]) }})"
+                                            class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 transition-colors cursor-pointer"
+                                            title="Pindahkan siswa ke perusahaan mitra lain mulai tanggal tertentu">
+                                        Pindah DU/DI
+                                    </button>
+                                @endif
                                 <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
                                     @csrf
                                     @method('DELETE')
@@ -1177,5 +1216,10 @@
         </form>
     </div>
 </div>
+
+@include('adminsekolah.partials.transfer-plotting-modal', [
+    'transferCompanies' => $companies,
+    'transferTeachers' => $teachers,
+])
 
 @endsection

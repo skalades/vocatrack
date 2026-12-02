@@ -152,6 +152,7 @@
                 'batch_reassign_url' => route('adminsekolah.companies.reassign-batch', $cp),
                 'students' => $cp->studentPkls->map(fn($sp) => [
                     'id' => $sp->id,
+                    'company_id' => $sp->company_id,
                     'name' => $sp->student->user->name ?? '-',
                     'nisn' => $sp->student->nisn ?? '-',
                     'nis' => $sp->student->nis ?? '-',
@@ -162,8 +163,14 @@
                     'teacher_name' => $sp->teacher->user->name ?? 'Belum Ditugaskan',
                     'supervisor_id' => $sp->supervisor_id,
                     'supervisor_name' => $sp->supervisor->user->name ?? 'Belum Ditentukan',
-                    'status' => strtoupper($sp->status),
+                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                    'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                    'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                    'computed_status' => $sp->computed_status,
+                    'status' => $sp->computed_status_label,
+                    'can_transfer' => !in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null,
                     'reassign_url' => route('adminsekolah.plotting.reassign', $sp),
+                    'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
                     'unplot_url' => route('adminsekolah.plotting.destroy', $sp),
                 ])->values()->toArray(),
                 'supervisors' => $cp->supervisors->map(fn($sup) => [
@@ -991,7 +998,7 @@
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200">
         <div class="flex items-center justify-between p-5 border-b border-slate-100">
             <div>
-                <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Ganti Pembimbing Siswa</h3>
+                <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Jadwal &amp; Pembimbing Siswa</h3>
                 <p id="single-reassign-student-name" class="text-xs text-slate-500 font-medium mt-0.5">Nama Siswa</p>
             </div>
             <button type="button" onclick="document.getElementById('modal-single-reassign').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
@@ -1002,6 +1009,20 @@
         <form id="form-single-reassign" method="POST" class="p-5 space-y-4">
             @csrf
             @method('PUT')
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-100">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Mulai Siswa</label>
+                    <input type="date" name="start_date" id="single-reassign-start-date"
+                           class="w-full text-xs p-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Selesai Siswa</label>
+                    <input type="date" name="end_date" id="single-reassign-end-date"
+                           class="w-full text-xs p-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800">
+                </div>
+                <p class="sm:col-span-2 text-[10px] text-slate-500">Ubah tanggal di sini hanya berlaku untuk siswa ini (tidak mengubah jadwal default DU/DI atau siswa lainnya).</p>
+            </div>
             
             <div>
                 <div class="flex items-center justify-between mb-1.5">
@@ -1253,6 +1274,11 @@
     @method('DELETE')
 </form>
 
+@include('adminsekolah.partials.transfer-plotting-modal', [
+    'transferCompanies' => $allCompanies ?? $companies,
+    'transferTeachers' => $allTeachers,
+])
+
 <!-- Data Semua Guru Sekolah untuk Pemilihan Cepat -->
 <script id="all-teachers-data" type="application/json">
     {!! json_encode($allTeachers->map(fn($t) => [
@@ -1405,7 +1431,36 @@
                 const teacherSafe = escHtml(st.teacher_name || '-');
                 const supervisorSafe = escHtml(st.supervisor_name || '-');
                 const statusSafe = escHtml(st.status || '-');
+                const dateRangeSafe = escHtml(st.date_range_label || '-');
                 const unplotUrlSafe = escHtml(st.unplot_url || '');
+
+                const statusClass = (() => {
+                    switch (st.computed_status) {
+                        case 'completed':
+                            return 'bg-blue-50 text-blue-700 border-blue-200';
+                        case 'withdrawn':
+                            return 'bg-rose-50 text-rose-700 border-rose-200';
+                        case 'pending_start':
+                            return 'bg-amber-50 text-amber-700 border-amber-200';
+                        default:
+                            return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                    }
+                })();
+
+                const transferBtnDesktop = st.can_transfer
+                    ? `<button type="button" onclick="openTransferFromCompanyModal(${index})"
+                               class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200 hover:bg-amber-100 transition cursor-pointer"
+                               title="Pindahkan siswa ke perusahaan mitra lain mulai tanggal tertentu">
+                           Pindah DU/DI
+                       </button>`
+                    : '';
+
+                const transferBtnMobile = st.can_transfer
+                    ? `<button type="button" onclick="openTransferFromCompanyModal(${index})"
+                               class="px-2.5 py-2 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200 hover:bg-amber-100 transition cursor-pointer text-center">
+                           Pindah DU/DI
+                       </button>`
+                    : '';
 
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-50/70 transition-colors";
@@ -1418,6 +1473,7 @@
                             <div class="min-w-0">
                                 <span class="font-bold text-slate-900 block truncate">${nameSafe}</span>
                                 <span class="text-[10px] text-slate-400 font-mono block">NISN: ${nisnSafe}</span>
+                                <span class="text-[10px] text-indigo-600 font-mono font-semibold block">${dateRangeSafe}</span>
                             </div>
                         </div>
                     </td>
@@ -1433,16 +1489,17 @@
                         <span class="font-medium text-slate-700 block text-xs">${supervisorSafe}</span>
                     </td>
                     <td class="py-3 px-3 text-center">
-                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border ${statusClass}">
                             ${statusSafe}
                         </span>
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
                         <button type="button" onclick="openSingleReassignModal(${index})"
                                 class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer"
-                                title="Ganti guru pembimbing atau mentor untuk siswa ini">
-                            Ganti Pembimbing
+                                title="Edit jadwal magang atau ganti pembimbing siswa ini">
+                            Edit &amp; Pembimbing
                         </button>
+                        ${transferBtnDesktop}
                         <button type="button" data-url="${unplotUrlSafe}" data-name="${nameSafe}" onclick="submitUnplot(this.dataset.url, this.dataset.name)"
                                 class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
                                 title="Batalkan penugasan siswa dari mitra ini">
@@ -1466,7 +1523,7 @@
                                     <p class="text-[10px] text-slate-400 font-mono">NISN: ${nisnSafe}</p>
                                 </div>
                             </div>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${statusClass}">
                                 ${statusSafe}
                             </span>
                         </div>
@@ -1474,6 +1531,10 @@
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-slate-400 font-semibold">Kelas</span>
                                 <span class="font-bold text-indigo-700 text-right">${classSafe}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 font-semibold">Jadwal PKL</span>
+                                <span class="font-mono font-bold text-indigo-700 text-right">${dateRangeSafe}</span>
                             </div>
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-slate-400 font-semibold">Guru Pembimbing</span>
@@ -1484,11 +1545,12 @@
                                 <span class="font-medium text-slate-700 text-right">${supervisorSafe}</span>
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 pt-0.5">
+                        <div class="grid ${st.can_transfer ? 'grid-cols-3' : 'grid-cols-2'} gap-2 pt-0.5">
                             <button type="button" onclick="openSingleReassignModal(${index})"
                                     class="px-2.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer text-center">
-                                Ganti Pembimbing
+                                Edit &amp; Pembimbing
                             </button>
+                            ${transferBtnMobile}
                             <button type="button" data-url="${unplotUrlSafe}" data-name="${nameSafe}" onclick="submitUnplot(this.dataset.url, this.dataset.name)"
                                     class="px-2.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-bold border border-rose-200 hover:bg-rose-100 transition cursor-pointer text-center">
                                 Unplot
@@ -1723,6 +1785,8 @@
         document.getElementById('single-reassign-student-name').textContent = `${st.name} (NISN: ${st.nisn}) - ${st.class}`;
         document.getElementById('single-major-hint').textContent = `Jurusan ${st.major || '-'}`;
         document.getElementById('single-toggle-all-teachers').checked = false;
+        document.getElementById('single-reassign-start-date').value = st.start_date || '';
+        document.getElementById('single-reassign-end-date').value = st.end_date || '';
 
         renderSingleTeacherOptions();
 
@@ -1743,6 +1807,26 @@
         form.action = st.reassign_url;
 
         document.getElementById('modal-single-reassign').classList.remove('hidden');
+    }
+
+    function openTransferFromCompanyModal(studentIndex) {
+        if (!currentCompanyData || !currentCompanyData.students) return;
+        const st = currentCompanyData.students[studentIndex];
+        if (!st || !window.openTransferPlottingModal) return;
+
+        window.openTransferPlottingModal({
+            student_name: st.name,
+            nisn: st.nisn,
+            class_name: st.class,
+            major_id: st.major_id,
+            major_code: st.major,
+            company_id: st.company_id || currentCompanyData.id,
+            company_name: currentCompanyData.name,
+            date_range_label: st.date_range_label,
+            start_date: st.start_date,
+            teacher_id: st.teacher_id,
+            transfer_url: st.transfer_url,
+        });
     }
 
     function openBatchReassignModal() {

@@ -25,10 +25,13 @@ class CompanyController extends BaseAdminSekolahController
             ->withCount('workGroups')
             ->with([
                 'supervisors.user.profile',
+                'studentPkls.company',
                 'studentPkls.student.user.profile',
                 'studentPkls.student.class.major',
                 'studentPkls.teacher.user.profile',
                 'studentPkls.supervisor.user',
+                'studentPkls.pklPeriod',
+                'studentPkls.assessment',
                 'majors',
             ]);
 
@@ -52,6 +55,10 @@ class CompanyController extends BaseAdminSekolahController
         }
 
         $companies = $query->latest()->paginate(10)->withQueryString();
+        $allCompanies = Company::where('school_id', $schoolId)
+            ->with(['supervisors.user', 'majors'])
+            ->orderBy('name')
+            ->get();
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
         $allTeachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
             ->with(['user.profile', 'majors'])
@@ -59,7 +66,7 @@ class CompanyController extends BaseAdminSekolahController
             ->sortBy('user.name')
             ->values();
 
-        return view('adminsekolah.companies', compact('companies', 'majors', 'selectedMajor', 'allTeachers'));
+        return view('adminsekolah.companies', compact('companies', 'allCompanies', 'majors', 'selectedMajor', 'allTeachers'));
     }
 
     public function storeCompany(StoreCompanyRequest $request)

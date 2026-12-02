@@ -12,6 +12,7 @@ use App\Models\StudentPkl;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\PlacementTransferService;
 use App\Services\WhatsAppGatewayService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -30,7 +31,7 @@ class PlottingController extends BaseAdminSekolahController
         $selectedPeriodId = $request->query('period_id', $activePeriod?->id);
 
         $query = StudentPkl::where('school_id', $schoolId)
-            ->with(['student.user.profile', 'student.class.major', 'company.majors', 'company.supervisors.user', 'teacher.user', 'supervisor.user', 'pklPeriod']);
+            ->with(['student.user.profile', 'student.class.major', 'company.majors', 'company.supervisors.user', 'teacher.user', 'supervisor.user', 'pklPeriod', 'assessment']);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -111,7 +112,7 @@ class PlottingController extends BaseAdminSekolahController
 
         $companies = Company::where('school_id', $schoolId)->with(['supervisors.user', 'majors'])->get();
         $teachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
-            ->with('user')
+            ->with(['user', 'majors'])
             ->get()
             ->sortBy(fn($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
@@ -248,10 +249,10 @@ class PlottingController extends BaseAdminSekolahController
         }
 
         $effectiveStart = array_key_exists('start_date', $updateData)
-            ? ($updateData['start_date'] ?? $studentPkl->pklPeriod?->start_date?->toDateString())
+            ? ($updateData['start_date'] ?? $studentPkl->company?->default_start_date?->toDateString() ?? $studentPkl->pklPeriod?->start_date?->toDateString())
             : $studentPkl->effective_start_date?->toDateString();
         $effectiveEnd = array_key_exists('end_date', $updateData)
-            ? ($updateData['end_date'] ?? $studentPkl->pklPeriod?->end_date?->toDateString())
+            ? ($updateData['end_date'] ?? $studentPkl->company?->default_end_date?->toDateString() ?? $studentPkl->pklPeriod?->end_date?->toDateString())
             : $studentPkl->effective_end_date?->toDateString();
 
         $overlap = StudentPkl::findOverlappingPlacement(
@@ -273,6 +274,43 @@ class PlottingController extends BaseAdminSekolahController
 
         $studentName = $studentPkl->student->user->name ?? 'Siswa';
         return back()->with('success', "Data penugasan dan rentang tanggal PKL untuk {$studentName} berhasil diperbarui.");
+    }
+
+    public function transferPlotting(Request $request, StudentPkl $studentPkl, PlacementTransferService $transferService)
+    {
+        $schoolId = $this->getSchoolId();
+        abort_if($studentPkl->school_id !== $schoolId, 403);
+
+        $validated = $request->validate([
+            'target_company_id' => [
+                'required',
+                Rule::exists('companies', 'id')->where('school_id', $schoolId),
+            ],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'teacher_id' => [
+                'nullable',
+                Rule::exists('teachers', 'id')->where(function ($query) use ($schoolId) {
+                    $query->whereIn('user_id', User::where('school_id', $schoolId)->select('id'));
+                }),
+            ],
+            'supervisor_id' => [
+                'nullable',
+                Rule::exists('supervisors', 'id')->where('company_id', $request->target_company_id),
+            ],
+        ]);
+
+        $result = $transferService->transfer($studentPkl, $validated);
+
+        $studentName = $studentPkl->student->user->name ?? 'Siswa';
+        $targetName = $result['current']->company?->name ?? 'DU/DI baru';
+        $cutoffFormatted = $result['previous']->effective_end_date?->format('d M Y') ?? '-';
+        $startFormatted = $result['current']->effective_start_date?->format('d M Y') ?? '-';
+
+        return back()->with(
+            'success',
+            "{$studentName} berhasil dipindahkan ke {$targetName} mulai {$startFormatted} (penempatan sebelumnya otomatis ditutup per {$cutoffFormatted})."
+        );
     }
 
     public function destroyPlotting(StudentPkl $studentPkl)

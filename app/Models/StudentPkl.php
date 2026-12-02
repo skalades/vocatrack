@@ -78,12 +78,16 @@ class StudentPkl extends Model
     }
 
     /**
-     * Status terhitung penugasan siswa (mempertimbangkan pengaturan mulai dari perusahaan mitra).
+     * Status terhitung penugasan siswa (mempertimbangkan pengaturan mulai dari perusahaan mitra dan tanggal selesai).
      */
     public function getComputedStatusAttribute(): string
     {
         if (in_array($this->status, ['completed', 'withdrawn'], true)) {
             return $this->status;
+        }
+
+        if ($this->effective_end_date && \Carbon\Carbon::today()->gt($this->effective_end_date->copy()->startOfDay())) {
+            return 'completed';
         }
 
         return $this->is_started ? 'active' : 'pending_start';
