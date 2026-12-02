@@ -32,21 +32,21 @@
             border-collapse: collapse;
         }
         .header-logo-cell {
-            width: 56px;
-            padding-right: 12px;
+            width: 84px;
+            padding-right: 14px;
             vertical-align: middle;
         }
         .header-logo-box {
-            width: 48px;
-            height: 48px;
+            width: 70px;
+            height: 70px;
             background-color: #ffffff;
-            border-radius: 8px;
-            padding: 4px;
-            text-align: center;
+            border-radius: 10px;
+            border-collapse: separate;
         }
-        .header-logo-box img {
-            max-width: 40px;
-            max-height: 40px;
+        .header-logo-box td {
+            vertical-align: middle;
+            text-align: center;
+            padding: 4px;
         }
         .header-badge {
             display: inline-block;
@@ -287,23 +287,29 @@
     </style>
 </head>
 <body>
+@include('reports.partials.watermark')
 @php
     $stats = $monitoring['stats'];
     $dateCarbon = $monitoring['date_carbon'];
     $majorSummary = $monitoring['major_summary'];
     $majorGroups = $monitoring['major_groups'];
     $showSummaryPage = $majorSummary->count() > 1;
+    $resolvedLogoUri = $logoUri ?? ($logoPath ?? null);
 @endphp
 
 <!-- ==================== HEADER & RINGKASAN ==================== -->
 <div class="header-banner">
     <table class="header-table">
         <tr>
-            @if($logoPath)
+            @if($resolvedLogoUri)
                 <td class="header-logo-cell">
-                    <div class="header-logo-box">
-                        <img src="{{ $logoPath }}" alt="Logo Sekolah">
-                    </div>
+                    <table class="header-logo-box">
+                        <tr>
+                            <td>
+                                <img src="{{ $resolvedLogoUri }}" alt="Logo Sekolah" style="width: {{ $logoWidth ?? 60 }}px; height: {{ $logoHeight ?? 60 }}px;">
+                            </td>
+                        </tr>
+                    </table>
                 </td>
             @endif
             <td style="vertical-align: middle;">

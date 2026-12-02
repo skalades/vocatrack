@@ -122,13 +122,14 @@
     </style>
 </head>
 <body>
+@include('reports.partials.watermark')
 
     <!-- Dynamic School Kop Surat -->
     <table class="kop-table">
         <tr>
             @if(!empty($schoolLogoBase64))
-                <td class="kop-logo" style="width: 75px; vertical-align: middle; text-align: center;">
-                    <img src="{{ $schoolLogoBase64 }}" alt="Logo Sekolah" style="max-height: 70px; max-width: 70px;">
+                <td class="kop-logo" style="width: 82px; vertical-align: middle; text-align: center;">
+                    <img src="{{ $schoolLogoBase64 }}" alt="Logo Sekolah" style="width: {{ $logoWidth ?? 72 }}px; height: {{ $logoHeight ?? 72 }}px;">
                 </td>
             @endif
             <td class="kop-text" style="vertical-align: middle;">
@@ -140,7 +141,7 @@
                 </div>
             </td>
             @if(!empty($schoolLogoBase64))
-                <td style="width: 75px;"></td>
+                <td style="width: 82px;"></td>
             @endif
         </tr>
     </table>

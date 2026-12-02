@@ -27,12 +27,12 @@
         .cover-page {
             page-break-after: always;
             width: 100%;
-            background-color: #ffffff;
+            background-color: transparent;
         }
         .cover-banner {
             background-color: #0B2B25;
             color: #ffffff;
-            padding: 36px 40px 30px 40px;
+            padding: 32px 38px 28px 38px;
             border-bottom: 6px solid #C6F26B;
         }
         .cover-badge {
@@ -52,21 +52,21 @@
             border-collapse: collapse;
         }
         .cover-logo-cell {
-            width: 74px;
-            padding-right: 16px;
+            width: 96px;
+            padding-right: 18px;
             vertical-align: middle;
         }
         .cover-logo-box {
-            width: 58px;
-            height: 58px;
+            width: 80px;
+            height: 80px;
             background-color: #ffffff;
-            border-radius: 10px;
-            padding: 5px;
-            text-align: center;
+            border-radius: 12px;
+            border-collapse: separate;
         }
-        .cover-logo-box img {
-            max-width: 48px;
-            max-height: 48px;
+        .cover-logo-box td {
+            vertical-align: middle;
+            text-align: center;
+            padding: 5px;
         }
         .cover-school-name {
             font-size: 14pt;
@@ -355,6 +355,7 @@
     </style>
 </head>
 <body>
+@include('reports.partials.watermark')
 @php
     $summary = $analytics['summary'];
     $window = $analytics['window'];
@@ -364,6 +365,7 @@
     $dailyTrend = $analytics['daily_trend'];
     $studentsAtRisk = $analytics['students_at_risk'];
     $passiveTeachers = $teachers->whereIn('status', ['pasif'])->values();
+    $resolvedLogoUri = $logoUri ?? ($logoPath ?? null);
 @endphp
 
 <!-- ==================== COVER PAGE ==================== -->
@@ -372,11 +374,15 @@
         <span class="cover-badge">Laporan Resmi Analitik PKL</span>
         <table class="cover-school-table">
             <tr>
-                @if($logoPath)
+                @if($resolvedLogoUri)
                     <td class="cover-logo-cell">
-                        <div class="cover-logo-box">
-                            <img src="{{ $logoPath }}" alt="Logo Sekolah">
-                        </div>
+                        <table class="cover-logo-box">
+                            <tr>
+                                <td>
+                                    <img src="{{ $resolvedLogoUri }}" alt="Logo Sekolah" style="width: {{ $logoWidth ?? 68 }}px; height: {{ $logoHeight ?? 68 }}px;">
+                                </td>
+                            </tr>
+                        </table>
                     </td>
                 @endif
                 <td style="vertical-align: middle;">

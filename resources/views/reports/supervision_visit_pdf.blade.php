@@ -141,15 +141,24 @@
     </style>
 </head>
 <body>
+@include('reports.partials.watermark')
 
     <!-- KOP SURAT DINAS / SEKOLAH -->
     <table class="header-table">
         <tr>
+            @if(!empty($hasCustomSchoolLogo) && !empty($logoUri))
+                <td style="width: 76px; vertical-align: middle; text-align: center;">
+                    <img src="{{ $logoUri }}" alt="Logo Sekolah" style="width: {{ $logoWidth ?? 66 }}px; height: {{ $logoHeight ?? 66 }}px;">
+                </td>
+            @endif
             <td style="text-align: center; vertical-align: middle;">
                 <div class="school-name">{{ $school->name ?? 'SMK PUSAT KEUNGGULAN' }}</div>
                 <div class="school-info">{{ $school->address ?? 'Jalan Pendidikan Vokasi Terpadu' }}</div>
                 <div class="school-info">Telp: {{ $school->phone ?? '-' }} | Email: {{ $school->email ?? '-' }} | NPSN: {{ $school->npsn ?? '-' }}</div>
             </td>
+            @if(!empty($hasCustomSchoolLogo) && !empty($logoUri))
+                <td style="width: 76px;"></td>
+            @endif
         </tr>
     </table>
 

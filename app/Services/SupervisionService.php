@@ -886,13 +886,15 @@ class SupervisionService
         $month = $visit->visit_date ? $visit->visit_date->format('m') : date('m');
         $documentNumber = sprintf('BA-SPV/%s/%s/%04d', $year, $month, $visit->id);
 
-        return Pdf::loadView('reports.supervision_visit_pdf', [
+        $pdfAssets = app(PdfReportAssetService::class)->buildReportViewAssets($visit->school, 66, 200);
+
+        return Pdf::loadView('reports.supervision_visit_pdf', array_merge($pdfAssets, [
             'visit' => $visit,
             'students' => $students,
             'hasDifferentAdvisor' => $hasDifferentAdvisor,
             'documentNumber' => $documentNumber,
             'school' => $visit->school,
-        ])->setPaper('a4', 'portrait');
+        ]))->setPaper('a4', 'portrait');
     }
 
     public function buildBeritaAcaraFilename(SupervisionVisit $visit): string

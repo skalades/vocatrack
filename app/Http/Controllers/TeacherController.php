@@ -21,6 +21,7 @@ use App\Services\HolidayService;
 use App\Services\ImageCompressionService;
 use App\Services\IncidentReportService;
 use App\Services\JournalService;
+use App\Services\PdfReportAssetService;
 use App\Services\SecureFileService;
 use App\Services\SupervisionService;
 use App\Services\TeacherMonitoringService;
@@ -781,12 +782,8 @@ class TeacherController extends Controller
 
         $settings = SchoolSetting::where('school_id', $spkl->school_id)->pluck('value', 'key');
 
-        $schoolLogoBase64 = null;
-        if ($spkl->school->logo_path && Storage::disk('public')->exists($spkl->school->logo_path)) {
-            $mime = Storage::disk('public')->mimeType($spkl->school->logo_path) ?? 'image/png';
-            $content = base64_encode(Storage::disk('public')->get($spkl->school->logo_path));
-            $schoolLogoBase64 = "data:{$mime};base64,{$content}";
-        }
+        $pdfAssets = app(PdfReportAssetService::class)->buildReportViewAssets($spkl->school, 72, 200);
+        $schoolLogoBase64 = $pdfAssets['hasCustomSchoolLogo'] ? $pdfAssets['logoUri'] : null;
 
         if ($includePhotos) {
             ini_set('memory_limit', '512M');
@@ -821,7 +818,10 @@ class TeacherController extends Controller
             }
         }
 
-        $pdf = Pdf::loadView('reports.student_pdf', compact('spkl', 'settings', 'schoolLogoBase64', 'includePhotos'));
+        $pdf = Pdf::loadView('reports.student_pdf', array_merge(
+            $pdfAssets,
+            compact('spkl', 'settings', 'schoolLogoBase64', 'includePhotos')
+        ));
         $pdf->setPaper('a4', 'portrait');
 
         $sanitizedName = Str::slug($spkl->student->user->name);

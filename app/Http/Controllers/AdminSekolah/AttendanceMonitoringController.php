@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Services\AdminAttendanceMonitoringService;
+use App\Services\PdfReportAssetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -53,8 +54,11 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
     /**
      * Unduh laporan PDF monitoring absensi & jurnal harian yang dikelompokkan per jurusan.
      */
-    public function exportPdf(Request $request, AdminAttendanceMonitoringService $monitoringService)
-    {
+    public function exportPdf(
+        Request $request,
+        AdminAttendanceMonitoringService $monitoringService,
+        PdfReportAssetService $pdfAssetService
+    ) {
         $schoolId = $this->getSchoolId();
         $school = School::find($schoolId);
 
@@ -107,23 +111,14 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             default => 'Semua Siswa Aktif',
         };
 
-        $logoPath = null;
-        if ($school?->logo_path) {
-            $candidate = storage_path('app/public/' . ltrim($school->logo_path, '/'));
-            if (is_file($candidate)) {
-                $logoPath = $candidate;
-            }
-        }
-        if (!$logoPath && is_file(public_path('images/logo.png'))) {
-            $logoPath = public_path('images/logo.png');
-        }
+        $pdfAssets = $pdfAssetService->buildReportViewAssets($school, 60, 200);
 
         $majorSlug = $selectedMajorCode
             ? preg_replace('/[^A-Za-z0-9\-_]+/', '_', $selectedMajorCode)
             : 'Per_Jurusan';
         $filename = "Laporan_Monitoring_Absensi_Jurnal_{$majorSlug}_{$monitoring['date']}.pdf";
 
-        $pdf = Pdf::loadView('reports.attendance_monitoring_pdf', [
+        $pdf = Pdf::loadView('reports.attendance_monitoring_pdf', array_merge($pdfAssets, [
             'school' => $school,
             'monitoring' => $monitoring,
             'majorLabel' => $majorLabel,
@@ -131,10 +126,9 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'teacherLabel' => $teacherLabel,
             'complianceLabel' => $complianceLabel,
             'searchQuery' => trim((string) ($filters['search'] ?? '')),
-            'logoPath' => $logoPath,
             'generatedAt' => Carbon::now(),
             'generatedBy' => Auth::user()?->name ?? 'Admin Sekolah',
-        ])->setPaper('a4', 'landscape');
+        ]))->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
     }

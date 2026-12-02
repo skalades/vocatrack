@@ -6,6 +6,7 @@ use App\Models\Major;
 use App\Models\School;
 use App\Models\User;
 use App\Services\AdminComplianceAnalyticsService;
+use App\Services\PdfReportAssetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -191,8 +192,11 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
     /**
      * Unduh laporan komprehensif analitik kepatuhan PKL dalam format PDF beserta cover.
      */
-    public function exportPdf(Request $request, AdminComplianceAnalyticsService $analyticsService)
-    {
+    public function exportPdf(
+        Request $request,
+        AdminComplianceAnalyticsService $analyticsService,
+        PdfReportAssetService $pdfAssetService
+    ) {
         $schoolId = $this->getSchoolId();
         $school = School::find($schoolId);
 
@@ -221,19 +225,8 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             default => 'Semua Status Guru',
         };
 
-        $logoPath = null;
-        if ($school?->logo_path) {
-            $candidate = storage_path('app/public/' . ltrim($school->logo_path, '/'));
-            if (is_file($candidate)) {
-                $logoPath = $candidate;
-            }
-        }
-        if (!$logoPath && is_file(public_path('images/logo.png'))) {
-            $logoPath = public_path('images/logo.png');
-        }
-        $nadirLogoPath = is_file(public_path('images/nadir-logo.png'))
-            ? public_path('images/nadir-logo.png')
-            : null;
+        $pdfAssets = $pdfAssetService->buildReportViewAssets($school, 68, 210);
+        $nadirLogoPath = $pdfAssetService->publicImageDataUri('images/nadir-logo.png');
 
         $kepsekUser = User::where('school_id', $schoolId)
             ->where('role', 'kepala-sekolah')
@@ -244,18 +237,17 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         $dateLabel = $analytics['window']['start_str'] . '_sd_' . $analytics['window']['end_str'];
         $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$dateLabel}.pdf";
 
-        $pdf = Pdf::loadView('reports.compliance_analytics_pdf', [
+        $pdf = Pdf::loadView('reports.compliance_analytics_pdf', array_merge($pdfAssets, [
             'school' => $school,
             'analytics' => $analytics,
             'majorLabel' => $majorLabel,
             'teacherStatusLabel' => $teacherStatusLabel,
-            'logoPath' => $logoPath,
             'nadirLogoPath' => $nadirLogoPath,
             'kepsekName' => $kepsekName,
             'kepsekNip' => $kepsekNip,
             'generatedAt' => Carbon::now(),
             'generatedBy' => Auth::user()?->name ?? 'Admin Sekolah',
-        ])->setPaper('a4', 'portrait');
+        ]))->setPaper('a4', 'portrait');
 
         return $pdf->download($filename);
     }
