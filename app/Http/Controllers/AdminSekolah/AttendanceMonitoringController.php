@@ -31,10 +31,16 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'search',
         ]));
 
+        $selectedMajorId = $request->query('major_id');
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
-        $companies = Company::where('school_id', $schoolId)->orderBy('name')->get();
+        $companies = Company::where('school_id', $schoolId)
+            ->with('majors')
+            ->forMajorOrCrossMajor($selectedMajorId)
+            ->orderBy('name')
+            ->get();
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
-            ->with('user')
+            ->with(['user', 'majors'])
+            ->forMajorOrCrossMajor($selectedMajorId)
             ->get()
             ->sortBy(fn ($t) => mb_strtolower($t->user->name ?? ''))
             ->values();

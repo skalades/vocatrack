@@ -129,7 +129,7 @@
                     <select name="company_id" id="filter-company" onchange="this.form.submit()" 
                             class="w-full text-xs font-semibold px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
                         <option value="all" {{ request('company_id', 'all') === 'all' ? 'selected' : '' }}>Semua Perusahaan DU/DI</option>
-                        @foreach($companies as $cp)
+                        @foreach(($filterCompanies ?? $companies) as $cp)
                             <option value="{{ $cp->id }}" 
                                     data-majors="{{ $cp->majors->pluck('id')->join(',') }}" 
                                     {{ request('company_id') == $cp->id ? 'selected' : '' }}>
@@ -139,17 +139,19 @@
                     </select>
                 </div>
 
-                <!-- Teacher Filter -->
+                <!-- Teacher Filter (Terkait dengan Jurusan + Lintas Jurusan) -->
                 <div class="sm:col-span-1 lg:col-span-2">
-                    <select name="teacher_id" onchange="this.form.submit()"
+                    <select name="teacher_id" id="filter-teacher" onchange="this.form.submit()"
                             data-searchable-select
                             data-search-placeholder="Cari nama guru atau NIP..."
                             data-dropdown-min-width="260px"
                             class="w-full text-xs font-semibold px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600">
                         <option value="all" {{ request('teacher_id', 'all') === 'all' ? 'selected' : '' }}>Semua Guru</option>
-                        @foreach($teachers as $tc)
-                            <option value="{{ $tc->id }}" {{ request('teacher_id') == $tc->id ? 'selected' : '' }}>
-                                {{ $tc->user->name }}
+                        @foreach(($filterTeachers ?? $teachers) as $tc)
+                            <option value="{{ $tc->id }}"
+                                    data-majors="{{ $tc->majors->pluck('id')->join(',') }}"
+                                    {{ request('teacher_id') == $tc->id ? 'selected' : '' }}>
+                                {{ $tc->user->name }} {{ $tc->majors->isNotEmpty() ? '[' . $tc->majors->pluck('code')->join(', ') . ']' : '[Lintas Jurusan]' }}
                             </option>
                         @endforeach
                     </select>
@@ -707,12 +709,15 @@
             <!-- Guru Pembimbing Sekolah -->
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Guru Pembimbing Sekolah</label>
-                <select name="teacher_id" required
+                <select name="teacher_id" id="sel-teacher" required
                         data-searchable-select
                         data-search-placeholder="Cari nama guru atau NIP..."
                         class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium text-slate-900">
                     @foreach($teachers as $tc)
-                        <option value="{{ $tc->id }}">{{ $tc->user->name }} (NIP: {{ $tc->nip ?? '-' }})</option>
+                        <option value="{{ $tc->id }}"
+                                data-majors="{{ $tc->majors->pluck('id')->join(',') }}">
+                            {{ $tc->user->name }} {{ $tc->majors->isNotEmpty() ? '[' . $tc->majors->pluck('code')->join(', ') . ']' : '[Lintas Jurusan]' }} (NIP: {{ $tc->nip ?? '-' }})
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -823,31 +828,13 @@
     function onToolbarMajorChange(submitOnChange = true) {
         const majorSelect = document.getElementById('filter-major');
         const companySelect = document.getElementById('filter-company');
-        if (!majorSelect || !companySelect) return;
+        const teacherSelect = document.getElementById('filter-teacher');
+        if (!majorSelect) return;
 
         const selectedMajor = majorSelect.value;
-        const compOptions = companySelect.querySelectorAll('option');
-        let currentSelectedValid = false;
-
-        compOptions.forEach(opt => {
-            if (opt.value === 'all' || opt.value === '') return;
-            const majorsAttr = opt.getAttribute('data-majors');
-            const majorsList = majorsAttr ? majorsAttr.split(',').filter(Boolean) : [];
-
-            // Tampilkan jika perusahaan untuk semua jurusan ATAU terikat dengan jurusan terpilih
-            if (selectedMajor === 'all' || majorsList.length === 0 || majorsList.includes(selectedMajor)) {
-                opt.style.display = '';
-                if (opt.value === companySelect.value) {
-                    currentSelectedValid = true;
-                }
-            } else {
-                opt.style.display = 'none';
-            }
-        });
-
-        // Reset pilihan perusahaan jika tidak kompatibel dengan jurusan baru
-        if (!currentSelectedValid && companySelect.value !== 'all') {
-            companySelect.value = 'all';
+        if (window.filterSelectOptionsByMajor) {
+            window.filterSelectOptionsByMajor(companySelect, selectedMajor, 'all');
+            window.filterSelectOptionsByMajor(teacherSelect, selectedMajor, 'all');
         }
 
         if (submitOnChange) {
@@ -879,31 +866,13 @@
             }
         }
 
-        // 2. Filter Perusahaan Mitra (DU/DI) sesuai jurusan
-        const compSelect = document.getElementById('sel-company');
-        if (compSelect) {
-            const compOptions = compSelect.querySelectorAll('option');
-            let currentCompStillValid = false;
-            compOptions.forEach(opt => {
-                if (!opt.value) return; // Lewati opsi placeholder
-                const mAttr = opt.getAttribute('data-majors');
-                const mList = mAttr ? mAttr.split(',').filter(Boolean) : [];
-
-                if (majorVal === 'all' || mList.length === 0 || mList.includes(majorVal)) {
-                    opt.style.display = '';
-                    if (opt.value === compSelect.value) {
-                        currentCompStillValid = true;
-                    }
-                } else {
-                    opt.style.display = 'none';
-                }
-            });
-
-            // Jika perusahaan terpilih sebelumnya tidak cocok dengan jurusan baru, reset
-            if (!currentCompStillValid && compSelect.value) {
-                compSelect.value = '';
+        // 2. Filter Perusahaan Mitra (DU/DI) & Guru Pembimbing (sesuai jurusan + Lintas Jurusan)
+        if (window.filterSelectOptionsByMajor) {
+            const compRes = window.filterSelectOptionsByMajor(document.getElementById('sel-company'), majorVal, '');
+            if (compRes.changed) {
                 updateSupervisors();
             }
+            window.filterSelectOptionsByMajor(document.getElementById('sel-teacher'), majorVal, '__first_visible__');
         }
 
         // 3. Filter daftar siswa

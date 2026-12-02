@@ -142,7 +142,7 @@
 
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Jurusan</label>
-                    <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                    <select name="major_id" id="att-filter-major" onchange="onAttMajorFilterChange(this)" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="all">Semua Jurusan</option>
                         @foreach($majors as $m)
                             <option value="{{ $m->id }}" {{ (string) request('major_id') === (string) $m->id ? 'selected' : '' }}>
@@ -154,10 +154,10 @@
 
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Perusahaan (DU/DI)</label>
-                    <select name="company_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                    <select name="company_id" id="att-filter-company" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="all">Semua Perusahaan</option>
                         @foreach($companies as $c)
-                            <option value="{{ $c->id }}" {{ (string) request('company_id') === (string) $c->id ? 'selected' : '' }}>
+                            <option value="{{ $c->id }}" data-majors="{{ $c->majors->pluck('id')->join(',') }}" {{ (string) request('company_id') === (string) $c->id ? 'selected' : '' }}>
                                 {{ $c->name }}
                             </option>
                         @endforeach
@@ -166,10 +166,10 @@
 
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Guru Pembimbing</label>
-                    <select name="teacher_id" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
+                    <select name="teacher_id" id="att-filter-teacher" onchange="this.form.submit()" class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="all">Semua Pembimbing</option>
                         @foreach($teachers as $t)
-                            <option value="{{ $t->id }}" {{ (string) request('teacher_id') === (string) $t->id ? 'selected' : '' }}>
+                            <option value="{{ $t->id }}" data-majors="{{ $t->majors->pluck('id')->join(',') }}" {{ (string) request('teacher_id') === (string) $t->id ? 'selected' : '' }}>
                                 {{ $t->user->name ?? '-' }}
                             </option>
                         @endforeach
@@ -838,6 +838,14 @@
             document.getElementById('escalate-note').focus();
         }
     };
+
+    function onAttMajorFilterChange(selectEl) {
+        if (window.filterSelectOptionsByMajor) {
+            window.filterSelectOptionsByMajor(document.getElementById('att-filter-company'), selectEl.value, 'all');
+            window.filterSelectOptionsByMajor(document.getElementById('att-filter-teacher'), selectEl.value, 'all');
+        }
+        selectEl.form.submit();
+    }
 
     document.addEventListener('click', function (event) {
         const wrap = document.getElementById('att-pdf-dropdown-wrap');

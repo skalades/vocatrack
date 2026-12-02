@@ -673,6 +673,52 @@
                 root.querySelectorAll('select[data-searchable-select]').forEach(enhanceSelect);
             };
 
+            window.filterSelectOptionsByMajor = function (selectEl, selectedMajor, fallbackValue = 'all') {
+                if (!selectEl) return { changed: false };
+
+                const target = String(selectedMajor || 'all');
+                const preserveValues = ['all', 'unassigned', ''];
+                let firstVisibleValue = null;
+                let currentValid = false;
+
+                Array.from(selectEl.options).forEach(opt => {
+                    if (preserveValues.includes(opt.value)) {
+                        opt.style.display = '';
+                        if (opt.value === selectEl.value) {
+                            currentValid = true;
+                        }
+                        return;
+                    }
+
+                    const attr = opt.getAttribute('data-majors');
+                    const majorsList = attr ? attr.split(',').map(v => v.trim()).filter(Boolean) : [];
+                    const matches = target === 'all' || majorsList.length === 0 || majorsList.includes(target);
+
+                    opt.style.display = matches ? '' : 'none';
+                    if (matches) {
+                        if (firstVisibleValue === null) {
+                            firstVisibleValue = opt.value;
+                        }
+                        if (opt.value === selectEl.value) {
+                            currentValid = true;
+                        }
+                    }
+                });
+
+                let changed = false;
+                if (!currentValid) {
+                    const nextVal = fallbackValue === '__first_visible__'
+                        ? (firstVisibleValue ?? '')
+                        : (fallbackValue ?? '');
+                    if (selectEl.value !== nextVal) {
+                        selectEl.value = nextVal;
+                        changed = true;
+                    }
+                }
+
+                return { changed };
+            };
+
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('[data-searchable-wrapper]')) {
                     document.querySelectorAll('[data-searchable-panel]').forEach(p => p.classList.add('hidden'));

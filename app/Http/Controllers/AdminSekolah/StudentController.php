@@ -66,9 +66,14 @@ class StudentController extends BaseAdminSekolahController
         }
 
         $students = $query->latest()->paginate(20)->withQueryString();
+        $selectedMajorId = $request->query('major_id');
         $classes = SchoolClass::where('school_id', $schoolId)->with('major')->get();
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
-        $companies = Company::where('school_id', $schoolId)->orderBy('name')->get();
+        $companies = Company::where('school_id', $schoolId)
+            ->with('majors')
+            ->forMajorOrCrossMajor($selectedMajorId)
+            ->orderBy('name')
+            ->get();
 
         // Exact DB metrics across the entire school (Scalable)
         $totalStudents = Student::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();

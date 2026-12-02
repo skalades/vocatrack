@@ -116,6 +116,11 @@ class PlottingController extends BaseAdminSekolahController
             ->get()
             ->sortBy(fn($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
+
+        $selectedMajorId = $request->query('major_id');
+        $filterCompanies = $companies->filter(fn($cp) => $cp->matchesMajorOrCrossMajor($selectedMajorId))->values();
+        $filterTeachers = $teachers->filter(fn($tc) => $tc->matchesMajorOrCrossMajor($selectedMajorId))->values();
+
         $majors = Major::where('school_id', $schoolId)->with('classes')->orderBy('name')->get();
         $classes = SchoolClass::where('school_id', $schoolId)->with('major')->orderBy('name')->get();
 
@@ -128,8 +133,10 @@ class PlottingController extends BaseAdminSekolahController
             'studentPkls',
             'students',
             'companies',
+            'filterCompanies',
             'periods',
             'teachers',
+            'filterTeachers',
             'majors',
             'classes',
             'totalStudents',

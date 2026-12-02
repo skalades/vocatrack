@@ -342,4 +342,72 @@ class PlottingFilterAndParentLinkTest extends TestCase
 
         $this->assertTrue(in_array($response->status(), [403, 404]));
     }
+
+    public function test_major_filter_includes_matching_and_cross_major_companies_and_teachers_across_pages(): void
+    {
+        $teacherGeoUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Guru Khusus Geologi',
+            'email' => 'guru.geo@test.com',
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherGeo = Teacher::create(['user_id' => $teacherGeoUser->id, 'nip' => '9001']);
+        $teacherGeo->majors()->attach($this->majorGeologi->id);
+
+        $teacherRplUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Guru Khusus RPL',
+            'email' => 'guru.rpl@test.com',
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherRpl = Teacher::create(['user_id' => $teacherRplUser->id, 'nip' => '9002']);
+        $teacherRpl->majors()->attach($this->majorRpl->id);
+
+        // 1. Halaman Plotting
+        $resPlotting = $this->actingAs($this->admin)->get(route('adminsekolah.plotting', [
+            'major_id' => $this->majorGeologi->id,
+        ]));
+        $resPlotting->assertOk();
+
+        $plottingCompanyIds = $resPlotting->viewData('filterCompanies')->pluck('id')->all();
+        $this->assertContains($this->companyGeologi->id, $plottingCompanyIds);
+        $this->assertContains($this->companyGeneral->id, $plottingCompanyIds);
+        $this->assertNotContains($this->companyRpl->id, $plottingCompanyIds);
+
+        $plottingTeacherIds = $resPlotting->viewData('filterTeachers')->pluck('id')->all();
+        $this->assertContains($teacherGeo->id, $plottingTeacherIds);
+        $this->assertContains($this->teacher->id, $plottingTeacherIds);
+        $this->assertNotContains($teacherRpl->id, $plottingTeacherIds);
+
+        // 2. Halaman Monitoring Absensi
+        $resMonitoring = $this->actingAs($this->admin)->get(route('adminsekolah.attendance-monitoring', [
+            'major_id' => $this->majorGeologi->id,
+        ]));
+        $resMonitoring->assertOk();
+
+        $monitoringCompanyIds = $resMonitoring->viewData('companies')->pluck('id')->all();
+        $this->assertContains($this->companyGeologi->id, $monitoringCompanyIds);
+        $this->assertContains($this->companyGeneral->id, $monitoringCompanyIds);
+        $this->assertNotContains($this->companyRpl->id, $monitoringCompanyIds);
+
+        $monitoringTeacherIds = $resMonitoring->viewData('teachers')->pluck('id')->all();
+        $this->assertContains($teacherGeo->id, $monitoringTeacherIds);
+        $this->assertContains($this->teacher->id, $monitoringTeacherIds);
+        $this->assertNotContains($teacherRpl->id, $monitoringTeacherIds);
+
+        // 3. Halaman Data Siswa
+        $resStudents = $this->actingAs($this->admin)->get(route('adminsekolah.students', [
+            'major_id' => $this->majorGeologi->id,
+        ]));
+        $resStudents->assertOk();
+
+        $studentCompanyIds = $resStudents->viewData('companies')->pluck('id')->all();
+        $this->assertContains($this->companyGeologi->id, $studentCompanyIds);
+        $this->assertContains($this->companyGeneral->id, $studentCompanyIds);
+        $this->assertNotContains($this->companyRpl->id, $studentCompanyIds);
+    }
 }

@@ -138,7 +138,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                         </div>
-                        <select name="major_id" onchange="this.form.submit()"
+                        <select name="major_id" id="student-filter-major" onchange="onStudentMajorFilterChange(this)"
                                 class="w-full pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
                             <option value="all" {{ request('major_id', 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan</option>
                             @foreach($majors as $major)
@@ -156,12 +156,12 @@
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                         </div>
-                        <select name="company_id" onchange="this.form.submit()"
+                        <select name="company_id" id="student-filter-company" onchange="this.form.submit()"
                                 class="w-full pl-8 pr-8 py-2.5 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
                             <option value="all" {{ request('company_id', 'all') === 'all' ? 'selected' : '' }}>Semua Perusahaan</option>
                             <option value="unassigned" {{ request('company_id') === 'unassigned' ? 'selected' : '' }}>Belum Ditempatkan</option>
                             @foreach($companies ?? [] as $company)
-                                <option value="{{ $company->id }}" {{ request('company_id') == $company->id ? 'selected' : '' }}>
+                                <option value="{{ $company->id }}" data-majors="{{ $company->majors->pluck('id')->join(',') }}" {{ request('company_id') == $company->id ? 'selected' : '' }}>
                                     {{ $company->name }}
                                 </option>
                             @endforeach
@@ -664,6 +664,13 @@
 
 @push('scripts')
 <script>
+    function onStudentMajorFilterChange(selectEl) {
+        if (window.filterSelectOptionsByMajor) {
+            window.filterSelectOptionsByMajor(document.getElementById('student-filter-company'), selectEl.value, 'all');
+        }
+        selectEl.form.submit();
+    }
+
     function openEditStudentModal(data) {
         document.getElementById('edit-student-form').action = data.update_url;
         document.getElementById('edit-student-name').value = data.name;
