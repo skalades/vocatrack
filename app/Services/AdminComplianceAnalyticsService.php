@@ -839,6 +839,17 @@ class AdminComplianceAnalyticsService
             $resolvedIncidents = $resolvedIncidentsByTeacher[$teacher->id] ?? 0;
             $escalationsCount = (int) ($escalationsByTeacher[$teacher->id] ?? 0);
 
+            $isMajorHead = $teacher->headedMajors->isNotEmpty();
+            $hasNoCurrentGuidanceLoad = $studentsCount === 0
+                && $assignedTargets === 0
+                && $visitsCount === 0
+                && $pendingJournals === 0
+                && $pendingRequests === 0;
+
+            if ($isMajorHead && $hasNoCurrentGuidanceLoad) {
+                return null;
+            }
+
             $scoreResult = $this->computeTeacherComplianceScore([
                 'has_active_workload' => $startedStudentsCount > 0 || $assignedTargets > 0 || $totalTeacherJournals > 0 || $totalRequests > 0,
                 'journal_review_rate' => $journalReviewRate,
@@ -888,7 +899,7 @@ class AdminComplianceAnalyticsService
                 'status_label' => $scoreResult['status_label'],
                 'passivity_reasons' => $scoreResult['reasons'],
             ];
-        })->sortBy([
+        })->filter()->sortBy([
             fn (array $a, array $b) => ($b['score'] ?? -1) <=> ($a['score'] ?? -1),
             fn (array $a, array $b) => $b['reviewed_journals_window'] <=> $a['reviewed_journals_window'],
             fn (array $a, array $b) => strcmp($a['teacher_name'], $b['teacher_name']),

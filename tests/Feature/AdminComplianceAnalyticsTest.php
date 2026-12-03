@@ -459,4 +459,37 @@ class AdminComplianceAnalyticsTest extends TestCase
             ->assertOk()
             ->assertDontSee('XII TKJ RAHASIA');
     }
+
+    public function test_major_head_without_guidance_load_is_excluded_even_with_past_journal_reviews(): void
+    {
+        $kajurBebas = $this->makeTeacher('Kajur Tanpa Bimbingan', 'kajur.bebas@analitik.sch.id', '19800199');
+        $this->classCompliantA->major->update(['head_teacher_id' => $kajurBebas->id]);
+
+        // Siswa sudah dipindah ke Guru Patuh, namun Kajur sebelumnya sempat mereview jurnalnya
+        $spklReassigned = $this->makePlacement('Siswa Pindahan Kajur', '199', $this->classCompliantA, $this->companyEarly, $this->teacherCompliant);
+        $this->recordPresentAndJournal($spklReassigned, '2026-11-23', 'approved', $kajurBebas->user);
+
+        // Kajur lain yang masih memegang siswa tetap tampil agar tidak jadi blind spot
+        $majorDua = Major::create([
+            'school_id' => $this->school->id,
+            'code' => 'TKJ',
+            'name' => 'Teknik Komputer dan Jaringan',
+        ]);
+        $kajurAktif = $this->makeTeacher('Kajur Masih Membimbing', 'kajur.aktif@analitik.sch.id', '19800198');
+        $majorDua->update(['head_teacher_id' => $kajurAktif->id]);
+        $this->makePlacement('Siswa Kajur Aktif', '198', $this->classCompliantA, $this->companyEarly, $kajurAktif);
+
+        $service = app(AdminComplianceAnalyticsService::class);
+        $data = $service->getAnalytics($this->school->id, [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]);
+
+        $teacherNames = $data['all_teachers']->pluck('teacher_name')->all();
+
+        $this->assertNotContains('Kajur Tanpa Bimbingan', $teacherNames);
+        $this->assertContains('Kajur Masih Membimbing', $teacherNames);
+    }
 }
