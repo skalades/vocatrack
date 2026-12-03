@@ -95,6 +95,20 @@
                 </div>
             </div>
         @endif
+
+        @if(is_array(session('temporary_credential')) && auth()->user()?->hasRole(['super-admin', 'admin-sekolah', 'guru-pembimbing']))
+            @php
+                $tmpCred = session('temporary_credential');
+            @endphp
+            <div id="flash-credential-mobile" class="mx-3.5 mt-3 p-3 text-xs rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 shadow-2xs space-y-1.5 z-30">
+                <div class="font-bold text-[11px]">Kredensial sementara {{ $tmpCred['context'] ?? '' }} — hanya ditampilkan sekali</div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span>Email: <code class="font-mono font-bold">{{ $tmpCred['email'] ?? '-' }}</code></span>
+                    <span>Sandi: <code id="flash-credential-mobile-password" class="font-mono font-bold px-1.5 py-0.5 rounded bg-white border border-amber-200">{{ $tmpCred['password'] ?? '' }}</code></span>
+                    <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('flash-credential-mobile-password').textContent.trim()); this.textContent='Tersalin';" class="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 font-bold">Salin</button>
+                </div>
+            </div>
+        @endif
         
         @if(session('error'))
             <div class="mx-3.5 mt-3 p-3 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-center justify-between shadow-2xs z-30 animate-fade-in">

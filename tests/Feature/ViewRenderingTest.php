@@ -127,6 +127,7 @@ class ViewRenderingTest extends TestCase
         $dashRes->assertSee('Izin/Sakit');
         $dashRes->assertSee('Menu');
         $this->actingAs($user)->get(route('guru.monitoring'))->assertStatus(200)->assertSee('Monitoring Presensi Siswa Binaan');
+        $this->actingAs($user)->get(route('guru.students'))->assertStatus(200)->assertSee('Daftar Siswa Binaan');
         $this->actingAs($user)->get(route('guru.requests'))->assertStatus(200)->assertSee('Verifikasi Izin & Sakit Siswa');
         $this->actingAs($user)->get(route('guru.journals'))->assertStatus(200)->assertSee('Review Jurnal PKL (Tingkat 2)');
         $this->actingAs($user)->get(route('guru.assessments'))->assertStatus(200)->assertSee('Penilaian Akademik PKL');

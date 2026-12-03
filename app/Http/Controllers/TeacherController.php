@@ -421,6 +421,78 @@ class TeacherController extends Controller
         ));
     }
 
+    /**
+     * Daftar seluruh siswa binaan guru pembimbing (baik yang sudah mulai PKL maupun belum).
+     */
+    public function students(Request $request)
+    {
+        $teacher = $this->getTeacher();
+        $schoolId = Auth::user()->school_id;
+
+        $search = trim((string) $request->input('search', ''));
+        $status = trim((string) $request->input('status', ''));
+
+        $baseQuery = StudentPkl::where('teacher_id', $teacher->id)
+            ->whereIn('status', ['assigned', 'active'])
+            ->where('school_id', $schoolId);
+
+        $totalCount = (clone $baseQuery)->count();
+        $startedCount = (clone $baseQuery)
+            ->whereHas('company', fn ($q) => $q->where('is_pkl_started', true))
+            ->count();
+        $notStartedCount = max(0, $totalCount - $startedCount);
+
+        $stats = [
+            'total' => $totalCount,
+            'started' => $startedCount,
+            'not_started' => $notStartedCount,
+        ];
+
+        $query = (clone $baseQuery)
+            ->with(['student.user.profile', 'student.class.major', 'company', 'pklPeriod']);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('student.user', function ($uq) use ($search) {
+                    $uq->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                })
+                ->orWhereHas('student', function ($sq) use ($search) {
+                    $sq->where('nisn', 'like', "%{$search}%")
+                        ->orWhere('nis', 'like', "%{$search}%");
+                })
+                ->orWhereHas('company', function ($cq) use ($search) {
+                    $cq->where('name', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        if ($status === 'started') {
+            $query->whereHas('company', fn ($q) => $q->where('is_pkl_started', true));
+        } elseif ($status === 'not_started') {
+            $query->where(function ($q) {
+                $q->whereNull('company_id')
+                    ->orWhereHas('company', fn ($cq) => $cq->where('is_pkl_started', false));
+            });
+        }
+
+        $placements = $query->latest('id')->paginate(20)->withQueryString();
+
+        $pendingResetRequests = \App\Models\StudentPasswordResetRequest::where('teacher_id', $teacher->id)
+            ->where('status', 'pending')
+            ->with('student.user')
+            ->latest()
+            ->get();
+
+        return view('teacher.students', compact(
+            'placements',
+            'stats',
+            'pendingResetRequests',
+            'search',
+            'status'
+        ));
+    }
+
     public function resetStudentPassword(Request $request, \App\Models\Student $student)
     {
         $teacher = $this->getTeacher();
