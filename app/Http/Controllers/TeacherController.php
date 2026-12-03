@@ -444,6 +444,7 @@ class TeacherController extends Controller
         \Illuminate\Support\Facades\DB::transaction(function () use ($user, $newPassword, $teacher, $assignment, $student) {
             $user->update([
                 'password' => $newPassword,
+                'encrypted_password' => $newPassword,
                 'is_active' => true,
                 'must_change_password' => true,
             ]);

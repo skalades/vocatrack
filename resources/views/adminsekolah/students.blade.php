@@ -258,6 +258,25 @@
                                 <span class="text-slate-400">Akun</span>
                                 <span class="font-mono text-slate-600 truncate">{{ $st->user->email }}</span>
                             </div>
+                            @php
+                                $visiblePassword = $st->user?->getVisibleStudentPassword();
+                            @endphp
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-400 shrink-0">Sandi</span>
+                                @if($visiblePassword !== null)
+                                    <div class="inline-flex items-center gap-1 min-w-0">
+                                        <code class="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded select-all truncate" data-password-value="{{ $visiblePassword }}" data-revealed="0">••••••••</code>
+                                        <button type="button" onclick="toggleStudentPassword(this)" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer" title="Lihat/Sembunyikan sandi">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        </button>
+                                        <button type="button" onclick="copyStudentPassword(this)" data-copy-value="{{ $visiblePassword }}" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer" title="Salin sandi">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                        </button>
+                                    </div>
+                                @else
+                                    <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded" title="Sandi diubah siswa sebelum fitur ini aktif. Gunakan Reset Sandi untuk mengatur ulang.">Sudah diubah</span>
+                                @endif
+                            </div>
                             @if($st->activePkl)
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-400 shrink-0">DU/DI</span>
@@ -361,8 +380,24 @@
                                 <span class="font-bold text-slate-900 block student-class">{{ $st->class->name }}</span>
                                 <span class="text-[11px] text-slate-500 font-medium block truncate" title="{{ $st->class->major->name }}">{{ $st->class->major->name }}</span>
                             </td>
-                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-600 min-w-[160px]">
+                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-600 min-w-[190px]">
                                 <span class="block truncate" title="{{ $st->user->email }}">{{ $st->user->email }}</span>
+                                @php
+                                    $visiblePassword = $st->user?->getVisibleStudentPassword();
+                                @endphp
+                                <div class="mt-1 flex items-center gap-1.5 font-sans">
+                                    @if($visiblePassword !== null)
+                                        <code class="font-mono text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-all" data-password-value="{{ $visiblePassword }}" data-revealed="0">••••••••</code>
+                                        <button type="button" onclick="toggleStudentPassword(this)" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer" title="Lihat/Sembunyikan sandi">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        </button>
+                                        <button type="button" onclick="copyStudentPassword(this)" data-copy-value="{{ $visiblePassword }}" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer" title="Salin sandi">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                        </button>
+                                    @else
+                                        <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded" title="Sandi diubah siswa sebelum fitur ini aktif. Gunakan Reset Sandi untuk mengatur ulang.">Sudah diubah (Reset untuk lihat)</span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-3.5 px-6 min-w-[140px]">
                                 @if($st->activePkl)
@@ -681,6 +716,35 @@
         document.getElementById('edit-student-gender').value = data.gender;
         document.getElementById('edit-student-phone').value = data.phone || '';
         document.getElementById('modal-edit-student').classList.remove('hidden');
+    }
+
+    function toggleStudentPassword(btn) {
+        const container = btn.parentElement;
+        const codeEl = container ? container.querySelector('[data-password-value]') : null;
+        if (!codeEl) return;
+
+        const isRevealed = codeEl.getAttribute('data-revealed') === '1';
+        if (isRevealed) {
+            codeEl.textContent = '••••••••';
+            codeEl.setAttribute('data-revealed', '0');
+            btn.setAttribute('title', 'Lihat sandi');
+        } else {
+            codeEl.textContent = codeEl.getAttribute('data-password-value') || '';
+            codeEl.setAttribute('data-revealed', '1');
+            btn.setAttribute('title', 'Sembunyikan sandi');
+        }
+    }
+
+    function copyStudentPassword(btn) {
+        const value = btn.getAttribute('data-copy-value') || '';
+        if (!value) return;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(value).then(() => {
+                btn.classList.add('bg-emerald-100', 'text-emerald-700');
+                setTimeout(() => btn.classList.remove('bg-emerald-100', 'text-emerald-700'), 1200);
+            });
+        }
     }
 </script>
 @endpush

@@ -921,6 +921,7 @@ class KajurController extends Controller
         DB::transaction(function () use ($user, $newPassword, $student) {
             $user->update([
                 'password' => $newPassword,
+                'encrypted_password' => $newPassword,
                 'is_active' => true,
                 'must_change_password' => true,
             ]);

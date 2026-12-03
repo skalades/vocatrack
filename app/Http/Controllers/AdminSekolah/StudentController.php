@@ -167,7 +167,8 @@ class StudentController extends BaseAdminSekolahController
                     'school_id' => $schoolId,
                     'name' => $request->name,
                     'email' => $request->email,
-                    'password' => Hash::make('password'),
+                    'password' => Hash::make(User::DEFAULT_PASSWORD),
+                    'encrypted_password' => User::DEFAULT_PASSWORD,
                     'role' => 'siswa',
                     'is_active' => true,
                 ]);
@@ -239,6 +240,7 @@ class StudentController extends BaseAdminSekolahController
         DB::transaction(function () use ($user, $newPassword, $student, $schoolId) {
             $user->update([
                 'password' => $newPassword,
+                'encrypted_password' => $newPassword,
                 'is_active' => true,
                 'must_change_password' => true,
             ]);
@@ -380,7 +382,8 @@ class StudentController extends BaseAdminSekolahController
                         'school_id' => $schoolId,
                         'name' => $row['name'],
                         'email' => $row['email'],
-                        'password' => Hash::make('password'),
+                        'password' => Hash::make(User::DEFAULT_PASSWORD),
+                        'encrypted_password' => User::DEFAULT_PASSWORD,
                         'role' => 'siswa',
                         'is_active' => true,
                     ]);

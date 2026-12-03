@@ -24,6 +24,7 @@ class User extends Authenticatable
         'email',
         'wa_number',
         'password',
+        'encrypted_password',
         'role',
         'is_active',
         'must_change_password',
@@ -32,6 +33,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'encrypted_password',
         'remember_token',
     ];
 
@@ -39,6 +41,7 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'encrypted_password' => 'encrypted',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'notification_preferences' => 'array',
@@ -127,6 +130,26 @@ class User extends Authenticatable
     public function isUsingDefaultPassword(): bool
     {
         return filled($this->password) && Hash::check(self::DEFAULT_PASSWORD, $this->password);
+    }
+
+    /**
+     * Ambil kata sandi siswa yang dapat dilihat admin sekolah (jika tersedia).
+     */
+    public function getVisibleStudentPassword(): ?string
+    {
+        try {
+            if (filled($this->encrypted_password)) {
+                return (string) $this->encrypted_password;
+            }
+        } catch (\Throwable) {
+            // Abaikan jika payload terenkripsi tidak dapat didekripsi
+        }
+
+        if ($this->isUsingDefaultPassword()) {
+            return self::DEFAULT_PASSWORD;
+        }
+
+        return null;
     }
 
     public function school(): BelongsTo

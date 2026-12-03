@@ -164,6 +164,7 @@ class WaliKelasController extends Controller
         DB::transaction(function () use ($targetUser, $newPassword, $student, $user) {
             $targetUser->update([
                 'password' => $newPassword,
+                'encrypted_password' => $newPassword,
                 'is_active' => true,
                 'must_change_password' => true,
             ]);

@@ -75,7 +75,7 @@ class StudentAccountsDataSheet implements FromCollection, WithTitle, WithEvents,
             $companyName = $student->activePkl?->company?->name ?? 'Belum Diplot';
             $teacherName = $student->activePkl?->teacher?->user?->name ?? '-';
             $status = ($user && $user->is_active) ? 'Aktif' : 'Nonaktif';
-            $defaultPassword = 'password';
+            $defaultPassword = $user?->getVisibleStudentPassword() ?? 'Sudah diubah (non-default)';
 
             $parentUrl = route('parent.monitor', ['token' => $student->parent_token]);
 

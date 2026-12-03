@@ -1,0 +1,151 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Major;
+use App\Models\Profile;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\SchoolSubscription;
+use App\Models\Student;
+use App\Models\SubscriptionPlan;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class AdminStudentPasswordVisibilityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private School $school;
+    private User $admin;
+    private SchoolClass $class;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->school = School::create([
+            'npsn' => '20209999',
+            'name' => 'SMK Negeri Uji Sandi',
+            'address' => 'Jl. Pendidikan No. 1',
+            'phone' => '0262123456',
+            'email' => 'admin@smkuji.sch.id',
+            'level' => 'SMK',
+            'is_active' => true,
+            'student_quota' => 500,
+        ]);
+
+        $this->admin = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Admin Sekolah',
+            'email' => 'admin@smkuji.sch.id',
+            'password' => Hash::make('AdminPass123!'),
+            'role' => 'admin-sekolah',
+            'is_active' => true,
+        ]);
+
+        $major = Major::create([
+            'school_id' => $this->school->id,
+            'code' => 'RPL',
+            'name' => 'Rekayasa Perangkat Lunak',
+        ]);
+
+        $this->class = SchoolClass::create([
+            'school_id' => $this->school->id,
+            'major_id' => $major->id,
+            'name' => 'XII RPL 1',
+            'academic_year' => '2026/2027',
+        ]);
+
+        $plan = SubscriptionPlan::create([
+            'code' => 'pro',
+            'name' => 'Pro',
+            'price' => 500000,
+            'duration_months' => 12,
+            'student_quota' => 500,
+            'is_active' => true,
+        ]);
+
+        SchoolSubscription::create([
+            'school_id' => $this->school->id,
+            'plan_id' => $plan->id,
+            'plan_name' => $plan->name,
+            'start_date' => Carbon::today(),
+            'end_date' => Carbon::today()->addYear(),
+            'price_paid' => 500000,
+            'student_quota' => 500,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_admin_can_see_default_reset_and_self_changed_student_passwords(): void
+    {
+        // 1. Admin tambah siswa -> sandi default terlihat
+        $this->actingAs($this->admin)->post(route('adminsekolah.students.store'), [
+            'name' => 'Budi Santoso',
+            'email' => 'budi@smkuji.sch.id',
+            'nis' => '1001',
+            'nisn' => '0011223344',
+            'class_id' => $this->class->id,
+            'gender' => 'L',
+            'phone' => '081234567890',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $studentUser = User::where('email', 'budi@smkuji.sch.id')->firstOrFail();
+        $student = Student::where('user_id', $studentUser->id)->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->get(route('adminsekolah.students'))
+            ->assertOk()
+            ->assertSee('data-password-value="password"', false);
+
+        // 2. Admin reset sandi siswa -> sandi hasil reset terlihat
+        $this->actingAs($this->admin)->post(route('adminsekolah.students.reset-password', $student), [
+            'new_password' => 'ResetBaru99!',
+        ])->assertRedirect();
+
+        $this->actingAs($this->admin)
+            ->get(route('adminsekolah.students'))
+            ->assertOk()
+            ->assertSee('data-password-value="ResetBaru99!"', false);
+
+        // 3. Siswa ganti sandi mandiri -> sandi baru tetap terlihat oleh admin
+        $this->actingAs($studentUser->fresh())->post(route('profile.change-password'), [
+            'current_password' => 'ResetBaru99!',
+            'password' => 'MandiriSiswa88!',
+            'password_confirmation' => 'MandiriSiswa88!',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)
+            ->get(route('adminsekolah.students'))
+            ->assertOk()
+            ->assertSee('data-password-value="MandiriSiswa88!"', false);
+    }
+
+    public function test_legacy_changed_password_without_encrypted_copy_shows_fallback_badge(): void
+    {
+        $legacyUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siti Legacy',
+            'email' => 'siti@smkuji.sch.id',
+            'password' => Hash::make('SandiLamaRahasia123!'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $legacyUser->id, 'gender' => 'P']);
+        Student::create([
+            'user_id' => $legacyUser->id,
+            'class_id' => $this->class->id,
+            'nis' => '1002',
+            'nisn' => '0011223345',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('adminsekolah.students'))
+            ->assertOk()
+            ->assertSee('Sudah diubah (Reset untuk lihat)');
+    }
+}

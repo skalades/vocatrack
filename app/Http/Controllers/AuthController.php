@@ -257,10 +257,14 @@ class AuthController extends Controller
             'password' => $this->newPasswordRules($user),
         ], $this->passwordValidationMessages());
 
-        $user->update([
+        $updateData = [
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
-        ]);
+        ];
+        if ($user->role === 'siswa') {
+            $updateData['encrypted_password'] = $validated['password'];
+        }
+        $user->update($updateData);
 
         $request->session()->forget('force_default_password_change');
 
@@ -287,10 +291,14 @@ class AuthController extends Controller
             'password' => $this->newPasswordRules($user),
         ], $this->passwordValidationMessages());
 
-        $user->update([
+        $updateData = [
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
-        ]);
+        ];
+        if ($user->role === 'siswa') {
+            $updateData['encrypted_password'] = $validated['password'];
+        }
+        $user->update($updateData);
 
         $request->session()->forget('force_default_password_change');
 
