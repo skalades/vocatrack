@@ -230,19 +230,24 @@ class StudentController extends BaseAdminSekolahController
 
         $validated = $request->validate([
             'new_password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'require_password_change' => ['nullable', 'boolean'],
         ], [
             'new_password.min' => 'Kata sandi baru minimal 8 karakter. Kosongkan untuk dibuatkan otomatis.',
         ]);
 
         $user = $student->user;
         $newPassword = $validated['new_password'] ?? TenantProvisioningService::generateTemporaryPassword();
+        $requirePasswordChange = $request->has('require_password_change')
+            ? $request->boolean('require_password_change')
+            : true;
 
-        DB::transaction(function () use ($user, $newPassword, $student, $schoolId) {
+        DB::transaction(function () use ($user, $newPassword, $requirePasswordChange, $student, $schoolId) {
             $user->update([
                 'password' => $newPassword,
                 'encrypted_password' => $newPassword,
                 'is_active' => true,
-                'must_change_password' => true,
+                'must_change_password' => $requirePasswordChange,
+                'skip_default_password_prompt' => !$requirePasswordChange,
             ]);
 
             if (config('session.driver') === 'database') {
@@ -267,12 +272,17 @@ class StudentController extends BaseAdminSekolahController
             );
         });
 
+        $successMessage = $requirePasswordChange
+            ? "Kata sandi siswa {$user->name} berhasil direset. Siswa wajib menggantinya saat login berikutnya."
+            : "Kata sandi siswa {$user->name} berhasil direset. Siswa dapat langsung masuk tanpa wajib mengganti kata sandi.";
+
         return back()
-            ->with('success', "Kata sandi siswa {$user->name} berhasil direset. Siswa wajib menggantinya saat login berikutnya.")
+            ->with('success', $successMessage)
             ->with('temporary_credential', [
                 'email' => $user->email,
                 'password' => $newPassword,
                 'context' => "Siswa {$user->name}",
+                'require_password_change' => $requirePasswordChange,
             ]);
     }
 

@@ -102,14 +102,21 @@ class AdminStudentPasswordVisibilityTest extends TestCase
             ->assertOk()
             ->assertSee('data-password-value="password"', false);
 
-        // 2. Admin reset sandi siswa -> sandi hasil reset terlihat
-        $this->actingAs($this->admin)->post(route('adminsekolah.students.reset-password', $student), [
-            'new_password' => 'ResetBaru99!',
-        ])->assertRedirect();
+        // 2. Admin reset sandi siswa -> popup hasil reset & sandi terlihat
+        $resetResponse = $this->actingAs($this->admin)
+            ->from(route('adminsekolah.students'))
+            ->post(route('adminsekolah.students.reset-password', $student), [
+                'new_password' => 'ResetBaru99!',
+            ]);
+        $resetResponse->assertRedirect(route('adminsekolah.students'));
 
         $this->actingAs($this->admin)
             ->get(route('adminsekolah.students'))
             ->assertOk()
+            ->assertSee('id="modal-reset-credential-popup"', false)
+            ->assertSee('budi@smkuji.sch.id')
+            ->assertSee('ResetBaru99!')
+            ->assertSee('Salin Email &amp; Password', false)
             ->assertSee('data-password-value="ResetBaru99!"', false);
 
         // 3. Siswa ganti sandi mandiri -> sandi baru tetap terlihat oleh admin
@@ -147,5 +154,51 @@ class AdminStudentPasswordVisibilityTest extends TestCase
             ->get(route('adminsekolah.students'))
             ->assertOk()
             ->assertSee('Sudah diubah (Reset untuk lihat)');
+    }
+
+    public function test_reset_without_mandatory_password_change_skips_first_login_and_popup(): void
+    {
+        $studentUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Andi Tanpa Wajib Ganti',
+            'email' => 'andi@smkuji.sch.id',
+            'password' => Hash::make('SandiLama123!'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $studentUser->id, 'gender' => 'L']);
+        $student = Student::create([
+            'user_id' => $studentUser->id,
+            'class_id' => $this->class->id,
+            'nis' => '1003',
+            'nisn' => '0011223346',
+        ]);
+
+        // Admin reset ke password default 'password' dengan opsi TIDAK wajib ganti password
+        $this->actingAs($this->admin)
+            ->from(route('adminsekolah.students'))
+            ->post(route('adminsekolah.students.reset-password', $student), [
+                'new_password' => 'password',
+                'require_password_change' => '0',
+            ])
+            ->assertRedirect(route('adminsekolah.students'));
+
+        $studentUser->refresh();
+        $this->assertFalse($studentUser->must_change_password);
+        $this->assertTrue($studentUser->skip_default_password_prompt);
+
+        // Logout admin, lalu siswa login menggunakan password default 'password'
+        $this->post(route('logout'));
+
+        $loginResponse = $this->post(route('login.post'), [
+            'email' => 'andi@smkuji.sch.id',
+            'password' => 'password',
+        ]);
+
+        // Langsung masuk ke beranda siswa (tidak dialihkan ke password.first-login)
+        $loginResponse->assertRedirect(route('student.home'));
+        $this->get(route('student.home'))
+            ->assertOk()
+            ->assertViewMissing('forcePasswordChange');
     }
 }

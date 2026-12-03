@@ -36,7 +36,7 @@ class AuthController extends Controller
                 ]);
             }
 
-            if (session('force_default_password_change') && $user->isUsingDefaultPassword()) {
+            if (session('force_default_password_change') && $user->isUsingDefaultPassword() && !$user->skip_default_password_prompt) {
                 return redirect()->route('password.first-login');
             }
 
@@ -102,7 +102,8 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             // Jika pengguna masih memakai kata sandi default sistem ('password'), wajibkan ubah sandi saat login pertama
-            if ($credentials['password'] === User::DEFAULT_PASSWORD) {
+            // kecuali jika admin secara eksplisit menonaktifkan kewajiban ganti sandi saat reset.
+            if ($credentials['password'] === User::DEFAULT_PASSWORD && !$user->skip_default_password_prompt) {
                 $request->session()->put('force_default_password_change', true);
 
                 return redirect()->route('password.first-login');
@@ -260,6 +261,7 @@ class AuthController extends Controller
         $updateData = [
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
+            'skip_default_password_prompt' => false,
         ];
         if ($user->role === 'siswa') {
             $updateData['encrypted_password'] = $validated['password'];
@@ -294,6 +296,7 @@ class AuthController extends Controller
         $updateData = [
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
+            'skip_default_password_prompt' => false,
         ];
         if ($user->role === 'siswa') {
             $updateData['encrypted_password'] = $validated['password'];

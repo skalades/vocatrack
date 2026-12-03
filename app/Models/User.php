@@ -28,6 +28,7 @@ class User extends Authenticatable
         'role',
         'is_active',
         'must_change_password',
+        'skip_default_password_prompt',
         'notification_preferences',
     ];
 
@@ -44,6 +45,7 @@ class User extends Authenticatable
             'encrypted_password' => 'encrypted',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'skip_default_password_prompt' => 'boolean',
             'notification_preferences' => 'array',
         ];
     }

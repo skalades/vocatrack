@@ -18,8 +18,10 @@ class EnsureDefaultPasswordChanged
             /** @var \App\Models\User $user */
             $user = Auth::user();
 
-            $mustChangeDefault = (bool) session('force_default_password_change', false)
-                || (Auth::viaRemember() && $user->isUsingDefaultPassword());
+            $mustChangeDefault = !$user->skip_default_password_prompt && (
+                (bool) session('force_default_password_change', false)
+                || (Auth::viaRemember() && $user->isUsingDefaultPassword())
+            );
 
             if ($mustChangeDefault) {
                 if (!$user->isUsingDefaultPassword()) {

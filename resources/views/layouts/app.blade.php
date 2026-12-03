@@ -318,7 +318,13 @@
                             <span>Kata sandi: <code id="flash-credential-password" class="font-mono font-bold px-1.5 py-0.5 rounded bg-white border border-amber-200">{{ $tmpCred['password'] ?? '' }}</code></span>
                             <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('flash-credential-password').textContent.trim()); this.textContent='Tersalin';" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 font-bold">Salin</button>
                         </div>
-                        <p class="text-[11px] text-amber-800">Sampaikan lewat kanal aman. Pengguna wajib mengganti kata sandi ini saat login pertama.</p>
+                        <p class="text-[11px] text-amber-800">
+                            @if(($tmpCred['require_password_change'] ?? true) === false)
+                                Sampaikan lewat kanal aman. Pengguna dapat langsung masuk tanpa wajib mengganti kata sandi.
+                            @else
+                                Sampaikan lewat kanal aman. Pengguna wajib mengganti kata sandi ini saat login pertama.
+                            @endif
+                        </p>
                     </div>
                 @endif
 
