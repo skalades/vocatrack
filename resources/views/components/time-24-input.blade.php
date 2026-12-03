@@ -35,7 +35,7 @@
 
     <select id="{{ $inputId }}_hour"
             aria-label="Jam (00-23)"
-            onchange="window.syncTime24FromSelects('{{ $inputId }}')"
+            onchange="window.syncTime24FromSelects('{{ $inputId }}', 'hour')"
             style="background-image: none;"
             class="appearance-none bg-none bg-slate-100/80 hover:bg-slate-200/70 border border-slate-200/70 rounded-lg px-2.5 py-1 text-center text-xs font-mono font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none cursor-pointer">
         @unless($required)
@@ -51,7 +51,7 @@
 
     <select id="{{ $inputId }}_minute"
             aria-label="Menit (00-59)"
-            onchange="window.syncTime24FromSelects('{{ $inputId }}')"
+            onchange="window.syncTime24FromSelects('{{ $inputId }}', 'minute')"
             style="background-image: none;"
             class="appearance-none bg-none bg-slate-100/80 hover:bg-slate-200/70 border border-slate-200/70 rounded-lg px-2.5 py-1 text-center text-xs font-mono font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none cursor-pointer">
         @unless($required)
@@ -70,7 +70,7 @@
 
 @once
 <script>
-    window.syncTime24FromSelects = function (id) {
+    window.syncTime24FromSelects = function (id, changedPart = null) {
         const root = document.querySelector('[data-time24-root="' + id + '"]');
         const hiddenEl = document.getElementById(id);
         const hourEl = document.getElementById(id + '_hour');
@@ -85,11 +85,31 @@
                 if (!hourEl.value) hourEl.value = '00';
                 if (!minEl.value) minEl.value = '00';
             } else {
-                // Jika salah satu dikosongkan pada field opsional, kosongkan keduanya
-                if (!hourEl.value && minEl.value) minEl.value = '';
-                if (!minEl.value && hourEl.value) hourEl.value = '';
-                hiddenEl.value = '';
-                return;
+                if (changedPart === 'hour') {
+                    if (!hourEl.value) {
+                        minEl.value = '';
+                        hiddenEl.value = '';
+                        return;
+                    }
+                    if (!minEl.value) {
+                        minEl.value = '00';
+                    }
+                } else if (changedPart === 'minute') {
+                    if (!minEl.value) {
+                        hourEl.value = '';
+                        hiddenEl.value = '';
+                        return;
+                    }
+                    if (!hourEl.value) {
+                        hiddenEl.value = '';
+                        return;
+                    }
+                } else {
+                    if (!hourEl.value && minEl.value) minEl.value = '';
+                    if (!minEl.value && hourEl.value) hourEl.value = '';
+                    hiddenEl.value = '';
+                    return;
+                }
             }
         }
 

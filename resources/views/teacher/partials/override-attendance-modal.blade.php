@@ -104,10 +104,12 @@
                     </label>
                     <x-time-24-input name="checkout_time" id="override_checkout_time" value="" />
                     <p class="text-[9.5px] text-slate-400 mt-0.5">Kosongkan untuk mempertahankan jam pulang sebelumnya (atau belum pulang).</p>
-                    <label id="override-clear-checkout-wrap" class="hidden mt-1.5 inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-rose-700 cursor-pointer select-none">
-                        <input type="checkbox" name="clear_checkout" id="override_clear_checkout" value="1" onchange="toggleClearCheckoutField(this.checked)" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500/20">
-                        <span>Hapus / kosongkan jam pulang</span>
-                    </label>
+                    <div id="override-clear-checkout-wrap" class="hidden mt-1.5">
+                        <label class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-rose-700 cursor-pointer select-none">
+                            <input type="checkbox" name="clear_checkout" id="override_clear_checkout" value="1" onchange="toggleClearCheckoutField(this.checked)" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500/20">
+                            <span>Hapus / kosongkan jam pulang</span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
