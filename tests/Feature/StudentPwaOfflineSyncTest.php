@@ -77,7 +77,7 @@ class StudentPwaOfflineSyncTest extends TestCase
 
     private function validDescription(): string
     {
-        return 'Mengambil sampel batuan di area tambang dan mencatat koordinat titik bor bersama mentor lapangan.';
+        return 'Mengambil sampel batuan di area tambang dan mencatat koordinat titik bor bersama mentor lapangan secara detail.';
     }
 
     public function test_offline_sync_receives_json_on_success_with_original_date(): void
@@ -132,6 +132,7 @@ class StudentPwaOfflineSyncTest extends TestCase
             ->post(route('student.journal.store'), [
                 'date' => Carbon::today()->toDateString(),
                 'activity_description' => $this->validDescription(),
+                'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
             ])
             ->assertStatus(422)
             ->assertJsonPath('message', fn ($m) => str_contains($m, 'disetujui'));
@@ -151,6 +152,7 @@ class StudentPwaOfflineSyncTest extends TestCase
             ->post(route('student.journal.store'), [
                 'date' => Carbon::today()->toDateString(),
                 'activity_description' => $this->validDescription(),
+                'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
             ])
             ->assertRedirect(route('student.journals'));
     }

@@ -132,7 +132,12 @@ class StudentJournalAttendanceGuardTest extends TestCase
 
     private function validDescription(): string
     {
-        return 'Melakukan konfigurasi VLAN pada switch core dan memverifikasi konektivitas antar subnet.';
+        return 'Melakukan konfigurasi VLAN pada switch core dan memverifikasi konektivitas antar subnet di ruang server.';
+    }
+
+    private function dummyPhotoPayload(): array
+    {
+        return ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='];
     }
 
     public function test_student_cannot_store_journal_before_checkin(): void
@@ -142,6 +147,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
         $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $today,
             'activity_description' => $this->validDescription(),
+            'compressed_photos' => $this->dummyPhotoPayload(),
             'action_type' => 'submit',
         ]);
 
@@ -153,6 +159,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
             ->postJson(route('student.journal.store'), [
                 'date' => $today,
                 'activity_description' => $this->validDescription(),
+                'compressed_photos' => $this->dummyPhotoPayload(),
                 'action_type' => 'submit',
             ]);
 
@@ -176,6 +183,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
             $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
                 'date' => $date,
                 'activity_description' => $this->validDescription(),
+                'compressed_photos' => $this->dummyPhotoPayload(),
                 'action_type' => 'submit',
             ]);
 
@@ -203,6 +211,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
             $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
                 'date' => $date,
                 'activity_description' => $this->validDescription(),
+                'compressed_photos' => $this->dummyPhotoPayload(),
                 'action_type' => 'submit',
             ]);
 
@@ -253,10 +262,11 @@ class StudentJournalAttendanceGuardTest extends TestCase
             'created_at' => now()->subHours(12),
         ]);
 
-        $updatedText = 'Perbaikan jurnal: melakukan konfigurasi trunk port 802.1Q dan pengujian ping antar VLAN 10 dan VLAN 20.';
+        $updatedText = 'Perbaikan jurnal: melakukan konfigurasi trunk port 802.1Q dan pengujian ping antar VLAN 10 dan VLAN 20 di ruang server.';
         $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $yesterday,
             'activity_description' => $updatedText,
+            'compressed_photos' => $this->dummyPhotoPayload(),
             'action_type' => 'submit',
         ]);
 
@@ -283,7 +293,8 @@ class StudentJournalAttendanceGuardTest extends TestCase
         // Edit draft via storeJournal tanpa presensi pada tanggal draft
         $responseStore = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $yesterday,
-            'activity_description' => 'Mencoba mengirim ulang draft jurnal tanpa adanya catatan presensi masuk.',
+            'activity_description' => 'Mencoba mengirim ulang draft jurnal tanpa adanya catatan presensi masuk pada hari kerja di mitra industri.',
+            'compressed_photos' => $this->dummyPhotoPayload(),
             'action_type' => 'submit',
         ]);
         $responseStore->assertSessionHasErrors(['attendance']);

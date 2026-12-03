@@ -176,7 +176,8 @@ class CompanyJournalApprovalOptionTest extends TestCase
         // 1. Siswa submit jurnal harian
         $response = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Melakukan pemeliharaan server database, konfigurasi backup harian, dan dokumentasi API internal.',
+            'activity_description' => 'Melakukan pemeliharaan server database, konfigurasi backup harian, dan dokumentasi API internal di ruang server.',
+            'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
         ]);
 
         $response->assertRedirect();
@@ -254,7 +255,8 @@ class CompanyJournalApprovalOptionTest extends TestCase
         // Siswa submit jurnal
         $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan crimping RJ45 pada ruang server client.',
+            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan crimping RJ45 pada ruang server client bersama pembimbing.',
+            'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
         ]);
 
         $journal = Journal::where('student_pkl_id', $spkl->id)->first();

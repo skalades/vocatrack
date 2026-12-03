@@ -383,6 +383,9 @@ function bindJournalForm() {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (typeof window.validateStudentJournalForm === 'function' && !window.validateStudentJournalForm(form)) {
+            return;
+        }
         const submitBtn = form.querySelector('button[type="submit"]');
         if (submitBtn) submitBtn.disabled = true;
 

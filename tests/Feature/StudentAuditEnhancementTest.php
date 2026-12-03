@@ -200,8 +200,9 @@ class StudentAuditEnhancementTest extends TestCase
         $futureDate = Carbon::tomorrow()->toDateString();
         $responseFuture = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $futureDate,
-            'description' => 'Ini adalah catatan kegiatan yang ditulis untuk hari esok yang belum terjadi.',
+            'description' => 'Ini adalah catatan kegiatan yang ditulis untuk hari esok yang belum terjadi pada jadwal PKL siswa di mitra.',
             'is_draft' => 0,
+            'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
         ]);
         $responseFuture->assertSessionHasErrors(['date']);
 
@@ -216,8 +217,9 @@ class StudentAuditEnhancementTest extends TestCase
         ]);
         $responseDraft = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => $today,
-            'description' => 'Mengerjakan draft modul autentikasi dan otorisasi API pengguna sistem PKL.',
+            'description' => 'Mengerjakan draft modul autentikasi dan otorisasi API pengguna sistem PKL secara terstruktur di ruang kerja.',
             'is_draft' => 1,
+            'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
         ]);
         $responseDraft->assertRedirect(route('student.journals'));
 

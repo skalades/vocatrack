@@ -9,7 +9,7 @@
     "name": "pwa-core"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DpDHlpGm.css",
+    "file": "assets/app-u_gIs75y.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -27,7 +27,7 @@
     ]
   },
   "resources/js/student-pwa.js": {
-    "file": "assets/student-pwa-C94jp6gW.js",
+    "file": "assets/student-pwa-CjNoI8gl.js",
     "name": "student-pwa",
     "src": "resources/js/student-pwa.js",
     "isEntry": true,

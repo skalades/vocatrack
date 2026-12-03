@@ -346,8 +346,9 @@ class LearningObjectiveWorkflowTest extends TestCase
         $response = $this->actingAs($this->studentUser)
             ->post(route('student.journal.store'), [
                 'date' => $today,
-                'activity_description' => 'Melakukan pemetaan geologi singkapan batuan kuarsit menggunakan kompas geologi dan GPS di pit 2.',
+                'activity_description' => 'Melakukan pemetaan geologi singkapan batuan kuarsit menggunakan kompas geologi dan GPS di pit 2 bersama tim.',
                 'learning_objective_ids' => [$cp1->id, $cp2->id],
+                'compressed_photos' => ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='],
             ]);
 
         $response->assertSessionHas('success');

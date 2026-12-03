@@ -129,7 +129,7 @@
 
         <div class="mt-5 bg-white rounded-[26px] p-4 flex flex-col gap-3 shadow-[0_10px_30px_rgba(11,43,37,0.1)] border border-slate-100">
             
-            <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" class="flex flex-col gap-3">
+            <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" data-has-existing-photo="{{ ($todayJournal && $todayJournal->photos->isNotEmpty()) ? '1' : '0' }}" class="flex flex-col gap-3">
                 @csrf
                 <input type="hidden" name="date" id="journal-date-input" value="{{ old('date', $todayStr) }}">
                 <input type="hidden" name="action_type" id="journal-action-type" value="submit">
@@ -148,13 +148,13 @@
                 <div class="flex flex-col gap-1.5">
                     <div class="flex items-baseline justify-between">
                         <label for="kegiatan-input" class="text-sm font-bold text-[#10211D]">Kegiatan hari ini</label>
-                        <span id="char-counter" class="text-xs font-semibold text-[#5A6B65]">0 / 300</span>
+                        <span id="char-counter" class="text-xs font-semibold text-[#5A6B65]">0 karakter</span>
                     </div>
-                    <textarea id="kegiatan-input" name="activity_description" rows="3" required minlength="50"
+                    <textarea id="kegiatan-input" name="activity_description" rows="3" required minlength="100"
                               {{ !$initialCanEdit ? 'disabled' : '' }}
                               placeholder="Contoh: Memasang kabel UTP dan mengonfigurasi switch di ruang server."
                               class="w-full min-h-[82px] border border-[#CBD5CA] rounded-2xl p-3 text-sm text-[#10211D] bg-[#F7F9F5] focus:bg-white focus:outline-none focus:border-[#0F7A66] transition-colors resize-none leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed">{{ old('activity_description', $todayJournal->activity_description ?? '') }}</textarea>
-                    <span id="min-char-hint" class="text-[11px] text-slate-400">Minimal 50 karakter uraian kegiatan teknis.</span>
+                    <span id="min-char-hint" class="text-[11px] text-slate-400">Minimal 100 karakter uraian kegiatan teknis.</span>
                 </div>
 
                 <!-- Capaian Pembelajaran / Elemen Kompetensi Terkait -->
@@ -211,7 +211,7 @@
                     <input type="hidden" name="compressed_photos[]" id="journal-compressed-photo">
 
                     <div id="photo-helper-text" class="text-xs text-[#5A6B65] leading-relaxed flex-1">
-                        Foto dokumentasi kegiatan. Ambil dari kamera atau unggah bukti pekerjaan.
+                        <span class="font-semibold text-[#10211D]">Wajib unggah foto dokumentasi.</span> Ambil dari kamera atau pilih bukti pekerjaan.
                     </div>
                 </div>
 
@@ -440,18 +440,80 @@
     const counter = document.getElementById('char-counter');
     const hint = document.getElementById('min-char-hint');
 
+    const JOURNAL_MIN_CHARS = 100;
+
     function updateCounter() {
-        const len = textarea.value.length;
-        if (counter) counter.textContent = `${len} / 300`;
+        const len = textarea.value.trim().length;
+        if (counter) counter.textContent = `${len} karakter`;
         if (hint) {
-            if (len >= 50) {
+            if (len >= JOURNAL_MIN_CHARS) {
                 hint.textContent = 'Karakter telah memenuhi standar uraian kegiatan.';
                 hint.className = 'text-[11px] text-[#0B5E4E] font-semibold';
             } else {
-                hint.textContent = `Minimal 50 karakter (${50 - len} karakter lagi).`;
+                hint.textContent = `Minimal ${JOURNAL_MIN_CHARS} karakter (${JOURNAL_MIN_CHARS - len} karakter lagi).`;
                 hint.className = 'text-[11px] text-slate-400';
             }
         }
+    }
+
+    function showJournalValidationWarning(title, message) {
+        if (typeof window.vtAlert === 'function') {
+            window.vtAlert({ tone: 'warning', title, message, confirmText: 'Mengerti' });
+        } else {
+            alert(`${title}\n\n${message}`);
+        }
+    }
+
+    function hasJournalPhotoAttached(form) {
+        const photoInput = document.getElementById('journal-photos-input');
+        const hiddenBase64 = document.getElementById('journal-compressed-photo');
+        const hasNewFile = Boolean(photoInput && photoInput.files && photoInput.files.length > 0);
+        const hasCompressed = Boolean(hiddenBase64 && hiddenBase64.value.trim().startsWith('data:image/'));
+        const hasExisting = Boolean(form && form.dataset.hasExistingPhoto === '1');
+        return hasNewFile || hasCompressed || hasExisting;
+    }
+
+    window.validateStudentJournalForm = function (form) {
+        const targetForm = form || document.getElementById('journal-main-form');
+        const textareaEl = document.getElementById('kegiatan-input');
+        const descLen = textareaEl ? textareaEl.value.trim().length : 0;
+
+        if (descLen < JOURNAL_MIN_CHARS) {
+            if (hint) {
+                hint.textContent = `Uraian kegiatan minimal ${JOURNAL_MIN_CHARS} karakter (${JOURNAL_MIN_CHARS - descLen} karakter lagi).`;
+                hint.className = 'text-[11px] text-rose-600 font-semibold';
+            }
+            showJournalValidationWarning(
+                'Uraian Kegiatan Terlalu Singkat',
+                `Uraian kegiatan wajib diisi minimal ${JOURNAL_MIN_CHARS} karakter (saat ini ${descLen} karakter).`
+            );
+            if (textareaEl) textareaEl.focus();
+            return false;
+        }
+
+        if (!hasJournalPhotoAttached(targetForm)) {
+            const helperText = document.getElementById('photo-helper-text');
+            if (helperText) {
+                helperText.innerHTML = `<span class="text-xs font-semibold text-rose-600">Foto dokumentasi wajib diunggah sebelum menyimpan jurnal.</span>`;
+            }
+            showJournalValidationWarning(
+                'Foto Dokumentasi Wajib Diunggah',
+                'Silakan ambil atau pilih foto bukti kegiatan terlebih dahulu sebelum menyimpan jurnal.'
+            );
+            return false;
+        }
+
+        return true;
+    };
+
+    const mainJournalForm = document.getElementById('journal-main-form');
+    if (mainJournalForm) {
+        mainJournalForm.addEventListener('submit', function (e) {
+            if (!window.validateStudentJournalForm(mainJournalForm)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }, true);
     }
 
     if (textarea) {
@@ -733,7 +795,7 @@
         }
 
         if (helperText) {
-            helperText.innerHTML = `Foto dokumentasi kegiatan. Ambil dari kamera atau unggah bukti pekerjaan.`;
+            helperText.innerHTML = `<span class="font-semibold text-[#10211D]">Wajib unggah foto dokumentasi.</span> Ambil dari kamera atau pilih bukti pekerjaan.`;
         }
     }
 
@@ -822,6 +884,7 @@
         defaultDescription: @json(old('activity_description', $todayJournal->activity_description ?? '')),
         defaultLoIds: @json(array_map('intval', old('learning_objective_ids', $todayLoIds))),
         defaultSubmitText: @json($defaultButtonText),
+        defaultHasPhoto: @json((bool) ($todayJournal && $todayJournal->photos->isNotEmpty())),
     };
 
     function setJournalFormInteractivity(enabled, submitText) {
@@ -896,6 +959,11 @@
         const loIds = (data.learning_objectives || []).map((lo) => lo.id);
         syncLoCheckboxes(loIds);
 
+        const form = document.getElementById('journal-main-form');
+        if (form) {
+            form.dataset.hasExistingPhoto = (data.photos && data.photos.length > 0) ? '1' : '0';
+        }
+
         const isRevision = data.status === 'revision';
         const allowEdit = isRevision || journalFormDefaults.canFillToday || (data.date && data.date !== journalFormDefaults.todayDate);
         setJournalFormInteractivity(allowEdit, isRevision ? 'Kirim Revisi Jurnal' : journalFormDefaults.defaultSubmitText);
@@ -926,6 +994,10 @@
             updateCounter();
         }
         syncLoCheckboxes(journalFormDefaults.defaultLoIds);
+        const form = document.getElementById('journal-main-form');
+        if (form) {
+            form.dataset.hasExistingPhoto = journalFormDefaults.defaultHasPhoto ? '1' : '0';
+        }
         if (banner) banner.classList.add('hidden');
         setJournalFormInteractivity(journalFormDefaults.canFillToday, journalFormDefaults.defaultSubmitText);
     }

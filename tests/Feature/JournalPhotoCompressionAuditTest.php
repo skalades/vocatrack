@@ -141,7 +141,7 @@ class JournalPhotoCompressionAuditTest extends TestCase
 
         $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Melakukan pemeliharaan server database dan mencatat log transaksi secara berkala sepanjang hari.',
+            'activity_description' => 'Melakukan pemeliharaan server database dan mencatat log transaksi secara berkala sepanjang hari kerja di mitra.',
             'photos' => [$uploadedFile],
         ]);
 
@@ -191,7 +191,7 @@ class JournalPhotoCompressionAuditTest extends TestCase
 
         $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Melakukan pengujian fitur kompresi foto jurnal pada perangkat mobile dan verifikasi ukuran berkas.',
+            'activity_description' => 'Melakukan pengujian fitur kompresi foto jurnal pada perangkat mobile dan verifikasi ukuran berkas hasil unggahan.',
             'compressed_photos' => [$base64],
         ]);
 

@@ -207,7 +207,7 @@ class JournalWorkflowTest extends TestCase
 
         $response = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Melakukan pengujian konfigurasi router mikrotik dan setting bandwidth manajemen jaringan.',
+            'activity_description' => 'Melakukan pengujian konfigurasi router mikrotik dan setting bandwidth manajemen jaringan secara menyeluruh di ruang server.',
             'compressed_photos' => [$base64Png],
         ]);
 
@@ -306,7 +306,7 @@ class JournalWorkflowTest extends TestCase
         // Kirim request dengan compressed_photos dan photos berisi array string kosong / non-file dari browser
         $response = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan pengujian koneksi server lokal di lab sekolah.',
+            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan pengujian koneksi server lokal di lab sekolah bersama pembimbing.',
             'compressed_photos' => [$base64Png],
             'photos' => [''],
         ]);
@@ -402,7 +402,7 @@ class JournalWorkflowTest extends TestCase
         $heicFile = \Illuminate\Http\UploadedFile::fake()->create('IMG_8234.HEIC', 350, 'image/heic');
         $response1 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
-            'activity_description' => 'Melakukan pengujian konfigurasi jaringan LAN dan mendokumentasikan topologi switch.',
+            'activity_description' => 'Melakukan pengujian konfigurasi jaringan LAN dan mendokumentasikan topologi switch secara lengkap di ruang server.',
             'photos' => [$heicFile],
         ]);
 
@@ -426,7 +426,7 @@ class JournalWorkflowTest extends TestCase
         $octetHeic = \Illuminate\Http\UploadedFile::fake()->create('IMG_9999.heic', 500, 'application/octet-stream');
         $response2 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => $yesterday,
-            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan pengujian koneksi server lokal di lab sekolah.',
+            'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan pengujian koneksi server lokal di lab sekolah bersama teknisi.',
             'photos' => [$octetHeic],
         ]);
 
@@ -548,5 +548,89 @@ class JournalWorkflowTest extends TestCase
         // Verifikasi view-pending tidak memiliki class hidden, sedangkan view-students hidden
         $this->assertStringContainsString('id="view-pending" class="space-y-4"', $content);
         $this->assertStringContainsString('id="view-students" class="hidden space-y-4"', $content);
+    }
+
+    public function test_student_journal_requires_min_100_chars_photo_and_allows_over_300_chars(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $school = School::create([
+            'npsn' => '77777780',
+            'name' => 'SMK Validasi Jurnal',
+            'address' => 'Jl. Validasi No. 1',
+            'phone' => '0262123456',
+            'email' => 'smk.val@test.com',
+            'subdomain' => 'smk-validasi-jurnal',
+            'level' => 'SMK',
+            'is_active' => true,
+        ]);
+        $major = Major::create(['school_id' => $school->id, 'code' => 'TKJ', 'name' => 'TKJ']);
+        $class = SchoolClass::create(['school_id' => $school->id, 'major_id' => $major->id, 'name' => 'XII TKJ 1', 'academic_year' => '2026/2027']);
+        $period = PklPeriod::create(['school_id' => $school->id, 'name' => '2026', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'is_active' => true]);
+        $company = Company::create([
+            'school_id' => $school->id,
+            'name' => 'PT Validasi',
+            'address' => 'Jl. Validasi',
+            'contact_person' => 'Budi',
+            'phone' => '08123456789',
+            'work_days' => '5_days',
+            'is_pkl_started' => true,
+        ]);
+        $teacherUser = User::create(['school_id' => $school->id, 'name' => 'Guru Validasi', 'email' => 'guru.val@test.com', 'password' => bcrypt('password'), 'role' => 'guru-pembimbing', 'is_active' => true]);
+        $teacher = Teacher::create(['user_id' => $teacherUser->id, 'nip' => '999001']);
+        $dudiUser = User::create(['school_id' => $school->id, 'name' => 'DUDI Validasi', 'email' => 'dudi.val@test.com', 'password' => bcrypt('password'), 'role' => 'pembimbing-dudi', 'is_active' => true]);
+        $supervisor = Supervisor::create(['user_id' => $dudiUser->id, 'company_id' => $company->id]);
+        $studentUser = User::create(['school_id' => $school->id, 'name' => 'Siswa Validasi', 'email' => 'siswa.val@test.com', 'password' => bcrypt('password'), 'role' => 'siswa', 'is_active' => true]);
+        $student = Student::create(['user_id' => $studentUser->id, 'class_id' => $class->id, 'nis' => '509', 'nisn' => '5556667789']);
+        $spkl = StudentPkl::create([
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'company_id' => $company->id,
+            'pkl_period_id' => $period->id,
+            'teacher_id' => $teacher->id,
+            'supervisor_id' => $supervisor->id,
+            'status' => 'active',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+        ]);
+
+        $today = Carbon::today()->toDateString();
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $today,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
+        $base64Png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        // 1. Tolak jika kurang dari 100 karakter
+        $shortResponse = $this->actingAs($studentUser)->post(route('student.journal.store'), [
+            'date' => $today,
+            'activity_description' => str_repeat('a', 99),
+            'compressed_photos' => [$base64Png],
+        ]);
+        $shortResponse->assertSessionHasErrors(['activity_description']);
+        $this->assertDatabaseCount('journals', 0);
+
+        // 2. Tolak jika foto tidak diunggah
+        $noPhotoResponse = $this->actingAs($studentUser)->post(route('student.journal.store'), [
+            'date' => $today,
+            'activity_description' => str_repeat('a', 100),
+        ]);
+        $noPhotoResponse->assertSessionHasErrors(['photos']);
+        $this->assertDatabaseCount('journals', 0);
+
+        // 3. Izinkan jika >= 100 karakter (termasuk > 300 karakter) dan foto diunggah
+        $longDescription = str_repeat('Melakukan pemeliharaan server dan jaringan komputer. ', 8); // > 300 karakter
+        $validResponse = $this->actingAs($studentUser)->post(route('student.journal.store'), [
+            'date' => $today,
+            'activity_description' => $longDescription,
+            'compressed_photos' => [$base64Png],
+        ]);
+        $validResponse->assertRedirect();
+        $validResponse->assertSessionHas('success');
+        $this->assertDatabaseCount('journals', 1);
     }
 }

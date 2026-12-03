@@ -684,7 +684,7 @@ class StudentController extends Controller
 
         $validationRules = [
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'activity_description' => ['required', 'string', 'min:50'],
+            'activity_description' => ['required', 'string', 'min:100'],
             'action_type' => ['nullable', 'in:draft,submit'],
             'is_draft' => ['nullable', 'boolean'],
         ];
@@ -719,7 +719,7 @@ class StudentController extends Controller
 
         $request->validate($validationRules, [
             'date.before_or_equal' => 'Tanggal jurnal tidak boleh melebihi hari ini.',
-            'activity_description.min' => 'Uraian kegiatan minimal harus 50 karakter.',
+            'activity_description.min' => 'Uraian kegiatan minimal harus 100 karakter.',
             'photos.*.file' => 'Berkas foto jurnal tidak valid.',
             'photos.*.max' => 'Ukuran foto jurnal tidak boleh lebih dari 15 MB per berkas.',
         ]);
@@ -728,6 +728,18 @@ class StudentController extends Controller
         $isDraft = $request->boolean('is_draft') || ($request->input('action_type') === 'draft');
         $status = $isDraft ? 'draft' : ($requiresIndustry ? 'submitted' : 'review_guru');
         $targetDate = Carbon::parse($request->date)->toDateString();
+
+        $hasUploadedPhotos = $hasCompressed || ($request->hasFile('photos') && count((array) $request->file('photos')) > 0);
+        $existingHasPhotos = Journal::where('student_pkl_id', $spkl->id)
+            ->forDate($targetDate)
+            ->whereHas('photos')
+            ->exists();
+
+        if (!$hasUploadedPhotos && !$existingHasPhotos) {
+            return $this->journalErrorResponse($request, [
+                'photos' => 'Foto dokumentasi kegiatan wajib diunggah.',
+            ]);
+        }
 
         $updateExisting = function (Journal $existing) use ($spkl, $targetDate, $request, $status, $requiresIndustry, $journalService, $attendanceService): Journal {
             $isRevision = $existing->status === 'revision';
