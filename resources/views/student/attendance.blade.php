@@ -17,14 +17,15 @@
     $isCheckoutMode = ($todayAttendance && !$todayAttendance->checkout_time && ($mode === 'checkout' || request('mode') === 'checkout'));
 
     $isTestStudent = (bool) ($spkl?->isTestStudent());
+    $isFieldDuty = (bool) ($hasApprovedFieldDuty ?? ($todayAttendance && $todayAttendance->isFieldDuty()));
 
     $isSelfieEnabled = $isCheckoutMode ? $isSchoolCheckoutSelfie : $isSchoolCheckinSelfie;
     $isGpsEnabled = $isCheckoutMode
         ? ($isSchoolCheckoutGeofence && (bool) ($spkl->company->gps_enabled ?? false))
         : ($isSchoolCheckinGeofence && (bool) ($spkl->company->gps_enabled ?? false));
 
-    // Jika siswa dalam mode simulasi uji coba (stress test), bebaskan geofencing GPS
-    if ($isTestStudent) {
+    // Bebaskan geofencing GPS untuk siswa uji coba atau penugasan Dinas Luar / Luar Kantor yang disetujui
+    if ($isTestStudent || $isFieldDuty) {
         $isGpsEnabled = false;
     }
 
@@ -71,7 +72,7 @@
             </a>
         </div>
 
-    @elseif($todayAttendance && !$isCheckoutMode)
+    @elseif($todayAttendance && !$isCheckoutMode && (!$todayAttendance->isFieldDuty() || $todayAttendance->checkin_time || ($mode ?? '') === 'ticket'))
         <!-- ========================================================
              SCREEN 3: PRESENSI BERHASIL / BUKTI PRESENSI MASUK & PULANG
              ======================================================== -->
@@ -85,7 +86,7 @@
 
         <!-- Secondary Section: Presensi Pulang & Permohonan Khusus -->
         <div class="px-5 pb-20 -mt-16 relative z-20 flex flex-col gap-3">
-            @if(!$todayAttendance->checkout_time)
+            @if(!$todayAttendance->checkout_time && $todayAttendance->isPresentForJournal())
                 <!-- Presensi Pulang (Check-Out) Card -->
                 <div class="bg-white rounded-[24px] p-4 shadow-sm border border-slate-100 flex flex-col gap-2.5">
                     <div class="flex items-center justify-between">
@@ -351,6 +352,8 @@
             <p class="text-center text-[11px] text-[#A9C2B9] leading-tight mb-1">
                 @if($isGpsEnabled)
                     Presensi hanya berlaku di lokasi DU/DI. Untuk tugas luar, gunakan menu <strong>Dinas Luar</strong> di Beranda.
+                @elseif($isFieldDuty)
+                    Status <strong>Dinas Luar / WFH disetujui</strong>: bebas radius aktif. Anda dapat melakukan presensi dari lokasi mana pun.
                 @else
                     Presensi bebas radius aktif untuk DU/DI ini. Anda dapat presensi dari lokasi penugasan mana pun.
                 @endif

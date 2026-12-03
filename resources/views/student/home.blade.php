@@ -290,14 +290,20 @@
                         {{ $dayStatus['schedule_reason'] ?? 'Hari ini bukan jadwal masuk Anda di ' . ($spkl->company->name ?? 'DU/DI') . '.' }} Anda tidak diwajibkan presensi dan tidak tercatat alfa.
                     </p>
                 </div>
-            @elseif(!$todayAttendance)
+            @elseif(!$todayAttendance || ($todayAttendance->isFieldDuty() && !$todayAttendance->checkin_time))
                 <!-- Button to open Camera Verification -->
                 <a href="{{ route('student.attendance') }}" 
                    class="mt-3.5 flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all group">
-                    <div class="flex items-center gap-2">
-                        <span class="font-bold text-base tracking-wide">Presensi Masuk</span>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-bold text-base tracking-wide truncate">
+                            {{ $todayAttendance?->isFieldDuty() ? 'Presensi Masuk (Bebas Radius)' : 'Presensi Masuk' }}
+                        </span>
                         @if($spkl?->isTestStudent())
                             <span class="px-2 py-0.5 rounded-full bg-amber-400 text-[#0B2B25] text-[10px] font-extrabold uppercase tracking-wide">Uji Coba</span>
+                        @elseif($todayAttendance?->isFieldDuty())
+                            <span class="px-2 py-0.5 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
+                                {{ $todayAttendance->status === 'luar_kantor' ? 'WFH' : 'Dinas Luar' }}
+                            </span>
                         @endif
                     </div>
                     <span class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -306,6 +312,30 @@
                         </svg>
                     </span>
                 </a>
+            @elseif($todayAttendance->isNonWorkingStatus())
+                @php
+                    $nonWorkLabel = match ($todayAttendance->status) {
+                        'izin' => 'Izin Resmi Tercatat',
+                        'sakit' => 'Sakit Tercatat',
+                        'alfa' => 'Tercatat Alfa',
+                        default => 'Status: ' . ucfirst($todayAttendance->status),
+                    };
+                @endphp
+                <div class="mt-3.5 rounded-[22px] bg-[#F7F9F5] border border-[#CBD5CA] px-4 py-3 text-left">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B2B25]">{{ $nonWorkLabel }}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-[#CBD5CA] text-[#5A6B65]">
+                            {{ strtoupper($todayAttendance->status) }}
+                        </span>
+                    </div>
+                    <p class="text-[11.5px] text-[#5A6B65] mt-1 leading-relaxed">
+                        @if(in_array($todayAttendance->status, ['izin', 'sakit'], true))
+                            Anda tidak berkewajiban melakukan presensi masuk/pulang maupun mengisi jurnal harian pada hari ini.
+                        @else
+                            Anda tercatat tidak hadir (alfa) pada hari ini.
+                        @endif
+                    </p>
+                </div>
             @else
                 <!-- Already checked in today: Show status & checkout option -->
                 <div class="mt-3.5 flex flex-col gap-2">
@@ -315,7 +345,9 @@
                                class="flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all group">
                                 <div class="flex flex-col text-left">
                                     <span class="font-bold text-sm text-[#C6F26B]">Presensi Pulang (Dibuka)</span>
-                                    <span class="text-xs text-white/80 font-medium">Ambil swafoto & verifikasi GPS kepulangan</span>
+                                    <span class="text-xs text-white/80 font-medium">
+                                        {{ $todayAttendance->isFieldDuty() ? 'Bebas radius · Ambil swafoto kepulangan' : 'Ambil swafoto & verifikasi GPS kepulangan' }}
+                                    </span>
                                 </div>
                                 <span class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -328,7 +360,7 @@
                                class="flex items-center justify-between h-[60px] rounded-[30px] bg-[#0F7A66] hover:bg-[#0B5E4E] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(15,122,102,0.25)] active:scale-95 transition-all group">
                                 <div class="flex flex-col text-left">
                                     <span class="font-bold text-sm">Presensi Masuk Tercatat</span>
-                                    <span class="text-xs text-[#C6F26B] font-space">{{ \Carbon\Carbon::parse($todayAttendance->checkin_time)->format('H.i') }} WIB · Pulang Buka {{ $dayStatus['checkout_start_time'] ?? '16.00' }} WIB</span>
+                                    <span class="text-xs text-[#C6F26B] font-space">{{ $todayAttendance->checkin_time ? \Carbon\Carbon::parse($todayAttendance->checkin_time)->format('H.i') : '-' }} WIB · Pulang Buka {{ $dayStatus['checkout_start_time'] ?? '16.00' }} WIB</span>
                                 </div>
                                 <span class="w-11 h-11 rounded-full bg-white text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -342,7 +374,7 @@
                            class="flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all group">
                             <div class="flex flex-col text-left">
                                 <span class="font-bold text-sm text-[#C6F26B]">Presensi Hari Ini Selesai</span>
-                                <span class="text-xs text-white/80 font-space">Masuk: {{ \Carbon\Carbon::parse($todayAttendance->checkin_time)->format('H.i') }} · Pulang: {{ \Carbon\Carbon::parse($todayAttendance->checkout_time)->format('H.i') }} WIB</span>
+                                <span class="text-xs text-white/80 font-space">Masuk: {{ $todayAttendance->checkin_time ? \Carbon\Carbon::parse($todayAttendance->checkin_time)->format('H.i') : '-' }} · Pulang: {{ \Carbon\Carbon::parse($todayAttendance->checkout_time)->format('H.i') }} WIB</span>
                             </div>
                             <span class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">

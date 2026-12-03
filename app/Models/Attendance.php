@@ -16,6 +16,7 @@ class Attendance extends Model
      * sehingga berhak dan berkewajiban mengisi jurnal harian.
      */
     public const PRESENT_STATUSES = ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'];
+    public const NON_WORKING_STATUSES = ['izin', 'sakit', 'alfa'];
 
     public static function isPresentStatus(?string $status): bool
     {
@@ -25,6 +26,16 @@ class Attendance extends Model
     public function isPresentForJournal(): bool
     {
         return self::isPresentStatus($this->status);
+    }
+
+    public function isFieldDuty(): bool
+    {
+        return in_array($this->status, AttendanceRequest::FIELD_DUTY_TYPES, true);
+    }
+
+    public function isNonWorkingStatus(): bool
+    {
+        return in_array($this->status, self::NON_WORKING_STATUSES, true);
     }
 
     protected $fillable = [

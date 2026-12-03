@@ -4,7 +4,10 @@
     $studentName = auth()->user()->name ?? 'Siswa';
     $firstName = explode(' ', trim($studentName))[0];
     $dateObj = $attendance ? \Carbon\Carbon::parse($attendance->date) : \Carbon\Carbon::today();
-    $timeStr = $attendance && $attendance->checkin_time ? \Carbon\Carbon::parse($attendance->checkin_time)->format('H.i') : \Carbon\Carbon::now()->format('H.i');
+    $hasCheckinTime = $attendance && !empty($attendance->checkin_time);
+    $timeStr = $hasCheckinTime ? \Carbon\Carbon::parse($attendance->checkin_time)->format('H.i') : '-';
+    $isNonWorking = $attendance && $attendance->isNonWorkingStatus();
+    $isFieldDuty = $attendance && $attendance->isFieldDuty();
     $presensiId = 'PKL-' . $dateObj->format('Ymd') . '-' . str_pad($attendance->id ?? 147, 4, '0', STR_PAD_LEFT);
     $companyName = $spkl->company->name ?? 'Kantor PKL';
     $distanceText = $attendance && $attendance->is_within_radius !== false ? '38 m' : 'Luar Radius';
@@ -176,10 +179,22 @@
         </div>
 
         <h1 class="ticket-title-reveal font-space font-bold text-[27px] leading-tight text-[#0B2B25] mt-4">
-            {{ $attendance && $attendance->checkout_time ? 'Presensi hari ini selesai' : 'Presensi masuk tercatat' }}
+            @if($isNonWorking)
+                {{ match($attendance->status) { 'izin' => 'Status hari ini: Izin', 'sakit' => 'Status hari ini: Sakit', 'alfa' => 'Status hari ini: Alfa', default => 'Status kehadiran tercatat' } }}
+            @elseif($attendance && $attendance->checkout_time)
+                Presensi hari ini selesai
+            @else
+                Presensi masuk tercatat
+            @endif
         </h1>
         <p class="ticket-sub-reveal text-sm font-medium text-[#1F3B30] mt-1">
-            {{ $attendance && $attendance->checkout_time ? "Terima kasih atas dedikasi Anda hari ini, {$firstName}." : "Selamat bekerja, {$firstName}. Hari ke-{$dayNumber} PKL." }}
+            @if($isNonWorking)
+                {{ in_array($attendance->status, ['izin', 'sakit'], true) ? "Anda tidak wajib presensi maupun isi jurnal hari ini, {$firstName}." : "Catatan kehadiran hari ke-{$dayNumber} PKL." }}
+            @elseif($attendance && $attendance->checkout_time)
+                {{ "Terima kasih atas dedikasi Anda hari ini, {$firstName}." }}
+            @else
+                {{ "Selamat bekerja, {$firstName}. Hari ke-{$dayNumber} PKL." }}
+            @endif
         </p>
 
         <!-- Perforated Ticket Card with Slide-Up Entrance -->
@@ -232,9 +247,13 @@
                 <div class="grid grid-cols-2 gap-y-3.5 gap-x-3">
                     <div>
                         <span class="text-xs text-[#5A6B65] font-semibold block">Waktu masuk</span>
-                        <span class="font-space font-bold text-[20px] leading-tight text-[#10211D]">
-                            {{ $timeStr }} <span class="text-xs font-bold text-[#5A6B65] font-sans">WIB</span>
-                        </span>
+                        @if($hasCheckinTime)
+                            <span class="font-space font-bold text-[20px] leading-tight text-[#10211D]">
+                                {{ $timeStr }} <span class="text-xs font-bold text-[#5A6B65] font-sans">WIB</span>
+                            </span>
+                        @else
+                            <span class="text-xs font-bold text-slate-400 block pt-1">Tidak diperlukan</span>
+                        @endif
                     </div>
                     <div>
                         <span class="text-xs text-[#5A6B65] font-semibold block">Waktu pulang</span>
@@ -243,25 +262,34 @@
                                 {{ \Carbon\Carbon::parse($attendance->checkout_time)->format('H.i') }} <span class="text-xs font-bold text-[#5A6B65] font-sans">WIB</span>
                             </span>
                         @else
-                            <span class="text-xs font-bold text-slate-400 block pt-1">Belum check-out</span>
+                            <span class="text-xs font-bold text-slate-400 block pt-1">{{ $isNonWorking ? 'Tidak diperlukan' : 'Belum check-out' }}</span>
                         @endif
                     </div>
                     <div>
                         <span class="text-xs text-[#5A6B65] font-semibold block mb-0.5">Status kehadiran</span>
-                        @if(($attendance->status ?? 'hadir') === 'terlambat')
-                            <span class="inline-flex items-center gap-1.5 bg-[#FFF1D6] text-[#7A4B00] rounded-full px-2.5 py-0.5 text-xs font-bold">
-                                <span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span> Terlambat
-                            </span>
-                        @else
-                            <span class="inline-flex items-center gap-1.5 bg-[#DDF3EC] text-[#0B5E4E] rounded-full px-2.5 py-0.5 text-xs font-bold">
-                                <span class="w-1.5 h-1.5 rounded-full bg-[#0F7A66]"></span> Tepat waktu
-                            </span>
-                        @endif
+                        @php
+                            $statusPill = match($attendance->status ?? 'hadir') {
+                                'terlambat'   => ['label' => 'Terlambat',   'pill' => 'bg-[#FFF1D6] text-[#7A4B00]', 'dot' => 'bg-[#D97706]'],
+                                'izin'        => ['label' => 'Izin Resmi',  'pill' => 'bg-sky-50 text-sky-800',       'dot' => 'bg-sky-500'],
+                                'sakit'       => ['label' => 'Sakit',       'pill' => 'bg-purple-50 text-purple-800', 'dot' => 'bg-purple-500'],
+                                'dinas_luar'  => ['label' => 'Dinas Luar',  'pill' => 'bg-teal-50 text-teal-800',     'dot' => 'bg-teal-500'],
+                                'luar_kantor' => ['label' => 'Luar Kantor', 'pill' => 'bg-indigo-50 text-indigo-800', 'dot' => 'bg-indigo-500'],
+                                'alfa'        => ['label' => 'Alfa',        'pill' => 'bg-rose-50 text-rose-800',     'dot' => 'bg-rose-500'],
+                                default       => ['label' => 'Tepat waktu', 'pill' => 'bg-[#DDF3EC] text-[#0B5E4E]',  'dot' => 'bg-[#0F7A66]'],
+                            };
+                        @endphp
+                        <span class="inline-flex items-center gap-1.5 {{ $statusPill['pill'] }} rounded-full px-2.5 py-0.5 text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full {{ $statusPill['dot'] }}"></span> {{ $statusPill['label'] }}
+                        </span>
                     </div>
                     <div>
                         <span class="text-xs text-[#5A6B65] font-semibold block">Lokasi & GPS</span>
-                        @if($isMock)
+                        @if($isNonWorking)
+                            <span class="font-bold text-xs text-slate-500 block">Bebas Presensi</span>
+                        @elseif($isMock)
                             <span class="font-bold text-xs text-rose-600 block">Mock GPS</span>
+                        @elseif($isFieldDuty)
+                            <span class="font-bold text-xs text-teal-700 block">Bebas Radius (Tugas Luar)</span>
                         @else
                             <span class="font-bold text-xs text-[#0B5E4E] block">
                                 {{ $attendance && $attendance->checkout_time ? ($attendance->is_checkout_within_radius ? 'Valid di Kantor' : 'Luar Radius Pulang') : ($attendance->is_within_radius !== false ? 'Valid di Kantor' : 'Luar Radius') }}
@@ -331,6 +359,10 @@
                         </svg>
                     </span>
                 </a>
+            @elseif($isNonWorking)
+                <div class="flex items-center justify-between h-[54px] rounded-[27px] bg-slate-100 border border-slate-200 px-4 text-slate-700 shadow-xs">
+                    <span class="text-xs font-bold truncate">Tidak wajib mengisi jurnal harian ({{ ucfirst($attendance->status) }})</span>
+                </div>
             @else
                 <div class="flex items-center justify-between h-[54px] rounded-[27px] bg-[#EAF7EE] border border-[#BDE8C6] px-4 text-[#0F6848] shadow-xs">
                     <div class="flex items-center gap-2.5 min-w-0">
@@ -353,8 +385,8 @@
             </a>
         </div>
 
-        <!-- Shift checkout reminder (hanya jika belum presensi pulang) -->
-        @if(!$attendance || !$attendance->checkout_time)
+        <!-- Shift checkout reminder (hanya jika status hadir/tugas & belum presensi pulang) -->
+        @if(!$isNonWorking && (!$attendance || !$attendance->checkout_time))
             <div class="flex items-center gap-2 text-xs text-[#5A6B65] mt-2">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/>

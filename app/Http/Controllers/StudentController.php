@@ -204,9 +204,27 @@ class StudentController extends Controller
         }
 
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
-        $mode = $request->query('mode', (!$todayAttendance ? 'checkin' : ($request->has('checkout') ? 'checkout' : 'ticket')));
+        $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
+        $needsCheckin = !$todayAttendance || ($todayAttendance->isFieldDuty() && !$todayAttendance->checkin_time);
+        $mode = $request->query('mode', ($needsCheckin ? 'checkin' : ($request->has('checkout') ? 'checkout' : 'ticket')));
 
-        return view('student.attendance', compact('spkl', 'student', 'todayAttendance', 'todayJournal', 'history', 'pendingRequests', 'dayStatus', 'dayNumber', 'isPklStarted', 'mode'));
+        return view('student.attendance', compact(
+            'spkl', 'student', 'todayAttendance', 'todayJournal', 'history',
+            'pendingRequests', 'dayStatus', 'dayNumber', 'isPklStarted', 'mode', 'hasApprovedFieldDuty'
+        ));
+    }
+
+    private function hasFieldDutyExemption(StudentPkl $spkl, ?Attendance $attendance = null, ?string $date = null): bool
+    {
+        if ($attendance && $attendance->isFieldDuty()) {
+            return true;
+        }
+
+        $targetDate = $attendance?->date
+            ? Carbon::parse($attendance->date)->toDateString()
+            : ($date ?? Carbon::today()->toDateString());
+
+        return AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $targetDate) !== null;
     }
 
     public function checkin(Request $request, AttendanceService $attendanceService)
@@ -234,8 +252,10 @@ class StudentController extends Controller
         ]);
 
         $school = $spkl->school;
+        $todayStr = Carbon::today()->toDateString();
+        $todayAtt = Attendance::where('student_pkl_id', $spkl->id)->forDate($todayStr)->first();
         $isSchoolGeofenceCheckin = $school ? $school->isFeatureEnabled('feature_checkin_geofence', true) : true;
-        if ($spkl->isTestStudent()) {
+        if ($spkl->isTestStudent() || $this->hasFieldDutyExemption($spkl, $todayAtt, $todayStr)) {
             $isSchoolGeofenceCheckin = false;
         }
         if ($isSchoolGeofenceCheckin && $request->has('is_within_radius') && filter_var($request->input('is_within_radius'), FILTER_VALIDATE_BOOLEAN) === false) {
@@ -328,8 +348,9 @@ class StudentController extends Controller
         ]);
 
         $school = $spkl->school;
+        $activeAtt = $attendanceService->findActiveAttendanceForDisplay($spkl);
         $isSchoolGeofenceCheckout = $school ? $school->isFeatureEnabled('feature_checkout_geofence', true) : true;
-        if ($spkl->isTestStudent()) {
+        if ($spkl->isTestStudent() || $this->hasFieldDutyExemption($spkl, $activeAtt)) {
             $isSchoolGeofenceCheckout = false;
         }
         if ($isSchoolGeofenceCheckout && $request->has('is_within_radius') && filter_var($request->input('is_within_radius'), FILTER_VALIDATE_BOOLEAN) === false) {

@@ -11,6 +11,8 @@ class AttendanceRequest extends Model
 {
     use HasFactory, BelongsToSchool;
 
+    public const FIELD_DUTY_TYPES = ['dinas_luar', 'luar_kantor'];
+
     protected $fillable = [
         'school_id',
         'student_pkl_id',
@@ -63,9 +65,23 @@ class AttendanceRequest extends Model
         return $query->where(function ($q) {
             $q->whereIn('type', ['izin', 'sakit'])
               ->orWhere(function ($sub) {
-                  $sub->whereIn('type', ['dinas_luar', 'luar_kantor'])
+                  $sub->whereIn('type', self::FIELD_DUTY_TYPES)
                       ->whereHas('studentPkl.company', fn ($c) => $c->where('requires_industry_approval', false));
               });
         });
+    }
+
+    /**
+     * Cari permohonan Dinas Luar / Luar Kantor yang telah disetujui dan mencakup tanggal tertentu.
+     */
+    public static function findApprovedFieldDutyForDate(int $studentPklId, string $date): ?self
+    {
+        return static::where('student_pkl_id', $studentPklId)
+            ->whereIn('type', self::FIELD_DUTY_TYPES)
+            ->where('status', 'approved')
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->latest('reviewed_at')
+            ->first();
     }
 }

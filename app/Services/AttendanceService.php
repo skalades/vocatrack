@@ -29,15 +29,19 @@ class AttendanceService
         // Periksa apakah fitur geofencing tenant aktif untuk presensi masuk
         $school = $spkl->school;
         $isTestStudent = $spkl->isTestStudent();
+        $approvedFieldDuty = AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $today);
+        $existingToday = Attendance::where('student_pkl_id', $spkl->id)->forDate($today)->first();
+        $isFieldDuty = ($approvedFieldDuty !== null) || ($existingToday && $existingToday->isFieldDuty());
+
         $isSchoolGeofence = $school ? $school->isFeatureEnabled('feature_checkin_geofence', true) : true;
-        if ($isTestStudent) {
+        if ($isTestStudent || $isFieldDuty) {
             $isSchoolGeofence = false;
         }
         $effectiveGps = $isSchoolGeofence && (bool) ($company?->gps_enabled ?? false);
 
         // 1. Evaluate GPS, accuracy & anti-fake GPS guard
         $geoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), $effectiveGps);
-        $isWithinRadius = $isTestStudent ? true : $geoEval['is_within_radius'];
+        $isWithinRadius = ($isTestStudent || $isFieldDuty) ? true : $geoEval['is_within_radius'];
         $accuracyMeters = $geoEval['accuracy_meters'];
         $isMockDetected = $isTestStudent ? false : $geoEval['is_mock_detected'];
 
@@ -54,11 +58,13 @@ class AttendanceService
         $workHours = $daySchedule['work_hours'];
         $shiftWindow = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $workHours);
 
-        if (!$isTestStudent && $now->lessThan($shiftWindow['start'])) {
+        if (!$isTestStudent && !$isFieldDuty && $now->lessThan($shiftWindow['start'])) {
             throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul ' . substr($workHours['checkin_start'], 0, 5) . ' WIB.']);
         }
 
-        $status = $now->lessThanOrEqualTo($shiftWindow['late']) ? 'hadir' : 'terlambat';
+        $status = $approvedFieldDuty
+            ? $approvedFieldDuty->type
+            : ($now->lessThanOrEqualTo($shiftWindow['late']) ? 'hadir' : 'terlambat');
 
         $checkoutNotes = null;
         if ($isTestStudent) {
@@ -66,6 +72,8 @@ class AttendanceService
             if (!empty($data['reason'])) {
                 $checkoutNotes .= ' | ' . $data['reason'];
             }
+        } elseif ($approvedFieldDuty) {
+            $checkoutNotes = 'Dinas/Tugas Luar Disetujui: ' . $approvedFieldDuty->reason;
         } elseif (!$isWithinRadius && !empty($data['reason'])) {
             $checkoutNotes = 'Alasan Luar Radius: ' . $data['reason'];
         }
@@ -81,6 +89,26 @@ class AttendanceService
                 ->first();
 
             if ($existing) {
+                if ($existing->isFieldDuty() && empty($existing->checkin_time)) {
+                    $mergedNotes = $existing->checkout_notes;
+                    if ($isMockDetected && (!is_string($mergedNotes) || !str_contains($mergedNotes, '[FLAG]'))) {
+                        $mergedNotes = ($mergedNotes ? $mergedNotes . ' | ' : '') . '[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
+                    }
+
+                    $existing->update([
+                        'checkin_time' => $now->toTimeString(),
+                        'checkin_photo_path' => $data['photo_path'] ?? null,
+                        'checkin_lat' => $data['latitude'] ?? null,
+                        'checkin_lng' => $data['longitude'] ?? null,
+                        'is_within_radius' => true,
+                        'accuracy_meters' => $accuracyMeters,
+                        'is_mock_detected' => $isMockDetected,
+                        'checkout_notes' => $mergedNotes,
+                    ]);
+
+                    return $existing->fresh();
+                }
+
                 throw ValidationException::withMessages(['attendance' => 'Presensi hari ini sudah tercatat.']);
             }
 
@@ -116,39 +144,15 @@ class AttendanceService
         $company = $spkl->company;
         $geoGuard = $geoGuard ?? app(GeolocationGuardService::class);
 
-        // 1. Evaluate GPS, accuracy & anti-fake GPS guard for check-out
-        $isWithinRadius = null;
-        $accuracyMeters = null;
-        $isMockDetected = false;
-
         $school = $spkl->school;
         $isTestStudent = $spkl->isTestStudent();
         $isSchoolGeofenceCheckout = $school ? $school->isFeatureEnabled('feature_checkout_geofence', true) : true;
         if ($isTestStudent) {
             $isSchoolGeofenceCheckout = false;
         }
-        $effectiveGpsCheckout = $isSchoolGeofenceCheckout && (bool) ($company?->gps_enabled ?? false);
 
-        if ($effectiveGpsCheckout) {
-            $geoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), true);
-            $isWithinRadius = $geoEval['is_within_radius'];
-            $accuracyMeters = $geoEval['accuracy_meters'];
-            $isMockDetected = $geoEval['is_mock_detected'];
-
-            // Enforce reason when outside radius
-            if (!$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
-                throw ValidationException::withMessages([
-                    'reason' => 'Anda berada di luar radius lokasi DU/DI saat absen pulang. Silakan sertakan alasan penugasan luar radius.',
-                ]);
-            }
-        } else {
-            $isWithinRadius = true;
-            $accuracyMeters = isset($data['accuracy']) ? (int) round((float) $data['accuracy']) : null;
-            $isMockDetected = false;
-        }
-
-        // 2. Atomic check-out with pessimistic lock (mendukung shift lintas hari dari check-in kemarin)
-        return DB::transaction(function () use ($spkl, $today, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected) {
+        // Atomic check-out with pessimistic lock (mendukung shift lintas hari dari check-in kemarin & bebas radius dinas luar)
+        return DB::transaction(function () use ($spkl, $today, $now, $data, $company, $geoGuard, $isSchoolGeofenceCheckout) {
             $scheduleService = app(StudentScheduleService::class);
 
             $attendance = Attendance::where('student_pkl_id', $spkl->id)
@@ -178,6 +182,12 @@ class AttendanceService
                 throw ValidationException::withMessages(['checkout' => 'Anda belum melakukan check-in hari ini.']);
             }
 
+            if ($attendance->isNonWorkingStatus()) {
+                throw ValidationException::withMessages([
+                    'checkout' => 'Status presensi hari ini (' . ucfirst($attendance->status) . ') tidak memerlukan presensi pulang.',
+                ]);
+            }
+
             if ($attendance->checkout_time) {
                 throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
             }
@@ -186,8 +196,32 @@ class AttendanceService
             $workHours = $shiftSchedule['work_hours'];
             $shiftWindow = $scheduleService->computeShiftWindow($shiftDate, $workHours);
 
+            $isFieldDuty = $attendance->isFieldDuty()
+                || (AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $shiftDate->toDateString()) !== null);
+
             if ($now->lessThan($shiftWindow['checkout_start'])) {
                 throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul ' . substr($workHours['checkout_start'], 0, 5) . ' WIB.']);
+            }
+
+            $effectiveGpsCheckout = $isSchoolGeofenceCheckout && (bool) ($company?->gps_enabled ?? false) && !$isFieldDuty;
+
+            if ($effectiveGpsCheckout) {
+                $geoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), true);
+                $isWithinRadius = $geoEval['is_within_radius'];
+                $accuracyMeters = $geoEval['accuracy_meters'];
+                $isMockDetected = $geoEval['is_mock_detected'];
+
+                // Enforce reason when outside radius
+                if (!$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+                    throw ValidationException::withMessages([
+                        'reason' => 'Anda berada di luar radius lokasi DU/DI saat absen pulang. Silakan sertakan alasan penugasan luar radius.',
+                    ]);
+                }
+            } else {
+                $geoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), false);
+                $isWithinRadius = true;
+                $accuracyMeters = $geoEval['accuracy_meters'];
+                $isMockDetected = $isFieldDuty ? $geoEval['is_mock_detected'] : false;
             }
 
             // Jangan timpa catatan check-in (alasan luar radius & flag Fake GPS) — itu bukti audit.
@@ -552,18 +586,25 @@ class AttendanceService
         $teacherName = $teacher->user->name ?? 'Guru Pembimbing';
         $overrideTag = "[OVERRIDE GURU: {$teacherName}] {$reason}";
 
-        // Normalize time formats
-        $checkinTime = !empty($data['checkin_time']) ? Carbon::parse($data['checkin_time'])->toTimeString() : null;
-        $checkoutTime = !empty($data['checkout_time']) ? Carbon::parse($data['checkout_time'])->toTimeString() : null;
+        $isNonWorking = in_array($status, Attendance::NON_WORKING_STATUSES, true);
 
-        // If status is hadir/terlambat and no checkin time provided, default to work hours or now
-        if (in_array($status, ['hadir', 'terlambat'], true) && empty($checkinTime)) {
-            $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, Carbon::parse($date));
-            $workHours = $schedule['work_hours'] ?? null;
-            $checkinTime = $workHours['checkin_start'] ?? '07:30:00';
+        // Normalize time formats (izin, sakit, dan alfa tidak memerlukan jam masuk/pulang)
+        if ($isNonWorking) {
+            $checkinTime = null;
+            $checkoutTime = null;
+        } else {
+            $checkinTime = !empty($data['checkin_time']) ? Carbon::parse($data['checkin_time'])->toTimeString() : null;
+            $checkoutTime = !empty($data['checkout_time']) ? Carbon::parse($data['checkout_time'])->toTimeString() : null;
+
+            // If status is hadir/terlambat and no checkin time provided, default to work hours or now
+            if (in_array($status, ['hadir', 'terlambat'], true) && empty($checkinTime)) {
+                $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, Carbon::parse($date));
+                $workHours = $schedule['work_hours'] ?? null;
+                $checkinTime = $workHours['checkin_start'] ?? '07:30:00';
+            }
         }
 
-        return DB::transaction(function () use ($spkl, $teacher, $date, $status, $checkinTime, $checkoutTime, $overrideTag, $reason) {
+        return DB::transaction(function () use ($spkl, $teacher, $date, $status, $isNonWorking, $checkinTime, $checkoutTime, $overrideTag, $reason) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($date)
                 ->lockForUpdate()
@@ -579,8 +620,8 @@ class AttendanceService
             if ($existing) {
                 $existing->update([
                     'status' => $status,
-                    'checkin_time' => $checkinTime ?? $existing->checkin_time,
-                    'checkout_time' => $checkoutTime ?? $existing->checkout_time,
+                    'checkin_time' => $isNonWorking ? null : ($checkinTime ?? $existing->checkin_time),
+                    'checkout_time' => $isNonWorking ? null : ($checkoutTime ?? $existing->checkout_time),
                     'checkout_notes' => $overrideTag,
                     'is_within_radius' => true,
                 ]);
