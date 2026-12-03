@@ -226,7 +226,7 @@
                             </button>
                         </form>
                         @if($t->studentPkls->whereIn('status', ['assigned', 'active'])->count() === 0)
-                            <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun guru {{ $t->user->name }}?')">
+                            <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" data-teacher-name="{{ $t->user->name }}" onsubmit="return confirmTeacherDelete(this)">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 cursor-pointer">
@@ -345,7 +345,7 @@
                                     </button>
                                 </form>
                                 @if($t->studentPkls->whereIn('status', ['assigned', 'active'])->count() === 0)
-                                    <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus akun guru {{ $t->user->name }}?')">
+                                    <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" data-teacher-name="{{ $t->user->name }}" onsubmit="return confirmTeacherDelete(this)">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 transition-colors cursor-pointer" title="Hapus akun guru pembimbing">
@@ -570,6 +570,61 @@
 
         document.getElementById('modal-edit-teacher').classList.remove('hidden');
     }
+
+    const TEACHER_SCROLL_KEY = 'vt-teachers-scroll-restore';
+
+    function confirmTeacherDelete(form) {
+        const name = form.dataset.teacherName || 'ini';
+        if (!confirm(`Apakah Anda yakin ingin menghapus akun guru ${name}?`)) {
+            return false;
+        }
+        try {
+            const mainEl = document.querySelector('main');
+            sessionStorage.setItem(TEACHER_SCROLL_KEY, JSON.stringify({
+                path: window.location.pathname + window.location.search,
+                windowY: window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0,
+                mainTop: mainEl ? mainEl.scrollTop : 0,
+                ts: Date.now(),
+            }));
+        } catch (e) {}
+        return true;
+    }
+
+    (function restoreTeacherScroll() {
+        try {
+            const raw = sessionStorage.getItem(TEACHER_SCROLL_KEY);
+            if (!raw) return;
+            sessionStorage.removeItem(TEACHER_SCROLL_KEY);
+            const state = JSON.parse(raw);
+            if (!state || state.path !== (window.location.pathname + window.location.search)) return;
+            if (Date.now() - (state.ts || 0) > 30000) return;
+
+            const applyScroll = () => {
+                if (typeof state.windowY === 'number' && state.windowY > 0) {
+                    window.scrollTo(0, state.windowY);
+                }
+                const mainEl = document.querySelector('main');
+                if (mainEl && typeof state.mainTop === 'number' && state.mainTop > 0) {
+                    mainEl.scrollTop = state.mainTop;
+                }
+            };
+
+            if ('scrollRestoration' in history) {
+                history.scrollRestoration = 'manual';
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(applyScroll));
+            } else {
+                requestAnimationFrame(applyScroll);
+            }
+            window.addEventListener('load', () => {
+                applyScroll();
+                if ('scrollRestoration' in history) {
+                    history.scrollRestoration = 'auto';
+                }
+            }, { once: true });
+        } catch (e) {}
+    })();
 </script>
 @endpush
 @endsection
