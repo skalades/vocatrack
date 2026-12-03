@@ -839,14 +839,13 @@ class AdminComplianceAnalyticsService
             $resolvedIncidents = $resolvedIncidentsByTeacher[$teacher->id] ?? 0;
             $escalationsCount = (int) ($escalationsByTeacher[$teacher->id] ?? 0);
 
-            $isMajorHead = $teacher->headedMajors->isNotEmpty();
+            $isLeadershipRole = $teacher->headedMajors->isNotEmpty() || (bool) $teacher->is_wakasek;
             $hasNoCurrentGuidanceLoad = $studentsCount === 0
                 && $assignedTargets === 0
-                && $visitsCount === 0
                 && $pendingJournals === 0
                 && $pendingRequests === 0;
 
-            if ($isMajorHead && $hasNoCurrentGuidanceLoad) {
+            if ($isLeadershipRole && $hasNoCurrentGuidanceLoad) {
                 return null;
             }
 

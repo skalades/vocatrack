@@ -160,6 +160,7 @@ class TeacherController extends BaseAdminSekolahController
             $teacher = Teacher::create([
                 'user_id' => $user->id,
                 'nip' => $request->nip,
+                'is_wakasek' => $request->boolean('is_wakasek'),
             ]);
 
             if ($request->has('major_ids')) {
@@ -191,6 +192,7 @@ class TeacherController extends BaseAdminSekolahController
 
             $teacher->update([
                 'nip' => $request->nip,
+                'is_wakasek' => $request->boolean('is_wakasek'),
             ]);
 
             $teacher->majors()->sync($request->major_ids ?? []);

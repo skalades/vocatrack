@@ -460,16 +460,30 @@ class AdminComplianceAnalyticsTest extends TestCase
             ->assertDontSee('XII TKJ RAHASIA');
     }
 
-    public function test_major_head_without_guidance_load_is_excluded_even_with_past_journal_reviews(): void
+    public function test_major_head_and_wakasek_without_guidance_load_are_excluded_even_with_past_activity(): void
     {
         $kajurBebas = $this->makeTeacher('Kajur Tanpa Bimbingan', 'kajur.bebas@analitik.sch.id', '19800199');
         $this->classCompliantA->major->update(['head_teacher_id' => $kajurBebas->id]);
 
-        // Siswa sudah dipindah ke Guru Patuh, namun Kajur sebelumnya sempat mereview jurnalnya
+        // Siswa sudah dipindah ke Guru Patuh, namun Kajur sebelumnya sempat mereview jurnal & melakukan kunjungan supervisi (0/0 target)
         $spklReassigned = $this->makePlacement('Siswa Pindahan Kajur', '199', $this->classCompliantA, $this->companyEarly, $this->teacherCompliant);
         $this->recordPresentAndJournal($spklReassigned, '2026-11-23', 'approved', $kajurBebas->user);
+        \App\Models\SupervisionVisit::create([
+            'school_id' => $this->school->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $kajurBebas->id,
+            'company_id' => $this->companyEarly->id,
+            'visit_date' => '2026-11-24',
+            'stage' => 'monitoring_1',
+            'student_progress_summary' => 'Kunjungan selesai',
+            'company_feedback' => 'Baik.',
+        ]);
 
-        // Kajur lain yang masih memegang siswa tetap tampil agar tidak jadi blind spot
+        // Wakasek tanpa bimbingan juga dikecualikan
+        $wakasekBebas = $this->makeTeacher('Wakasek Tanpa Bimbingan', 'wakasek.bebas@analitik.sch.id', '19800197');
+        $wakasekBebas->update(['is_wakasek' => true]);
+
+        // Kajur & Wakasek yang masih memegang siswa tetap tampil agar tidak jadi blind spot
         $majorDua = Major::create([
             'school_id' => $this->school->id,
             'code' => 'TKJ',
@@ -478,6 +492,10 @@ class AdminComplianceAnalyticsTest extends TestCase
         $kajurAktif = $this->makeTeacher('Kajur Masih Membimbing', 'kajur.aktif@analitik.sch.id', '19800198');
         $majorDua->update(['head_teacher_id' => $kajurAktif->id]);
         $this->makePlacement('Siswa Kajur Aktif', '198', $this->classCompliantA, $this->companyEarly, $kajurAktif);
+
+        $wakasekAktif = $this->makeTeacher('Wakasek Masih Membimbing', 'wakasek.aktif@analitik.sch.id', '19800196');
+        $wakasekAktif->update(['is_wakasek' => true]);
+        $this->makePlacement('Siswa Wakasek Aktif', '196', $this->classCompliantA, $this->companyEarly, $wakasekAktif);
 
         $service = app(AdminComplianceAnalyticsService::class);
         $data = $service->getAnalytics($this->school->id, [
@@ -490,6 +508,31 @@ class AdminComplianceAnalyticsTest extends TestCase
         $teacherNames = $data['all_teachers']->pluck('teacher_name')->all();
 
         $this->assertNotContains('Kajur Tanpa Bimbingan', $teacherNames);
+        $this->assertNotContains('Wakasek Tanpa Bimbingan', $teacherNames);
         $this->assertContains('Kajur Masih Membimbing', $teacherNames);
+        $this->assertContains('Wakasek Masih Membimbing', $teacherNames);
+    }
+
+    public function test_admin_can_assign_and_update_wakasek_position_on_teacher(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $this->post(route('adminsekolah.teachers.store'), [
+            'name' => 'Wakasek Baru',
+            'email' => 'wakasek.baru@analitik.sch.id',
+            'nip' => '19850101',
+            'is_wakasek' => '1',
+        ])->assertRedirect();
+
+        $teacher = Teacher::whereHas('user', fn ($q) => $q->where('email', 'wakasek.baru@analitik.sch.id'))->firstOrFail();
+        $this->assertTrue($teacher->is_wakasek);
+
+        $this->put(route('adminsekolah.teachers.update', $teacher), [
+            'name' => 'Wakasek Baru',
+            'email' => 'wakasek.baru@analitik.sch.id',
+            'nip' => '19850101',
+        ])->assertRedirect();
+
+        $this->assertFalse($teacher->fresh()->is_wakasek);
     }
 }

@@ -17,6 +17,11 @@ class Teacher extends Model
     protected $fillable = [
         'user_id',
         'nip',
+        'is_wakasek',
+    ];
+
+    protected $casts = [
+        'is_wakasek' => 'boolean',
     ];
 
     public function user(): BelongsTo

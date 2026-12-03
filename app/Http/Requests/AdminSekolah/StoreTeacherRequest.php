@@ -20,6 +20,7 @@ class StoreTeacherRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'unique:users,email'],
             'nip' => ['nullable', 'string', 'max:30'],
+            'is_wakasek' => ['nullable', 'boolean'],
             'phone' => ['nullable', 'string', 'max:20'],
             'major_ids' => ['nullable', 'array'],
             'major_ids.*' => [Rule::exists('majors', 'id')->where('school_id', $schoolId)],

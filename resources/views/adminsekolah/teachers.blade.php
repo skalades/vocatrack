@@ -182,6 +182,9 @@
                             @empty
                                 <span class="px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Lintas Jurusan</span>
                             @endforelse
+                            @if($t->is_wakasek)
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">Wakasek</span>
+                            @endif
                             @foreach($t->headedMajors as $hm)
                                 <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Kajur {{ $hm->code }}</span>
                             @endforeach
@@ -202,6 +205,7 @@
                                     'name' => $t->user->name,
                                     'email' => $t->user->email,
                                     'nip' => $t->nip ?? '',
+                                    'is_wakasek' => (bool) $t->is_wakasek,
                                     'phone' => $t->user->profile?->phone ?? '',
                                     'major_ids' => $t->majors->pluck('id')->toArray(),
                                     'update_url' => route('adminsekolah.teachers.update', $t),
@@ -288,9 +292,12 @@
                                         Lintas Jurusan
                                     </span>
                                 @endif
-                                @if($t->headedMajors->isNotEmpty() || $t->homeroomClasses->isNotEmpty())
+                                @if($t->is_wakasek || $t->headedMajors->isNotEmpty() || $t->homeroomClasses->isNotEmpty())
                                     <div class="flex flex-wrap gap-1 mt-1">
-                                        @foreach($t->headedMajors as $hm)
+                                        @if($t->is_wakasek)
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">Wakasek</span>
+                            @endif
+                            @foreach($t->headedMajors as $hm)
                                             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70" title="Kepala Program {{ $hm->name }}">
                                                 Kajur {{ $hm->code }}
                                             </span>
@@ -318,6 +325,7 @@
                                             'name' => $t->user->name,
                                             'email' => $t->user->email,
                                             'nip' => $t->nip ?? '',
+                                            'is_wakasek' => (bool) $t->is_wakasek,
                                             'phone' => $t->user->profile?->phone ?? '',
                                             'major_ids' => $t->majors->pluck('id')->toArray(),
                                             'update_url' => route('adminsekolah.teachers.update', $t),
@@ -443,6 +451,15 @@
                 </div>
                 <span class="text-[11px] text-slate-400 block mt-1 font-medium">Jika kosong, guru dapat membimbing siswa di semua jurusan (Lintas Jurusan).</span>
             </div>
+            <div class="p-3 bg-purple-50/60 border border-purple-200/70 rounded-2xl">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" name="is_wakasek" value="1" class="mt-0.5 rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                    <span>
+                        <span class="block text-xs font-bold text-slate-800">Jabatan: Wakil Kepala Sekolah (Wakasek)</span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5">Jika dicentang dan tidak memiliki siswa bimbingan, tidak ditampilkan di laporan PDF kepatuhan.</span>
+                    </span>
+                </label>
+            </div>
             <div class="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-100">
                 <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-add-teacher').classList.add('hidden')">
                     Batal
@@ -516,6 +533,16 @@
                 <span class="text-[11px] text-slate-400 block mt-1 font-medium">Jika kosong, guru dapat membimbing siswa di semua jurusan (Lintas Jurusan).</span>
             </div>
 
+            <div class="p-3 bg-purple-50/60 border border-purple-200/70 rounded-2xl">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" id="edit-teacher-is-wakasek" name="is_wakasek" value="1" class="mt-0.5 rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                    <span>
+                        <span class="block text-xs font-bold text-slate-800">Jabatan: Wakil Kepala Sekolah (Wakasek)</span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5">Jika dicentang dan tidak memiliki siswa bimbingan, tidak ditampilkan di laporan PDF kepatuhan.</span>
+                    </span>
+                </label>
+            </div>
+
             <div class="flex items-center justify-end space-x-2.5 pt-3 border-t border-slate-100">
                 <x-button type="button" variant="secondary" size="md" onclick="document.getElementById('modal-edit-teacher').classList.add('hidden')">
                     Batal
@@ -556,6 +583,7 @@
         document.getElementById('edit-teacher-form').action = data.update_url;
         document.getElementById('edit-teacher-name').value = data.name;
         document.getElementById('edit-teacher-nip').value = data.nip || '';
+        document.getElementById('edit-teacher-is-wakasek').checked = Boolean(data.is_wakasek);
         document.getElementById('edit-teacher-phone').value = data.phone || '';
         document.getElementById('edit-teacher-email').value = data.email;
 
