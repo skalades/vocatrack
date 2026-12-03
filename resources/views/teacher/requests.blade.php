@@ -123,6 +123,11 @@
                                 <span>Periode Izin: <strong class="text-slate-900">{{ \Carbon\Carbon::parse($req->start_date)->format('d M Y') }}</strong> s.d. <strong class="text-slate-900">{{ \Carbon\Carbon::parse($req->end_date)->format('d M Y') }}</strong></span>
                             </div>
                             <p class="text-slate-700">"{{ $req->reason }}"</p>
+                            @if($req->destination_location)
+                                <p class="text-xs font-semibold text-teal-700">
+                                    Lokasi Tujuan: {{ $req->destination_location }}
+                                </p>
+                            @endif
                         </div>
 
                         @if($req->attachment_path)

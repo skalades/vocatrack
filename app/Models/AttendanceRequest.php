@@ -52,4 +52,20 @@ class AttendanceRequest extends Model
     {
         return $this->belongsTo(User::class, 'reviewer_id');
     }
+
+    /**
+     * Scope permohonan yang menjadi wewenang Guru Pembimbing:
+     * - Izin & Sakit (selalu oleh Guru Pembimbing)
+     * - Dinas Luar & Luar Kantor apabila perusahaan tidak mewajibkan validasi pembimbing industri.
+     */
+    public function scopeForTeacherReview($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereIn('type', ['izin', 'sakit'])
+              ->orWhere(function ($sub) {
+                  $sub->whereIn('type', ['dinas_luar', 'luar_kantor'])
+                      ->whereHas('studentPkl.company', fn ($c) => $c->where('requires_industry_approval', false));
+              });
+        });
+    }
 }

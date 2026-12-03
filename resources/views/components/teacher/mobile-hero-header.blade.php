@@ -91,7 +91,7 @@
                     $pendingJournals = \App\Models\Journal::whereIn('student_pkl_id', $spklIds)->where('status', 'review_guru')->count();
                 }
                 if ($pendingRequests === null) {
-                    $pendingRequests = \App\Models\AttendanceRequest::whereIn('student_pkl_id', $spklIds)->whereIn('type', ['izin', 'sakit'])->where('status', 'pending')->count();
+                    $pendingRequests = \App\Models\AttendanceRequest::whereIn('student_pkl_id', $spklIds)->forTeacherReview()->where('status', 'pending')->count();
                 }
             }
         }

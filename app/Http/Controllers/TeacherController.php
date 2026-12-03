@@ -293,14 +293,14 @@ class TeacherController extends Controller
 
         // ---------- Antrean verifikasi ----------
         $pendingRequestsList = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
-            ->whereIn('type', ['izin', 'sakit'])
+            ->forTeacherReview()
             ->where('status', 'pending')
             ->with(['studentPkl.student.user', 'studentPkl.company'])
             ->oldest()
             ->take(4)
             ->get();
         $pendingRequests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
-            ->whereIn('type', ['izin', 'sakit'])
+            ->forTeacherReview()
             ->where('status', 'pending')
             ->count();
 
@@ -592,12 +592,12 @@ class TeacherController extends Controller
         $spklIds = StudentPkl::where('teacher_id', $teacher->id)->pluck('id');
 
         $requests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
-            ->whereIn('type', ['izin', 'sakit'])
+            ->forTeacherReview()
             ->with(['studentPkl.student.user', 'studentPkl.company'])
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
-        $baseStatsQuery = AttendanceRequest::whereIn('student_pkl_id', $spklIds)->whereIn('type', ['izin', 'sakit']);
+        $baseStatsQuery = AttendanceRequest::whereIn('student_pkl_id', $spklIds)->forTeacherReview();
         $stats = [
             'total' => (clone $baseStatsQuery)->count(),
             'pending' => (clone $baseStatsQuery)->where('status', 'pending')->count(),

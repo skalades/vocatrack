@@ -388,7 +388,7 @@ class AttendanceService
                         'status' => $locked->type,
                         'checkout_notes' => $notePrefix . $locked->reason,
                     ];
-                    if (!$isGuru) {
+                    if (!$isGuru || in_array($locked->type, ['dinas_luar', 'luar_kantor'], true)) {
                         $attendanceData['is_within_radius'] = true;
                     }
 
@@ -481,7 +481,7 @@ class AttendanceService
                             'status' => $locked->type,
                             'checkout_notes' => $notePrefix . $locked->reason,
                         ];
-                        if (!$isGuru) {
+                        if (!$isGuru || in_array($locked->type, ['dinas_luar', 'luar_kantor'], true)) {
                             $attendanceData['is_within_radius'] = true;
                         }
 

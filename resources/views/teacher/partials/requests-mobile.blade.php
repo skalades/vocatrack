@@ -5,8 +5,10 @@
     $rejectedCount = $stats['rejected'] ?? 0;
 
     $typeBadges = [
-        'izin'  => ['label' => 'Izin',  'class' => 'bg-sky-50 text-sky-800 border-sky-200/80',       'dot' => 'bg-sky-500'],
-        'sakit' => ['label' => 'Sakit', 'class' => 'bg-purple-50 text-purple-800 border-purple-200/80', 'dot' => 'bg-purple-500'],
+        'izin'        => ['label' => 'Izin',        'class' => 'bg-sky-50 text-sky-800 border-sky-200/80',       'dot' => 'bg-sky-500'],
+        'sakit'       => ['label' => 'Sakit',       'class' => 'bg-purple-50 text-purple-800 border-purple-200/80', 'dot' => 'bg-purple-500'],
+        'dinas_luar'  => ['label' => 'Dinas Luar',  'class' => 'bg-teal-50 text-teal-800 border-teal-200/80',     'dot' => 'bg-teal-500'],
+        'luar_kantor' => ['label' => 'Luar Kantor', 'class' => 'bg-indigo-50 text-indigo-800 border-indigo-200/80', 'dot' => 'bg-indigo-500'],
     ];
 
     $statusBadges = [
@@ -102,6 +104,11 @@
                     <p class="text-slate-800 text-[11.5px] leading-relaxed font-normal">
                         "{{ $req->reason }}"
                     </p>
+                    @if($req->destination_location)
+                        <p class="text-[11px] font-semibold text-teal-700">
+                            Lokasi Tujuan: {{ $req->destination_location }}
+                        </p>
+                    @endif
                 </div>
 
                 <!-- Attachment Link (Surat Bukti / Foto Dokter) -->
