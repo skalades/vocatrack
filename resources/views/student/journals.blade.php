@@ -155,6 +155,10 @@
                               placeholder="Contoh: Memasang kabel UTP dan mengonfigurasi switch di ruang server."
                               class="w-full min-h-[82px] border border-[#CBD5CA] rounded-2xl p-3 text-sm text-[#10211D] bg-[#F7F9F5] focus:bg-white focus:outline-none focus:border-[#0F7A66] transition-colors resize-none leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed">{{ old('activity_description', $todayJournal->activity_description ?? '') }}</textarea>
                     <span id="min-char-hint" class="text-[11px] text-slate-400">Minimal 100 karakter uraian kegiatan teknis.</span>
+                    <div class="flex items-start gap-1.5 rounded-xl bg-[#F4FAF6] border border-[#D5EADB] px-2.5 py-2 text-[11px] text-[#36504A] leading-snug">
+                        <span class="font-bold text-[#0B5E4E] shrink-0">Catatan:</span>
+                        <span>Penulisan uraian kegiatan jurnal harus menggunakan <strong>bahasa Indonesia yang baku dan formal</strong> (hindari bahasa gaul atau singkatan tidak resmi).</span>
+                    </div>
                 </div>
 
                 <!-- Capaian Pembelajaran / Elemen Kompetensi Terkait -->
