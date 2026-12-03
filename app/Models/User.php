@@ -136,8 +136,9 @@ class User extends Authenticatable
 
     /**
      * Ambil kata sandi siswa yang dapat dilihat admin sekolah (jika tersedia).
+     * Secara default tidak menjalankan Hash::check() agar halaman daftar siswa tetap instan.
      */
-    public function getVisibleStudentPassword(): ?string
+    public function getVisibleStudentPassword(bool $allowLegacyHashCheck = false): ?string
     {
         try {
             if (filled($this->encrypted_password)) {
@@ -147,7 +148,9 @@ class User extends Authenticatable
             // Abaikan jika payload terenkripsi tidak dapat didekripsi
         }
 
-        if ($this->isUsingDefaultPassword()) {
+        if ($allowLegacyHashCheck && $this->isUsingDefaultPassword()) {
+            $this->forceFill(['encrypted_password' => self::DEFAULT_PASSWORD])->saveQuietly();
+
             return self::DEFAULT_PASSWORD;
         }
 

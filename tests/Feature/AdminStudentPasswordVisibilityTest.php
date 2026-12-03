@@ -132,9 +132,9 @@ class AdminStudentPasswordVisibilityTest extends TestCase
             ->assertSee('data-password-value="MandiriSiswa88!"', false);
     }
 
-    public function test_legacy_changed_password_without_encrypted_copy_shows_fallback_badge(): void
+    public function test_legacy_changed_password_without_encrypted_copy_reveals_on_demand(): void
     {
-        $legacyUser = User::create([
+        $legacyChangedUser = User::create([
             'school_id' => $this->school->id,
             'name' => 'Siti Legacy',
             'email' => 'siti@smkuji.sch.id',
@@ -142,18 +142,59 @@ class AdminStudentPasswordVisibilityTest extends TestCase
             'role' => 'siswa',
             'is_active' => true,
         ]);
-        Profile::create(['user_id' => $legacyUser->id, 'gender' => 'P']);
-        Student::create([
-            'user_id' => $legacyUser->id,
+        Profile::create(['user_id' => $legacyChangedUser->id, 'gender' => 'P']);
+        $legacyChangedStudent = Student::create([
+            'user_id' => $legacyChangedUser->id,
             'class_id' => $this->class->id,
             'nis' => '1002',
             'nisn' => '0011223345',
         ]);
 
+        $legacyDefaultUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Dodi Default',
+            'email' => 'dodi@smkuji.sch.id',
+            'password' => Hash::make('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $legacyDefaultUser->id, 'gender' => 'L']);
+        $legacyDefaultStudent = Student::create([
+            'user_id' => $legacyDefaultUser->id,
+            'class_id' => $this->class->id,
+            'nis' => '1004',
+            'nisn' => '0011223347',
+        ]);
+
+        // Halaman daftar siswa merender tombol on-demand reveal tanpa melakukan Hash::check()
         $this->actingAs($this->admin)
             ->get(route('adminsekolah.students'))
             ->assertOk()
-            ->assertSee('Sudah diubah (Reset untuk lihat)');
+            ->assertSee(route('adminsekolah.students.reveal-password', $legacyChangedStudent), false)
+            ->assertSee(route('adminsekolah.students.reveal-password', $legacyDefaultStudent), false);
+
+        // On-demand reveal untuk akun lama yang sudah ganti sandi -> found: false
+        $this->actingAs($this->admin)
+            ->getJson(route('adminsekolah.students.reveal-password', $legacyChangedStudent))
+            ->assertOk()
+            ->assertJson(['found' => false, 'label' => 'Sudah diubah (Reset untuk lihat)']);
+
+        // On-demand reveal untuk akun lama default -> found: true dan otomatis menyimpan encrypted_password
+        $this->actingAs($this->admin)
+            ->getJson(route('adminsekolah.students.reveal-password', $legacyDefaultStudent))
+            ->assertOk()
+            ->assertJson(['found' => true, 'password' => 'password']);
+
+        $this->assertSame('password', $legacyDefaultUser->fresh()->encrypted_password);
+
+        // Login siswa lama otomatis mengisi encrypted_password
+        $this->post(route('logout'));
+        $this->post(route('login.post'), [
+            'email' => 'siti@smkuji.sch.id',
+            'password' => 'SandiLamaRahasia123!',
+        ])->assertRedirect(route('student.home'));
+
+        $this->assertSame('SandiLamaRahasia123!', $legacyChangedUser->fresh()->encrypted_password);
     }
 
     public function test_reset_without_mandatory_password_change_skips_first_login_and_popup(): void

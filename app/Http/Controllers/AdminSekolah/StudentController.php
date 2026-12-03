@@ -223,6 +223,21 @@ class StudentController extends BaseAdminSekolahController
         return back()->with('success', 'Data siswa berhasil diperbarui.');
     }
 
+    public function revealStudentPassword(Student $student)
+    {
+        $schoolId = $this->getSchoolId();
+        $user = $student->user;
+        abort_if(!$user || $user->school_id !== $schoolId, 403);
+
+        $password = $user->getVisibleStudentPassword(true);
+
+        return response()->json([
+            'found' => $password !== null,
+            'password' => $password,
+            'label' => $password === null ? 'Sudah diubah (Reset untuk lihat)' : null,
+        ]);
+    }
+
     public function resetStudentPassword(Request $request, Student $student)
     {
         $schoolId = $this->getSchoolId();

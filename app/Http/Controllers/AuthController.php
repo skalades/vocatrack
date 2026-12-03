@@ -101,6 +101,11 @@ class AuthController extends Controller
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
+            // Simpan salinan sandi terenkripsi siswa secara otomatis jika belum tersedia (untuk akun lama)
+            if ($user->role === 'siswa' && blank($user->encrypted_password)) {
+                $user->forceFill(['encrypted_password' => $credentials['password']])->saveQuietly();
+            }
+
             // Jika pengguna masih memakai kata sandi default sistem ('password'), wajibkan ubah sandi saat login pertama
             // kecuali jika admin secara eksplisit menonaktifkan kewajiban ganti sandi saat reset.
             if ($credentials['password'] === User::DEFAULT_PASSWORD && !$user->skip_default_password_prompt) {

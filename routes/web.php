@@ -223,6 +223,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/students/export', [AdminSekolahStudentController::class, 'exportStudents'])->name('adminsekolah.students.export');
     Route::post('/students', [AdminSekolahStudentController::class, 'storeStudent'])->name('adminsekolah.students.store');
     Route::put('/students/{student}', [AdminSekolahStudentController::class, 'updateStudent'])->name('adminsekolah.students.update');
+    Route::get('/students/{student}/password', [AdminSekolahStudentController::class, 'revealStudentPassword'])->name('adminsekolah.students.reveal-password');
     Route::post('/students/{student}/reset-password', [AdminSekolahStudentController::class, 'resetStudentPassword'])->name('adminsekolah.students.reset-password');
     Route::delete('/students/{student}', [AdminSekolahStudentController::class, 'destroyStudent'])->name('adminsekolah.students.destroy');
     Route::post('/students/import', [AdminSekolahStudentController::class, 'importStudents'])->name('adminsekolah.students.import');
