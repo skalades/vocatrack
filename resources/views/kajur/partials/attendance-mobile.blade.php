@@ -23,18 +23,26 @@
 
 <div class="space-y-3 pb-10">
 
-    {{-- Search Bar --}}
-    <form method="GET" action="{{ route('kajur.attendance') }}" class="flex items-center gap-2">
-        <input type="hidden" name="date" value="{{ $selectedDate }}">
-        @if($currentStatus)<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
-        @if($currentClassId)<input type="hidden" name="class_id" value="{{ $currentClassId }}">@endif
-        <div class="relative flex-1">
-            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="text" name="search" value="{{ $currentSearch }}" placeholder="Cari nama, NISN, atau DU/DI..."
-                   class="w-full pl-9 pr-3 py-2 rounded-2xl bg-white border border-slate-200/80 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0B2B25]">
-        </div>
-        <button type="submit" class="px-3.5 py-2 rounded-2xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold shrink-0 cursor-pointer">Cari</button>
-    </form>
+    {{-- Search Bar & Quick Override --}}
+    <div class="flex items-center gap-2">
+        <form method="GET" action="{{ route('kajur.attendance') }}" class="flex items-center gap-2 flex-1 min-w-0">
+            <input type="hidden" name="date" value="{{ $selectedDate }}">
+            @if($currentStatus)<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
+            @if($currentClassId)<input type="hidden" name="class_id" value="{{ $currentClassId }}">@endif
+            <div class="relative flex-1 min-w-0">
+                <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="text" name="search" value="{{ $currentSearch }}" placeholder="Cari nama, NISN, atau DU/DI..."
+                       class="w-full pl-9 pr-3 py-2 rounded-2xl bg-white border border-slate-200/80 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0B2B25]">
+            </div>
+            <button type="submit" class="px-3.5 py-2 rounded-2xl bg-[#0B2B25] text-[#C6F26B] text-xs font-extrabold shrink-0 cursor-pointer">Cari</button>
+        </form>
+        <button type="button"
+                onclick="openOverrideAttendanceModal()"
+                class="px-3 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shrink-0 cursor-pointer shadow-xs"
+                title="Override presensi manual">
+            Override
+        </button>
+    </div>
 
     {{-- Status & Class Filter Pills --}}
     <div class="flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -105,6 +113,13 @@
                                 <input type="hidden" name="new_password" value="">
                                 <button type="submit" class="px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 font-bold text-[10px] cursor-pointer">Reset</button>
                             </form>
+                        @endif
+                        @if($spkl)
+                            <button type="button"
+                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                    class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 font-bold text-[10px] cursor-pointer">
+                                Override
+                            </button>
                         @endif
                         <button type="button"
                                 data-payload="{{ json_encode($detailPayload) }}"

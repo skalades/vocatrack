@@ -1,4 +1,14 @@
-<!-- Modal Override Presensi Siswa (Kendala HP / Manual Guru) -->
+@php
+    $overrideAction = $overrideAction ?? route('guru.attendance.override');
+    $overrideStudents = $overrideStudents ?? ($myStudents ?? collect());
+    $overrideRoleLabel = $overrideRoleLabel ?? 'Guru';
+    $overrideTitle = $overrideTitle ?? 'Override Presensi Siswa Binaan';
+    $overrideStudentLabel = $overrideStudentLabel ?? 'Nama Siswa Binaan';
+    $overrideSelectPlaceholder = $overrideSelectPlaceholder ?? '-- Pilih Siswa Bimbingan --';
+    $overrideStudentScopeNote = $overrideStudentScopeNote ?? 'Hanya menampilkan siswa yang aktif berada dalam bimbingan Anda.';
+@endphp
+
+<!-- Modal Override Presensi Siswa (Kendala HP / Manual Guru atau Kajur) -->
 <div id="override-attendance-modal" 
      onclick="if(event.target === this) closeOverrideAttendanceModal()" 
      class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
@@ -14,7 +24,7 @@
                 </div>
                 <div class="min-w-0">
                     <h3 id="override-modal-title" class="text-sm sm:text-base font-extrabold tracking-tight text-white font-space truncate">
-                        Override Presensi Siswa Binaan
+                        {{ $overrideTitle }}
                     </h3>
                     <p class="text-[11px] text-slate-400 font-medium truncate mt-0.5">
                         Solusi resmi saat siswa mengalami kendala perangkat (HP rusak, mati total, dll.)
@@ -30,26 +40,24 @@
         </div>
 
         <!-- Form Modal -->
-        <form action="{{ route('guru.attendance.override') }}" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
+        <form action="{{ $overrideAction }}" method="POST" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
             @csrf
 
-            <!-- 1. Pilih Siswa Binaan -->
+            <!-- 1. Pilih Siswa -->
             <div>
                 <label for="override_student_pkl_id" class="block text-xs font-bold text-slate-800 mb-1.5">
-                    Nama Siswa Binaan <span class="text-rose-500">*</span>
+                    {{ $overrideStudentLabel }} <span class="text-rose-500">*</span>
                 </label>
                 <select name="student_pkl_id" id="override_student_pkl_id" required 
                         class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-semibold text-slate-900">
-                    <option value="">-- Pilih Siswa Bimbingan --</option>
-                    @if(isset($myStudents))
-                        @foreach($myStudents as $sp)
-                            <option value="{{ $sp->id }}">
-                                {{ $sp->student->user->name ?? 'Siswa' }} (NISN: {{ $sp->student->nisn ?? '-' }}) — {{ $sp->company->name ?? 'DU/DI' }}
-                            </option>
-                        @endforeach
-                    @endif
+                    <option value="">{{ $overrideSelectPlaceholder }}</option>
+                    @foreach($overrideStudents as $sp)
+                        <option value="{{ $sp->id }}">
+                            {{ $sp->student->user->name ?? 'Siswa' }} (NISN: {{ $sp->student->nisn ?? '-' }}) — {{ $sp->company->name ?? 'DU/DI' }}
+                        </option>
+                    @endforeach
                 </select>
-                <p class="text-[10.5px] text-slate-400 mt-1">Hanya menampilkan siswa yang aktif berada dalam bimbingan Anda.</p>
+                <p class="text-[10.5px] text-slate-400 mt-1">{{ $overrideStudentScopeNote }}</p>
             </div>
 
             <!-- 2. Tanggal & Status Grid -->
@@ -107,14 +115,14 @@
             <!-- 4. Alasan Override / Bukti -->
             <div>
                 <label for="override_reason" class="block text-xs font-bold text-slate-800 mb-1.5">
-                    Alasan Override / Catatan Guru <span class="text-rose-500">*</span>
+                    Alasan Override / Catatan {{ $overrideRoleLabel }} <span class="text-rose-500">*</span>
                 </label>
                 <textarea name="reason" id="override_reason" rows="3" required minlength="5" maxlength="255"
                           placeholder="Contoh: HP siswa rusak/mati total, siswa hadir fisik di lokasi DU/DI dan telah dikonfirmasi langsung oleh mentor lapangan..." 
                           class="w-full text-xs sm:text-sm p-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium text-slate-900 leading-relaxed"></textarea>
                 <div class="flex items-center gap-1.5 mt-1.5 text-[10.5px] text-slate-500">
                     <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
-                    <span>Catatan ini tersimpan resmi di log audit dan rekap presensi sebagai pertanggungjawaban guru.</span>
+                    <span>Catatan ini tersimpan resmi di log audit dan rekap presensi sebagai pertanggungjawaban {{ strtolower($overrideRoleLabel) }}.</span>
                 </div>
             </div>
 

@@ -14,7 +14,12 @@
         title="Monitoring Presensi Jurusan" 
         subtitle="Rekapitulasi kehadiran harian siswa jurusan {{ $major->name }} di lokasi mitra industri."
         badge="MONITORING KAJUR"
-    />
+    >
+        <x-button type="button" variant="primary" size="sm" onclick="openOverrideAttendanceModal()">
+            <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span>Override Presensi</span>
+        </x-button>
+    </x-page-header>
 
     <!-- Summary Metrics -->
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -235,6 +240,15 @@
                                             <button type="submit" class="py-1.5 px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs cursor-pointer shadow-2xs transition-all" title="Reset kata sandi siswa">Reset sandi</button>
                                         </form>
                                     @endif
+                                    @if($spkl)
+                                        <button type="button"
+                                                onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                                class="py-1.5 px-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                                                title="Override manual presensi siswa ini">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                            <span>Override</span>
+                                        </button>
+                                    @endif
                                     <button type="button"
                                             data-payload="{{ json_encode($detailPayload) }}"
                                             onclick="showAttendanceDetail(JSON.parse(this.dataset.payload))"
@@ -272,4 +286,15 @@
 
 <!-- Modal Reusable Detail Presensi (Geofencing Leaflet Minimap + Swafoto) -->
 <x-attendance-detail-modal />
+
+<!-- Modal Override Presensi Siswa Jurusan oleh Kajur -->
+@include('teacher.partials.override-attendance-modal', [
+    'overrideAction' => route('kajur.attendance.override'),
+    'overrideStudents' => $majorStudents ?? collect(),
+    'overrideRoleLabel' => 'Kajur',
+    'overrideTitle' => 'Override Presensi Siswa Jurusan',
+    'overrideStudentLabel' => 'Nama Siswa Jurusan',
+    'overrideSelectPlaceholder' => '-- Pilih Siswa Jurusan --',
+    'overrideStudentScopeNote' => 'Hanya menampilkan siswa PKL aktif pada jurusan yang Anda kepalai.',
+])
 @endsection

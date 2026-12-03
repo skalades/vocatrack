@@ -18,6 +18,8 @@ use App\Services\AttendanceService;
 use App\Services\JournalService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -249,5 +251,110 @@ class FieldDutyAndLeavePolicyTest extends TestCase
         $home->assertStatus(200);
         $home->assertSee('Izin Resmi Tercatat');
         $home->assertSee('tidak berkewajiban melakukan presensi masuk/pulang maupun mengisi jurnal harian', false);
+    }
+
+    public function test_kajur_can_override_attendance_for_student_in_headed_major_and_not_other_majors(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 09:00:00'));
+
+        // Assign teacherUser as Kajur of the student's major (TKJ)
+        $major = $this->spkl->student->schoolClass->major;
+        $major->update(['head_teacher_id' => $this->teacher->id]);
+
+        // Create another teacher + student in a different major (RPL)
+        $otherMajor = Major::create(['school_id' => $this->school->id, 'name' => 'RPL', 'code' => 'RPL']);
+        $otherClass = SchoolClass::create(['school_id' => $this->school->id, 'major_id' => $otherMajor->id, 'name' => 'XII RPL 1', 'grade_level' => 'XII', 'academic_year' => '2026/2027']);
+        $otherStudentUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa Jurusan Lain',
+            'email' => 'siswarpl@smkn2test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        $otherStudent = Student::create(['user_id' => $otherStudentUser->id, 'class_id' => $otherClass->id, 'nisn' => '1122334455', 'nis' => '11223']);
+        $otherSpkl = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $otherStudent->id,
+            'company_id' => $this->company->id,
+            'teacher_id' => $this->teacher->id,
+            'pkl_period_id' => $this->spkl->pkl_period_id,
+            'status' => 'active',
+            'start_date' => '2026-07-01',
+            'end_date' => '2026-12-31',
+        ]);
+
+        // 1. Kajur attendance page renders override button & modal
+        $page = $this->actingAs($this->teacherUser)->get(route('kajur.attendance'));
+        $page->assertStatus(200);
+        $page->assertSee('Override Presensi');
+        $page->assertSee(route('kajur.attendance.override'), false);
+
+        // 2. Kajur can override attendance for student in their headed major
+        $res = $this->actingAs($this->teacherUser)->post(route('kajur.attendance.override'), [
+            'student_pkl_id' => $this->spkl->id,
+            'date' => '2026-12-07',
+            'status' => 'hadir',
+            'checkin_time' => '07:45',
+            'reason' => 'HP siswa rusak saat di lokasi industri.',
+        ]);
+        $res->assertRedirect();
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', '2026-12-07')->first();
+        $this->assertNotNull($attendance);
+        $this->assertSame('hadir', $attendance->status);
+        $this->assertSame('07:45:00', $attendance->checkin_time);
+        $this->assertStringContainsString('[OVERRIDE KAJUR:', $attendance->checkout_notes);
+
+        // 3. Kajur cannot override student outside headed major
+        $forbidden = $this->actingAs($this->teacherUser)->post(route('kajur.attendance.override'), [
+            'student_pkl_id' => $otherSpkl->id,
+            'date' => '2026-12-07',
+            'status' => 'hadir',
+            'reason' => 'Mencoba akses jurusan lain.',
+        ]);
+        $forbidden->assertStatus(403);
+    }
+
+    public function test_student_can_submit_sakit_with_large_heic_or_compressed_attachment(): void
+    {
+        Storage::fake('local');
+        Carbon::setTestNow(Carbon::parse('2026-12-07 09:00:00'));
+
+        // 1. Large HEIC file (> 2MB, simulating iPhone camera photo)
+        $heicBinary = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1" . str_repeat('A', 4096);
+        $heicFile = UploadedFile::fake()->createWithContent('surat-dokter.heic', $heicBinary);
+
+        $resHeic = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'sakit',
+            'start_date' => '2026-12-07',
+            'end_date' => '2026-12-07',
+            'reason' => 'Demam tinggi dan sudah periksa ke puskesmas.',
+            'attachment' => $heicFile,
+        ]);
+        $resHeic->assertRedirect();
+        $resHeic->assertSessionHasNoErrors();
+
+        $reqHeic = AttendanceRequest::where('student_pkl_id', $this->spkl->id)->latest('id')->first();
+        $this->assertNotNull($reqHeic);
+        $this->assertNotNull($reqHeic->attachment_path);
+
+        // 2. Client-converted & compressed base64 attachment for izin on another date
+        $tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        $resCompressed = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'izin',
+            'start_date' => '2026-12-08',
+            'end_date' => '2026-12-08',
+            'reason' => 'Mengurus perpanjangan KTP di kecamatan.',
+            'compressed_attachment' => $tinyPng,
+        ]);
+        $resCompressed->assertRedirect();
+        $resCompressed->assertSessionHasNoErrors();
+
+        $reqCompressed = AttendanceRequest::where('student_pkl_id', $this->spkl->id)
+            ->whereDate('start_date', '2026-12-08')
+            ->first();
+        $this->assertNotNull($reqCompressed);
+        $this->assertNotNull($reqCompressed->attachment_path);
     }
 }

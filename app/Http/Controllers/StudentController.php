@@ -471,6 +471,36 @@ class StudentController extends Controller
         return [$fileName, $fileSize];
     }
 
+    /**
+     * Aturan validasi berkas gambar (JPG, PNG, WebP, HEIC/HEIF) sebelum dikompresi otomatis.
+     */
+    private function imageUploadRules(string $label = 'foto'): array
+    {
+        return [
+            'nullable',
+            'file',
+            'max:15360',
+            function ($attribute, $value, $fail) use ($label) {
+                if (!$value instanceof \Illuminate\Http\UploadedFile) {
+                    return;
+                }
+                $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', 'avif'];
+                $ext = strtolower($value->getClientOriginalExtension());
+                $guessed = strtolower($value->guessExtension() ?? '');
+                $mime = strtolower($value->getMimeType() ?? '');
+
+                $isAllowed = in_array($ext, $allowedExts, true)
+                    || in_array($guessed, $allowedExts, true)
+                    || str_starts_with($mime, 'image/')
+                    || in_array($mime, ['application/octet-stream', 'application/x-heic', 'image/heic', 'image/heif'], true);
+
+                if (!$isAllowed) {
+                    $fail("Format {$label} harus berupa JPG, JPEG, PNG, WebP, atau HEIC/HEIF.");
+                }
+            },
+        ];
+    }
+
     public function storeRequest(Request $request)
     {
         $spkl = $this->getStudentPkl(true);
@@ -484,21 +514,32 @@ class StudentController extends Controller
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['required', 'string', 'min:10'],
             'destination_location' => ['nullable', 'required_if:type,dinas_luar', 'string', 'max:255'],
-            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'compressed_attachment' => ['nullable', 'string'],
+            'attachment' => $this->imageUploadRules('lampiran permohonan'),
         ], [
             'destination_location.required_if' => 'Lokasi tujuan / penugasan wajib diisi untuk dinas luar.',
             'reason.min' => 'Alasan permohonan minimal 10 karakter.',
+            'attachment.max' => 'Ukuran berkas lampiran tidak boleh lebih dari 15 MB.',
         ]);
 
         $attachmentPath = null;
-        if ($request->hasFile('attachment')) {
-            $attachmentFile = $request->file('attachment');
-            $fileSize = $attachmentFile->getSize();
+        $compression = app(ImageCompressionService::class);
+        $processedAttachment = null;
+
+        if ($request->filled('compressed_attachment') && is_string($request->input('compressed_attachment'))) {
+            $processedAttachment = $compression->compressBase64($request->input('compressed_attachment'), 1400);
+        } elseif ($request->hasFile('attachment') && $request->file('attachment')->isValid()) {
+            $processedAttachment = $compression->compressUploadedFile($request->file('attachment'), 1400);
+        }
+
+        if ($processedAttachment && !empty($processedAttachment['data'])) {
+            $fileSize = (int) $processedAttachment['size'];
             if (!app(StorageQuotaService::class)->canUpload($spkl->school, $fileSize)) {
                 return back()->withErrors(['attachment' => 'Kapasitas penyimpanan sekolah Anda telah penuh. Tidak dapat mengunggah bukti lampiran. Hubungi admin sekolah.'])->withInput();
             }
 
-            $attachmentPath = app(SecureFileService::class)->storeUploadedFile($attachmentFile, 'schools/' . $spkl->school_id . '/requests/' . date('Y'));
+            $attachmentPath = 'schools/' . $spkl->school_id . '/requests/' . date('Y') . '/' . Str::random(32) . '.' . $processedAttachment['extension'];
+            app(SecureFileService::class)->putContents($attachmentPath, $processedAttachment['data']);
             app(StorageQuotaService::class)->recordUpload($spkl->school, $fileSize);
         }
 
@@ -713,29 +754,7 @@ class StudentController extends Controller
         if ($hasCompressed) {
             $validationRules['compressed_photos.*'] = ['nullable', 'string'];
         } elseif ($request->hasFile('photos')) {
-            $validationRules['photos.*'] = [
-                'nullable',
-                'file',
-                'max:15360',
-                function ($attribute, $value, $fail) {
-                    if (!$value instanceof \Illuminate\Http\UploadedFile) {
-                        return;
-                    }
-                    $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', 'avif'];
-                    $ext = strtolower($value->getClientOriginalExtension());
-                    $guessed = strtolower($value->guessExtension() ?? '');
-                    $mime = strtolower($value->getMimeType() ?? '');
-
-                    $isAllowed = in_array($ext, $allowedExts, true)
-                        || in_array($guessed, $allowedExts, true)
-                        || str_starts_with($mime, 'image/')
-                        || in_array($mime, ['application/octet-stream', 'application/x-heic', 'image/heic', 'image/heif'], true);
-
-                    if (!$isAllowed) {
-                        $fail('Format foto jurnal harus berupa JPG, JPEG, PNG, WebP, atau HEIC/HEIF.');
-                    }
-                },
-            ];
+            $validationRules['photos.*'] = $this->imageUploadRules('foto jurnal');
         }
 
         $request->validate($validationRules, [

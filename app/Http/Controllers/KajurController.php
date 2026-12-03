@@ -19,6 +19,7 @@ use App\Models\SupervisionVisit;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\AttendanceService;
 use App\Services\JournalService;
 use App\Services\SupervisionService;
 use Carbon\Carbon;
@@ -519,13 +520,61 @@ class KajurController extends Controller
             'alfa' => (clone $attendancesQuery)->where('status', 'alfa')->count(),
         ];
 
+        $majorStudents = StudentPkl::where('school_id', $schoolId)
+            ->whereIn('student_id', $studentIds)
+            ->where('status', 'active')
+            ->with(['student.user', 'company'])
+            ->get()
+            ->sortBy(fn($sp) => $sp->student?->user?->name ?? '')
+            ->values();
+
         return view('kajur.attendance', compact(
             'major',
             'classes',
             'attendances',
             'selectedDate',
-            'stats'
+            'stats',
+            'majorStudents'
         ));
+    }
+
+    /**
+     * Override atau catat manual presensi siswa pada jurusan yang dikepalai Kajur.
+     */
+    public function overrideAttendance(Request $request, AttendanceService $attendanceService)
+    {
+        $schoolId = $this->getSchoolId();
+        $major = $this->getHeadedMajor();
+
+        $request->validate([
+            'student_pkl_id' => ['required', 'integer'],
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'status' => ['required', 'in:hadir,terlambat,izin,sakit,dinas_luar,luar_kantor,alfa'],
+            'checkin_time' => ['nullable', 'string', 'max:8'],
+            'checkout_time' => ['nullable', 'string', 'max:8'],
+            'reason' => ['required', 'string', 'min:5', 'max:255'],
+        ], [
+            'student_pkl_id.required' => 'Pilih siswa jurusan terlebih dahulu.',
+            'date.before_or_equal' => 'Tanggal presensi tidak boleh melebihi hari ini.',
+            'reason.required' => 'Wajib mencantumkan alasan override (misal: kendala HP siswa rusak).',
+            'reason.min' => 'Alasan override minimal 5 karakter.',
+        ]);
+
+        $spkl = StudentPkl::where('id', $request->student_pkl_id)
+            ->where('school_id', $schoolId)
+            ->with(['student.user', 'student.schoolClass'])
+            ->firstOrFail();
+
+        $studentMajorId = (int) ($spkl->student?->schoolClass?->major_id ?? 0);
+        abort_unless(
+            $studentMajorId === (int) $major->id,
+            403,
+            'Akses ditolak: Siswa bukan berada di jurusan yang Anda kepalai.'
+        );
+
+        $attendanceService->overrideAttendanceByKajur($spkl, Auth::user(), $request->all());
+
+        return back()->with('success', "Presensi {$spkl->student->user->name} tanggal " . Carbon::parse($request->date)->format('d/m/Y') . " berhasil di-override menjadi " . strtoupper(str_replace('_', ' ', $request->status)) . ".");
     }
 
     /**

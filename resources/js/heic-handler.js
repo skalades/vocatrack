@@ -79,6 +79,115 @@ export async function convertHeicBlobToJpeg(blob, quality = 0.85) {
     return Array.isArray(result) ? result[0] : result;
 }
 
+/**
+ * Decode (including HEIC/HEIF), resize, and compress any image File into JPEG data URL.
+ */
+export async function compressImageFile(file, { maxSide = 1200, targetMaxBytes = 250 * 1024, initialQuality = 0.78 } = {}) {
+    let drawable = null;
+    let originalWidth = 0;
+    let originalHeight = 0;
+    let tempUrl = null;
+    let sourceBlob = file;
+
+    const isHeic = await isHeicBlob(file, file?.type || '', file?.name || '');
+
+    if (typeof window.createImageBitmap === 'function') {
+        try {
+            const bitmap = await window.createImageBitmap(sourceBlob);
+            drawable = bitmap;
+            originalWidth = bitmap.width;
+            originalHeight = bitmap.height;
+        } catch {
+            // fallback below
+        }
+    }
+
+    if (!drawable && isHeic) {
+        sourceBlob = await convertHeicBlobToJpeg(file, 0.88);
+        if (typeof window.createImageBitmap === 'function') {
+            try {
+                const bitmap = await window.createImageBitmap(sourceBlob);
+                drawable = bitmap;
+                originalWidth = bitmap.width;
+                originalHeight = bitmap.height;
+            } catch {
+                // fallback below
+            }
+        }
+    }
+
+    if (!drawable) {
+        try {
+            tempUrl = URL.createObjectURL(sourceBlob);
+            drawable = await new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('Gagal memuat gambar via Blob URL'));
+                img.src = tempUrl;
+            });
+            originalWidth = drawable.width;
+            originalHeight = drawable.height;
+        } catch {
+            if (tempUrl) {
+                URL.revokeObjectURL(tempUrl);
+                tempUrl = null;
+            }
+        }
+    }
+
+    if (!drawable) {
+        drawable = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('Format berkas tidak dapat didekode oleh peramban'));
+                img.src = e.target.result;
+            };
+            reader.onerror = () => reject(new Error('Gagal membaca berkas'));
+            reader.readAsDataURL(sourceBlob);
+        });
+        originalWidth = drawable.width;
+        originalHeight = drawable.height;
+    }
+
+    const scale = Math.min(1, maxSide / Math.max(originalWidth, originalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(originalWidth * scale));
+    canvas.height = Math.max(1, Math.round(originalHeight * scale));
+
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
+
+    if (tempUrl) {
+        URL.revokeObjectURL(tempUrl);
+    }
+    if (drawable && typeof drawable.close === 'function') {
+        drawable.close();
+    }
+
+    let quality = initialQuality;
+    let dataUrl = canvas.toDataURL('image/jpeg', quality);
+    while (dataUrl.length * 0.75 > targetMaxBytes && quality > 0.4) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+    }
+
+    const compressedSize = Math.round(dataUrl.length * 0.75);
+    const savingsPercent = file.size > 0 ? Math.max(0, Math.round((1 - (compressedSize / file.size)) * 100)) : 0;
+
+    return {
+        dataUrl,
+        size: compressedSize,
+        originalSize: file.size,
+        savingsPercent,
+        width: canvas.width,
+        height: canvas.height,
+    };
+}
+
 function normalizeSameOriginUrl(rawSrc) {
     if (!rawSrc || rawSrc.startsWith('data:') || rawSrc.startsWith('blob:')) {
         return null;
@@ -205,6 +314,7 @@ export function initHeicSupport() {
 
     window.vtIsHeicFile = (file) => isHeicBlob(file, file?.type || '', file?.name || '');
     window.vtConvertHeicBlob = convertHeicBlobToJpeg;
+    window.vtCompressImageFile = compressImageFile;
     window.vtGetConvertedImageUrl = getConvertedImageUrl;
     window.vtResolveHeicImageUrl = resolveHeicImageUrl;
 

@@ -559,6 +559,34 @@ class AttendanceService
             ]);
         }
 
+        $actor = $teacher->user ?? Auth::user();
+        return $this->performAttendanceOverride($spkl, $actor, 'Guru Pembimbing', 'OVERRIDE GURU', $data);
+    }
+
+    /**
+     * Override or manually record attendance for a student in the Kajur's headed major.
+     */
+    public function overrideAttendanceByKajur(StudentPkl $spkl, User $kajurUser, array $data): Attendance
+    {
+        $headedMajor = $kajurUser->headedMajor();
+        $studentMajorId = (int) ($spkl->student?->schoolClass?->major_id ?? 0);
+
+        if (!$headedMajor || (int) $spkl->school_id !== (int) $kajurUser->school_id || $studentMajorId !== (int) $headedMajor->id) {
+            throw ValidationException::withMessages([
+                'student_pkl_id' => 'Siswa ini tidak berada pada jurusan yang Anda kepalai.',
+            ]);
+        }
+
+        return $this->performAttendanceOverride($spkl, $kajurUser, 'Kajur', 'OVERRIDE KAJUR', $data);
+    }
+
+    private function performAttendanceOverride(
+        StudentPkl $spkl,
+        User $actor,
+        string $actorRoleLabel,
+        string $notePrefix,
+        array $data
+    ): Attendance {
         // 2. Validate date (cannot be future date)
         $date = $data['date'] ?? Carbon::today()->toDateString();
         $carbonDate = Carbon::parse($date);
@@ -583,8 +611,8 @@ class AttendanceService
             ]);
         }
 
-        $teacherName = $teacher->user->name ?? 'Guru Pembimbing';
-        $overrideTag = "[OVERRIDE GURU: {$teacherName}] {$reason}";
+        $actorName = $actor->name ?? $actorRoleLabel;
+        $overrideTag = "[{$notePrefix}: {$actorName}] {$reason}";
 
         $isNonWorking = in_array($status, Attendance::NON_WORKING_STATUSES, true);
 
@@ -604,7 +632,7 @@ class AttendanceService
             }
         }
 
-        return DB::transaction(function () use ($spkl, $teacher, $date, $status, $isNonWorking, $checkinTime, $checkoutTime, $overrideTag, $reason) {
+        return DB::transaction(function () use ($spkl, $actor, $actorRoleLabel, $actorName, $date, $status, $isNonWorking, $checkinTime, $checkoutTime, $overrideTag, $reason) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($date)
                 ->lockForUpdate()
@@ -642,9 +670,9 @@ class AttendanceService
             AuditLogService::log(
                 'attendance_override',
                 'attendance',
-                "Guru pembimbing {$teacher->user->name} melakukan override presensi {$status} untuk siswa {$spkl->student->user->name} tanggal {$date}. Alasan: {$reason}",
+                "{$actorRoleLabel} {$actorName} melakukan override presensi {$status} untuk siswa {$spkl->student->user->name} tanggal {$date}. Alasan: {$reason}",
                 $spkl->school,
-                Auth::user(),
+                $actor,
                 $beforeState,
                 [
                     'status' => $status,

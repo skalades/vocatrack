@@ -49,16 +49,21 @@
 
             <div>
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Foto Bukti / Surat Keterangan (Opsional)</label>
-                <input type="file" name="attachment" accept="image/jpeg,image/png,image/webp" 
+                <input type="hidden" name="compressed_attachment" id="request-compressed-attachment" value="">
+                <input type="file" name="attachment" id="request-attachment-input"
+                       accept="image/*,.heic,.heif,.HEIC,.HEIF"
+                       onchange="handleRequestAttachmentSelected(this)"
                        class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-slate-100 file:text-slate-700 file:font-semibold cursor-pointer">
-                <p class="text-[10px] text-slate-400 mt-1">Format: JPG, PNG, atau WEBP (Maksimal 2MB)</p>
+                <div id="request-attachment-status" class="mt-1.5 text-[10px] text-slate-400">
+                    Mendukung JPG, PNG, WEBP, &amp; HEIC/HEIF (otomatis dikonversi &amp; dikompresi agar ukuran sesuai).
+                </div>
             </div>
 
             <div class="flex items-center gap-2.5 pt-2 border-t border-slate-100">
                 <button type="button" onclick="closeRequestModal()" class="flex-1 h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer transition-all active:scale-[0.98]">
                     Batal
                 </button>
-                <button type="submit" class="flex-1 h-11 rounded-2xl bg-[#0B2B25] hover:bg-[#12382F] text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-[0.98]">
+                <button type="submit" id="request-submit-btn" class="flex-1 h-11 rounded-2xl bg-[#0B2B25] hover:bg-[#12382F] text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait">
                     Ajukan Permohonan
                 </button>
             </div>
@@ -68,6 +73,79 @@
 
 <script>
     if (typeof openRequestModal === 'undefined') {
+        function formatAttachmentBytes(bytes) {
+            if (!bytes) return '0 B';
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return `${parseFloat((bytes / Math.pow(1024, i)).toFixed(1))} ${['B', 'KB', 'MB', 'GB'][i]}`;
+        }
+
+        function resetRequestAttachment() {
+            const fileInput = document.getElementById('request-attachment-input');
+            const hiddenInput = document.getElementById('request-compressed-attachment');
+            const statusEl = document.getElementById('request-attachment-status');
+            if (fileInput) fileInput.value = '';
+            if (hiddenInput) hiddenInput.value = '';
+            if (statusEl) {
+                statusEl.innerHTML = 'Mendukung JPG, PNG, WEBP, &amp; HEIC/HEIF (otomatis dikonversi &amp; dikompresi agar ukuran sesuai).';
+                statusEl.className = 'mt-1.5 text-[10px] text-slate-400';
+            }
+        }
+
+        async function handleRequestAttachmentSelected(input) {
+            const file = input?.files?.[0];
+            const hiddenInput = document.getElementById('request-compressed-attachment');
+            const statusEl = document.getElementById('request-attachment-status');
+            const submitBtn = document.getElementById('request-submit-btn');
+
+            if (!file) {
+                resetRequestAttachment();
+                return;
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+            if (statusEl) {
+                statusEl.innerHTML = '<span class="text-amber-600 font-semibold animate-pulse">Mengonversi &amp; mengompresi foto lampiran...</span>';
+                statusEl.className = 'mt-1.5 text-[11px]';
+            }
+
+            try {
+                if (typeof window.vtCompressImageFile !== 'function') {
+                    throw new Error('Kompresor klien belum tersedia');
+                }
+                const result = await window.vtCompressImageFile(file, {
+                    maxSide: 1400,
+                    targetMaxBytes: 300 * 1024,
+                    initialQuality: 0.78,
+                });
+
+                if (hiddenInput) hiddenInput.value = result.dataUrl;
+                input.value = '';
+
+                if (statusEl) {
+                    const savedNote = result.savingsPercent > 0 ? ` (hemat ${result.savingsPercent}%)` : '';
+                    statusEl.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900">
+                            <span class="font-bold truncate">Siap diunggah · ${formatAttachmentBytes(result.size)}${savedNote}</span>
+                            <button type="button" onclick="resetRequestAttachment()" class="text-[10px] font-extrabold text-rose-600 hover:underline shrink-0 cursor-pointer">Hapus</button>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                console.warn('Attachment client conversion fallback to server compression:', err);
+                if (hiddenInput) hiddenInput.value = '';
+                if (statusEl) {
+                    statusEl.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700">
+                            <span class="font-semibold truncate">${file.name} (${formatAttachmentBytes(file.size)}) · kompresi server aktif</span>
+                            <button type="button" onclick="resetRequestAttachment()" class="text-[10px] font-extrabold text-rose-600 hover:underline shrink-0 cursor-pointer">Hapus</button>
+                        </div>
+                    `;
+                }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
         function openRequestModal(type) {
             const typeInput = document.getElementById('modal-req-type');
             if (typeInput) typeInput.value = type;
@@ -112,6 +190,7 @@
         }
 
         function closeRequestModal() {
+            resetRequestAttachment();
             const modal = document.getElementById('request-modal');
             if (modal) {
                 modal.classList.add('hidden');
