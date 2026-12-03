@@ -352,6 +352,9 @@
         .sig-space {
             height: 54px;
         }
+        .math-symbol {
+            font-family: 'DejaVu Sans', sans-serif;
+        }
     </style>
 </head>
 <body>
@@ -562,8 +565,8 @@
 <div class="method-box">
     <strong>Metodologi &amp; Rumus Penilaian Resmi:</strong>
     <ul>
-        <li><strong>Jadwal Mulai Efektif Perusahaan:</strong> Hanya siswa pada perusahaan berstatus <em>Mulai PKL</em> dengan tanggal mulai efektif &le; tanggal akhir evaluasi yang dihitung wajib absen dan jurnal. Hari libur sekolah, hari off shift grup, dan izin/sakit sah dikecualikan.</li>
-        <li><strong>Skor Kepatuhan Kelas (0–100%):</strong> 40% Kehadiran Efektif + 25% Ketepatan Waktu + 25% Jurnal Harian + 10% Absen Pulang. Kategori: <em>Patuh</em> (&ge;85%), <em>Cukup</em> (70–84,9%), <em>Perhatian</em> (&lt;70%).</li>
+        <li><strong>Jadwal Mulai Efektif Perusahaan:</strong> Hanya siswa pada perusahaan berstatus <em>Mulai PKL</em> dengan tanggal mulai efektif <span class="math-symbol">&le;</span> tanggal akhir evaluasi yang dihitung wajib absen dan jurnal. Hari libur sekolah, hari off shift grup, dan izin/sakit sah dikecualikan.</li>
+        <li><strong>Skor Kepatuhan Kelas (0–100%):</strong> 40% Kehadiran Efektif + 25% Ketepatan Waktu + 25% Jurnal Harian + 10% Absen Pulang. Kategori: <em>Patuh</em> (<span class="math-symbol">&ge;</span>85%), <em>Cukup</em> (70–84,9%), <em>Perhatian</em> (&lt;70%).</li>
         <li><strong>Skor Keaktifan Guru (0–100%):</strong> 35% Ketuntasan Review Jurnal Siap-Guru + 25% Realisasi Supervisi + 15% Respon Izin/Sakit + 25% Kepatuhan Siswa Bimbingan (dikurangi penalti bila jurnal menumpuk tanpa aksi review, SOS terbuka, atau eskalasi berulang).</li>
     </ul>
 </div>
