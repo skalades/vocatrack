@@ -3,7 +3,7 @@
     $sbSpklIds = $sbTeacher ? $sbTeacher->studentPkls()->pluck('id') : collect();
     $sbPendingResets = $sbTeacher ? \App\Models\StudentPasswordResetRequest::where('teacher_id', $sbTeacher->id)->where('status', 'pending')->count() : 0;
     $sbPendingJournals = $sbSpklIds->isNotEmpty() ? \App\Models\Journal::whereIn('student_pkl_id', $sbSpklIds)->where('status', 'review_guru')->count() : 0;
-    $sbPendingRequests = $sbSpklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $sbSpklIds)->where('status', 'pending')->count() : 0;
+    $sbPendingRequests = $sbSpklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $sbSpklIds)->whereIn('type', ['izin', 'sakit'])->where('status', 'pending')->count() : 0;
 @endphp
 
 @if(auth()->user()->isKajur() && request()->is('kajur*'))
