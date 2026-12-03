@@ -301,52 +301,179 @@ class TeacherAttendanceOverrideTest extends TestCase
         $this->assertTrue($log->payload_after['is_checkout_within_radius']);
     }
 
-    public function test_teacher_override_checkout_preserves_audit_notes_and_respects_255_char_limit(): void
+    public function test_teacher_override_checkout_preserves_audit_notes_and_accepts_long_reason(): void
     {
         $today = Carbon::today()->toDateString();
+        $yesterday = Carbon::yesterday()->toDateString();
 
         Attendance::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $this->spkl->id,
             'date' => $today,
-            'status' => 'hadir',
-            'checkin_time' => '07:45:00',
+            'status' => 'terlambat',
+            'checkin_time' => '08:15:00',
             'is_within_radius' => false,
             'is_mock_detected' => true,
             'checkout_notes' => 'Alasan Luar Radius: Antar dokumen | [FLAG] Indikasi Fake GPS / Mock Location Terdeteksi',
         ]);
 
-        // 1. Short reason preserves existing audit markers
+        // 1. Checkout override preserves check-in status, time, and audit markers
         $this->actingAs($this->teacherUser)
             ->post(route('guru.attendance.override'), [
                 'student_pkl_id' => $this->spkl->id,
                 'date' => $today,
-                'status' => 'hadir',
+                'override_scope' => 'checkout',
                 'checkout_time' => '16:20',
                 'reason' => 'Konfirmasi pulang via mentor lapangan.',
             ])
             ->assertSessionHasNoErrors();
 
-        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->firstOrFail();
-        $this->assertStringContainsString('[OVERRIDE GURU: Dra. Siti Aminah]', $attendance->checkout_notes);
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', $today)->firstOrFail();
+        $this->assertEquals('terlambat', $attendance->status);
+        $this->assertEquals('08:15:00', $attendance->checkin_time);
+        $this->assertEquals('16:20:00', $attendance->checkout_time);
+        $this->assertTrue((bool) $attendance->is_checkout_within_radius);
+        $this->assertNotNull($attendance->checkout_overridden_at);
+        $this->assertNull($attendance->checkin_overridden_at);
+        $this->assertStringContainsString('[OVERRIDE GURU - PULANG: Dra. Siti Aminah]', $attendance->checkout_notes);
         $this->assertStringContainsString('Alasan Luar Radius: Antar dokumen', $attendance->checkout_notes);
         $this->assertStringContainsString('[FLAG]', $attendance->checkout_notes);
-        $this->assertLessThanOrEqual(255, mb_strlen($attendance->checkout_notes));
 
-        // 2. Max-length 255 char reason never exceeds column limit
+        // 2. Max-length 255 char reason succeeds alongside existing notes (TEXT column)
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $yesterday,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+            'checkout_notes' => 'Alasan Luar Radius: Tugas di cabang lain',
+        ]);
+
         $longReason = str_repeat('a', 255);
         $this->actingAs($this->teacherUser)
             ->post(route('guru.attendance.override'), [
                 'student_pkl_id' => $this->spkl->id,
-                'date' => $today,
-                'status' => 'hadir',
+                'date' => $yesterday,
+                'override_scope' => 'checkout',
                 'checkout_time' => '16:25',
                 'reason' => $longReason,
             ])
             ->assertSessionHasNoErrors();
 
+        $yesterdayAtt = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', $yesterday)->firstOrFail();
+        $this->assertStringContainsString($longReason, $yesterdayAtt->checkout_notes);
+        $this->assertStringContainsString('Alasan Luar Radius: Tugas di cabang lain', $yesterdayAtt->checkout_notes);
+    }
+
+    public function test_split_checkin_and_checkout_override_hides_respective_buttons_and_blocks_duplicates(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        // 1. Teacher overrides check-in only (student's phone died in the morning)
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkin',
+                'status' => 'hadir',
+                'checkin_time' => '07:35',
+                'reason' => 'HP siswa mati total saat pagi hari.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', $today)->firstOrFail();
+        $this->assertTrue($attendance->isCheckinOverridden());
+        $this->assertFalse($attendance->isCheckoutOverridden());
+        $this->assertNull($attendance->checkout_time);
+
+        // On monitoring page: Override Masuk button is GONE for this row, Override Pulang button IS visible
+        $monitoringAfterCheckin = $this->actingAs($this->teacherUser)->get(route('guru.monitoring'));
+        $monitoringAfterCheckin->assertOk();
+        $monitoringAfterCheckin->assertDontSee("openOverrideAttendanceModal({$this->spkl->id}, \"{$today}\", \"hadir\", \"07:35\", \"\", \"checkin\")", false);
+        $monitoringAfterCheckin->assertSee("openOverrideAttendanceModal({$this->spkl->id}, \"{$today}\", \"hadir\", \"07:35\", \"\", \"checkout\")", false);
+        $monitoringAfterCheckin->assertSee('Masuk Di-override');
+
+        // Duplicate check-in override is blocked
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkin',
+                'status' => 'terlambat',
+                'checkin_time' => '08:10',
+                'reason' => 'Mencoba override masuk kedua kalinya.',
+            ])
+            ->assertSessionHasErrors(['student_pkl_id']);
+
+        // 2. Teacher overrides check-out later in the day
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkout',
+                'checkout_time' => '16:10',
+                'reason' => 'HP siswa masih diperbaiki hingga jam pulang.',
+            ])
+            ->assertSessionHasNoErrors();
+
         $attendance->refresh();
-        $this->assertLessThanOrEqual(255, mb_strlen($attendance->checkout_notes));
+        $this->assertTrue($attendance->isCheckinOverridden());
+        $this->assertTrue($attendance->isCheckoutOverridden());
+        $this->assertEquals('16:10:00', $attendance->checkout_time);
+        $this->assertStringContainsString('[OVERRIDE GURU - MASUK: Dra. Siti Aminah]', $attendance->checkout_notes);
+        $this->assertStringContainsString('[OVERRIDE GURU - PULANG: Dra. Siti Aminah]', $attendance->checkout_notes);
+
+        // On monitoring page: BOTH Override Masuk and Override Pulang buttons are GONE for this row
+        $monitoringAfterBoth = $this->actingAs($this->teacherUser)->get(route('guru.monitoring'));
+        $monitoringAfterBoth->assertOk();
+        $monitoringAfterBoth->assertDontSee("openOverrideAttendanceModal({$this->spkl->id}, \"{$today}\", \"hadir\", \"07:35\", \"\", \"checkin\")", false);
+        $monitoringAfterBoth->assertDontSee("openOverrideAttendanceModal({$this->spkl->id}, \"{$today}\", \"hadir\", \"07:35\", \"\", \"checkout\")", false);
+        $monitoringAfterBoth->assertSee('Masuk &amp; Pulang Di-override', false);
+
+        // Duplicate check-out override is blocked
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkout',
+                'checkout_time' => '16:30',
+                'reason' => 'Mencoba override pulang kedua kalinya.',
+            ])
+            ->assertSessionHasErrors(['checkout_time']);
+    }
+
+    public function test_checkout_override_requires_existing_present_attendance(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        // No check-in yet
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkout',
+                'checkout_time' => '16:00',
+                'reason' => 'Siswa belum ada data masuk.',
+            ])
+            ->assertSessionHasErrors(['student_pkl_id']);
+
+        // Non-working status (sakit) cannot be checkout-overridden
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $today,
+            'status' => 'sakit',
+        ]);
+
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'override_scope' => 'checkout',
+                'checkout_time' => '16:00',
+                'reason' => 'Mencoba override pulang saat status sakit.',
+            ])
+            ->assertSessionHasErrors(['student_pkl_id']);
     }
 
     public function test_teacher_can_clear_existing_checkout_time_with_clear_checkout_flag(): void

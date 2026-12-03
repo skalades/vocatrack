@@ -244,14 +244,28 @@
                                             <button type="submit" class="py-1.5 px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs cursor-pointer shadow-2xs transition-all" title="Reset kata sandi siswa">Reset sandi</button>
                                         </form>
                                     @endif
-                                    @if($spkl)
+                                    @if($spkl && $a->canOverrideCheckin())
                                         <button type="button"
-                                                onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                                onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkin")'
                                                 class="py-1.5 px-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
-                                                title="Override manual presensi siswa ini">
+                                                title="Override presensi masuk / status siswa ini">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                            <span>Override</span>
+                                            <span>Override Masuk</span>
                                         </button>
+                                    @endif
+                                    @if($spkl && $a->canOverrideCheckout())
+                                        <button type="button"
+                                                onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkout")'
+                                                class="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                                                title="Override absen pulang siswa ini">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                                            <span>Override Pulang</span>
+                                        </button>
+                                    @endif
+                                    @if($a->isCheckinOverridden() || $a->isCheckoutOverridden())
+                                        <span class="py-1 px-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold text-[10.5px] inline-flex items-center">
+                                            {{ $a->isCheckinOverridden() && $a->isCheckoutOverridden() ? 'Masuk & Pulang Di-override' : ($a->isCheckoutOverridden() ? 'Pulang Di-override' : 'Masuk Di-override') }}
+                                        </span>
                                     @endif
                                     <button type="button"
                                             data-payload="{{ json_encode($detailPayload) }}"

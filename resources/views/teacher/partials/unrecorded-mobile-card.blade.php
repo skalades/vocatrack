@@ -61,9 +61,9 @@
         </span>
 
         <button type="button"
-                onclick='openOverrideAttendanceModal({{ $item["student_pkl_id"] }}, "{{ $item["date"] }}", "hadir", "{{ $item["checkin_start"] ?? "07:30" }}", "")'
+                onclick='openOverrideAttendanceModal({{ $item["student_pkl_id"] }}, "{{ $item["date"] }}", "hadir", "{{ $item["checkin_start"] ?? "07:30" }}", "", "checkin")'
                 class="px-3 py-1.5 rounded-xl bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-extrabold text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer shadow-xs active:scale-95">
-            <span>+ Override</span>
+            <span>+ Override Masuk</span>
         </button>
     </div>
 </div>

@@ -118,12 +118,24 @@
                                 <button type="submit" class="px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 font-bold text-[10px] cursor-pointer">Reset</button>
                             </form>
                         @endif
-                        @if($spkl)
+                        @if($spkl && $a->canOverrideCheckin())
                             <button type="button"
-                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkin")'
                                     class="px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 font-bold text-[10px] cursor-pointer">
-                                Override
+                                Override Masuk
                             </button>
+                        @endif
+                        @if($spkl && $a->canOverrideCheckout())
+                            <button type="button"
+                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkout")'
+                                    class="px-2 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[10px] cursor-pointer">
+                                Override Pulang
+                            </button>
+                        @endif
+                        @if($a->isCheckinOverridden() || $a->isCheckoutOverridden())
+                            <span class="px-1.5 py-0.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 font-bold text-[9.5px]">
+                                {{ $a->isCheckinOverridden() && $a->isCheckoutOverridden() ? 'Masuk & Pulang Di-override' : ($a->isCheckoutOverridden() ? 'Pulang Di-override' : 'Masuk Di-override') }}
+                            </span>
                         @endif
                         <button type="button"
                                 data-payload="{{ json_encode($detailPayload) }}"

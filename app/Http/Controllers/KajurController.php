@@ -549,15 +549,18 @@ class KajurController extends Controller
         $request->validate([
             'student_pkl_id' => ['required', 'integer'],
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'status' => ['required', 'in:hadir,terlambat,izin,sakit,dinas_luar,luar_kantor,alfa'],
+            'override_scope' => ['nullable', 'in:checkin,checkout,full'],
+            'status' => ['required_unless:override_scope,checkout', 'nullable', 'in:hadir,terlambat,izin,sakit,dinas_luar,luar_kantor,alfa'],
             'checkin_time' => ['nullable', 'date_format:H:i,H:i:s'],
-            'checkout_time' => ['nullable', 'date_format:H:i,H:i:s'],
+            'checkout_time' => ['required_if:override_scope,checkout', 'nullable', 'date_format:H:i,H:i:s'],
             'clear_checkout' => ['nullable', 'boolean'],
             'reason' => ['required', 'string', 'min:5', 'max:255'],
         ], [
             'student_pkl_id.required' => 'Pilih siswa jurusan terlebih dahulu.',
             'date.before_or_equal' => 'Tanggal presensi tidak boleh melebihi hari ini.',
+            'status.required_unless' => 'Pilih status kehadiran terlebih dahulu.',
             'checkin_time.date_format' => 'Format jam masuk tidak valid (gunakan HH:MM).',
+            'checkout_time.required_if' => 'Jam pulang wajib diisi untuk override absen pulang.',
             'checkout_time.date_format' => 'Format jam pulang tidak valid (gunakan HH:MM).',
             'reason.required' => 'Wajib mencantumkan alasan override (misal: kendala HP siswa rusak).',
             'reason.min' => 'Alasan override minimal 5 karakter.',
@@ -575,9 +578,14 @@ class KajurController extends Controller
             'Akses ditolak: Siswa bukan berada di jurusan yang Anda kepalai.'
         );
 
-        $attendanceService->overrideAttendanceByKajur($spkl, Auth::user(), $request->all());
+        $attendance = $attendanceService->overrideAttendanceByKajur($spkl, Auth::user(), $request->all());
+        $dateFormatted = Carbon::parse($request->date)->format('d/m/Y');
 
-        return back()->with('success', "Presensi {$spkl->student->user->name} tanggal " . Carbon::parse($request->date)->format('d/m/Y') . " berhasil di-override menjadi " . strtoupper(str_replace('_', ' ', $request->status)) . ".");
+        if ($request->input('override_scope') === 'checkout') {
+            return back()->with('success', "Override absen pulang {$spkl->student->user->name} tanggal {$dateFormatted} berhasil dicatat (" . substr((string) $attendance->checkout_time, 0, 5) . ' WIB).');
+        }
+
+        return back()->with('success', "Presensi {$spkl->student->user->name} tanggal {$dateFormatted} berhasil di-override menjadi " . strtoupper(str_replace('_', ' ', $attendance->status)) . ".");
     }
 
     /**

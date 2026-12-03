@@ -602,11 +602,10 @@ class AttendanceService
             ]);
         }
 
-        $status = $data['status'] ?? 'hadir';
-        $validStatuses = ['hadir', 'terlambat', 'izin', 'sakit', 'dinas_luar', 'luar_kantor', 'alfa'];
-        if (!in_array($status, $validStatuses, true)) {
+        $scope = $data['override_scope'] ?? 'full';
+        if (!in_array($scope, ['checkin', 'checkout', 'full'], true)) {
             throw ValidationException::withMessages([
-                'status' => 'Status kehadiran tidak valid.',
+                'override_scope' => 'Mode override presensi tidak valid.',
             ]);
         }
 
@@ -618,25 +617,131 @@ class AttendanceService
         }
 
         $actorName = $actor->name ?? $actorRoleLabel;
-        $overrideTag = "[{$notePrefix}: {$actorName}] {$reason}";
-
-        $isNonWorking = in_array($status, Attendance::NON_WORKING_STATUSES, true);
-        $clearCheckout = filter_var($data['clear_checkout'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $explicitCheckin = $this->parseNormalizedOverrideTime($data['checkin_time'] ?? null, 'checkin_time');
         $explicitCheckout = $this->parseNormalizedOverrideTime($data['checkout_time'] ?? null, 'checkout_time');
 
-        $schedule = $isNonWorking
-            ? null
-            : app(StudentScheduleService::class)->resolveDaySchedule($spkl, $carbonDate);
+        $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, $carbonDate);
         $isCrossDay = (bool) ($schedule['is_cross_day'] ?? false);
 
-        // Normalize time formats (izin, sakit, dan alfa tidak memerlukan jam masuk/pulang)
+        if ($scope === 'checkout') {
+            if ($explicitCheckout === null) {
+                throw ValidationException::withMessages([
+                    'checkout_time' => 'Jam pulang wajib diisi untuk override absen pulang.',
+                ]);
+            }
+
+            $overrideTag = "[{$notePrefix} - PULANG: {$actorName}] {$reason}";
+
+            return DB::transaction(function () use (
+                $spkl,
+                $actor,
+                $actorRoleLabel,
+                $actorName,
+                $date,
+                $isCrossDay,
+                $explicitCheckout,
+                $overrideTag,
+                $reason
+            ) {
+                $existing = Attendance::where('student_pkl_id', $spkl->id)
+                    ->forDate($date)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$existing) {
+                    throw ValidationException::withMessages([
+                        'student_pkl_id' => 'Siswa belum memiliki presensi masuk pada tanggal tersebut. Lakukan Override Masuk terlebih dahulu.',
+                    ]);
+                }
+
+                if (!$existing->isPresentForJournal()) {
+                    throw ValidationException::withMessages([
+                        'student_pkl_id' => 'Status presensi (' . strtoupper(str_replace('_', ' ', $existing->status)) . ') tidak memerlukan absen pulang.',
+                    ]);
+                }
+
+                if ($existing->isCheckoutOverridden()) {
+                    throw ValidationException::withMessages([
+                        'checkout_time' => 'Presensi pulang siswa pada tanggal ini sudah pernah di-override.',
+                    ]);
+                }
+
+                if (!empty($existing->checkout_time)) {
+                    throw ValidationException::withMessages([
+                        'checkout_time' => 'Presensi pulang siswa pada tanggal ini sudah tercatat.',
+                    ]);
+                }
+
+                if ($existing->checkin_time !== null && !$isCrossDay && $explicitCheckout < $existing->checkin_time) {
+                    throw ValidationException::withMessages([
+                        'checkout_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk (kecuali shift lintas hari).',
+                    ]);
+                }
+
+                $beforeState = [
+                    'status' => $existing->status,
+                    'checkin_time' => $existing->checkin_time,
+                    'checkout_time' => $existing->checkout_time,
+                    'checkout_notes' => $existing->checkout_notes,
+                    'is_checkout_within_radius' => $existing->is_checkout_within_radius,
+                    'is_checkout_mock_detected' => $existing->is_checkout_mock_detected,
+                    'checkout_overridden_at' => $existing->checkout_overridden_at?->toIso8601String(),
+                ];
+
+                $mergedNotes = $this->buildOverrideCheckoutNotes($existing->checkout_notes, $overrideTag, 'checkout');
+
+                $existing->update([
+                    'checkout_time' => $explicitCheckout,
+                    'is_checkout_within_radius' => true,
+                    'is_checkout_mock_detected' => false,
+                    'checkout_overridden_at' => now(),
+                    'checkout_overridden_by' => $actor->id,
+                    'checkout_notes' => $mergedNotes,
+                ]);
+
+                AuditLogService::log(
+                    'attendance_override_checkout',
+                    'attendance',
+                    "{$actorRoleLabel} {$actorName} melakukan override absen pulang pukul {$explicitCheckout} untuk siswa {$spkl->student->user->name} tanggal {$date}. Alasan: {$reason}",
+                    $spkl->school,
+                    $actor,
+                    $beforeState,
+                    [
+                        'override_scope' => 'checkout',
+                        'status' => $existing->status,
+                        'checkin_time' => $existing->checkin_time,
+                        'checkout_time' => $existing->checkout_time,
+                        'checkout_notes' => $existing->checkout_notes,
+                        'is_checkout_within_radius' => $existing->is_checkout_within_radius,
+                        'is_checkout_mock_detected' => $existing->is_checkout_mock_detected,
+                        'reason' => $reason,
+                    ]
+                );
+
+                return $existing;
+            });
+        }
+
+        $status = $data['status'] ?? 'hadir';
+        $validStatuses = ['hadir', 'terlambat', 'izin', 'sakit', 'dinas_luar', 'luar_kantor', 'alfa'];
+        if (!in_array($status, $validStatuses, true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Status kehadiran tidak valid.',
+            ]);
+        }
+
+        $tagLabel = $scope === 'checkin' ? "{$notePrefix} - MASUK" : $notePrefix;
+        $overrideTag = "[{$tagLabel}: {$actorName}] {$reason}";
+
+        $isNonWorking = in_array($status, Attendance::NON_WORKING_STATUSES, true);
+        $clearCheckout = filter_var($data['clear_checkout'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
         if ($isNonWorking) {
             $checkinTime = null;
             $checkoutTime = null;
         } else {
             $checkinTime = $explicitCheckin;
-            $checkoutTime = $clearCheckout ? null : $explicitCheckout;
+            $checkoutTime = ($scope === 'checkin' || $clearCheckout) ? null : $explicitCheckout;
 
             if ($checkinTime !== null && $checkoutTime !== null && !$isCrossDay && $checkoutTime < $checkinTime) {
                 throw ValidationException::withMessages([
@@ -650,6 +755,7 @@ class AttendanceService
             $actor,
             $actorRoleLabel,
             $actorName,
+            $scope,
             $date,
             $status,
             $isNonWorking,
@@ -666,6 +772,18 @@ class AttendanceService
                 ->lockForUpdate()
                 ->first();
 
+            if ($existing && $existing->isCheckinOverridden()) {
+                throw ValidationException::withMessages([
+                    'student_pkl_id' => 'Presensi masuk/status siswa pada tanggal ini sudah pernah di-override.',
+                ]);
+            }
+
+            if ($scope === 'full' && $checkoutTime !== null && $existing && $existing->isCheckoutOverridden()) {
+                throw ValidationException::withMessages([
+                    'checkout_time' => 'Presensi pulang siswa pada tanggal ini sudah pernah di-override.',
+                ]);
+            }
+
             $effectiveCheckinTime = null;
             $effectiveCheckoutTime = null;
 
@@ -676,7 +794,11 @@ class AttendanceService
                     $effectiveCheckinTime = $workHours['checkin_start'] ?? '07:30:00';
                 }
 
-                $effectiveCheckoutTime = $clearCheckout ? null : ($checkoutTime ?? $existing?->checkout_time);
+                if ($scope === 'checkin') {
+                    $effectiveCheckoutTime = $existing?->checkout_time;
+                } else {
+                    $effectiveCheckoutTime = $clearCheckout ? null : ($checkoutTime ?? $existing?->checkout_time);
+                }
 
                 if (
                     $effectiveCheckinTime !== null
@@ -690,17 +812,24 @@ class AttendanceService
                 }
             }
 
-            $mergedNotes = $this->buildOverrideCheckoutNotes($existing?->checkout_notes, $overrideTag);
+            $mergedNotes = $this->buildOverrideCheckoutNotes($existing?->checkout_notes, $overrideTag, $scope);
 
             $isCheckoutWithinRadius = null;
             $isCheckoutMockDetected = false;
+            $checkoutOverriddenAt = null;
+            $checkoutOverriddenBy = null;
+
             if (!$isNonWorking && $effectiveCheckoutTime !== null) {
                 if ($checkoutTime !== null) {
                     $isCheckoutWithinRadius = true;
                     $isCheckoutMockDetected = false;
+                    $checkoutOverriddenAt = now();
+                    $checkoutOverriddenBy = $actor->id;
                 } else {
                     $isCheckoutWithinRadius = $existing?->is_checkout_within_radius ?? true;
                     $isCheckoutMockDetected = (bool) ($existing?->is_checkout_mock_detected ?? false);
+                    $checkoutOverriddenAt = $existing?->checkout_overridden_at;
+                    $checkoutOverriddenBy = $existing?->checkout_overridden_by;
                 }
             }
 
@@ -717,6 +846,8 @@ class AttendanceService
                 'is_checkout_within_radius' => $existing->is_checkout_within_radius,
                 'is_mock_detected' => $existing->is_mock_detected,
                 'is_checkout_mock_detected' => $existing->is_checkout_mock_detected,
+                'checkin_overridden_at' => $existing->checkin_overridden_at?->toIso8601String(),
+                'checkout_overridden_at' => $existing->checkout_overridden_at?->toIso8601String(),
             ] : null;
 
             $payload = [
@@ -726,8 +857,12 @@ class AttendanceService
                 'checkout_notes' => $mergedNotes,
                 'is_within_radius' => true,
                 'is_mock_detected' => $isMockDetected,
+                'checkin_overridden_at' => now(),
+                'checkin_overridden_by' => $actor->id,
                 'is_checkout_within_radius' => $isCheckoutWithinRadius,
                 'is_checkout_mock_detected' => $isCheckoutMockDetected,
+                'checkout_overridden_at' => $checkoutOverriddenAt,
+                'checkout_overridden_by' => $checkoutOverriddenBy,
             ];
 
             if ($existing) {
@@ -741,14 +876,16 @@ class AttendanceService
                 ], $payload));
             }
 
+            $auditAction = $scope === 'checkin' ? 'attendance_override_checkin' : 'attendance_override';
             AuditLogService::log(
-                'attendance_override',
+                $auditAction,
                 'attendance',
                 "{$actorRoleLabel} {$actorName} melakukan override presensi {$status} untuk siswa {$spkl->student->user->name} tanggal {$date}. Alasan: {$reason}",
                 $spkl->school,
                 $actor,
                 $beforeState,
                 [
+                    'override_scope' => $scope,
                     'status' => $status,
                     'checkin_time' => $attendance->checkin_time,
                     'checkout_time' => $attendance->checkout_time,
@@ -796,12 +933,11 @@ class AttendanceService
     }
 
     /**
-     * Gabungkan tag override resmi dengan jejak audit penting yang sudah ada (misal flag Fake GPS / alasan luar radius)
-     * tanpa melebihi batas kolom VARCHAR(255).
+     * Gabungkan tag override resmi dengan jejak audit penting yang sudah ada (misal flag Fake GPS / alasan luar radius / override sisi lain).
      */
-    private function buildOverrideCheckoutNotes(?string $existingNotes, string $overrideTag): string
+    private function buildOverrideCheckoutNotes(?string $existingNotes, string $overrideTag, string $scope = 'full'): string
     {
-        $base = mb_substr(trim($overrideTag), 0, 255);
+        $base = trim($overrideTag);
         if (!is_string($existingNotes) || trim($existingNotes) === '') {
             return $base;
         }
@@ -815,10 +951,19 @@ class AttendanceService
             '[SIMULASI]',
         ];
 
+        if ($scope === 'checkout') {
+            $auditMarkers[] = '- MASUK:';
+        } elseif ($scope === 'checkin') {
+            $auditMarkers[] = '- PULANG:';
+        }
+
         $preservedSegments = [];
         foreach (explode(' | ', $existingNotes) as $segment) {
             $segment = trim($segment);
-            if ($segment === '' || str_starts_with($segment, '[OVERRIDE ')) {
+            if ($segment === '') {
+                continue;
+            }
+            if ($scope === 'full' && str_starts_with($segment, '[OVERRIDE ')) {
                 continue;
             }
             foreach ($auditMarkers as $marker) {
@@ -833,20 +978,10 @@ class AttendanceService
             return $base;
         }
 
-        $combined = $base;
-        foreach ($preservedSegments as $segment) {
-            $candidate = $combined . ' | ' . $segment;
-            if (mb_strlen($candidate) <= 255) {
-                $combined = $candidate;
-            } else {
-                $remaining = 255 - mb_strlen($combined) - 3;
-                if ($remaining > 10) {
-                    $combined .= ' | ' . mb_substr($segment, 0, $remaining);
-                }
-                break;
-            }
+        if ($scope === 'checkout') {
+            return implode(' | ', $preservedSegments) . ' | ' . $base;
         }
 
-        return $combined;
+        return $base . ' | ' . implode(' | ', $preservedSegments);
     }
 }

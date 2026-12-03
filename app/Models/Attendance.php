@@ -50,6 +50,8 @@ class Attendance extends Model
         'is_within_radius',
         'accuracy_meters',
         'is_mock_detected',
+        'checkin_overridden_at',
+        'checkin_overridden_by',
         'checkout_time',
         'checkout_photo_path',
         'checkout_lat',
@@ -57,6 +59,8 @@ class Attendance extends Model
         'is_checkout_within_radius',
         'checkout_accuracy_meters',
         'is_checkout_mock_detected',
+        'checkout_overridden_at',
+        'checkout_overridden_by',
         'checkout_notes',
     ];
 
@@ -65,14 +69,61 @@ class Attendance extends Model
         'is_within_radius' => 'boolean',
         'accuracy_meters' => 'integer',
         'is_mock_detected' => 'boolean',
+        'checkin_overridden_at' => 'datetime',
         'checkin_lat' => 'float',
         'checkin_lng' => 'float',
         'is_checkout_within_radius' => 'boolean',
         'checkout_accuracy_meters' => 'integer',
         'is_checkout_mock_detected' => 'boolean',
+        'checkout_overridden_at' => 'datetime',
         'checkout_lat' => 'float',
         'checkout_lng' => 'float',
     ];
+
+    public function isCheckinOverridden(): bool
+    {
+        if ($this->checkin_overridden_at !== null) {
+            return true;
+        }
+
+        if ($this->checkout_overridden_at === null && is_string($this->checkout_notes)) {
+            return str_contains($this->checkout_notes, '[OVERRIDE GURU:')
+                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:');
+        }
+
+        return false;
+    }
+
+    public function isCheckoutOverridden(): bool
+    {
+        if ($this->checkout_overridden_at !== null) {
+            return true;
+        }
+
+        if (
+            $this->checkin_overridden_at === null
+            && !empty($this->checkout_time)
+            && empty($this->checkout_photo_path)
+            && is_string($this->checkout_notes)
+        ) {
+            return str_contains($this->checkout_notes, '[OVERRIDE GURU:')
+                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:');
+        }
+
+        return false;
+    }
+
+    public function canOverrideCheckin(): bool
+    {
+        return !$this->isCheckinOverridden();
+    }
+
+    public function canOverrideCheckout(): bool
+    {
+        return $this->isPresentForJournal()
+            && empty($this->checkout_time)
+            && !$this->isCheckoutOverridden();
+    }
 
     /**
      * URL terproteksi untuk selfie presensi masuk (disajikan dari disk privat).
