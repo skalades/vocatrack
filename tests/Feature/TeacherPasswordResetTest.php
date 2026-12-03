@@ -144,4 +144,40 @@ class TeacherPasswordResetTest extends TestCase
         $this->assertContains($response->getStatusCode(), [302, 403]);
         $this->assertTrue(Hash::check('password-lama-123', $this->guruUser->fresh()->password));
     }
+
+    public function test_reset_teacher_without_mandatory_password_change_skips_first_login_and_popup(): void
+    {
+        $this->actingAs($this->admin)
+            ->from(route('adminsekolah.teachers'))
+            ->post(route('adminsekolah.teachers.reset-password', $this->teacher), [
+                'new_password' => 'password',
+                'require_password_change' => '0',
+            ])
+            ->assertRedirect(route('adminsekolah.teachers'));
+
+        // Halaman guru menampilkan popup kredensial yang dapat disalin serta modal khusus (bukan prompt)
+        $this->actingAs($this->admin)
+            ->get(route('adminsekolah.teachers'))
+            ->assertOk()
+            ->assertSee('id="modal-reset-account-password"', false)
+            ->assertSee('id="modal-reset-credential-popup"', false)
+            ->assertSee('guru@reset1.sch.id')
+            ->assertSee('Salin Email &amp; Password', false);
+
+        $this->guruUser->refresh();
+        $this->assertFalse($this->guruUser->must_change_password);
+        $this->assertTrue($this->guruUser->skip_default_password_prompt);
+
+        $this->post(route('logout'));
+
+        $loginResponse = $this->post(route('login.post'), [
+            'email' => 'guru@reset1.sch.id',
+            'password' => 'password',
+        ]);
+
+        $loginResponse->assertRedirect(route('guru.dashboard'));
+        $this->get(route('guru.dashboard'))
+            ->assertOk()
+            ->assertViewMissing('forcePasswordChange');
+    }
 }

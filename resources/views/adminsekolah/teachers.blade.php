@@ -191,7 +191,7 @@
                         </div>
 
                         <div class="text-[10.5px] bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100 text-slate-600 truncate font-mono">
-                            {{ $t->user->email }} @if($t->user->profile->phone) &bull; {{ $t->user->profile->phone }} @endif
+                            {{ $t->user->email }} @if($t->user->profile?->phone) &bull; {{ $t->user->profile->phone }} @endif
                         </div>
                     </div>
 
@@ -202,20 +202,23 @@
                                     'name' => $t->user->name,
                                     'email' => $t->user->email,
                                     'nip' => $t->nip ?? '',
-                                    'phone' => $t->user->profile->phone ?? '',
+                                    'phone' => $t->user->profile?->phone ?? '',
                                     'major_ids' => $t->majors->pluck('id')->toArray(),
                                     'update_url' => route('adminsekolah.teachers.update', $t),
                                 ]) }})"
                                 class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 cursor-pointer text-center">
                             Edit
                         </button>
-                        <form action="{{ route('adminsekolah.teachers.reset-password', $t) }}" method="POST" class="inline" onsubmit="var p = prompt('Kata sandi baru untuk {{ addslashes($t->user->name) }} (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return true;">
-                            @csrf
-                            <input type="hidden" name="new_password" value="">
-                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer">
-                                Reset Sandi
-                            </button>
-                        </form>
+                        <button type="button"
+                                onclick="openResetPasswordModal({{ json_encode([
+                                    'name' => $t->user->name,
+                                    'email' => $t->user->email,
+                                    'reset_url' => route('adminsekolah.teachers.reset-password', $t),
+                                    'skip_prompt' => (bool) $t->user->skip_default_password_prompt,
+                                ]) }})"
+                                class="py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer">
+                            Reset Sandi
+                        </button>
                         <form action="{{ route('impersonate.start', $t->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $t->user->name }} (Mode Impersonasi)?')">
                             @csrf
                             <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 cursor-pointer">
@@ -263,7 +266,7 @@
                                     <div class="min-w-0">
                                         <span class="font-bold text-slate-900 block truncate text-sm teacher-name" title="{{ $t->user->name }}">{{ $t->user->name }}</span>
                                         <span class="text-[11px] text-slate-400 font-medium">
-                                            {{ $t->user->profile->phone ?? 'Kontak belum diisi' }}
+                                            {{ $t->user->profile?->phone ?? 'Kontak belum diisi' }}
                                         </span>
                                     </div>
                                 </div>
@@ -315,7 +318,7 @@
                                             'name' => $t->user->name,
                                             'email' => $t->user->email,
                                             'nip' => $t->nip ?? '',
-                                            'phone' => $t->user->profile->phone ?? '',
+                                            'phone' => $t->user->profile?->phone ?? '',
                                             'major_ids' => $t->majors->pluck('id')->toArray(),
                                             'update_url' => route('adminsekolah.teachers.update', $t),
                                         ]) }})"
@@ -324,13 +327,17 @@
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     <span>Edit</span>
                                 </button>
-                                <form action="{{ route('adminsekolah.teachers.reset-password', $t) }}" method="POST" class="inline" onsubmit="var p = prompt('Kata sandi baru untuk {{ addslashes($t->user->name) }} (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return true;">
-                                    @csrf
-                                    <input type="hidden" name="new_password" value="">
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors cursor-pointer" title="Reset kata sandi guru pembimbing">
-                                        Reset Sandi
-                                    </button>
-                                </form>
+                                <button type="button"
+                                        onclick="openResetPasswordModal({{ json_encode([
+                                            'name' => $t->user->name,
+                                            'email' => $t->user->email,
+                                            'reset_url' => route('adminsekolah.teachers.reset-password', $t),
+                                            'skip_prompt' => (bool) $t->user->skip_default_password_prompt,
+                                        ]) }})"
+                                        class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors cursor-pointer"
+                                        title="Reset kata sandi guru pembimbing">
+                                    Reset Sandi
+                                </button>
                                 <form action="{{ route('impersonate.start', $t->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $t->user->name }} (Mode Impersonasi)?')">
                                     @csrf
                                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 transition-colors cursor-pointer" title="Masuk sebagai akun ini untuk inspeksi sistem">
@@ -520,6 +527,8 @@
         </form>
     </div>
 </div>
+
+<x-admin.reset-password-modals entity-label="Guru" />
 
 @push('scripts')
 <script>
