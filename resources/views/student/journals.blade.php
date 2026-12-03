@@ -129,7 +129,7 @@
 
         <div class="mt-5 bg-white rounded-[26px] p-4 flex flex-col gap-3 shadow-[0_10px_30px_rgba(11,43,37,0.1)] border border-slate-100">
             
-            <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" data-has-existing-photo="{{ ($todayJournal && $todayJournal->photos->isNotEmpty()) ? '1' : '0' }}" class="flex flex-col gap-3">
+            <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" class="flex flex-col gap-3">
                 @csrf
                 <input type="hidden" name="date" id="journal-date-input" value="{{ old('date', $todayStr) }}">
                 <input type="hidden" name="action_type" id="journal-action-type" value="submit">
@@ -211,7 +211,7 @@
                     <input type="hidden" name="compressed_photos[]" id="journal-compressed-photo">
 
                     <div id="photo-helper-text" class="text-xs text-[#5A6B65] leading-relaxed flex-1">
-                        <span class="font-semibold text-[#10211D]">Wajib unggah foto dokumentasi.</span> Ambil dari kamera atau pilih bukti pekerjaan.
+                        <span class="font-semibold text-[#10211D]">Foto dokumentasi (opsional).</span> Ambil dari kamera atau pilih bukti pekerjaan jika ada.
                     </div>
                 </div>
 
@@ -464,17 +464,7 @@
         }
     }
 
-    function hasJournalPhotoAttached(form) {
-        const photoInput = document.getElementById('journal-photos-input');
-        const hiddenBase64 = document.getElementById('journal-compressed-photo');
-        const hasNewFile = Boolean(photoInput && photoInput.files && photoInput.files.length > 0);
-        const hasCompressed = Boolean(hiddenBase64 && hiddenBase64.value.trim().startsWith('data:image/'));
-        const hasExisting = Boolean(form && form.dataset.hasExistingPhoto === '1');
-        return hasNewFile || hasCompressed || hasExisting;
-    }
-
     window.validateStudentJournalForm = function (form) {
-        const targetForm = form || document.getElementById('journal-main-form');
         const textareaEl = document.getElementById('kegiatan-input');
         const descLen = textareaEl ? textareaEl.value.trim().length : 0;
 
@@ -488,18 +478,6 @@
                 `Uraian kegiatan wajib diisi minimal ${JOURNAL_MIN_CHARS} karakter (saat ini ${descLen} karakter).`
             );
             if (textareaEl) textareaEl.focus();
-            return false;
-        }
-
-        if (!hasJournalPhotoAttached(targetForm)) {
-            const helperText = document.getElementById('photo-helper-text');
-            if (helperText) {
-                helperText.innerHTML = `<span class="text-xs font-semibold text-rose-600">Foto dokumentasi wajib diunggah sebelum menyimpan jurnal.</span>`;
-            }
-            showJournalValidationWarning(
-                'Foto Dokumentasi Wajib Diunggah',
-                'Silakan ambil atau pilih foto bukti kegiatan terlebih dahulu sebelum menyimpan jurnal.'
-            );
             return false;
         }
 
@@ -683,7 +661,7 @@
         }
 
         if (helperText) {
-            helperText.innerHTML = `<span class="font-semibold text-[#10211D]">Wajib unggah foto dokumentasi.</span> Ambil dari kamera atau pilih bukti pekerjaan.`;
+            helperText.innerHTML = `<span class="font-semibold text-[#10211D]">Foto dokumentasi (opsional).</span> Ambil dari kamera atau pilih bukti pekerjaan jika ada.`;
         }
     }
 
@@ -772,7 +750,6 @@
         defaultDescription: @json(old('activity_description', $todayJournal->activity_description ?? '')),
         defaultLoIds: @json(array_map('intval', old('learning_objective_ids', $todayLoIds))),
         defaultSubmitText: @json($defaultButtonText),
-        defaultHasPhoto: @json((bool) ($todayJournal && $todayJournal->photos->isNotEmpty())),
     };
 
     function setJournalFormInteractivity(enabled, submitText) {
@@ -847,11 +824,6 @@
         const loIds = (data.learning_objectives || []).map((lo) => lo.id);
         syncLoCheckboxes(loIds);
 
-        const form = document.getElementById('journal-main-form');
-        if (form) {
-            form.dataset.hasExistingPhoto = (data.photos && data.photos.length > 0) ? '1' : '0';
-        }
-
         const isRevision = data.status === 'revision';
         const allowEdit = isRevision || journalFormDefaults.canFillToday || (data.date && data.date !== journalFormDefaults.todayDate);
         setJournalFormInteractivity(allowEdit, isRevision ? 'Kirim Revisi Jurnal' : journalFormDefaults.defaultSubmitText);
@@ -882,10 +854,6 @@
             updateCounter();
         }
         syncLoCheckboxes(journalFormDefaults.defaultLoIds);
-        const form = document.getElementById('journal-main-form');
-        if (form) {
-            form.dataset.hasExistingPhoto = journalFormDefaults.defaultHasPhoto ? '1' : '0';
-        }
         if (banner) banner.classList.add('hidden');
         setJournalFormInteractivity(journalFormDefaults.canFillToday, journalFormDefaults.defaultSubmitText);
     }

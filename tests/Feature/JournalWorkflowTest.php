@@ -550,7 +550,7 @@ class JournalWorkflowTest extends TestCase
         $this->assertStringContainsString('id="view-students" class="hidden space-y-4"', $content);
     }
 
-    public function test_student_journal_requires_min_100_chars_photo_and_allows_over_300_chars(): void
+    public function test_student_journal_requires_min_100_chars_allows_optional_photo_and_over_300_chars(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
 
@@ -595,6 +595,14 @@ class JournalWorkflowTest extends TestCase
         ]);
 
         $today = Carbon::today()->toDateString();
+        $yesterday = Carbon::yesterday()->toDateString();
+        Attendance::create([
+            'school_id' => $school->id,
+            'student_pkl_id' => $spkl->id,
+            'date' => $yesterday,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
         Attendance::create([
             'school_id' => $school->id,
             'student_pkl_id' => $spkl->id,
@@ -614,13 +622,20 @@ class JournalWorkflowTest extends TestCase
         $shortResponse->assertSessionHasErrors(['activity_description']);
         $this->assertDatabaseCount('journals', 0);
 
-        // 2. Tolak jika foto tidak diunggah
+        // 2. Izinkan submit tanpa foto atau dokumentasi (foto opsional pada level siswa)
         $noPhotoResponse = $this->actingAs($studentUser)->post(route('student.journal.store'), [
-            'date' => $today,
+            'date' => $yesterday,
             'activity_description' => str_repeat('a', 100),
+            'photos' => [''],
+            'compressed_photos' => [''],
         ]);
-        $noPhotoResponse->assertSessionHasErrors(['photos']);
-        $this->assertDatabaseCount('journals', 0);
+        $noPhotoResponse->assertRedirect(route('student.journals'));
+        $noPhotoResponse->assertSessionHas('success');
+        $this->assertDatabaseCount('journals', 1);
+        $journalWithoutPhoto = Journal::where('student_pkl_id', $spkl->id)->whereDate('date', $yesterday)->first();
+        $this->assertNotNull($journalWithoutPhoto);
+        $this->assertSame('submitted', $journalWithoutPhoto->status);
+        $this->assertCount(0, $journalWithoutPhoto->photos);
 
         // 3. Izinkan jika >= 100 karakter (termasuk > 300 karakter) dan foto diunggah
         $longDescription = str_repeat('Melakukan pemeliharaan server dan jaringan komputer. ', 8); // > 300 karakter
@@ -631,6 +646,9 @@ class JournalWorkflowTest extends TestCase
         ]);
         $validResponse->assertRedirect();
         $validResponse->assertSessionHas('success');
-        $this->assertDatabaseCount('journals', 1);
+        $this->assertDatabaseCount('journals', 2);
+        $journalWithPhoto = Journal::where('student_pkl_id', $spkl->id)->whereDate('date', $today)->first();
+        $this->assertNotNull($journalWithPhoto);
+        $this->assertCount(1, $journalWithPhoto->photos);
     }
 }

@@ -769,18 +769,6 @@ class StudentController extends Controller
         $status = $isDraft ? 'draft' : ($requiresIndustry ? 'submitted' : 'review_guru');
         $targetDate = Carbon::parse($request->date)->toDateString();
 
-        $hasUploadedPhotos = $hasCompressed || ($request->hasFile('photos') && count((array) $request->file('photos')) > 0);
-        $existingHasPhotos = Journal::where('student_pkl_id', $spkl->id)
-            ->forDate($targetDate)
-            ->whereHas('photos')
-            ->exists();
-
-        if (!$hasUploadedPhotos && !$existingHasPhotos) {
-            return $this->journalErrorResponse($request, [
-                'photos' => 'Foto dokumentasi kegiatan wajib diunggah.',
-            ]);
-        }
-
         $updateExisting = function (Journal $existing) use ($spkl, $targetDate, $request, $status, $requiresIndustry, $journalService, $attendanceService): Journal {
             $isRevision = $existing->status === 'revision';
             $hasApprovals = $existing->approvals()->where('status', 'approved')->exists();
