@@ -272,15 +272,20 @@ class PlottingController extends BaseAdminSekolahController
 
         if ($overlap) {
             $overlapCompany = $overlap->company?->name ?? 'DU/DI lain';
-            return back()->withErrors([
-                'start_date' => "Rentang tanggal bertabrakan dengan penempatan lain di {$overlapCompany}."
-            ]);
+            return back()
+                ->withErrors([
+                    'start_date' => "Rentang tanggal bertabrakan dengan penempatan lain di {$overlapCompany}."
+                ])
+                ->with($this->companyReturnContext($request));
         }
 
         $studentPkl->update($updateData);
 
         $studentName = $studentPkl->student->user->name ?? 'Siswa';
-        return back()->with('success', "Data penugasan dan rentang tanggal PKL untuk {$studentName} berhasil diperbarui.");
+        return back()->with(array_merge(
+            ['success' => "Data penugasan dan rentang tanggal PKL untuk {$studentName} berhasil diperbarui."],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function transferPlotting(Request $request, StudentPkl $studentPkl, PlacementTransferService $transferService)
@@ -314,13 +319,13 @@ class PlottingController extends BaseAdminSekolahController
         $cutoffFormatted = $result['previous']->effective_end_date?->format('d M Y') ?? '-';
         $startFormatted = $result['current']->effective_start_date?->format('d M Y') ?? '-';
 
-        return back()->with(
-            'success',
-            "{$studentName} berhasil dipindahkan ke {$targetName} mulai {$startFormatted} (penempatan sebelumnya otomatis ditutup per {$cutoffFormatted})."
-        );
+        return back()->with(array_merge(
+            ['success' => "{$studentName} berhasil dipindahkan ke {$targetName} mulai {$startFormatted} (penempatan sebelumnya otomatis ditutup per {$cutoffFormatted})."],
+            $this->companyReturnContext($request)
+        ));
     }
 
-    public function destroyPlotting(StudentPkl $studentPkl)
+    public function destroyPlotting(Request $request, StudentPkl $studentPkl)
     {
         $schoolId = $this->getSchoolId();
         abort_if($studentPkl->school_id !== $schoolId, 403);
@@ -330,15 +335,20 @@ class PlottingController extends BaseAdminSekolahController
         $hasAssessment = $studentPkl->assessment()->exists();
 
         if ($hasAttendances || $hasJournals || $hasAssessment) {
-            return back()->withErrors([
-                'student_pkl' => "Tidak dapat membatalkan plotting untuk {$studentPkl->student->user->name} karena sudah ada data riwayat presensi, jurnal, atau penilaian."
-            ]);
+            return back()
+                ->withErrors([
+                    'student_pkl' => "Tidak dapat membatalkan plotting untuk {$studentPkl->student->user->name} karena sudah ada data riwayat presensi, jurnal, atau penilaian."
+                ])
+                ->with($this->companyReturnContext($request));
         }
 
         $studentName = $studentPkl->student->user->name;
         $studentPkl->delete();
 
-        return back()->with('success', "Penugasan PKL untuk siswa {$studentName} berhasil dibatalkan (unplot).");
+        return back()->with(array_merge(
+            ['success' => "Penugasan PKL untuk siswa {$studentName} berhasil dibatalkan (unplot)."],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function sendParentLink(Request $request, StudentPkl $studentPkl, WhatsAppGatewayService $waGateway)

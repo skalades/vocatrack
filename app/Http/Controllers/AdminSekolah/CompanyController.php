@@ -18,22 +18,29 @@ use Illuminate\Validation\Rule;
 
 class CompanyController extends BaseAdminSekolahController
 {
+    protected function companyModalWithRelations(): array
+    {
+        return [
+            'supervisors.user.profile',
+            'studentPkls.company',
+            'studentPkls.student.user.profile',
+            'studentPkls.student.class.major',
+            'studentPkls.teacher.user.profile',
+            'studentPkls.supervisor.user',
+            'studentPkls.pklPeriod',
+            'studentPkls.assessment',
+            'majors',
+        ];
+    }
+
     public function companies(Request $request)
     {
         $schoolId = $this->getSchoolId();
+        $relations = $this->companyModalWithRelations();
+
         $query = Company::where('school_id', $schoolId)
             ->withCount('workGroups')
-            ->with([
-                'supervisors.user.profile',
-                'studentPkls.company',
-                'studentPkls.student.user.profile',
-                'studentPkls.student.class.major',
-                'studentPkls.teacher.user.profile',
-                'studentPkls.supervisor.user',
-                'studentPkls.pklPeriod',
-                'studentPkls.assessment',
-                'majors',
-            ]);
+            ->with($relations);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -55,6 +62,15 @@ class CompanyController extends BaseAdminSekolahController
         }
 
         $companies = $query->latest()->paginate(10)->withQueryString();
+        $reopenCompanyId = session('reopen_company_id') ?? $request->old('_reopen_company_id');
+        $reopenCompany = null;
+        if ($reopenCompanyId && !$companies->contains('id', (int) $reopenCompanyId)) {
+            $reopenCompany = Company::where('school_id', $schoolId)
+                ->withCount('workGroups')
+                ->with($relations)
+                ->find((int) $reopenCompanyId);
+        }
+
         $allCompanies = Company::where('school_id', $schoolId)
             ->with(['supervisors.user', 'majors'])
             ->orderBy('name')
@@ -66,7 +82,7 @@ class CompanyController extends BaseAdminSekolahController
             ->sortBy('user.name')
             ->values();
 
-        return view('adminsekolah.companies', compact('companies', 'allCompanies', 'majors', 'selectedMajor', 'allTeachers'));
+        return view('adminsekolah.companies', compact('companies', 'reopenCompany', 'allCompanies', 'majors', 'selectedMajor', 'allTeachers'));
     }
 
     public function storeCompany(StoreCompanyRequest $request)
@@ -154,7 +170,10 @@ class CompanyController extends BaseAdminSekolahController
             $company->majors()->sync($request->major_ids ?? []);
         });
 
-        return back()->with('success', 'Data Mitra DU/DI berhasil diperbarui.');
+        return back()->with(array_merge(
+            ['success' => 'Data Mitra DU/DI berhasil diperbarui.'],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function destroyCompany(Company $company)
@@ -218,7 +237,10 @@ class CompanyController extends BaseAdminSekolahController
             ]);
         });
 
-        return back()->with('success', 'Mentor DU/DI berhasil ditambahkan untuk ' . $company->name);
+        return back()->with(array_merge(
+            ['success' => 'Mentor DU/DI berhasil ditambahkan untuk ' . $company->name],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function updateCompanySupervisor(Request $request, Company $company, Supervisor $supervisor)
@@ -264,7 +286,10 @@ class CompanyController extends BaseAdminSekolahController
             }
         });
 
-        return back()->with('success', 'Data mentor DU/DI ' . $request->name . ' berhasil diperbarui.');
+        return back()->with(array_merge(
+            ['success' => 'Data mentor DU/DI ' . $request->name . ' berhasil diperbarui.'],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function destroyCompanySupervisor(Request $request, Company $company, Supervisor $supervisor)
@@ -278,7 +303,9 @@ class CompanyController extends BaseAdminSekolahController
         $confirmDetach = $request->boolean('confirm_detach') || $replacementId === 'detach';
 
         if ($hasStudents && !$replacementId && !$confirmDetach) {
-            return back()->withErrors(['supervisor' => 'Mentor tidak dapat dihapus karena masih ditugaskan pada siswa PKL aktif. Silakan pilih mentor pengganti atau lepas penugasan terlebih dahulu.']);
+            return back()
+                ->withErrors(['supervisor' => 'Mentor tidak dapat dihapus karena masih ditugaskan pada siswa PKL aktif. Silakan pilih mentor pengganti atau lepas penugasan terlebih dahulu.'])
+                ->with($this->companyReturnContext($request));
         }
 
         DB::transaction(function () use ($supervisor, $company, $hasStudents, $replacementId, $confirmDetach) {
@@ -302,7 +329,10 @@ class CompanyController extends BaseAdminSekolahController
             }
         });
 
-        return back()->with('success', 'Akun mentor DU/DI berhasil dihapus.');
+        return back()->with(array_merge(
+            ['success' => 'Akun mentor DU/DI berhasil dihapus.'],
+            $this->companyReturnContext($request)
+        ));
     }
 
     public function reassignCompanyBatch(Request $request, Company $company)
@@ -355,11 +385,16 @@ class CompanyController extends BaseAdminSekolahController
         }
 
         if (empty($updates)) {
-            return back()->withErrors(['batch' => 'Tidak ada perubahan pembimbing yang dipilih.']);
+            return back()
+                ->withErrors(['batch' => 'Tidak ada perubahan pembimbing yang dipilih.'])
+                ->with($this->companyReturnContext($request));
         }
 
         $count = $query->update($updates);
 
-        return back()->with('success', "Berhasil memperbarui pembimbing untuk {$count} siswa di {$company->name}.");
+        return back()->with(array_merge(
+            ['success' => "Berhasil memperbarui pembimbing untuk {$count} siswa di {$company->name}."],
+            $this->companyReturnContext($request)
+        ));
     }
 }

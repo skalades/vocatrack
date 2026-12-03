@@ -1083,4 +1083,93 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $this->assertStringNotContainsString('Guru RPL Murni', $otherCsvContent);
         $this->assertStringNotContainsString('Guru TKJ Murni', $otherCsvContent);
     }
+
+    public function test_reassign_plotting_from_companies_modal_reopens_company_and_students_tab(): void
+    {
+        $company = Company::create([
+            'school_id' => $this->school->id,
+            'name' => 'PT Telkom Akses Test',
+            'address' => 'Jl. Siliwangi No. 31',
+            'contact_person' => 'PIC',
+            'phone' => '081234567890',
+        ]);
+
+        $tUserNisa = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Nisa Pembimbing',
+            'email' => 'nisa.pembimbing@test.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherNisa = Teacher::create(['user_id' => $tUserNisa->id, 'nip' => '501']);
+
+        $tUserGarnita = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Garnita Rizky Amelia',
+            'email' => 'garnita.rizky@test.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        $teacherGarnita = Teacher::create(['user_id' => $tUserGarnita->id, 'nip' => '502']);
+
+        $stUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Shandi Senjaya',
+            'email' => 'shandi@test.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        $student = \App\Models\Student::create([
+            'user_id' => $stUser->id,
+            'class_id' => $this->class->id,
+            'nis' => '2425',
+            'nisn' => '242510284',
+        ]);
+
+        $studentPkl = \App\Models\StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $student->id,
+            'company_id' => $company->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $teacherNisa->id,
+            'status' => 'active',
+        ]);
+
+        $companiesUrl = route('adminsekolah.companies', ['search' => 'nisa']);
+
+        $response = $this->actingAs($this->adminUser)
+            ->from($companiesUrl)
+            ->put(route('adminsekolah.plotting.reassign', $studentPkl->id), [
+                'teacher_id' => $teacherGarnita->id,
+                'supervisor_id' => '',
+                'start_date' => '2026-12-01',
+                'end_date' => '2027-08-31',
+                '_reopen_company_id' => $company->id,
+                '_reopen_company_tab' => 'tab-students',
+            ]);
+
+        $response->assertRedirect($companiesUrl);
+        $response->assertSessionHas('success');
+        $response->assertSessionHas('reopen_company_id', $company->id);
+        $response->assertSessionHas('reopen_company_tab', 'tab-students');
+
+        // Bahkan ketika perusahaan tidak lagi cocok dengan filter ?search=nisa setelah guru diganti,
+        // halaman companies tetap menyertakan data modal perusahaan tersebut dan membukanya di tab-students.
+        $followResponse = $this->actingAs($this->adminUser)
+            ->withSession([
+                'reopen_company_id' => $company->id,
+                'reopen_company_tab' => 'tab-students',
+            ])
+            ->get($companiesUrl);
+
+        $followResponse->assertOk();
+        $html = $followResponse->getContent();
+        $this->assertStringContainsString('PT Telkom Akses Test', $html);
+        $this->assertStringContainsString('Garnita Rizky Amelia', $html);
+        $this->assertStringContainsString('const reopenCompanyId = ' . $company->id . ';', $html);
+        $this->assertStringContainsString('const reopenCompanyTab = "tab-students";', $html);
+    }
 }

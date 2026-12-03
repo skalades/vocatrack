@@ -125,74 +125,79 @@
     </x-card>
 
     @php
+        $buildCompanyModalData = fn ($cp) => [
+            'id' => $cp->id,
+            'name' => $cp->name,
+            'address' => $cp->address,
+            'contact_person' => $cp->contact_person,
+            'phone' => $cp->phone,
+            'work_days' => $cp->work_days,
+            'custom_work_days' => $cp->custom_work_days ?? [],
+            'override_hours' => (bool) $cp->override_hours,
+            'custom_work_hours' => $cp->custom_work_hours ?? [],
+            'default_start_date' => $cp->default_start_date ? $cp->default_start_date->format('Y-m-d') : null,
+            'default_end_date' => $cp->default_end_date ? $cp->default_end_date->format('Y-m-d') : null,
+            'requires_industry_approval' => (bool) $cp->requires_industry_approval,
+            'is_pkl_started' => (bool) $cp->is_pkl_started,
+            'gps_enabled' => (bool) $cp->gps_enabled,
+            'latitude' => $cp->latitude,
+            'longitude' => $cp->longitude,
+            'radius_meters' => $cp->radius_meters,
+            'major_ids' => $cp->majors->pluck('id')->toArray(),
+            'major_codes' => $cp->majors->pluck('code')->toArray(),
+            'update_url' => route('adminsekolah.companies.update', $cp),
+            'store_supervisor_url' => route('adminsekolah.companies.supervisors.store', $cp),
+            'batch_reassign_url' => route('adminsekolah.companies.reassign-batch', $cp),
+            'students' => $cp->studentPkls->map(fn($sp) => [
+                'id' => $sp->id,
+                'company_id' => $sp->company_id,
+                'name' => $sp->student->user->name ?? '-',
+                'nisn' => $sp->student->nisn ?? '-',
+                'nis' => $sp->student->nis ?? '-',
+                'class' => $sp->student->class->name ?? '-',
+                'major' => $sp->student->class->major->code ?? '-',
+                'major_id' => $sp->student->class->major_id ?? null,
+                'teacher_id' => $sp->teacher_id,
+                'teacher_name' => $sp->teacher->user->name ?? 'Belum Ditugaskan',
+                'supervisor_id' => $sp->supervisor_id,
+                'supervisor_name' => $sp->supervisor->user->name ?? 'Belum Ditentukan',
+                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                'computed_status' => $sp->computed_status,
+                'status' => $sp->computed_status_label,
+                'can_transfer' => !in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null,
+                'reassign_url' => route('adminsekolah.plotting.reassign', $sp),
+                'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                'unplot_url' => route('adminsekolah.plotting.destroy', $sp),
+            ])->values()->toArray(),
+            'supervisors' => $cp->supervisors->map(fn($sup) => [
+                'id' => $sup->id,
+                'name' => $sup->user->name ?? '-',
+                'email' => $sup->user->email ?? '-',
+                'phone' => $sup->user->profile->phone ?? '',
+                'position' => $sup->position ?? 'Mentor Lapangan DU/DI',
+                'student_count' => $cp->studentPkls->where('supervisor_id', $sup->id)->count(),
+                'has_students' => $cp->studentPkls->where('supervisor_id', $sup->id)->isNotEmpty(),
+                'update_url' => route('adminsekolah.companies.supervisors.update', [$cp, $sup]),
+                'destroy_url' => route('adminsekolah.companies.supervisors.destroy', [$cp, $sup]),
+            ])->values()->toArray(),
+            'teachers' => $cp->studentPkls->pluck('teacher')->filter()->unique('id')->map(fn($tc) => [
+                'id' => $tc->id,
+                'name' => $tc->user->name ?? '-',
+                'email' => $tc->user->email ?? '-',
+                'nip' => $tc->nip ?? '-',
+                'phone' => $tc->user->profile->phone ?? '-',
+                'student_count' => $cp->studentPkls->where('teacher_id', $tc->id)->count(),
+            ])->values()->toArray(),
+        ];
+
         $companyModalMap = [];
         foreach ($companies as $cp) {
-            $companyModalMap[$cp->id] = [
-                'id' => $cp->id,
-                'name' => $cp->name,
-                'address' => $cp->address,
-                'contact_person' => $cp->contact_person,
-                'phone' => $cp->phone,
-                'work_days' => $cp->work_days,
-                'custom_work_days' => $cp->custom_work_days ?? [],
-                'override_hours' => (bool) $cp->override_hours,
-                'custom_work_hours' => $cp->custom_work_hours ?? [],
-                'default_start_date' => $cp->default_start_date ? $cp->default_start_date->format('Y-m-d') : null,
-                'default_end_date' => $cp->default_end_date ? $cp->default_end_date->format('Y-m-d') : null,
-                'requires_industry_approval' => (bool) $cp->requires_industry_approval,
-                'is_pkl_started' => (bool) $cp->is_pkl_started,
-                'gps_enabled' => (bool) $cp->gps_enabled,
-                'latitude' => $cp->latitude,
-                'longitude' => $cp->longitude,
-                'radius_meters' => $cp->radius_meters,
-                'major_ids' => $cp->majors->pluck('id')->toArray(),
-                'major_codes' => $cp->majors->pluck('code')->toArray(),
-                'update_url' => route('adminsekolah.companies.update', $cp),
-                'store_supervisor_url' => route('adminsekolah.companies.supervisors.store', $cp),
-                'batch_reassign_url' => route('adminsekolah.companies.reassign-batch', $cp),
-                'students' => $cp->studentPkls->map(fn($sp) => [
-                    'id' => $sp->id,
-                    'company_id' => $sp->company_id,
-                    'name' => $sp->student->user->name ?? '-',
-                    'nisn' => $sp->student->nisn ?? '-',
-                    'nis' => $sp->student->nis ?? '-',
-                    'class' => $sp->student->class->name ?? '-',
-                    'major' => $sp->student->class->major->code ?? '-',
-                    'major_id' => $sp->student->class->major_id ?? null,
-                    'teacher_id' => $sp->teacher_id,
-                    'teacher_name' => $sp->teacher->user->name ?? 'Belum Ditugaskan',
-                    'supervisor_id' => $sp->supervisor_id,
-                    'supervisor_name' => $sp->supervisor->user->name ?? 'Belum Ditentukan',
-                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
-                    'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
-                    'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
-                    'computed_status' => $sp->computed_status,
-                    'status' => $sp->computed_status_label,
-                    'can_transfer' => !in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null,
-                    'reassign_url' => route('adminsekolah.plotting.reassign', $sp),
-                    'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
-                    'unplot_url' => route('adminsekolah.plotting.destroy', $sp),
-                ])->values()->toArray(),
-                'supervisors' => $cp->supervisors->map(fn($sup) => [
-                    'id' => $sup->id,
-                    'name' => $sup->user->name ?? '-',
-                    'email' => $sup->user->email ?? '-',
-                    'phone' => $sup->user->profile->phone ?? '',
-                    'position' => $sup->position ?? 'Mentor Lapangan DU/DI',
-                    'student_count' => $cp->studentPkls->where('supervisor_id', $sup->id)->count(),
-                    'has_students' => $cp->studentPkls->where('supervisor_id', $sup->id)->isNotEmpty(),
-                    'update_url' => route('adminsekolah.companies.supervisors.update', [$cp, $sup]),
-                    'destroy_url' => route('adminsekolah.companies.supervisors.destroy', [$cp, $sup]),
-                ])->values()->toArray(),
-                'teachers' => $cp->studentPkls->pluck('teacher')->filter()->unique('id')->map(fn($tc) => [
-                    'id' => $tc->id,
-                    'name' => $tc->user->name ?? '-',
-                    'email' => $tc->user->email ?? '-',
-                    'nip' => $tc->nip ?? '-',
-                    'phone' => $tc->user->profile->phone ?? '-',
-                    'student_count' => $cp->studentPkls->where('teacher_id', $tc->id)->count(),
-                ])->values()->toArray(),
-            ];
+            $companyModalMap[$cp->id] = $buildCompanyModalData($cp);
+        }
+        if (isset($reopenCompany) && $reopenCompany && !isset($companyModalMap[$reopenCompany->id])) {
+            $companyModalMap[$reopenCompany->id] = $buildCompanyModalData($reopenCompany);
         }
     @endphp
 
@@ -1293,6 +1298,25 @@
 
 <script>
     let currentCompanyData = null;
+    let currentCompanyTab = 'tab-profile';
+
+    function syncReopenCompanyInputs(form) {
+        if (!form || !currentCompanyData || !currentCompanyData.id) return;
+        const fields = {
+            _reopen_company_id: currentCompanyData.id,
+            _reopen_company_tab: currentCompanyTab || 'tab-profile',
+        };
+        Object.entries(fields).forEach(([name, value]) => {
+            let input = form.querySelector(`input[name="${name}"]`);
+            if (!input) {
+                input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                form.appendChild(input);
+            }
+            input.value = String(value);
+        });
+    }
 
     function getAllTeachers() {
         try {
@@ -1333,6 +1357,8 @@
     }
 
     function switchCompanyTab(tabId) {
+        currentCompanyTab = tabId || 'tab-profile';
+
         // Sembunyikan semua tab pane
         document.querySelectorAll('.company-tab-pane').forEach(el => el.classList.add('hidden'));
 
@@ -1342,21 +1368,21 @@
         });
 
         // Tampilkan pane aktif
-        const activePane = document.getElementById(tabId);
+        const activePane = document.getElementById(currentCompanyTab);
         if (activePane) activePane.classList.remove('hidden');
 
         // Beri style aktif pada tombol
-        const activeBtn = document.getElementById('btn-' + tabId);
+        const activeBtn = document.getElementById('btn-' + currentCompanyTab);
         if (activeBtn) {
             activeBtn.className = "company-tab-btn px-3.5 py-2 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold shadow-xs transition-all flex items-center space-x-1.5 shrink-0 cursor-pointer";
         }
     }
 
-    function openEditCompanyModal(data) {
+    function openEditCompanyModal(data, initialTab = 'tab-profile') {
         currentCompanyData = data;
 
-        // Reset ke tab profil secara default
-        switchCompanyTab('tab-profile');
+        // Buka pada tab yang ditentukan (default: profil)
+        switchCompanyTab(initialTab || 'tab-profile');
 
         // Judul modal
         document.getElementById('modal-company-title').textContent = data.name || 'Mitra DU/DI';
@@ -1949,6 +1975,7 @@
             if (confirm(`Hapus akun mentor DU/DI "${sup.name}"?`)) {
                 const form = document.getElementById('form-destroy-supervisor-from-modal');
                 form.action = sup.destroy_url;
+                syncReopenCompanyInputs(form);
                 form.submit();
             }
             return;
@@ -2003,6 +2030,7 @@
         if (confirm(`Batalkan penugasan PKL siswa "${studentName}" dari mitra industri ini?`)) {
             const form = document.getElementById('form-unplot-from-modal');
             form.action = url;
+            syncReopenCompanyInputs(form);
             form.submit();
         }
     }
@@ -2011,8 +2039,34 @@
         if (confirm(`Hapus akun mentor lapangan "${mentorName}"?`)) {
             const form = document.getElementById('form-destroy-supervisor-from-modal');
             form.action = url;
+            syncReopenCompanyInputs(form);
             form.submit();
         }
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        [
+            'form-edit-company',
+            'form-add-supervisor-to-company',
+            'form-single-reassign',
+            'form-batch-reassign',
+            'form-edit-supervisor',
+            'form-remove-supervisor',
+            'form-transfer-plotting',
+        ].forEach((formId) => {
+            const form = document.getElementById(formId);
+            if (form) {
+                form.addEventListener('submit', () => syncReopenCompanyInputs(form));
+            }
+        });
+
+        const companyModalMap = @json($companyModalMap);
+        const reopenCompanyId = @json(session('reopen_company_id') ?? old('_reopen_company_id'));
+        const reopenCompanyTab = @json(session('reopen_company_tab') ?? old('_reopen_company_tab') ?? 'tab-profile');
+
+        if (reopenCompanyId && companyModalMap[String(reopenCompanyId)]) {
+            openEditCompanyModal(companyModalMap[String(reopenCompanyId)], reopenCompanyTab);
+        }
+    });
 </script>
 @endsection
