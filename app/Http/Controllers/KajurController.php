@@ -522,7 +522,7 @@ class KajurController extends Controller
 
         $majorStudents = StudentPkl::where('school_id', $schoolId)
             ->whereIn('student_id', $studentIds)
-            ->where('status', 'active')
+            ->whereIn('status', ['assigned', 'active'])
             ->with(['student.user', 'company'])
             ->get()
             ->sortBy(fn($sp) => $sp->student?->user?->name ?? '')
@@ -550,12 +550,15 @@ class KajurController extends Controller
             'student_pkl_id' => ['required', 'integer'],
             'date' => ['required', 'date', 'before_or_equal:today'],
             'status' => ['required', 'in:hadir,terlambat,izin,sakit,dinas_luar,luar_kantor,alfa'],
-            'checkin_time' => ['nullable', 'string', 'max:8'],
-            'checkout_time' => ['nullable', 'string', 'max:8'],
+            'checkin_time' => ['nullable', 'date_format:H:i,H:i:s'],
+            'checkout_time' => ['nullable', 'date_format:H:i,H:i:s'],
+            'clear_checkout' => ['nullable', 'boolean'],
             'reason' => ['required', 'string', 'min:5', 'max:255'],
         ], [
             'student_pkl_id.required' => 'Pilih siswa jurusan terlebih dahulu.',
             'date.before_or_equal' => 'Tanggal presensi tidak boleh melebihi hari ini.',
+            'checkin_time.date_format' => 'Format jam masuk tidak valid (gunakan HH:MM).',
+            'checkout_time.date_format' => 'Format jam pulang tidak valid (gunakan HH:MM).',
             'reason.required' => 'Wajib mencantumkan alasan override (misal: kendala HP siswa rusak).',
             'reason.min' => 'Alasan override minimal 5 karakter.',
         ]);

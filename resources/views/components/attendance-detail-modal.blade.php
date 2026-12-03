@@ -99,6 +99,24 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Swafoto Check-Out (Muncul jika tersedia) -->
+                    <div id="adm-checkout-photo-section" class="hidden space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="4"/></svg>
+                                Swafoto Pulang (Check-Out)
+                            </span>
+                            <span id="adm-checkout-radius-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                        </div>
+                        <div class="relative aspect-4/3 w-full rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group shadow-xs">
+                            <img id="adm-checkout-photo-img" src="" alt="Swafoto Pulang" class="w-full h-full object-cover">
+                            <button type="button" onclick="openImageLightbox(document.getElementById('adm-checkout-photo-img').src)" class="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1.5 cursor-pointer backdrop-blur-2xs">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
+                                <span class="text-xs font-bold">Perbesar Foto</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Info DU/DI & Geofencing Minimap (7 Cols) -->
@@ -403,6 +421,34 @@
             zoomBtn.classList.add('hidden');
             photoBadge.textContent = 'Tanpa Foto';
             photoBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+        }
+
+        // Checkout Photo & Checkout Radius
+        const checkoutSection = document.getElementById('adm-checkout-photo-section');
+        const checkoutImg = document.getElementById('adm-checkout-photo-img');
+        const checkoutRadiusBadge = document.getElementById('adm-checkout-radius-badge');
+        if (checkoutSection && checkoutImg) {
+            if (data.checkoutPhotoUrl) {
+                checkoutImg.src = data.checkoutPhotoUrl;
+                checkoutSection.classList.remove('hidden');
+                if (checkoutRadiusBadge) {
+                    if (data.isCheckoutWithinRadius === true) {
+                        checkoutRadiusBadge.textContent = 'Dalam Radius';
+                        checkoutRadiusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        checkoutRadiusBadge.classList.remove('hidden');
+                    } else if (data.isCheckoutWithinRadius === false) {
+                        checkoutRadiusBadge.textContent = 'Luar Radius';
+                        checkoutRadiusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+                        checkoutRadiusBadge.classList.remove('hidden');
+                    } else {
+                        checkoutRadiusBadge.classList.add('hidden');
+                    }
+                }
+            } else {
+                checkoutImg.src = '';
+                checkoutSection.classList.add('hidden');
+                if (checkoutRadiusBadge) checkoutRadiusBadge.classList.add('hidden');
+            }
         }
 
         // Radius & Geofencing

@@ -197,9 +197,13 @@
                         'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
                         'status' => $a->status,
                         'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
+                        'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
                         'isWithinRadius' => $a->is_within_radius,
+                        'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
                         'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
                         'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
+                        'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
+                        'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
                         'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
                         'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
                         'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
@@ -250,7 +254,7 @@
                                 </button>
                             @endif
                             <button type="button"
-                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ $a->date }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                    onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
                                     class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer">
                                 <span>Override</span>
                             </button>
@@ -296,9 +300,13 @@
                                 'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
                                 'status' => $a->status,
                                 'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
+                                'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
                                 'isWithinRadius' => $a->is_within_radius,
+                                'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
                                 'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
                                 'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
+                                'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
+                                'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
                                 'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
                                 'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
                                 'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
@@ -405,7 +413,7 @@
                                     </form>
                                 @endif
                                 <button type="button"
-                                        onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ $a->date }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
+                                        onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "{{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '' }}")'
                                         class="py-1.5 px-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
                                         title="Override / Koreksi Kehadiran Siswa (Kendala HP)">
                                     <svg class="w-3.5 h-3.5 text-indigo-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

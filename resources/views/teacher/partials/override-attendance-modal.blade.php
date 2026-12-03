@@ -103,7 +103,11 @@
                         Jam Pulang (Opsional)
                     </label>
                     <x-time-24-input name="checkout_time" id="override_checkout_time" value="" />
-                    <p class="text-[9.5px] text-slate-400 mt-0.5">Bisa dikosongkan jika belum pulang.</p>
+                    <p class="text-[9.5px] text-slate-400 mt-0.5">Kosongkan untuk mempertahankan jam pulang sebelumnya (atau belum pulang).</p>
+                    <label id="override-clear-checkout-wrap" class="hidden mt-1.5 inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-rose-700 cursor-pointer select-none">
+                        <input type="checkbox" name="clear_checkout" id="override_clear_checkout" value="1" onchange="toggleClearCheckoutField(this.checked)" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500/20">
+                        <span>Hapus / kosongkan jam pulang</span>
+                    </label>
                 </div>
             </div>
 
@@ -148,24 +152,22 @@
         const modal = document.getElementById('override-attendance-modal');
         if (!modal) return;
 
-        if (studentPklId) {
-            const selectEl = document.getElementById('override_student_pkl_id');
-            if (selectEl) {
-                selectEl.value = studentPklId;
-            }
+        const selectEl = document.getElementById('override_student_pkl_id');
+        if (selectEl) {
+            selectEl.value = studentPklId ? String(studentPklId) : '';
         }
-        if (date) {
-            const dateEl = document.getElementById('override_date');
-            if (dateEl) {
-                dateEl.value = date;
-            }
+
+        const dateEl = document.getElementById('override_date');
+        if (dateEl) {
+            const normalizedDate = date ? String(date).slice(0, 10) : '{{ \Carbon\Carbon::today()->toDateString() }}';
+            dateEl.value = normalizedDate;
         }
-        if (status) {
-            const statusEl = document.getElementById('override_status');
-            if (statusEl) {
-                statusEl.value = status;
-            }
+
+        const statusEl = document.getElementById('override_status');
+        if (statusEl) {
+            statusEl.value = status || 'hadir';
         }
+
         if (typeof window.setTime24Value === 'function') {
             window.setTime24Value('override_checkin_time', checkinTime || '07:30');
             window.setTime24Value('override_checkout_time', checkoutTime || '');
@@ -175,13 +177,35 @@
             const outEl = document.getElementById('override_checkout_time');
             if (outEl) outEl.value = checkoutTime || '';
         }
+
+        const clearWrap = document.getElementById('override-clear-checkout-wrap');
+        const clearEl = document.getElementById('override_clear_checkout');
+        if (clearEl) {
+            clearEl.checked = false;
+        }
+        if (clearWrap) {
+            clearWrap.classList.toggle('hidden', !checkoutTime);
+        }
+        toggleClearCheckoutField(false);
+
         const reasonEl = document.getElementById('override_reason');
-        if (reasonEl && !reasonEl.value) {
+        if (reasonEl) {
             reasonEl.value = '';
         }
 
         syncOverrideModalFields();
         modal.classList.remove('hidden');
+    }
+
+    function toggleClearCheckoutField(isChecked) {
+        const outRoot = document.querySelector('[data-time24-root="override_checkout_time"]');
+        if (isChecked && typeof window.setTime24Value === 'function') {
+            window.setTime24Value('override_checkout_time', '');
+        }
+        if (outRoot) {
+            outRoot.classList.toggle('opacity-50', Boolean(isChecked));
+            outRoot.classList.toggle('pointer-events-none', Boolean(isChecked));
+        }
     }
 
     function syncOverrideModalFields() {

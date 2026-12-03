@@ -268,4 +268,161 @@ class TeacherAttendanceOverrideTest extends TestCase
 
         $response->assertSessionHasErrors(['reason']);
     }
+
+    public function test_teacher_override_checkout_sets_valid_checkout_radius_on_student_ticket(): void
+    {
+        $today = Carbon::today()->toDateString();
+        $studentUser = $this->spkl->student->user;
+
+        $response = $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:30',
+                'checkout_time' => '16:15',
+                'reason' => 'HP siswa mati total saat jam pulang DU/DI.',
+            ]);
+
+        $response->assertSessionHasNoErrors();
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->firstOrFail();
+        $this->assertEquals('16:15:00', $attendance->checkout_time);
+        $this->assertTrue((bool) $attendance->is_checkout_within_radius);
+        $this->assertFalse((bool) $attendance->is_checkout_mock_detected);
+
+        $ticket = $this->actingAs($studentUser)->get(route('student.attendance'));
+        $ticket->assertOk();
+        $ticket->assertSee('Valid di Kantor');
+        $ticket->assertDontSee('Luar Radius Pulang');
+
+        $log = ActivityLog::where('action', 'attendance_override')->latest('id')->first();
+        $this->assertNotNull($log);
+        $this->assertTrue($log->payload_after['is_checkout_within_radius']);
+    }
+
+    public function test_teacher_override_checkout_preserves_audit_notes_and_respects_255_char_limit(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $today,
+            'status' => 'hadir',
+            'checkin_time' => '07:45:00',
+            'is_within_radius' => false,
+            'is_mock_detected' => true,
+            'checkout_notes' => 'Alasan Luar Radius: Antar dokumen | [FLAG] Indikasi Fake GPS / Mock Location Terdeteksi',
+        ]);
+
+        // 1. Short reason preserves existing audit markers
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkout_time' => '16:20',
+                'reason' => 'Konfirmasi pulang via mentor lapangan.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->firstOrFail();
+        $this->assertStringContainsString('[OVERRIDE GURU: Dra. Siti Aminah]', $attendance->checkout_notes);
+        $this->assertStringContainsString('Alasan Luar Radius: Antar dokumen', $attendance->checkout_notes);
+        $this->assertStringContainsString('[FLAG]', $attendance->checkout_notes);
+        $this->assertLessThanOrEqual(255, mb_strlen($attendance->checkout_notes));
+
+        // 2. Max-length 255 char reason never exceeds column limit
+        $longReason = str_repeat('a', 255);
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkout_time' => '16:25',
+                'reason' => $longReason,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $attendance->refresh();
+        $this->assertLessThanOrEqual(255, mb_strlen($attendance->checkout_notes));
+    }
+
+    public function test_teacher_can_clear_existing_checkout_time_with_clear_checkout_flag(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $today,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+            'checkout_time' => '16:00:00',
+            'is_within_radius' => true,
+            'is_checkout_within_radius' => true,
+        ]);
+
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:30',
+                'clear_checkout' => '1',
+                'reason' => 'Koreksi salah input jam pulang siswa.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->firstOrFail();
+        $this->assertEquals('07:30:00', $attendance->checkin_time);
+        $this->assertNull($attendance->checkout_time);
+        $this->assertNull($attendance->is_checkout_within_radius);
+    }
+
+    public function test_teacher_override_rejects_invalid_time_format_and_checkout_before_checkin(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        $invalidFormat = $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:30',
+                'checkout_time' => '25:99',
+                'reason' => 'Format jam salah.',
+            ]);
+        $invalidFormat->assertSessionHasErrors(['checkout_time']);
+
+        $earlierCheckout = $this->actingAs($this->teacherUser)
+            ->post(route('guru.attendance.override'), [
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '08:00',
+                'checkout_time' => '07:00',
+                'reason' => 'Jam pulang lebih awal dari masuk.',
+            ]);
+        $earlierCheckout->assertSessionHasErrors(['checkout_time']);
+    }
+
+    public function test_teacher_monitoring_renders_iso_date_in_override_modal_trigger(): void
+    {
+        $yesterday = Carbon::yesterday()->toDateString();
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $yesterday,
+            'status' => 'hadir',
+            'checkin_time' => '07:30:00',
+        ]);
+
+        $res = $this->actingAs($this->teacherUser)->get(route('guru.monitoring'));
+        $res->assertOk();
+        $res->assertSee("openOverrideAttendanceModal({$this->spkl->id}, \"{$yesterday}\"", false);
+        $res->assertDontSee("{$yesterday} 00:00:00", false);
+    }
 }

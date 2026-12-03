@@ -587,6 +587,12 @@ class AttendanceService
         string $notePrefix,
         array $data
     ): Attendance {
+        if ($spkl->status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'student_pkl_id' => 'Penempatan PKL siswa ini telah dibatalkan dan tidak dapat di-override.',
+            ]);
+        }
+
         // 2. Validate date (cannot be future date)
         $date = $data['date'] ?? Carbon::today()->toDateString();
         $carbonDate = Carbon::parse($date);
@@ -615,56 +621,124 @@ class AttendanceService
         $overrideTag = "[{$notePrefix}: {$actorName}] {$reason}";
 
         $isNonWorking = in_array($status, Attendance::NON_WORKING_STATUSES, true);
+        $clearCheckout = filter_var($data['clear_checkout'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $explicitCheckin = $this->parseNormalizedOverrideTime($data['checkin_time'] ?? null, 'checkin_time');
+        $explicitCheckout = $this->parseNormalizedOverrideTime($data['checkout_time'] ?? null, 'checkout_time');
+
+        $schedule = $isNonWorking
+            ? null
+            : app(StudentScheduleService::class)->resolveDaySchedule($spkl, $carbonDate);
+        $isCrossDay = (bool) ($schedule['is_cross_day'] ?? false);
 
         // Normalize time formats (izin, sakit, dan alfa tidak memerlukan jam masuk/pulang)
         if ($isNonWorking) {
             $checkinTime = null;
             $checkoutTime = null;
         } else {
-            $checkinTime = !empty($data['checkin_time']) ? Carbon::parse($data['checkin_time'])->toTimeString() : null;
-            $checkoutTime = !empty($data['checkout_time']) ? Carbon::parse($data['checkout_time'])->toTimeString() : null;
+            $checkinTime = $explicitCheckin;
+            $checkoutTime = $clearCheckout ? null : $explicitCheckout;
 
-            // If status is hadir/terlambat and no checkin time provided, default to work hours or now
-            if (in_array($status, ['hadir', 'terlambat'], true) && empty($checkinTime)) {
-                $schedule = app(StudentScheduleService::class)->resolveDaySchedule($spkl, Carbon::parse($date));
-                $workHours = $schedule['work_hours'] ?? null;
-                $checkinTime = $workHours['checkin_start'] ?? '07:30:00';
+            if ($checkinTime !== null && $checkoutTime !== null && !$isCrossDay && $checkoutTime < $checkinTime) {
+                throw ValidationException::withMessages([
+                    'checkout_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk (kecuali shift lintas hari).',
+                ]);
             }
         }
 
-        return DB::transaction(function () use ($spkl, $actor, $actorRoleLabel, $actorName, $date, $status, $isNonWorking, $checkinTime, $checkoutTime, $overrideTag, $reason) {
+        return DB::transaction(function () use (
+            $spkl,
+            $actor,
+            $actorRoleLabel,
+            $actorName,
+            $date,
+            $status,
+            $isNonWorking,
+            $isCrossDay,
+            $schedule,
+            $checkinTime,
+            $checkoutTime,
+            $clearCheckout,
+            $overrideTag,
+            $reason
+        ) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($date)
                 ->lockForUpdate()
                 ->first();
+
+            $effectiveCheckinTime = null;
+            $effectiveCheckoutTime = null;
+
+            if (!$isNonWorking) {
+                $effectiveCheckinTime = $checkinTime ?? $existing?->checkin_time;
+                if (empty($effectiveCheckinTime)) {
+                    $workHours = $schedule['work_hours'] ?? null;
+                    $effectiveCheckinTime = $workHours['checkin_start'] ?? '07:30:00';
+                }
+
+                $effectiveCheckoutTime = $clearCheckout ? null : ($checkoutTime ?? $existing?->checkout_time);
+
+                if (
+                    $effectiveCheckinTime !== null
+                    && $effectiveCheckoutTime !== null
+                    && !$isCrossDay
+                    && $effectiveCheckoutTime < $effectiveCheckinTime
+                ) {
+                    throw ValidationException::withMessages([
+                        'checkout_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk (kecuali shift lintas hari).',
+                    ]);
+                }
+            }
+
+            $mergedNotes = $this->buildOverrideCheckoutNotes($existing?->checkout_notes, $overrideTag);
+
+            $isCheckoutWithinRadius = null;
+            $isCheckoutMockDetected = false;
+            if (!$isNonWorking && $effectiveCheckoutTime !== null) {
+                if ($checkoutTime !== null) {
+                    $isCheckoutWithinRadius = true;
+                    $isCheckoutMockDetected = false;
+                } else {
+                    $isCheckoutWithinRadius = $existing?->is_checkout_within_radius ?? true;
+                    $isCheckoutMockDetected = (bool) ($existing?->is_checkout_mock_detected ?? false);
+                }
+            }
+
+            $isMockDetected = $isNonWorking
+                ? false
+                : ($checkinTime !== null ? false : (bool) ($existing?->is_mock_detected ?? false));
 
             $beforeState = $existing ? [
                 'status' => $existing->status,
                 'checkin_time' => $existing->checkin_time,
                 'checkout_time' => $existing->checkout_time,
                 'checkout_notes' => $existing->checkout_notes,
+                'is_within_radius' => $existing->is_within_radius,
+                'is_checkout_within_radius' => $existing->is_checkout_within_radius,
+                'is_mock_detected' => $existing->is_mock_detected,
+                'is_checkout_mock_detected' => $existing->is_checkout_mock_detected,
             ] : null;
 
+            $payload = [
+                'status' => $status,
+                'checkin_time' => $effectiveCheckinTime,
+                'checkout_time' => $effectiveCheckoutTime,
+                'checkout_notes' => $mergedNotes,
+                'is_within_radius' => true,
+                'is_mock_detected' => $isMockDetected,
+                'is_checkout_within_radius' => $isCheckoutWithinRadius,
+                'is_checkout_mock_detected' => $isCheckoutMockDetected,
+            ];
+
             if ($existing) {
-                $existing->update([
-                    'status' => $status,
-                    'checkin_time' => $isNonWorking ? null : ($checkinTime ?? $existing->checkin_time),
-                    'checkout_time' => $isNonWorking ? null : ($checkoutTime ?? $existing->checkout_time),
-                    'checkout_notes' => $overrideTag,
-                    'is_within_radius' => true,
-                ]);
+                $existing->update($payload);
                 $attendance = $existing;
             } else {
-                $attendance = Attendance::create([
+                $attendance = Attendance::create(array_merge([
                     'school_id' => $spkl->school_id,
                     'student_pkl_id' => $spkl->id,
                     'date' => $date,
-                    'status' => $status,
-                    'checkin_time' => $checkinTime,
-                    'checkout_time' => $checkoutTime,
-                    'checkout_notes' => $overrideTag,
-                    'is_within_radius' => true,
-                ]);
+                ], $payload));
             }
 
             AuditLogService::log(
@@ -679,11 +753,100 @@ class AttendanceService
                     'checkin_time' => $attendance->checkin_time,
                     'checkout_time' => $attendance->checkout_time,
                     'checkout_notes' => $attendance->checkout_notes,
+                    'is_within_radius' => $attendance->is_within_radius,
+                    'is_checkout_within_radius' => $attendance->is_checkout_within_radius,
+                    'is_mock_detected' => $attendance->is_mock_detected,
+                    'is_checkout_mock_detected' => $attendance->is_checkout_mock_detected,
                     'reason' => $reason,
                 ]
             );
 
             return $attendance;
         });
+    }
+
+    /**
+     * Parse and normalize override HH:MM or HH:MM:SS time input into HH:MM:SS.
+     */
+    private function parseNormalizedOverrideTime(mixed $value, string $field): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return null;
+        }
+
+        foreach (['H:i', 'H:i:s'] as $format) {
+            try {
+                $parsed = Carbon::createFromFormat($format, $raw);
+                if ($parsed !== false && $parsed->format($format) === $raw) {
+                    return $parsed->format('H:i:s');
+                }
+            } catch (\Throwable) {
+                // Continue trying other supported formats
+            }
+        }
+
+        throw ValidationException::withMessages([
+            $field => 'Format waktu tidak valid. Gunakan format jam 24-jam (HH:MM).',
+        ]);
+    }
+
+    /**
+     * Gabungkan tag override resmi dengan jejak audit penting yang sudah ada (misal flag Fake GPS / alasan luar radius)
+     * tanpa melebihi batas kolom VARCHAR(255).
+     */
+    private function buildOverrideCheckoutNotes(?string $existingNotes, string $overrideTag): string
+    {
+        $base = mb_substr(trim($overrideTag), 0, 255);
+        if (!is_string($existingNotes) || trim($existingNotes) === '') {
+            return $base;
+        }
+
+        $auditMarkers = [
+            '[FLAG',
+            'Alasan Luar Radius:',
+            'Alasan Pulang Luar Radius:',
+            'Dinas/Tugas Luar Disetujui:',
+            'Catatan Pulang:',
+            '[SIMULASI]',
+        ];
+
+        $preservedSegments = [];
+        foreach (explode(' | ', $existingNotes) as $segment) {
+            $segment = trim($segment);
+            if ($segment === '' || str_starts_with($segment, '[OVERRIDE ')) {
+                continue;
+            }
+            foreach ($auditMarkers as $marker) {
+                if (str_contains($segment, $marker)) {
+                    $preservedSegments[] = $segment;
+                    break;
+                }
+            }
+        }
+
+        if (empty($preservedSegments)) {
+            return $base;
+        }
+
+        $combined = $base;
+        foreach ($preservedSegments as $segment) {
+            $candidate = $combined . ' | ' . $segment;
+            if (mb_strlen($candidate) <= 255) {
+                $combined = $candidate;
+            } else {
+                $remaining = 255 - mb_strlen($combined) - 3;
+                if ($remaining > 10) {
+                    $combined .= ' | ' . mb_substr($segment, 0, $remaining);
+                }
+                break;
+            }
+        }
+
+        return $combined;
     }
 }
