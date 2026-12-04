@@ -238,7 +238,7 @@
                                     {{ substr($st->user->name, 0, 1) }}
                                 </div>
                                 <div class="min-w-0">
-                                    <h4 class="font-bold text-slate-900 text-xs truncate">{{ $st->user->name }}</h4>
+                                    <a href="{{ route('adminsekolah.students.show', $st) }}" class="font-bold text-slate-900 hover:text-indigo-700 text-xs truncate block transition-colors">{{ $st->user->name }}</a>
                                     <p class="text-[10.5px] text-slate-500 truncate">{{ $st->class->name }} &bull; {{ $st->class->major->code ?? $st->class->major->name }}</p>
                                 </div>
                             </div>
@@ -293,6 +293,10 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <a href="{{ route('adminsekolah.students.show', $st) }}"
+                           class="py-1.5 px-2.5 rounded-lg bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-bold text-center">
+                            Detail
+                        </a>
                         <button type="button"
                                 onclick="openEditStudentModal({{ json_encode([
                                     'id' => $st->id,
@@ -373,7 +377,7 @@
                                         {{ substr($st->user->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-xs student-name" title="{{ $st->user->name }}">{{ $st->user->name }}</span>
+                                        <a href="{{ route('adminsekolah.students.show', $st) }}" class="font-bold text-slate-900 hover:text-indigo-700 hover:underline block truncate text-xs student-name transition-colors" title="Lihat profil lengkap {{ $st->user->name }}">{{ $st->user->name }}</a>
                                         <span class="text-[10.5px] text-slate-400 font-medium block truncate">
                                             {{ ($st->user->profile?->gender ?? 'L') === 'L' ? 'Laki-Laki' : 'Perempuan' }} 
                                             @if($st->user->profile?->phone) &bull; {{ $st->user->profile->phone }} @endif
@@ -432,6 +436,10 @@
                             </td>
                             <td class="py-3 px-4 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-1">
+                                    <a href="{{ route('adminsekolah.students.show', $st) }}" class="px-2 py-1 rounded-lg bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[10.5px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="Lihat Profil, Histori Presensi, Foto & Jurnal Lengkap">
+                                        <svg class="w-3 h-3 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                        <span>Detail</span>
+                                    </a>
                                     @if($st->parent_monitoring_url)
                                         <a href="{{ $st->parent_monitoring_url }}" target="_blank" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold border border-indigo-200 transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="Lihat Portal Monitoring Orang Tua (Tanpa Login)">
                                             <svg class="w-3 h-3 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>

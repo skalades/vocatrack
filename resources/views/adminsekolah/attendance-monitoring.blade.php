@@ -420,6 +420,12 @@
                                             class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
                                         Detail
                                     </button>
+                                    @if(!empty($row['student_detail_url']))
+                                        <a href="{{ $row['student_detail_url'] }}"
+                                           class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#C6F26B] bg-[#0B2B25] hover:bg-[#071E1A] transition-colors">
+                                            Profil
+                                        </a>
+                                    @endif
                                     @if(!$row['is_exempt'] && $row['needs_attention'])
                                         <button type="button"
                                                 onclick='openDetailEscalationModal(@json($row), true)'
@@ -451,9 +457,15 @@
                 <h3 id="detail-student-name" class="text-lg font-extrabold text-slate-900 mt-1">-</h3>
                 <p id="detail-date-subtitle" class="text-xs text-slate-500 font-medium">-</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-detail-escalation').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
+            <div class="flex items-center gap-2">
+                <a id="detail-student-profile-link" href="#" class="hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-bold transition-colors">
+                    <span>Profil Lengkap</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                </a>
+                <button type="button" onclick="document.getElementById('modal-detail-escalation').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
         </div>
 
         <!-- 4 Kartu Informasi Relasi -->
@@ -770,6 +782,15 @@
 
     window.openDetailEscalationModal = function (row, focusEscalation) {
         document.getElementById('detail-student-name').textContent = row.student_name || '-';
+        const profileLink = document.getElementById('detail-student-profile-link');
+        if (profileLink) {
+            if (row.student_detail_url) {
+                profileLink.href = row.student_detail_url;
+                profileLink.classList.remove('hidden');
+            } else {
+                profileLink.classList.add('hidden');
+            }
+        }
         document.getElementById('detail-date-subtitle').textContent = 'Tanggal Pemantauan: ' + (row.date || '-');
         document.getElementById('detail-student-nisn').textContent = 'NIS: ' + (row.student_nis || '-') + ' | NISN: ' + (row.student_nisn || '-');
         document.getElementById('detail-student-phone').textContent = row.student_phone || '-';

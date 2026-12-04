@@ -31,6 +31,7 @@ use App\Http\Controllers\PklMapController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SecureFileController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentDetailController;
 use App\Http\Controllers\SuperAdmin\AuditLogController;
 use App\Http\Controllers\SuperAdmin\BackupController;
 use App\Http\Controllers\SuperAdmin\BroadcastController;
@@ -221,6 +222,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     // Students & Excel Import & Export
     Route::get('/students', [AdminSekolahStudentController::class, 'students'])->name('adminsekolah.students');
     Route::get('/students/export', [AdminSekolahStudentController::class, 'exportStudents'])->name('adminsekolah.students.export');
+    Route::get('/students/{student}', [StudentDetailController::class, 'adminShow'])->whereNumber('student')->name('adminsekolah.students.show');
     Route::post('/students', [AdminSekolahStudentController::class, 'storeStudent'])->name('adminsekolah.students.store');
     Route::put('/students/{student}', [AdminSekolahStudentController::class, 'updateStudent'])->name('adminsekolah.students.update');
     Route::get('/students/{student}/password', [AdminSekolahStudentController::class, 'revealStudentPassword'])->name('adminsekolah.students.reveal-password');
@@ -360,6 +362,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:siswa'])->prefix('siswa')->gr
 Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('guru')->group(function () {
     Route::get('/dashboard', [TeacherController::class, 'dashboard'])->name('guru.dashboard');
     Route::get('/students', [TeacherController::class, 'students'])->name('guru.students');
+    Route::get('/students/{student}', [StudentDetailController::class, 'guruShow'])->whereNumber('student')->name('guru.students.show');
     Route::get('/monitoring', [TeacherController::class, 'monitoring'])->name('guru.monitoring');
     Route::post('/monitoring/override-attendance', [TeacherController::class, 'overrideAttendance'])->name('guru.attendance.override');
     Route::post('/students/{student}/reset-password', [TeacherController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('guru.students.reset-password');
@@ -422,6 +425,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
 
     // Siswa & Plotting PKL Jurusan
     Route::get('/students', [KajurController::class, 'students'])->name('kajur.students');
+    Route::get('/students/{student}', [StudentDetailController::class, 'kajurShow'])->whereNumber('student')->name('kajur.students.show');
     Route::post('/students/{student}/assign', [KajurController::class, 'assignPlotting'])->name('kajur.students.assign');
     Route::post('/students/{student}/reset-password', [KajurController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('kajur.students.reset-password');
 
@@ -450,6 +454,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
 Route::middleware(['auth', 'IdentifyTenant', 'is-walikelas'])->prefix('wali-kelas')->group(function () {
     Route::get('/dashboard', [WaliKelasController::class, 'dashboard'])->name('walikelas.dashboard');
     Route::get('/students', [WaliKelasController::class, 'students'])->name('walikelas.students');
+    Route::get('/students/{student}', [StudentDetailController::class, 'walikelasShow'])->whereNumber('student')->name('walikelas.students.show');
     Route::post('/students/{student}/reset-password', [WaliKelasController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('walikelas.students.reset-password');
     Route::get('/attendance', [WaliKelasController::class, 'attendance'])->name('walikelas.attendance');
     Route::get('/journals', [WaliKelasController::class, 'journals'])->name('walikelas.journals');
@@ -486,6 +491,8 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('d
 // 6. Kepala Sekolah Routes
 Route::middleware(['auth', 'IdentifyTenant', 'role:kepala-sekolah'])->prefix('kepala-sekolah')->group(function () {
     Route::get('/dashboard', [KepsekController::class, 'dashboard'])->name('kepsek.dashboard');
+    Route::get('/students', [KepsekController::class, 'students'])->name('kepsek.students');
+    Route::get('/students/{student}', [StudentDetailController::class, 'kepsekShow'])->whereNumber('student')->name('kepsek.students.show');
     Route::get('/rekap', [KepsekController::class, 'rekap'])->name('kepsek.rekap');
     Route::get('/rekap/export', [KepsekController::class, 'exportRekap'])->name('kepsek.rekap.export');
     Route::get('/peta-sebaran', [PklMapController::class, 'kepsekMap'])->name('kepsek.map');

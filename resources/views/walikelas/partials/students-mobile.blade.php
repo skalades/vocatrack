@@ -59,7 +59,7 @@
                             {{ $initial }}
                         </div>
                         <div class="min-w-0">
-                            <h4 class="font-bold text-slate-900 text-xs truncate">{{ $sName }}</h4>
+                            <a href="{{ route('walikelas.students.show', $s) }}" class="font-bold text-slate-900 hover:text-emerald-700 text-xs truncate block">{{ $sName }}</a>
                             <p class="text-[10px] text-slate-400 font-mono truncate">{{ $s->schoolClass?->name ?? '-' }} &bull; NISN {{ $s->nisn ?? '-' }}</p>
                         </div>
                     </div>
@@ -77,14 +77,19 @@
                             Pembimbing: {{ $isPlotted && $spkl->teacher ? $spkl->teacher->user->name : 'Belum ditunjuk' }}
                         </p>
                     </div>
-                    <form method="POST" action="{{ route('walikelas.students.reset-password', $s) }}" class="shrink-0"
-                          onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini? Siswa wajib menggantinya saat login berikutnya.');">
-                        @csrf
-                        <input type="hidden" name="new_password" value="">
-                        <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer">
-                            Reset Sandi
-                        </button>
-                    </form>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="{{ route('walikelas.students.show', $s) }}" class="px-2.5 py-1.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-[10.5px]">
+                            Detail
+                        </a>
+                        <form method="POST" action="{{ route('walikelas.students.reset-password', $s) }}" class="shrink-0"
+                              onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini? Siswa wajib menggantinya saat login berikutnya.');">
+                            @csrf
+                            <input type="hidden" name="new_password" value="">
+                            <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer">
+                                Reset Sandi
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         @empty

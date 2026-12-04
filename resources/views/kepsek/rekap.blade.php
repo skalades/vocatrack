@@ -1,18 +1,25 @@
 @extends('layouts.app')
 
 @section('page_title', 'Rekapitulasi Presensi Kelas (Matriks Bulanan)')
-@section('page_subtitle', 'Penyajian matriks absensi siswa per tanggal dengan kode status dan ringkasan total')
+@section('page_subtitle', 'Penyajian matriks absensi siswa per tanggal dengan kode status interaktif, foto bukti, dan ringkasan total')
 
 @section('content')
+@php
+    use App\Services\StudentDetailService;
+@endphp
 <div class="w-full space-y-6 sm:space-y-8 animate-in fade-in duration-300">
 
     <!-- Enterprise Hero Header -->
-    <x-page-header 
-        title="Rekapitulasi Presensi Matriks Bulanan" 
-        subtitle="Matriks kehadiran siswa lengkap per tanggal dengan indikator kode status dan rekap agregat kelas."
+    <x-page-header
+        title="Rekapitulasi Presensi Matriks Bulanan"
+        subtitle="Klik nama siswa untuk membuka Profil 360° lengkap, atau klik kode status pada tanggal tertentu untuk melihat jam masuk/pulang, swafoto, dan peta GPS."
         badge="KEPALA SEKOLAH"
     >
-        <a href="{{ route('kepsek.rekap.export', ['class_id' => $selectedClassId, 'month' => $month]) }}" 
+        <a href="{{ route('kepsek.students', array_filter(['class_id' => $selectedClassId])) }}"
+           class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs transition-colors">
+            <span>Direktori Siswa</span>
+        </a>
+        <a href="{{ route('kepsek.rekap.export', ['class_id' => $selectedClassId, 'month' => $month]) }}"
            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-600/25 transition-all cursor-pointer">
             <svg class="w-4 h-4 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Unduh Excel / CSV</span>
@@ -21,47 +28,47 @@
 
     <!-- Top KPI Stat Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <x-stat-card 
-            label="Total Rombel Kelas" 
-            :value="$classes->count()" 
-            description="Kelas peserta program PKL"
-            color="indigo"
-        >
-            <x-slot:icon>
-                <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-            </x-slot:icon>
-        </x-stat-card>
-
-        <x-stat-card 
-            label="Siswa Terdata di Kelas" 
-            :value="$studentPkls->count()" 
-            description="Siswa aktif pada rombel terpilih"
+        <x-stat-card
+            title="Rata-rata Kehadiran Kelas"
+            :value="($classSummary['avg_rate'] ?? 0) . '%'"
+            :subtitle="$studentPkls->count() . ' siswa aktif pada rombel terpilih'"
             color="emerald"
         >
             <x-slot:icon>
-                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
             </x-slot:icon>
         </x-stat-card>
 
-        <x-stat-card 
-            label="Periode Bulan Terpilih" 
-            :value="\Carbon\Carbon::parse($month . '-01')->translatedFormat('F Y')" 
-            :description="$daysInMonth . ' hari kalender observasi'"
+        <x-stat-card
+            title="Total Hadir & Dinas"
+            :value="$classSummary['total_hadir'] ?? 0"
+            :subtitle="'Termasuk ' . ($classSummary['total_terlambat'] ?? 0) . ' catatan terlambat'"
+            color="indigo"
+        >
+            <x-slot:icon>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </x-slot:icon>
+        </x-stat-card>
+
+        <x-stat-card
+            title="Total Izin / Sakit"
+            :value="$classSummary['total_izin_sakit'] ?? 0"
+            :subtitle="\Carbon\Carbon::parse($month . '-01')->translatedFormat('F Y') . ' (' . $daysInMonth . ' hari)'"
             color="amber"
         >
             <x-slot:icon>
-                <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </x-slot:icon>
         </x-stat-card>
 
-        <x-stat-card 
-            label="Format Ekspor Dokumen" 
-            value="Excel / CSV" 
-            description="Laporan rekap bulanan siap cetak"
-            color="purple"
+        <x-stat-card
+            title="Total Alfa Bulan Ini"
+            :value="$classSummary['total_alfa'] ?? 0"
+            subtitle="Ketidakhadiran tanpa keterangan"
+            :color="($classSummary['total_alfa'] ?? 0) > 0 ? 'rose' : 'emerald'"
         >
             <x-slot:icon>
-                <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             </x-slot:icon>
         </x-stat-card>
     </div>
@@ -75,7 +82,7 @@
             </div>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
                 <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                Filter Terapan
+                Sel Tanggal Interaktif
             </span>
         </div>
 
@@ -99,7 +106,7 @@
                     <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     Tampilkan Rekap
                 </x-button>
-                <a href="{{ route('kepsek.rekap.export', ['class_id' => $selectedClassId, 'month' => $month]) }}" 
+                <a href="{{ route('kepsek.rekap.export', ['class_id' => $selectedClassId, 'month' => $month]) }}"
                    class="sm:hidden w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-md shadow-emerald-600/20">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     Unduh File
@@ -112,7 +119,7 @@
     <div class="p-3.5 bg-white rounded-2xl border border-slate-100 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex items-center space-x-2">
             <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-            <span class="text-xs font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">Legenda Status Presensi:</span>
+            <span class="text-xs font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">Legenda Status Presensi (Klik Sel untuk Detail &amp; Foto):</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
@@ -151,7 +158,7 @@
             <table class="w-full text-center text-xs border-collapse min-w-[1260px]">
                 <thead class="bg-slate-50 text-slate-600 font-extrabold border-b border-slate-200 text-[10px] tracking-wider uppercase">
                     <tr>
-                        <th class="py-3.5 px-4 text-left sticky left-0 bg-slate-50 z-20 min-w-[200px] border-r border-slate-200 shadow-sm">Nama Siswa & NISN</th>
+                        <th class="py-3.5 px-4 text-left sticky left-0 bg-slate-50 z-20 min-w-[215px] border-r border-slate-200 shadow-sm">Nama Siswa &amp; NISN</th>
                         @for($d = 1; $d <= $daysInMonth; $d++)
                             <th class="py-2.5 px-1 min-w-[28px] border-r border-slate-200/60 font-mono {{ ($weekendDays[$d] ?? false) ? 'bg-rose-50/80 text-rose-600 font-black' : '' }}">
                                 {{ $d }}
@@ -176,21 +183,24 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
                             <td class="py-2.5 px-4 text-left sticky left-0 bg-white group-hover:bg-slate-50 z-10 border-r border-slate-200 shadow-sm transition-colors">
-                                <div class="flex items-center space-x-2.5">
-                                    <div class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                        {{ substr($sp->student->user->name, 0, 1) }}
+                                <a href="{{ route('kepsek.students.show', ['student' => $sp->student_id, 'month' => $month]) }}"
+                                   class="flex items-center space-x-2.5 group/link"
+                                   title="Klik untuk melihat profil 360°, foto absensi & jurnal {{ $sp->student->user->name }}">
+                                    <div class="w-7 h-7 rounded-lg bg-[#0B2B25] text-[#C6F26B] font-bold text-[10px] flex items-center justify-center shrink-0">
+                                        {{ strtoupper(mb_substr($sp->student->user->name, 0, 1)) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate max-w-[150px] sm:max-w-[180px]">{{ $sp->student->user->name }}</span>
-                                        <span class="text-[9px] font-mono text-slate-400 block">{{ $sp->student->nisn }} • {{ $item['group_name'] }}</span>
+                                        <span class="font-bold text-slate-900 group-hover/link:text-emerald-700 group-hover/link:underline block truncate max-w-[155px] sm:max-w-[185px]">{{ $sp->student->user->name }}</span>
+                                        <span class="text-[9px] font-mono text-slate-400 block">{{ $sp->student->nisn }} &bull; {{ $item['group_name'] }}</span>
                                     </div>
-                                </div>
+                                </a>
                             </td>
                             @for($d = 1; $d <= $daysInMonth; $d++)
                                 @php
                                     $isWeekend = $weekendDays[$d] ?? false;
-                                    $cell = $item['cells'][$d] ?? ['code' => '-', 'is_off' => false];
+                                    $cell = $item['cells'][$d] ?? ['code' => '-', 'is_off' => false, 'attendance' => null];
                                     $code = $cell['code'];
+                                    $attRecord = $cell['attendance'] ?? null;
                                     $cellColor = match($code) {
                                         'H' => 'text-emerald-700 font-black bg-emerald-50/50',
                                         'T' => 'text-amber-700 font-black bg-amber-50/50',
@@ -203,8 +213,21 @@
                                         default => ($isWeekend ? 'bg-slate-100/60 text-slate-300 font-normal' : 'text-slate-300 font-normal')
                                     };
                                 @endphp
-                                <td class="py-2 px-0.5 border-r border-slate-100 font-mono text-[10px] {{ $cellColor }}">
-                                    {{ $code === 'OFF' ? '·' : $code }}
+                                <td class="py-1.5 px-0.5 border-r border-slate-100 font-mono text-[10px] {{ $cellColor }}">
+                                    @if($attRecord)
+                                        @php
+                                            $attRecord->setRelation('studentPkl', $sp);
+                                            $cellPayload = StudentDetailService::buildAttendanceModalPayload($attRecord, $sp->student);
+                                        @endphp
+                                        <button type="button"
+                                                onclick='showAttendanceDetail(@json($cellPayload))'
+                                                title="Klik untuk lihat detail, foto masuk/pulang & GPS tanggal {{ $d }}"
+                                                class="w-full h-full py-0.5 rounded hover:ring-2 hover:ring-indigo-400 cursor-pointer transition-all">
+                                            {{ $code }}
+                                        </button>
+                                    @else
+                                        {{ $code === 'OFF' ? '·' : $code }}
+                                    @endif
                                 </td>
                             @endfor
                             <td class="py-2.5 px-2 font-bold font-mono text-emerald-800 bg-emerald-50/40 border-r border-slate-200">{{ $c['H'] }}</td>
@@ -222,8 +245,8 @@
                     @empty
                         <tr>
                             <td colspan="{{ $daysInMonth + 10 }}" class="py-12">
-                                <x-empty-state 
-                                    title="Tidak Ada Siswa Terdaftar" 
+                                <x-empty-state
+                                    title="Tidak Ada Siswa Terdaftar"
                                     description="Tidak ada data siswa PKL terdaftar pada rombel kelas yang dipilih."
                                 />
                             </td>
@@ -235,4 +258,6 @@
     </x-card>
 
 </div>
+
+<x-attendance-detail-modal />
 @endsection

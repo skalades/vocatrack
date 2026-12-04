@@ -331,7 +331,7 @@
                                         {{ substr($a->studentPkl->student->user->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-xs" title="{{ $a->studentPkl->student->user->name }}">{{ $a->studentPkl->student->user->name }}</span>
+                                        <a href="{{ route('guru.students.show', $a->studentPkl->student) }}" class="font-bold text-slate-900 hover:text-indigo-700 hover:underline block truncate text-xs transition-colors" title="Lihat profil lengkap {{ $a->studentPkl->student->user->name }}">{{ $a->studentPkl->student->user->name }}</a>
                                         <span class="text-[10.5px] font-semibold text-indigo-900 block truncate" title="{{ $a->studentPkl->company->name }}">{{ $a->studentPkl->company->name }}</span>
                                         <span class="text-[10px] text-slate-400 font-mono block">NISN: {{ $a->studentPkl->student->nisn }}</span>
                                     </div>

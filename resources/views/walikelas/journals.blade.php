@@ -76,7 +76,11 @@
                             @endphp
                             <tr class="hover:bg-slate-50/80 transition-colors">
                                 <td class="py-3 px-6">
-                                    <div class="font-bold text-slate-900">{{ $student?->user?->name ?? 'Siswa' }}</div>
+                                    @if($student)
+                                        <a href="{{ route('walikelas.students.show', $student) }}" class="font-bold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block">{{ $student?->user?->name ?? 'Siswa' }}</a>
+                                    @else
+                                        <div class="font-bold text-slate-900">{{ $student?->user?->name ?? 'Siswa' }}</div>
+                                    @endif
                                     <div class="text-[11px] text-slate-400">{{ $student?->schoolClass?->name ?? '-' }}</div>
                                 </td>
                                 <td class="py-3 px-4 font-mono text-slate-700 whitespace-nowrap">

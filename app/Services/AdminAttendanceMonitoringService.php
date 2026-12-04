@@ -510,6 +510,8 @@ class AdminAttendanceMonitoringService
 
         return [
             'spkl_id' => $spkl->id,
+            'student_id' => $student?->id,
+            'student_detail_url' => $student ? route('adminsekolah.students.show', $student) : null,
             'student_name' => $studentUser?->name ?? 'Siswa',
             'student_nis' => $student?->nis ?? '-',
             'student_nisn' => $student?->nisn ?? '-',

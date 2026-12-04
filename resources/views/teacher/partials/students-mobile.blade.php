@@ -71,7 +71,11 @@
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5">
-                                <h4 class="font-bold text-slate-900 text-xs truncate">{{ $sName }}</h4>
+                                @if($student)
+                                    <a href="{{ route('guru.students.show', $student) }}" class="font-bold text-slate-900 hover:text-emerald-700 text-xs truncate">{{ $sName }}</a>
+                                @else
+                                    <h4 class="font-bold text-slate-900 text-xs truncate">{{ $sName }}</h4>
+                                @endif
                                 @if($hasPendingReset)
                                     <span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold shrink-0">Minta Reset</span>
                                 @endif
@@ -94,14 +98,19 @@
                         </p>
                     </div>
                     @if($student)
-                        <form method="POST" action="{{ route('guru.students.reset-password', $student) }}" class="shrink-0"
-                              onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa {{ addslashes($sName) }} sekarang? Siswa wajib menggantinya saat login berikutnya.');">
-                            @csrf
-                            <input type="hidden" name="new_password" value="">
-                            <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer">
-                                Reset Password
-                            </button>
-                        </form>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="{{ route('guru.students.show', $student) }}" class="px-2.5 py-1.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-[10.5px]">
+                                Detail
+                            </a>
+                            <form method="POST" action="{{ route('guru.students.reset-password', $student) }}" class="shrink-0"
+                                  onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa {{ addslashes($sName) }} sekarang? Siswa wajib menggantinya saat login berikutnya.');">
+                                @csrf
+                                <input type="hidden" name="new_password" value="">
+                                <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer">
+                                    Reset Password
+                                </button>
+                            </form>
+                        </div>
                     @endif
                 </div>
             </div>

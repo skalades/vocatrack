@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Assessment;
 use App\Models\Attendance;
 use App\Models\Company;
+use App\Models\IncidentReport;
 use App\Models\Journal;
 use App\Models\Major;
+use App\Models\PklPeriod;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\SupervisionVisit;
 use App\Services\AnnouncementService;
@@ -22,58 +26,147 @@ class KepsekController extends Controller
         return Auth::user()->school_id;
     }
 
-    public function dashboard(AnnouncementService $announcementService)
+    public function dashboard(Request $request, AnnouncementService $announcementService)
     {
         $schoolId = $this->getSchoolId();
+        $todayStr = Carbon::today()->toDateString();
 
-        $totalActivePkl = StudentPkl::where('school_id', $schoolId)->where('status', 'active')->count();
+        $allMajors = Major::where('school_id', $schoolId)
+            ->withCount(['classes', 'students'])
+            ->orderBy('name')
+            ->get();
+
+        $periods = PklPeriod::where('school_id', $schoolId)
+            ->orderByDesc('is_active')
+            ->orderByDesc('start_date')
+            ->get();
+
+        $selectedMajorId = $request->filled('major_id') && $request->get('major_id') !== 'all'
+            ? (int) $request->get('major_id')
+            : null;
+        $selectedPeriodId = $request->filled('period_id') && $request->get('period_id') !== 'all'
+            ? (int) $request->get('period_id')
+            : null;
+
+        // Scope penempatan PKL berdasarkan filter jurusan & periode
+        $spklScopeQuery = StudentPkl::where('school_id', $schoolId)
+            ->when($selectedMajorId, fn ($q) => $q->whereHas('student.class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
+            ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId));
+
+        $scopedSpklIds = (clone $spklScopeQuery)->pluck('id');
+        $activeSpklIds = (clone $spklScopeQuery)->where('status', 'active')->pluck('id');
+
+        $totalActivePkl = $activeSpklIds->count();
+        $totalStudents = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+            ->when($selectedMajorId, fn ($q) => $q->whereHas('class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
+            ->count();
+
         $totalCompanies = Company::where('school_id', $schoolId)->count();
+        $activeCompaniesCount = (clone $spklScopeQuery)->where('status', 'active')->distinct('company_id')->count('company_id');
 
-        $totalAttendances = Attendance::where('school_id', $schoolId)->count();
-        $presentAttendances = Attendance::where('school_id', $schoolId)->whereIn('status', ['hadir', 'terlambat'])->count();
+        // 1. Statistik Kehadiran Agregat & Hari Ini (Real-Time Pulse)
+        $scopedAttendancesQuery = Attendance::where('school_id', $schoolId)
+            ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
+
+        $totalAttendances = (clone $scopedAttendancesQuery)->count();
+        $presentAttendances = (clone $scopedAttendancesQuery)->whereIn('status', Attendance::PRESENT_STATUSES)->count();
         $attendanceRate = $totalAttendances > 0 ? round(($presentAttendances / $totalAttendances) * 100, 1) : 100;
 
-        $totalJournals = Journal::where('school_id', $schoolId)->count();
-        $approvedJournals = Journal::where('school_id', $schoolId)->where('status', 'approved')->count();
+        $todayAttendances = Attendance::where('school_id', $schoolId)
+            ->forDate($todayStr)
+            ->when($activeSpklIds->isNotEmpty(), fn ($q) => $q->whereIn('student_pkl_id', $activeSpklIds), fn ($q) => $q->whereRaw('1 = 0'))
+            ->get();
+
+        $todayHadir = $todayAttendances->where('status', 'hadir')->count();
+        $todayTerlambat = $todayAttendances->where('status', 'terlambat')->count();
+        $todayDinas = $todayAttendances->whereIn('status', ['dinas_luar', 'luar_kantor'])->count();
+        $todayPresent = $todayHadir + $todayTerlambat + $todayDinas;
+        $todayIzinSakit = $todayAttendances->whereIn('status', ['izin', 'sakit'])->count();
+        $todayAlfa = $todayAttendances->where('status', 'alfa')->count();
+        $todayRecorded = $todayAttendances->count();
+        $todayUnrecorded = max(0, $totalActivePkl - $todayRecorded);
+        $todayRate = $totalActivePkl > 0 ? round(($todayPresent / $totalActivePkl) * 100, 1) : 0;
+
+        $todayJournalsCount = Journal::where('school_id', $schoolId)
+            ->forDate($todayStr)
+            ->when($activeSpklIds->isNotEmpty(), fn ($q) => $q->whereIn('student_pkl_id', $activeSpklIds), fn ($q) => $q->whereRaw('1 = 0'))
+            ->count();
+
+        $todayStats = [
+            'active_pkl' => $totalActivePkl,
+            'hadir' => $todayHadir,
+            'terlambat' => $todayTerlambat,
+            'dinas' => $todayDinas,
+            'present' => $todayPresent,
+            'izin_sakit' => $todayIzinSakit,
+            'alfa' => $todayAlfa,
+            'unrecorded' => $todayUnrecorded,
+            'journals_today' => $todayJournalsCount,
+            'rate' => $todayRate,
+        ];
+
+        // 2. Jurnal & Penilaian
+        $scopedJournalsQuery = Journal::where('school_id', $schoolId)
+            ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
+
+        $totalJournals = (clone $scopedJournalsQuery)->count();
+        $approvedJournals = (clone $scopedJournalsQuery)->where('status', 'approved')->count();
+        $pendingJournals = (clone $scopedJournalsQuery)->whereIn('status', ['submitted', 'review_guru', 'pending_teacher', 'pending_dudi'])->count();
         $journalApprovalRate = $totalJournals > 0 ? round(($approvedJournals / $totalJournals) * 100, 1) : 100;
 
-        $majors = Major::where('school_id', $schoolId)->withCount('classes')->get();
+        $assessmentsQuery = Assessment::where('school_id', $schoolId)
+            ->whereNotNull('final_score')
+            ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
+        $gradedCount = (clone $assessmentsQuery)->count();
+        $averageFinalScore = $gradedCount > 0 ? round((float) (clone $assessmentsQuery)->avg('final_score'), 1) : null;
 
-        // 1. Tren kehadiran 7 hari terakhir
+        // 3. Tren Kehadiran 7 Hari Terakhir
         $trendDates = collect();
         for ($i = 6; $i >= 0; $i--) {
             $trendDates->push(Carbon::today()->subDays($i)->toDateString());
         }
 
-        $weeklyAttendances = Attendance::where('school_id', $schoolId)
-            ->where('date', '>=', Carbon::today()->subDays(6)->toDateString())
+        $weeklyAttendances = (clone $scopedAttendancesQuery)
+            ->whereDate('date', '>=', Carbon::today()->subDays(6)->toDateString())
             ->get();
 
         $weeklyTrend = $trendDates->map(function ($date) use ($weeklyAttendances) {
-            $dayRecords = $weeklyAttendances->where('date', $date);
+            $dayRecords = $weeklyAttendances->filter(fn ($a) => Carbon::parse($a->date)->toDateString() === $date);
+            $hadir = $dayRecords->where('status', 'hadir')->count();
+            $terlambat = $dayRecords->where('status', 'terlambat')->count();
+            $izin = $dayRecords->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count();
+            $alfa = $dayRecords->where('status', 'alfa')->count();
+            $total = $dayRecords->count();
+
             return [
+                'raw_date' => $date,
                 'date' => Carbon::parse($date)->isoFormat('dd, D MMM'),
-                'hadir' => $dayRecords->whereIn('status', ['hadir', 'terlambat'])->count(),
-                'izin' => $dayRecords->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count(),
-                'alfa' => $dayRecords->where('status', 'alfa')->count(),
-                'total' => $dayRecords->count(),
+                'day_short' => Carbon::parse($date)->isoFormat('dd'),
+                'hadir' => $hadir + $terlambat,
+                'hadir_tepat' => $hadir,
+                'terlambat' => $terlambat,
+                'izin' => $izin,
+                'alfa' => $alfa,
+                'total' => $total,
+                'rate' => $total > 0 ? round((($hadir + $terlambat) / $total) * 100) : 0,
             ];
         });
 
-        // 2. Siswa Berisiko (memiliki catatan alfa atau keterlambatan tinggi)
-        $studentsAtRisk = StudentPkl::where('school_id', $schoolId)
+        // 4. Siswa Butuh Perhatian (memiliki catatan alfa)
+        $studentsAtRisk = (clone $spklScopeQuery)
             ->where('status', 'active')
-            ->whereHas('attendances', fn($q) => $q->where('status', 'alfa'))
-            ->with(['student.user', 'company'])
+            ->whereHas('attendances', fn ($q) => $q->where('status', 'alfa'))
+            ->with(['student.user', 'student.class.major', 'company'])
             ->withCount([
-                'attendances as alfa_count' => fn($q) => $q->where('status', 'alfa'),
-                'attendances as late_count' => fn($q) => $q->where('status', 'terlambat'),
+                'attendances as alfa_count' => fn ($q) => $q->where('status', 'alfa'),
+                'attendances as late_count' => fn ($q) => $q->where('status', 'terlambat'),
             ])
             ->orderByDesc('alfa_count')
-            ->take(5)
+            ->orderByDesc('late_count')
+            ->take(6)
             ->get();
 
-        // 3. Ringkasan Supervisi Guru
+        // 5. Ringkasan Supervisi Guru
         $supervisionCount = SupervisionVisit::where('school_id', $schoolId)->count();
         $startOfMonth = Carbon::today()->startOfMonth()->toDateString();
         $endOfMonth = Carbon::today()->endOfMonth()->toDateString();
@@ -81,27 +174,200 @@ class KepsekController extends Controller
             ->whereBetween('visit_date', [$startOfMonth, $endOfMonth])
             ->count();
 
-        // 4. DU/DI Rekanan Utama dengan Penempatan Siswa Terbanyak
-        $topCompanies = Company::where('school_id', $schoolId)
-            ->withCount(['studentPkls as active_students_count' => fn($q) => $q->where('status', 'active')])
-            ->orderByDesc('active_students_count')
+        // 6. Laporan Kendala & SOS Aktif / Terbaru
+        $incidentsBase = IncidentReport::where('school_id', $schoolId)
+            ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
+        $openIncidentsCount = (clone $incidentsBase)->whereIn('status', ['submitted', 'in_progress'])->count();
+        $recentIncidents = (clone $incidentsBase)
+            ->with(['studentPkl.student.user', 'studentPkl.student.class', 'studentPkl.company'])
+            ->orderByRaw("CASE WHEN status IN ('submitted', 'in_progress') THEN 0 ELSE 1 END ASC")
+            ->latest('created_at')
             ->take(4)
             ->get();
 
+        // 7. Analitik Perbandingan Per Jurusan
+        $majorAnalytics = $allMajors->map(function (Major $major) use ($schoolId, $selectedPeriodId) {
+            $majorSpklIds = StudentPkl::where('school_id', $schoolId)
+                ->whereHas('student.class', fn ($q) => $q->where('major_id', $major->id))
+                ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
+                ->pluck('id');
+
+            $activeCount = StudentPkl::where('school_id', $schoolId)
+                ->where('status', 'active')
+                ->whereHas('student.class', fn ($q) => $q->where('major_id', $major->id))
+                ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
+                ->count();
+
+            $attTotal = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->count();
+            $attPresent = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->whereIn('status', Attendance::PRESENT_STATUSES)->count();
+            $alfaCount = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->where('status', 'alfa')->count();
+
+            $jTotal = $majorSpklIds->isEmpty() ? 0 : Journal::whereIn('student_pkl_id', $majorSpklIds)->count();
+            $jApproved = $majorSpklIds->isEmpty() ? 0 : Journal::whereIn('student_pkl_id', $majorSpklIds)->where('status', 'approved')->count();
+
+            $avgScore = $majorSpklIds->isEmpty()
+                ? null
+                : Assessment::whereIn('student_pkl_id', $majorSpklIds)->whereNotNull('final_score')->avg('final_score');
+
+            return [
+                'major' => $major,
+                'classes_count' => $major->classes_count,
+                'students_count' => $major->students_count,
+                'active_pkl_count' => $activeCount,
+                'attendance_rate' => $attTotal > 0 ? round(($attPresent / $attTotal) * 100, 1) : null,
+                'journal_rate' => $jTotal > 0 ? round(($jApproved / $jTotal) * 100, 1) : null,
+                'alfa_count' => $alfaCount,
+                'avg_score' => $avgScore !== null ? round((float) $avgScore, 1) : null,
+            ];
+        });
+
+        // 8. DU/DI Rekanan Utama dengan Penempatan Siswa Terbanyak
+        $topCompanies = Company::where('school_id', $schoolId)
+            ->withCount([
+                'studentPkls as active_students_count' => fn ($q) => $q->where('status', 'active')
+                    ->when($selectedMajorId, fn ($mq) => $mq->whereHas('student.class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
+                    ->when($selectedPeriodId, fn ($pq) => $pq->where('pkl_period_id', $selectedPeriodId)),
+            ])
+            ->orderByDesc('active_students_count')
+            ->take(5)
+            ->get();
+
+        $majors = $allMajors;
         $recentAnnouncements = $announcementService->getLatestForUser(Auth::user(), 3);
 
         return view('kepsek.dashboard', compact(
             'totalActivePkl',
+            'totalStudents',
             'totalCompanies',
+            'activeCompaniesCount',
             'attendanceRate',
             'journalApprovalRate',
+            'totalJournals',
+            'approvedJournals',
+            'pendingJournals',
+            'gradedCount',
+            'averageFinalScore',
+            'todayStats',
             'majors',
+            'allMajors',
+            'periods',
+            'selectedMajorId',
+            'selectedPeriodId',
+            'majorAnalytics',
             'weeklyTrend',
             'studentsAtRisk',
             'supervisionCount',
             'supervisionThisMonth',
+            'openIncidentsCount',
+            'recentIncidents',
             'topCompanies',
             'recentAnnouncements'
+        ));
+    }
+
+    /**
+     * Direktori & Monitoring Siswa PKL untuk Kepala Sekolah (lengkap dengan filter & drill-down ke Profil 360°).
+     */
+    public function students(Request $request)
+    {
+        $schoolId = $this->getSchoolId();
+        $todayStr = Carbon::today()->toDateString();
+
+        $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
+        $classes = SchoolClass::where('school_id', $schoolId)
+            ->with('major')
+            ->when($request->filled('major_id') && $request->get('major_id') !== 'all', fn ($q) => $q->where('major_id', (int) $request->get('major_id')))
+            ->orderBy('name')
+            ->get();
+        $companies = Company::where('school_id', $schoolId)->orderBy('name')->get();
+
+        $search = trim((string) $request->get('search', ''));
+        $majorId = $request->get('major_id', 'all');
+        $classId = $request->get('class_id', 'all');
+        $companyId = $request->get('company_id', 'all');
+        $status = $request->get('status', 'all');
+        $risk = $request->get('risk', 'all');
+
+        $query = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+            ->with([
+                'user.profile',
+                'class.major',
+                'activePkl.company',
+                'activePkl.teacher.user',
+                'activePkl.assessment',
+                'activePkl.attendances' => fn ($q) => $q->select('id', 'student_pkl_id', 'date', 'status', 'checkin_time', 'checkout_time'),
+                'activePkl.journals' => fn ($q) => $q->select('id', 'student_pkl_id', 'status'),
+            ]);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%")
+                    ->orWhereHas('activePkl.company', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('activePkl.teacher.user', fn ($tq) => $tq->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($majorId !== '' && $majorId !== 'all') {
+            $query->whereHas('class', fn ($q) => $q->where('major_id', (int) $majorId));
+        }
+
+        if ($classId !== '' && $classId !== 'all') {
+            $query->where('class_id', (int) $classId);
+        }
+
+        if ($companyId !== '' && $companyId !== 'all') {
+            if ($companyId === 'unassigned') {
+                $query->whereDoesntHave('activePkl');
+            } else {
+                $query->whereHas('activePkl', fn ($q) => $q->where('company_id', (int) $companyId));
+            }
+        }
+
+        if ($status === 'active') {
+            $query->whereHas('activePkl');
+        } elseif ($status === 'unplotted') {
+            $query->whereDoesntHave('activePkl');
+        }
+
+        if ($risk === 'alfa') {
+            $query->whereHas('activePkl.attendances', fn ($q) => $q->where('status', 'alfa'));
+        } elseif ($risk === 'missing_today') {
+            $query->whereHas('activePkl')
+                ->whereDoesntHave('activePkl.attendances', fn ($q) => $q->forDate($todayStr));
+        } elseif ($risk === 'has_incident') {
+            $query->whereHas('studentPkls', function ($q) {
+                $q->whereIn('id', IncidentReport::whereIn('status', ['submitted', 'in_progress'])->select('student_pkl_id'));
+            });
+        }
+
+        $totalFiltered = (clone $query)->count();
+        $activeInFilter = (clone $query)->whereHas('activePkl')->count();
+        $alfaRiskInFilter = (clone $query)->whereHas('activePkl.attendances', fn ($q) => $q->where('status', 'alfa'))->count();
+        $presentTodayInFilter = (clone $query)->whereHas('activePkl.attendances', fn ($q) => $q->forDate($todayStr)->whereIn('status', Attendance::PRESENT_STATUSES))->count();
+
+        $students = $query
+            ->join('users', 'students.user_id', '=', 'users.id')
+            ->orderBy('users.name')
+            ->select('students.*')
+            ->paginate(20)
+            ->withQueryString();
+
+        $dirStats = [
+            'total' => $totalFiltered,
+            'active_pkl' => $activeInFilter,
+            'present_today' => $presentTodayInFilter,
+            'alfa_risk' => $alfaRiskInFilter,
+        ];
+
+        return view('kepsek.students', compact(
+            'students',
+            'majors',
+            'classes',
+            'companies',
+            'dirStats',
+            'todayStr'
         ));
     }
 
@@ -110,10 +376,20 @@ class KepsekController extends Controller
         $schoolId = $this->getSchoolId();
         $month = $request->get('month', Carbon::today()->format('Y-m'));
 
-        $classes = SchoolClass::where('school_id', $schoolId)->with('major')->get();
+        $classes = SchoolClass::where('school_id', $schoolId)->with('major')->orderBy('name')->get();
         $selectedClassId = $request->get('class_id', $classes->first()?->id);
 
         $rekap = $this->buildRekapMatrix($schoolId, $selectedClassId ? (int) $selectedClassId : null, $month);
+
+        $rows = $rekap['rows'];
+        $rates = $rows->pluck('attendance_rate')->filter(fn ($v) => $v !== null);
+        $classSummary = [
+            'avg_rate' => $rates->isNotEmpty() ? round((float) $rates->avg(), 1) : 0,
+            'total_hadir' => $rows->sum(fn ($r) => $r['counts']['H'] + $r['counts']['T'] + $r['counts']['DL'] + $r['counts']['LK']),
+            'total_terlambat' => $rows->sum(fn ($r) => $r['counts']['T']),
+            'total_izin_sakit' => $rows->sum(fn ($r) => $r['counts']['I'] + $r['counts']['S']),
+            'total_alfa' => $rows->sum(fn ($r) => $r['counts']['A']),
+        ];
 
         return view('kepsek.rekap', [
             'classes' => $classes,
@@ -121,8 +397,9 @@ class KepsekController extends Controller
             'month' => $month,
             'daysInMonth' => $rekap['daysInMonth'],
             'studentPkls' => $rekap['studentPkls'],
-            'rekapRows' => $rekap['rows'],
+            'rekapRows' => $rows,
             'startOfMonth' => $rekap['startOfMonth'],
+            'classSummary' => $classSummary,
         ]);
     }
 
@@ -259,6 +536,7 @@ class KepsekController extends Controller
                 $cells[$d] = [
                     'code' => $code,
                     'is_off' => $isOffDay && !$record,
+                    'attendance' => $record,
                 ];
             }
 

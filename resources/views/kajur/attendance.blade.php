@@ -148,7 +148,11 @@
                                         {{ strtoupper(substr($studentName, 0, 1)) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-xs uppercase tracking-tight" title="{{ $studentName }}">{{ $studentName }}</span>
+                                        @if($student)
+                                            <a href="{{ route('kajur.students.show', $student) }}" class="font-bold text-slate-900 hover:text-emerald-700 hover:underline block truncate text-xs uppercase tracking-tight transition-colors" title="Lihat profil lengkap {{ $studentName }}">{{ $studentName }}</a>
+                                        @else
+                                            <span class="font-bold text-slate-900 block truncate text-xs uppercase tracking-tight" title="{{ $studentName }}">{{ $studentName }}</span>
+                                        @endif
                                         <span class="text-[10.5px] font-semibold text-slate-700 block truncate" title="{{ $companyName }}">{{ $companyName }}</span>
                                         <span class="text-[10px] text-slate-400 font-mono block">NISN: {{ $studentNisn }}</span>
                                     </div>

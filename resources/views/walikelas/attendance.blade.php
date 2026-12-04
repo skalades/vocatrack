@@ -111,7 +111,9 @@
                                 'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
                                 'status' => $a->status,
                                 'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
+                                'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
                                 'isWithinRadius' => $a->is_within_radius,
+                                'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
                                 'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
                                 'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
                                 'companyLat' => $spkl?->company?->latitude ? (float) $spkl->company->latitude : null,
@@ -122,7 +124,11 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors">
                             <td class="py-3.5 px-5">
-                                <div class="font-bold text-slate-900">{{ $studentName }}</div>
+                                @if($student)
+                                    <a href="{{ route('walikelas.students.show', $student) }}" class="font-bold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block">{{ $studentName }}</a>
+                                @else
+                                    <div class="font-bold text-slate-900">{{ $studentName }}</div>
+                                @endif
                                 <div class="text-[11px] text-slate-400">{{ $student?->schoolClass?->name ?? '-' }} &bull; NISN: {{ $student?->nisn ?? '-' }}</div>
                             </td>
                             <td class="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">

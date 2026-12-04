@@ -52,7 +52,7 @@
                             {{ $initial }}
                         </div>
                         <div class="min-w-0">
-                            <h4 class="font-bold text-slate-900 text-xs truncate">{{ $sName }}</h4>
+                            <a href="{{ route('kajur.students.show', $s) }}" class="font-bold text-slate-900 hover:text-emerald-700 text-xs truncate block">{{ $sName }}</a>
                             <p class="text-[10px] text-slate-400 font-mono truncate">{{ $s->schoolClass?->name ?? '-' }} &bull; NISN {{ $s->nisn ?? '-' }}</p>
                         </div>
                     </div>
@@ -70,18 +70,24 @@
                             Pembimbing: {{ $isPlotted && $spkl->teacher ? $spkl->teacher->user->name : 'Belum ditunjuk' }}
                         </p>
                     </div>
-                    <button type="button"
-                            onclick="openAssignPlottingModal({{ json_encode([
-                                'student_id' => $s->id,
-                                'student_name' => $sName,
-                                'class_name' => $s->schoolClass?->name ?? '-',
-                                'company_id' => $spkl?->company_id,
-                                'teacher_id' => $spkl?->teacher_id,
-                                'action_url' => route('kajur.students.assign', $s),
-                            ]) }})"
-                            class="px-3 py-1.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-[10.5px] shrink-0 cursor-pointer">
-                        Plotting
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="{{ route('kajur.students.show', $s) }}"
+                           class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[10.5px]">
+                            Detail
+                        </a>
+                        <button type="button"
+                                onclick="openAssignPlottingModal({{ json_encode([
+                                    'student_id' => $s->id,
+                                    'student_name' => $sName,
+                                    'class_name' => $s->schoolClass?->name ?? '-',
+                                    'company_id' => $spkl?->company_id,
+                                    'teacher_id' => $spkl?->teacher_id,
+                                    'action_url' => route('kajur.students.assign', $s),
+                                ]) }})"
+                                class="px-3 py-1.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-[10.5px] shrink-0 cursor-pointer">
+                            Plotting
+                        </button>
+                    </div>
                 </div>
             </div>
         @empty
