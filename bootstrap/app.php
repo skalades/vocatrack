@@ -18,8 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'is-kajur' => \App\Http\Middleware\EnsureIsMajorHead::class,
             'is-walikelas' => \App\Http\Middleware\EnsureIsHomeroomTeacher::class,
             'feature' => \App\Http\Middleware\CheckFeatureEntitlement::class,
+            'instance.license' => \App\Http\Middleware\EnsureValidInstanceLicense::class,
         ]);
         $middleware->appendToGroup('web', [
+            \App\Http\Middleware\EnsureValidInstanceLicense::class,
             \App\Http\Middleware\AttachMonitoringContext::class,
             \App\Http\Middleware\EnsureDefaultPasswordChanged::class,
         ]);

@@ -21,7 +21,12 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/app/license.lic
 /storage/pail
+/services/license-server/.env
+/services/license-server/storage/*.sqlite
+/services/license-server/storage/*.pem
+/deploy-packages/
 /vendor
 Homestead.json
 Homestead.yaml

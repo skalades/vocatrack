@@ -36,6 +36,9 @@ $heartbeat(
 
 Schedule::command('vokatrack:check-failed-jobs --minutes=60')->hourly()->withoutOverlapping()->onOneServer();
 
+// Sinkronisasi lisensi instansi harian di luar jam operasional sekolah
+Schedule::command('license:sync')->dailyAt('01:15')->withoutOverlapping()->onOneServer();
+
 Artisan::command('vokatrack:test-whatsapp {phone : Nomor WhatsApp tujuan contoh: 08123456789}', function (string $phone, \App\Services\WhatsAppGatewayService $gateway) {
     $this->info("Mengirim pesan uji coba ke {$phone}...");
     $success = $gateway->sendMessage($phone, "✅ *[VokaTrack]* Gateway WhatsApp Fonnte Anda berhasil terhubung dengan sistem VokaTrack!");

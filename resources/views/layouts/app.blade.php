@@ -219,6 +219,24 @@
                     </div>
                 </div>
             @endif
+
+            <!-- Instance License Expiry / Grace Period Banner (Khusus Admin, tidak mengganggu siswa/guru) -->
+            @if(isset($instanceLicenseStatus) && !empty($instanceLicenseStatus['warning']) && in_array($currentRole, ['super-admin', 'admin-sekolah'], true))
+                <div class="{{ !empty($instanceLicenseStatus['in_grace_period']) ? 'bg-rose-600 text-white border-rose-700' : 'bg-amber-400 text-slate-950 border-amber-500' }} px-4 sm:px-6 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 border-b shadow-sm">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                        <span class="uppercase text-[10px] tracking-wider px-2 py-0.5 rounded font-extrabold {{ !empty($instanceLicenseStatus['in_grace_period']) ? 'bg-rose-800 text-rose-100' : 'bg-slate-950 text-amber-300' }}">
+                            {{ !empty($instanceLicenseStatus['in_grace_period']) ? 'Masa Tenggang Lisensi' : 'Peringatan Lisensi' }}
+                        </span>
+                        <span class="truncate">{{ $instanceLicenseStatus['warning_message'] }}</span>
+                    </div>
+                    <form action="{{ route('license.sync') }}" method="POST" class="inline shrink-0">
+                        @csrf
+                        <button type="submit" class="px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition-colors {{ !empty($instanceLicenseStatus['in_grace_period']) ? 'bg-white text-rose-700 hover:bg-rose-50' : 'bg-slate-950 text-white hover:bg-slate-800' }}">
+                            Refresh Lisensi
+                        </button>
+                    </form>
+                </div>
+            @endif
             
             <!-- Top Navigation Bar (Responsive Sticky Header) -->
             <header class="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-2xs">

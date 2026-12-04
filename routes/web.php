@@ -21,6 +21,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\CompanyScheduleController;
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\InstanceLicenseController;
 use App\Http\Controllers\KajurController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\KepsekController;
@@ -49,6 +50,9 @@ use App\Http\Controllers\WaliKelasController;
 use Illuminate\Support\Facades\Route;
 
 // Guest Routes
+Route::get('/license/locked', [InstanceLicenseController::class, 'locked'])->name('license.locked');
+Route::post('/license/sync', [InstanceLicenseController::class, 'sync'])->middleware('throttle:10,1')->name('license.sync');
+
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 // PWA Web Manifests (Siswa & Guru — di-generate saat pengaturan berubah)
