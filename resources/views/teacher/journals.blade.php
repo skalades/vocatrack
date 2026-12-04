@@ -418,17 +418,17 @@
         <!-- Precision Table with Fixed Columns -->
         <x-card noPadding>
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left text-xs border-collapse table-fixed min-w-[880px]">
+                <table class="w-full text-left text-xs border-collapse">
                     <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                         <tr>
-                            <th class="py-3.5 px-3 w-10 text-center">
+                            <th class="py-3 px-3 w-9 text-center">
                                 <input type="checkbox" id="master-checkbox-teacher-journals" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                             </th>
-                            <th class="py-3.5 px-4 w-[240px]">Siswa & Penempatan</th>
-                            <th class="py-3.5 px-4 w-[160px]">Tanggal Jurnal</th>
-                            <th class="py-3.5 px-4 min-w-[240px]">Ringkasan Aktivitas Lapangan</th>
-                            <th class="py-3.5 px-4 w-[130px] text-center">Status Verifikasi</th>
-                            <th class="py-3.5 px-4 w-[130px] text-center table-sticky-right">Aksi Manajemen</th>
+                            <th class="py-3 px-3">Siswa &amp; Penempatan</th>
+                            <th class="py-3 px-3">Tanggal Jurnal</th>
+                            <th class="py-3 px-3">Ringkasan Aktivitas</th>
+                            <th class="py-3 px-3 text-center">Status</th>
+                            <th class="py-3 px-3 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -501,7 +501,7 @@
                                 @php
                                     $canReview = ($j->status === 'review_guru') || ($j->status === 'submitted' && !($j->studentPkl->company->requires_industry_approval ?? true));
                                 @endphp
-                                <td class="py-3 px-4 text-center whitespace-nowrap table-sticky-right">
+                                <td class="py-3 px-3 text-center whitespace-nowrap">
                                     <button type="button" onclick="openJournalModal('{{ $j->id }}')" 
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all {{ $canReview ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700' }}">
                                         {{ $canReview ? 'Tinjau' : 'Detail' }}

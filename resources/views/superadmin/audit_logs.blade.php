@@ -96,7 +96,7 @@
     <!-- Table of Audit Logs -->
     <x-card noPadding>
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[950px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
                         <th class="py-3.5 px-6 min-w-[170px]">Waktu & Alamat IP</th>

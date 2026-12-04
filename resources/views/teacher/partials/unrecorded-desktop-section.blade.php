@@ -56,14 +56,14 @@
 
             {{-- Desktop Table --}}
             <div class="hidden lg:block overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left text-xs min-w-[900px]">
+                <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                         <tr>
-                            <th class="py-3 px-5 min-w-[220px]">Identitas Siswa</th>
-                            <th class="py-3 px-4 min-w-[110px]">Tanggal</th>
-                            <th class="py-3 px-4 min-w-[160px]">Jadwal Masuk</th>
-                            <th class="py-3 px-4 min-w-[180px]">Mitra DU/DI</th>
-                            <th class="py-3 px-4 min-w-[140px]">Status</th>
+                            <th class="py-3 px-4">Identitas Siswa</th>
+                            <th class="py-3 px-3">Tanggal</th>
+                            <th class="py-3 px-3">Jadwal Masuk</th>
+                            <th class="py-3 px-3">Mitra DU/DI</th>
+                            <th class="py-3 px-3">Status</th>
                             <th class="py-3 px-4 text-center">Aksi</th>
                         </tr>
                     </thead>

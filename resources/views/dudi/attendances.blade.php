@@ -91,17 +91,15 @@
     <!-- Table Card -->
     <x-card noPadding>
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[1060px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[200px]">Identitas Siswa</th>
-                        <th class="py-3.5 px-4 min-w-[110px]">Tanggal</th>
-                        <th class="py-3.5 px-4 text-center min-w-[110px]">Selfie Check-In</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Jam Masuk / Pulang</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Geofencing GPS</th>
-                        <th class="py-3.5 px-4 min-w-[110px]">Status</th>
-                        <th class="py-3.5 px-6 min-w-[150px]">Catatan Capaian</th>
-                        <th class="py-3.5 px-4 text-center table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Identitas Siswa</th>
+                        <th class="py-3 px-3">Waktu Presensi</th>
+                        <th class="py-3 px-2.5 text-center">Selfie</th>
+                        <th class="py-3 px-3">Geofencing GPS</th>
+                        <th class="py-3 px-3">Status &amp; Catatan</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -126,45 +124,41 @@
                             ];
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
-                            <td class="py-3.5 px-6">
-                                <div class="flex items-center space-x-3.5">
-                                    <div class="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
+                            <td class="py-3 px-4 max-w-[200px]">
+                                <div class="flex items-center space-x-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
                                         {{ substr($a->studentPkl->student->user->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-sm">{{ $a->studentPkl->student->user->name }}</span>
-                                        <span class="text-[11px] text-slate-400 font-medium">{{ $a->studentPkl->student->class->name ?? 'Kelas' }}</span>
+                                        <span class="font-bold text-slate-900 block truncate text-xs" title="{{ $a->studentPkl->student->user->name }}">{{ $a->studentPkl->student->user->name }}</span>
+                                        <span class="text-[10.5px] text-slate-400 font-medium block truncate">{{ $a->studentPkl->student->class->name ?? 'Kelas' }}</span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
-                                {{ \Carbon\Carbon::parse($a->date)->format('d/m/Y') }}
+                            <td class="py-3 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap space-y-0.5">
+                                <div class="font-bold text-slate-800">{{ \Carbon\Carbon::parse($a->date)->format('d/m/Y') }}</div>
+                                <div class="text-[10.5px]"><strong class="text-slate-600">In:</strong> {{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '-' }} &bull; <strong class="text-slate-600">Out:</strong> {{ $a->checkout_time ? substr($a->checkout_time, 0, 5) : '-' }}</div>
                             </td>
-                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <td class="py-3 px-2.5 text-center whitespace-nowrap">
                                 @if($a->checkin_photo_path)
                                     <button type="button" 
                                             onclick="openImageLightbox('{{ $a->checkin_photo_url }}')" 
                                             class="inline-block group cursor-pointer relative" 
                                             title="Klik untuk melihat foto selfie resolusi tinggi">
                                         <img src="{{ $a->checkin_photo_url }}" 
-                                             class="w-11 h-11 rounded-xl object-cover border border-slate-200 shadow-2xs group-hover:scale-110 group-hover:border-indigo-400 transition-all" 
+                                             class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-2xs group-hover:scale-110 group-hover:border-indigo-400 transition-all" 
                                              alt="Selfie Siswa">
                                         <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                                             <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                         </span>
                                     </button>
                                 @else
-                                    <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium italic bg-slate-100/80 px-2 py-1 rounded-lg">
-                                        <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium italic bg-slate-100/80 px-1.5 py-1 rounded-lg">
                                         Tanpa Foto
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-700 whitespace-nowrap space-y-0.5">
-                                <div><strong class="text-slate-900">Masuk:</strong> {{ $a->checkin_time ? substr($a->checkin_time, 0, 5) . ' WIB' : '-' }}</div>
-                                <div><strong class="text-slate-900">Pulang:</strong> {{ $a->checkout_time ? substr($a->checkout_time, 0, 5) . ' WIB' : '-' }}</div>
-                            </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 <div class="space-y-1">
                                     <div>
                                         @if($a->is_within_radius === true)
@@ -200,15 +194,17 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 max-w-[180px]">
                                 <x-badge :variant="$a->status" size="xs">
                                     {{ strtoupper(str_replace('_', ' ', $a->status)) }}
                                 </x-badge>
+                                @if($a->checkout_notes)
+                                    <span class="block text-[10.5px] text-slate-500 truncate mt-1" title="{{ $a->checkout_notes }}">
+                                        {{ $a->checkout_notes }}
+                                    </span>
+                                @endif
                             </td>
-                            <td class="py-3.5 px-6 text-[11px] text-slate-600 max-w-xs truncate font-medium">
-                                {{ $a->checkout_notes ?? '-' }}
-                            </td>
-                            <td class="py-3.5 px-4 text-center whitespace-nowrap table-sticky-right">
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
                                 <button type="button" 
                                         onclick='showAttendanceDetail(@json($detailPayload))'
                                         class="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
@@ -220,7 +216,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12">
+                            <td colspan="6" class="py-12">
                                 <x-empty-state 
                                     title="Tidak Ada Catatan Presensi" 
                                     description="Tidak ditemukan rekaman presensi siswa magang pada tanggal yang dipilih."

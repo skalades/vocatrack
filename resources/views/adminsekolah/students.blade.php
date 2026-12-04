@@ -353,50 +353,50 @@
         </div>
 
         <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[940px]" id="students-table">
+            <table class="w-full text-left text-xs" id="students-table">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[210px]">Identitas Siswa</th>
-                        <th class="py-3.5 px-4 min-w-[120px]">NISN / NIS</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Kelas & Jurusan</th>
-                        <th class="py-3.5 px-4 min-w-[160px]">Akun Login</th>
-                        <th class="py-3.5 px-6 min-w-[140px]">Status Plotting PKL</th>
-                        <th class="py-3.5 px-4 text-right table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Identitas Siswa</th>
+                        <th class="py-3 px-3">NISN / NIS</th>
+                        <th class="py-3 px-3">Kelas &amp; Jurusan</th>
+                        <th class="py-3 px-3">Akun Login</th>
+                        <th class="py-3 px-3">Status Plotting</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium" id="students-tbody">
                     @forelse($students as $st)
                         <tr class="hover:bg-slate-50/70 transition-colors student-row group">
-                            <td class="py-3.5 px-6 min-w-[210px]">
-                                <div class="flex items-center space-x-3.5">
-                                    <div class="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
+                            <td class="py-3 px-4 max-w-[200px]">
+                                <div class="flex items-center space-x-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
                                         {{ substr($st->user->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-sm student-name" title="{{ $st->user->name }}">{{ $st->user->name }}</span>
-                                        <span class="text-[11px] text-slate-400 font-medium">
+                                        <span class="font-bold text-slate-900 block truncate text-xs student-name" title="{{ $st->user->name }}">{{ $st->user->name }}</span>
+                                        <span class="text-[10.5px] text-slate-400 font-medium block truncate">
                                             {{ ($st->user->profile?->gender ?? 'L') === 'L' ? 'Laki-Laki' : 'Perempuan' }} 
                                             @if($st->user->profile?->phone) &bull; {{ $st->user->profile->phone }} @endif
                                         </span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[120px]">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 <span class="font-bold text-slate-800 font-mono block student-nisn">{{ $st->nisn }}</span>
                                 <span class="text-[10px] text-slate-400 font-mono block">NIS: {{ $st->nis }}</span>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[140px]">
+                            <td class="py-3 px-3 max-w-[140px]">
                                 <span class="font-bold text-slate-900 block student-class">{{ $st->class->name }}</span>
-                                <span class="text-[11px] text-slate-500 font-medium block truncate" title="{{ $st->class->major->name }}">{{ $st->class->major->name }}</span>
+                                <span class="text-[10.5px] text-slate-500 font-medium block truncate" title="{{ $st->class->major->name }}">{{ $st->class->major->name }}</span>
                             </td>
-                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-600 min-w-[190px]">
+                            <td class="py-3 px-3 font-mono text-[11px] text-slate-600 max-w-[180px]">
                                 <span class="block truncate" title="{{ $st->user->email }}">{{ $st->user->email }}</span>
                                 @php
                                     $visiblePassword = $st->user?->getVisibleStudentPassword();
                                 @endphp
-                                <div class="mt-1 flex items-center gap-1.5 font-sans">
+                                <div class="mt-1 flex items-center gap-1 font-sans">
                                     @if($visiblePassword !== null)
-                                        <code class="font-mono text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-all" data-password-value="{{ $visiblePassword }}" data-revealed="0">••••••••</code>
+                                        <code class="font-mono text-[10.5px] text-slate-700 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-all" data-password-value="{{ $visiblePassword }}" data-revealed="0">••••••••</code>
                                         <button type="button" onclick="toggleStudentPassword(this)" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer" title="Lihat/Sembunyikan sandi">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </button>
@@ -404,7 +404,7 @@
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                         </button>
                                     @else
-                                        <code class="font-mono text-[11px] text-slate-700 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-all" data-password-value="" data-revealed="0">••••••••</code>
+                                        <code class="font-mono text-[10.5px] text-slate-700 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded select-all" data-password-value="" data-revealed="0">••••••••</code>
                                         <button type="button" onclick="revealLegacyStudentPassword(this)" data-reveal-url="{{ route('adminsekolah.students.reveal-password', $st) }}" class="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer" title="Periksa &amp; lihat sandi">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         </button>
@@ -414,10 +414,10 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="py-3.5 px-6 min-w-[140px]">
+                            <td class="py-3 px-3 max-w-[150px]">
                                 @if($st->activePkl)
-                                    <div class="flex flex-col items-start gap-1">
-                                        <x-badge variant="success" size="xs">
+                                    <div class="flex flex-col items-start gap-0.5">
+                                        <x-badge variant="success" size="xs" class="max-w-full truncate">
                                             {{ $st->activePkl->company->name }}
                                         </x-badge>
                                         <span class="text-[10px] text-slate-400 font-medium">
@@ -430,57 +430,59 @@
                                     </x-badge>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5 table-sticky-right">
-                                @if($st->parent_monitoring_url)
-                                    <a href="{{ $st->parent_monitoring_url }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors inline-flex items-center gap-1 cursor-pointer" title="Lihat Portal Monitoring Orang Tua (Tanpa Login)">
-                                        <svg class="w-3 h-3 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        <span>Link Ortu</span>
-                                    </a>
-                                @endif
-                                <button type="button" 
-                                        onclick="openEditStudentModal({{ json_encode([
-                                            'id' => $st->id,
-                                            'name' => $st->user->name,
-                                            'email' => $st->user->email,
-                                            'nis' => $st->nis,
-                                            'nisn' => $st->nisn,
-                                            'class_id' => $st->class_id,
-                                            'gender' => $st->user->profile->gender ?? 'L',
-                                            'phone' => $st->user->profile->phone ?? '',
-                                            'update_url' => route('adminsekolah.students.update', $st),
-                                        ]) }})"
-                                        class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                                        title="Ubah data identitas siswa">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    <span>Edit</span>
-                                </button>
-                                <button type="button"
-                                        onclick="openResetPasswordModal({{ json_encode([
-                                            'name' => $st->user->name,
-                                            'email' => $st->user->email,
-                                            'reset_url' => route('adminsekolah.students.reset-password', $st),
-                                            'skip_prompt' => (bool) $st->user->skip_default_password_prompt,
-                                        ]) }})"
-                                        class="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 text-[11px] font-bold border border-orange-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                                        title="Reset kata sandi akun siswa ini">
-                                    <svg class="w-3 h-3 text-orange-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-                                    <span>Reset Sandi</span>
-                                </button>
-                                <form action="{{ route('impersonate.start', $st->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $st->user->name }} (Mode Impersonasi)?')">
-                                    @csrf
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 transition-colors cursor-pointer" title="Masuk sebagai siswa ini untuk inspeksi sistem">
-                                        Login As
+                            <td class="py-3 px-4 text-right">
+                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                    @if($st->parent_monitoring_url)
+                                        <a href="{{ $st->parent_monitoring_url }}" target="_blank" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold border border-indigo-200 transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap" title="Lihat Portal Monitoring Orang Tua (Tanpa Login)">
+                                            <svg class="w-3 h-3 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                            <span>Link Ortu</span>
+                                        </a>
+                                    @endif
+                                    <button type="button" 
+                                            onclick="openEditStudentModal({{ json_encode([
+                                                'id' => $st->id,
+                                                'name' => $st->user->name,
+                                                'email' => $st->user->email,
+                                                'nis' => $st->nis,
+                                                'nisn' => $st->nisn,
+                                                'class_id' => $st->class_id,
+                                                'gender' => $st->user->profile->gender ?? 'L',
+                                                'phone' => $st->user->profile->phone ?? '',
+                                                'update_url' => route('adminsekolah.students.update', $st),
+                                            ]) }})"
+                                            class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[10.5px] font-bold border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                            title="Ubah data identitas siswa">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                        <span>Edit</span>
                                     </button>
-                                </form>
-                                @if(!$st->activePkl)
-                                    <form action="{{ route('adminsekolah.students.destroy', $st) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ $st->user->name }}?')">
+                                    <button type="button"
+                                            onclick="openResetPasswordModal({{ json_encode([
+                                                'name' => $st->user->name,
+                                                'email' => $st->user->email,
+                                                'reset_url' => route('adminsekolah.students.reset-password', $st),
+                                                'skip_prompt' => (bool) $st->user->skip_default_password_prompt,
+                                            ]) }})"
+                                            class="px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 text-[10.5px] font-bold border border-orange-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                            title="Reset kata sandi akun siswa ini">
+                                        <svg class="w-3 h-3 text-orange-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                                        <span>Reset</span>
+                                    </button>
+                                    <form action="{{ route('impersonate.start', $st->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $st->user->name }} (Mode Impersonasi)?')">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 transition-colors cursor-pointer" title="Hapus akun dan profil siswa">
-                                            Hapus
+                                        <button type="submit" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10.5px] font-bold border border-amber-200 transition-colors cursor-pointer whitespace-nowrap" title="Masuk sebagai siswa ini untuk inspeksi sistem">
+                                            Login As
                                         </button>
                                     </form>
-                                @endif
+                                    @if(!$st->activePkl)
+                                        <form action="{{ route('adminsekolah.students.destroy', $st) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data siswa {{ $st->user->name }}?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold border border-rose-200 transition-colors cursor-pointer whitespace-nowrap" title="Hapus akun dan profil siswa">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

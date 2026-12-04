@@ -99,18 +99,15 @@
     <!-- Table Card -->
     <x-card noPadding>
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[1100px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-5 min-w-[200px]">Identitas Siswa</th>
-                        <th class="py-3.5 px-4 min-w-[110px]">Tanggal</th>
-                        <th class="py-3.5 px-3 text-center min-w-[100px]">Swafoto</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Jam Presensi</th>
-                        <th class="py-3.5 px-4 min-w-[160px]">Mitra DU/DI</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Lokasi & GPS</th>
-                        <th class="py-3.5 px-4 min-w-[110px]">Status</th>
-                        <th class="py-3.5 px-5 min-w-[150px]">Catatan Capaian</th>
-                        <th class="py-3.5 px-4 text-center table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Siswa &amp; Mitra DU/DI</th>
+                        <th class="py-3 px-3">Waktu Presensi</th>
+                        <th class="py-3 px-2.5 text-center">Foto</th>
+                        <th class="py-3 px-3">Lokasi &amp; GPS</th>
+                        <th class="py-3 px-3">Status &amp; Catatan</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -145,64 +142,55 @@
                             ];
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
-                            <td class="py-3.5 px-5">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                            <td class="py-3 px-4 max-w-[220px]">
+                                <div class="flex items-center space-x-2.5">
+                                    <div class="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
                                         {{ strtoupper(substr($studentName, 0, 1)) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-xs sm:text-sm uppercase tracking-tight">{{ $studentName }}</span>
-                                        <span class="text-[11px] text-slate-400 font-mono">NISN: {{ $studentNisn }}</span>
+                                        <span class="font-bold text-slate-900 block truncate text-xs uppercase tracking-tight" title="{{ $studentName }}">{{ $studentName }}</span>
+                                        <span class="text-[10.5px] font-semibold text-slate-700 block truncate" title="{{ $companyName }}">{{ $companyName }}</span>
+                                        <span class="text-[10px] text-slate-400 font-mono block">NISN: {{ $studentNisn }}</span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
-                                {{ \Carbon\Carbon::parse($a->date)->format('d/m/Y') }}
+                            <td class="py-3 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                                <div class="font-bold text-slate-800 mb-1">{{ \Carbon\Carbon::parse($a->date)->format('d/m/Y') }}</div>
+                                <div class="flex items-center gap-1.5 text-[10.5px]">
+                                    <span class="text-[9px] font-bold uppercase text-slate-400">IN:</span>
+                                    @if($a->checkin_time)
+                                        <span class="font-bold text-slate-900 bg-slate-100 px-1 py-0.5 rounded">{{ substr($a->checkin_time, 0, 5) }}</span>
+                                    @else
+                                        <span class="text-slate-400">-</span>
+                                    @endif
+                                    <span class="text-[9px] font-bold uppercase text-slate-400">OUT:</span>
+                                    @if($a->checkout_time)
+                                        <span class="font-bold text-slate-700 bg-slate-100 px-1 py-0.5 rounded">{{ substr($a->checkout_time, 0, 5) }}</span>
+                                    @else
+                                        <span class="text-slate-400">-</span>
+                                    @endif
+                                </div>
                             </td>
-                            <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                            <td class="py-3 px-2.5 text-center whitespace-nowrap">
                                 @if($a->checkin_photo_path)
                                     <button type="button" 
                                             onclick="openImageLightbox('{{ $a->checkin_photo_url }}')" 
                                             class="inline-block group cursor-pointer relative" 
                                             title="Klik untuk melihat swafoto ukuran besar">
                                         <img src="{{ $a->checkin_photo_url }}" 
-                                             class="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-2xs group-hover:scale-105 group-hover:border-emerald-500 transition-all" 
+                                             class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-2xs group-hover:scale-105 group-hover:border-emerald-500 transition-all" 
                                              alt="Swafoto {{ $studentName }}">
                                         <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#0B2B25] text-white flex items-center justify-center shadow-xs">
                                             <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                         </span>
                                     </button>
                                 @else
-                                    <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium italic bg-slate-100/80 px-2 py-1 rounded-lg">
-                                        <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="4"/></svg>
+                                    <span class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium italic bg-slate-100/80 px-1.5 py-1 rounded-lg">
                                         Tanpa Foto
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-700 whitespace-nowrap">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">IN :</span>
-                                        @if($a->checkin_time)
-                                            <span class="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[11px]">{{ substr($a->checkin_time, 0, 5) }}</span>
-                                        @else
-                                            <span class="text-slate-400">-</span>
-                                        @endif
-                                    </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">OUT:</span>
-                                        @if($a->checkout_time)
-                                            <span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-[11px]">{{ substr($a->checkout_time, 0, 5) }}</span>
-                                        @else
-                                            <span class="text-slate-400">-</span>
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="py-3.5 px-4">
-                                <span class="font-bold text-slate-900 block truncate max-w-[200px]" title="{{ $companyName }}">{{ $companyName }}</span>
-                            </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 <div class="space-y-1">
                                     <div>
                                         @if($a->is_within_radius === true)
@@ -218,61 +206,63 @@
                                             <a href="https://www.google.com/maps?q={{ $a->checkin_lat }},{{ $a->checkin_lng }}" 
                                                target="_blank" 
                                                rel="noopener noreferrer" 
-                                               class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-800 hover:underline" 
+                                               class="inline-flex items-center gap-1 text-[10.5px] font-bold text-rose-600 hover:text-rose-800 hover:underline" 
                                                title="Buka titik koordinat presensi siswa di Google Maps">
-                                                <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+                                                <svg class="w-3 h-3 text-rose-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
                                                 <span>Peta GPS</span>
                                             </a>
                                         </div>
                                     @endif
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 max-w-[165px]">
                                 <x-badge :variant="$a->status" size="xs">
                                     {{ strtoupper(str_replace('_', ' ', $a->status)) }}
                                 </x-badge>
+                                @if($a->checkout_notes)
+                                    <span class="block text-[10.5px] text-slate-500 truncate mt-1" title="{{ $a->checkout_notes }}">
+                                        {{ $a->checkout_notes }}
+                                    </span>
+                                @endif
                             </td>
-                            <td class="py-3.5 px-5 text-[11px] text-slate-500 max-w-[180px] truncate font-medium" title="{{ $a->checkout_notes }}">
-                                {{ $a->checkout_notes ?: '-' }}
-                            </td>
-                            <td class="py-3.5 px-4 text-center whitespace-nowrap table-sticky-right">
-                                <div class="flex items-center justify-center gap-1.5">
+                            <td class="py-3 px-4 text-right">
+                                <div class="flex flex-wrap items-center justify-end gap-1">
                                     @if($student)
                                         <form method="POST" action="{{ route('kajur.students.reset-password', $student) }}" class="inline" onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini? Siswa wajib menggantinya saat login berikutnya.');">
                                             @csrf
                                             <input type="hidden" name="new_password" value="">
-                                            <button type="submit" class="py-1.5 px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs cursor-pointer shadow-2xs transition-all" title="Reset kata sandi siswa">Reset sandi</button>
+                                            <button type="submit" class="py-1 px-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer shadow-2xs transition-all whitespace-nowrap" title="Reset kata sandi siswa">Reset</button>
                                         </form>
                                     @endif
                                     @if($spkl && $a->canOverrideCheckin())
                                         <button type="button"
                                                 onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkin")'
-                                                class="py-1.5 px-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                                                class="py-1 px-2 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-[10.5px] shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                                                 title="Override presensi masuk / status siswa ini">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                             <span>Override Masuk</span>
                                         </button>
                                     @endif
                                     @if($spkl && $a->canOverrideCheckout())
                                         <button type="button"
                                                 onclick='openOverrideAttendanceModal({{ $a->student_pkl_id }}, "{{ \Carbon\Carbon::parse($a->date)->toDateString() }}", "{{ $a->status }}", "{{ $a->checkin_time ? substr($a->checkin_time, 0, 5) : '07:30' }}", "", "checkout")'
-                                                class="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                                                class="py-1 px-2 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-bold text-[10.5px] shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                                                 title="Override absen pulang siswa ini">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                                             <span>Override Pulang</span>
                                         </button>
                                     @endif
                                     @if($a->isCheckinOverridden() || $a->isCheckoutOverridden())
-                                        <span class="py-1 px-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 font-bold text-[10.5px] inline-flex items-center">
+                                        <span class="py-1 px-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 font-bold text-[10px] inline-flex items-center whitespace-nowrap">
                                             {{ $a->isCheckinOverridden() && $a->isCheckoutOverridden() ? 'Masuk & Pulang Di-override' : ($a->isCheckoutOverridden() ? 'Pulang Di-override' : 'Masuk Di-override') }}
                                         </span>
                                     @endif
                                     <button type="button"
                                             data-payload="{{ json_encode($detailPayload) }}"
                                             onclick="showAttendanceDetail(JSON.parse(this.dataset.payload))"
-                                            class="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
+                                            class="py-1 px-2 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold text-[10.5px] shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                                             title="Buka rincian lengkap foto swafoto, jam, dan titik lokasi presensi">
-                                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                         <span>Detail</span>
                                     </button>
                                 </div>
@@ -280,7 +270,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="py-12">
+                            <td colspan="6" class="py-12">
                                 <x-empty-state 
                                     title="Tidak Ada Data Presensi" 
                                     description="Belum ada catatan presensi siswa jurusan yang sesuai dengan filter yang dipilih."

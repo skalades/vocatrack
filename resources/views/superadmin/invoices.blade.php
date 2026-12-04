@@ -92,15 +92,15 @@
     <!-- Table of Invoices -->
     <x-card noPadding>
         <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[980px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[190px]">Nomor & Judul Tagihan</th>
-                        <th class="py-3.5 px-4 min-w-[200px]">Sekolah Mitra</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Nominal (Rp)</th>
-                        <th class="py-3.5 px-4 min-w-[130px]">Jatuh Tempo</th>
-                        <th class="py-3.5 px-4 text-center min-w-[110px]">Status</th>
-                        <th class="py-3.5 px-6 text-center table-sticky-right min-w-[210px]">Aksi Manajemen</th>
+                        <th class="py-3 px-4">Nomor &amp; Judul Tagihan</th>
+                        <th class="py-3 px-3">Sekolah Mitra</th>
+                        <th class="py-3 px-3">Nominal (Rp)</th>
+                        <th class="py-3 px-3">Jatuh Tempo</th>
+                        <th class="py-3 px-3 text-center">Status</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -142,7 +142,7 @@
                                     <x-badge variant="warning" size="xs">Belum Bayar</x-badge>
                                 @endif
                             </td>
-                            <td class="py-4 px-6 text-center table-sticky-right">
+                            <td class="py-3.5 px-4 text-right">
                                 <div class="flex items-center justify-center gap-1.5">
                                     <!-- 1. Unduh PDF Faktur -->
                                     <a href="{{ route('superadmin.invoices.pdf', $inv->id) }}" 

@@ -433,18 +433,18 @@
         @endif
 
         <div class="{{ $roleType === 'admin' ? 'admin-desktop-only' : '' }} overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[1080px]" id="parent-links-table">
+            <table class="w-full text-left text-xs" id="parent-links-table">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-4 w-10 text-center">
+                        <th class="py-3 px-3 w-9 text-center">
                             <input type="checkbox" id="master-checkbox-parent" onchange="toggleAllCheckboxes(this)" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                         </th>
-                        <th class="py-3.5 px-4 min-w-[200px]">Identitas Siswa</th>
-                        <th class="py-3.5 px-4 min-w-[150px]">Rombel & Jurusan</th>
-                        <th class="py-3.5 px-4 min-w-[180px]">Penempatan PKL</th>
-                        <th class="py-3.5 px-4 min-w-[100px] text-center">Status Akses</th>
-                        <th class="py-3.5 px-4 min-w-[300px]">Tautan Monitoring Orang Tua</th>
-                        <th class="py-3.5 px-4 text-right table-sticky-right min-w-[150px]">Aksi Cepat</th>
+                        <th class="py-3 px-3">Identitas Siswa</th>
+                        <th class="py-3 px-3">Rombel &amp; Jurusan</th>
+                        <th class="py-3 px-3">Penempatan PKL</th>
+                        <th class="py-3 px-3 text-center">Status</th>
+                        <th class="py-3 px-3">Tautan Monitoring</th>
+                        <th class="py-3 px-3 text-right">Aksi Cepat</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium" id="parent-links-tbody">
@@ -456,13 +456,13 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors student-parent-row group" data-student-id="{{ $st->id }}">
                             <!-- Checkbox Row -->
-                            <td class="py-3 px-4 text-center">
+                            <td class="py-3 px-3 text-center">
                                 <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" onchange="updateBatchBarState()">
                             </td>
 
                             <!-- Identitas Siswa -->
-                            <td class="py-3 px-4 min-w-[200px]">
-                                <div class="flex items-center space-x-3">
+                            <td class="py-3 px-3 max-w-[180px]">
+                                <div class="flex items-center space-x-2.5">
                                     <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0">
                                         {{ substr($st->user->name, 0, 1) }}
                                     </div>
@@ -470,30 +470,30 @@
                                         <span class="font-bold text-slate-900 block truncate text-xs" title="{{ $st->user->name }}">
                                             {{ $st->user->name }}
                                         </span>
-                                        <span class="text-[10px] text-slate-400 font-mono block">
-                                            NISN: {{ $st->nisn ?? '-' }} &bull; NIS: {{ $st->nis ?? '-' }}
+                                        <span class="text-[10px] text-slate-400 font-mono block truncate">
+                                            {{ $st->nisn ?? '-' }} &bull; {{ $st->nis ?? '-' }}
                                         </span>
                                     </div>
                                 </div>
                             </td>
 
                             <!-- Rombel & Jurusan -->
-                            <td class="py-3 px-4 min-w-[150px]">
+                            <td class="py-3 px-3 max-w-[130px]">
                                 <span class="font-bold text-slate-900 block">{{ $st->class->name ?? '-' }}</span>
-                                <span class="text-[11px] text-slate-500 font-medium block truncate" title="{{ $st->class->major->name ?? '-' }}">
+                                <span class="text-[10.5px] text-slate-500 font-medium block truncate" title="{{ $st->class->major->name ?? '-' }}">
                                     {{ $st->class->major->name ?? '-' }}
                                 </span>
                             </td>
 
                             <!-- Penempatan PKL -->
-                            <td class="py-3 px-4 min-w-[180px]">
+                            <td class="py-3 px-3 max-w-[160px]">
                                 @if($spkl)
-                                    <span class="font-bold text-slate-800 flex items-center gap-1.5 truncate text-[11px]" title="{{ $spkl->company->name }}">
+                                    <span class="font-bold text-slate-800 flex items-center gap-1 truncate text-[11px]" title="{{ $spkl->company->name }}">
                                         <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                                         <span class="truncate">{{ $spkl->company->name }}</span>
                                     </span>
                                     <span class="text-[10px] text-slate-400 block truncate">
-                                        Pembimbing: {{ $spkl->teacher->user->name ?? 'Belum Diplot' }}
+                                        {{ $spkl->teacher->user->name ?? 'Belum Diplot' }}
                                     </span>
                                 @else
                                     <span class="text-[11px] text-slate-400 italic">Belum plotting PKL</span>
@@ -501,7 +501,7 @@
                             </td>
 
                             <!-- Status Akses Portal -->
-                            <td class="py-3 px-4 text-center min-w-[100px]">
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
                                 @if(!$hasToken)
                                     <x-badge variant="warning" size="xs">Belum Ada Link</x-badge>
                                 @elseif($st->is_parent_portal_active)
@@ -512,34 +512,34 @@
                             </td>
 
                             <!-- Tautan Monitoring Orang Tua -->
-                            <td class="py-3 px-4 min-w-[300px]">
+                            <td class="py-3 px-3 max-w-[210px]">
                                 @if($hasToken)
-                                    <div class="flex items-center gap-1.5">
-                                        <div class="relative flex-1">
+                                    <div class="flex items-center gap-1">
+                                        <div class="relative flex-1 min-w-0">
                                             <input type="text" readonly value="{{ $st->parent_monitoring_url }}" 
                                                    id="input-token-{{ $st->id }}"
-                                                   class="w-full text-[11px] font-mono py-1 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 select-all focus:outline-none">
+                                                   class="w-full text-[10.5px] font-mono py-1 px-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 select-all focus:outline-none">
                                         </div>
                                         <button type="button" 
                                                 onclick="copyInputText('input-token-{{ $st->id }}', this)" 
-                                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors inline-flex items-center gap-1 shrink-0 cursor-pointer" 
+                                                class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold border border-indigo-200 transition-colors inline-flex items-center gap-1 shrink-0 cursor-pointer" 
                                                 title="Salin Tautan Monitoring">
-                                            <svg class="w-3.5 h-3.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                            <svg class="w-3 h-3 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                             <span class="copy-label">Salin</span>
                                         </button>
                                         <a href="{{ $st->parent_monitoring_url }}" target="_blank" 
                                            class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors shrink-0" 
                                            title="Buka Portal Monitoring di Tab Baru">
-                                            <svg class="w-3.5 h-3.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                            <svg class="w-3 h-3 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                         </a>
                                     </div>
                                 @else
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-xs text-amber-600 font-medium italic">Link belum digenerate</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] text-amber-600 font-medium italic">Belum ada</span>
                                         <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST" class="inline">
                                             @csrf
                                             <button type="submit" class="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold shadow-2xs">
-                                                + Buat Link
+                                                + Buat
                                             </button>
                                         </form>
                                     </div>
@@ -547,7 +547,7 @@
                             </td>
 
                             <!-- Aksi Cepat Row -->
-                            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1 table-sticky-right">
+                            <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
                                 <!-- Tombol Salin Pesan WhatsApp -->
                                 @if($hasToken)
                                     <button type="button" 

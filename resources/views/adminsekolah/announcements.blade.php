@@ -180,45 +180,45 @@
 
         <!-- Announcements Table -->
         <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[980px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[240px]">Informasi & Judul</th>
-                        <th class="py-3.5 px-4 min-w-[120px]">Kategori</th>
-                        <th class="py-3.5 px-4 min-w-[120px]">Target Audiens</th>
-                        <th class="py-3.5 px-4 min-w-[120px]">Jurusan Target</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Penulis & Tanggal</th>
-                        <th class="py-3.5 px-4 text-center min-w-[90px]">Status</th>
-                        <th class="py-3.5 px-6 text-right table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Informasi &amp; Judul</th>
+                        <th class="py-3 px-3">Kategori</th>
+                        <th class="py-3 px-3">Target Audiens</th>
+                        <th class="py-3 px-3">Jurusan Target</th>
+                        <th class="py-3 px-3">Penulis &amp; Tanggal</th>
+                        <th class="py-3 px-3 text-center">Status</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($announcements as $ann)
                         <tr class="hover:bg-slate-50/70 transition-colors group">
-                            <td class="py-3.5 px-6">
-                                <div class="flex items-start gap-3">
+                            <td class="py-3 px-4 max-w-[260px]">
+                                <div class="flex items-start gap-2.5">
                                     @if($ann->image_path)
-                                        <div class="relative group/thumb w-14 h-11 rounded-xl bg-slate-100 overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in" onclick="openImageLightbox('{{ $ann->image_url }}')" title="Klik untuk membaca tulisan pada gambar">
+                                        <div class="relative group/thumb w-12 h-10 rounded-xl bg-slate-100 overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in" onclick="openImageLightbox('{{ $ann->image_url }}')" title="Klik untuk membaca tulisan pada gambar">
                                             <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" class="w-full h-full object-cover group-hover/thumb:scale-110 transition-transform duration-200">
                                             <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
                                                 <svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
                                             </div>
                                         </div>
                                     @else
-                                        <div class="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-                                            <svg class="w-5 h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+                                        <div class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
                                         </div>
                                     @endif
 
-                                    <div class="min-w-0 max-w-md">
+                                    <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-1.5 mb-0.5">
                                             @if($ann->is_pinned)
-                                                <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
+                                                <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded-full shrink-0">
                                                     <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>
                                                     Pinned
                                                 </span>
                                             @endif
-                                            <span class="font-bold text-slate-900 text-xs truncate">{{ $ann->title }}</span>
+                                            <span class="font-bold text-slate-900 text-xs truncate" title="{{ $ann->title }}">{{ $ann->title }}</span>
                                         </div>
                                         <p class="text-[11px] text-slate-500 line-clamp-1 font-normal">
                                             {{ Str::limit(strip_tags($ann->content), 85) }}
@@ -226,37 +226,37 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 <x-badge :variant="$ann->category_badge_variant" size="xs">
                                     {{ $ann->category_label }}
                                 </x-badge>
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                                     {{ $ann->target_role_label }}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4">
+                            <td class="py-3 px-3 max-w-[140px]">
                                 @if($ann->major)
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 max-w-full truncate" title="{{ $ann->major->name }}">
                                         {{ $ann->major->name }}
                                     </span>
                                     @if($ann->company)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 mt-1 whitespace-nowrap">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 mt-1 max-w-full truncate" title="{{ $ann->company->name }}">
                                             {{ $ann->company->name }}
                                         </span>
                                     @endif
                                 @else
-                                    <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap">Semua Jurusan</span>
+                                    <span class="text-[11px] text-slate-400 font-medium">Semua Jurusan</span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 whitespace-nowrap">
-                                <span class="font-bold text-slate-800 block text-xs">{{ $ann->author->name ?? 'Admin Sekolah' }}</span>
-                                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono">
+                            <td class="py-3 px-3 max-w-[145px]">
+                                <span class="font-bold text-slate-800 block text-xs truncate">{{ $ann->author->name ?? 'Admin Sekolah' }}</span>
+                                <span class="text-[10px] text-slate-400 block mt-0.5 font-mono whitespace-nowrap">
                                     {{ $ann->published_at ? $ann->published_at->isoFormat('D MMM Y • HH:mm') : $ann->created_at->isoFormat('D MMM Y • HH:mm') }}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
                                 @if($ann->is_active)
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         Aktif
@@ -267,7 +267,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-6 text-right whitespace-nowrap table-sticky-right">
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
                                 <div class="flex items-center justify-end gap-1.5">
                                     
                                     <!-- Toggle Pin -->

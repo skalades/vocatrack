@@ -248,56 +248,56 @@
         </div>
 
         <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[960px]" id="teachers-table">
+            <table class="w-full text-left text-xs" id="teachers-table">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[210px]">Identitas Guru Pembimbing</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Nomor Induk Pegawai (NIP)</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Jurusan yang Diampu</th>
-                        <th class="py-3.5 px-4 min-w-[160px]">Email Login Sistem</th>
-                        <th class="py-3.5 px-6 text-center min-w-[120px]">Beban Bimbingan</th>
-                        <th class="py-3.5 px-4 text-right table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Identitas Guru</th>
+                        <th class="py-3 px-3">NIP</th>
+                        <th class="py-3 px-3">Jurusan &amp; Jabatan</th>
+                        <th class="py-3 px-3">Email Login</th>
+                        <th class="py-3 px-3 text-center">Bimbingan</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($teachers as $t)
                         <tr class="hover:bg-slate-50/70 transition-colors teacher-row group">
-                            <td class="py-3.5 px-6 min-w-[210px]">
-                                <div class="flex items-center space-x-3.5">
-                                    <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-emerald-600/10">
+                            <td class="py-3 px-4 max-w-[200px]">
+                                <div class="flex items-center space-x-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-emerald-600/10">
                                         {{ substr($t->user->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
-                                        <span class="font-bold text-slate-900 block truncate text-sm teacher-name" title="{{ $t->user->name }}">{{ $t->user->name }}</span>
-                                        <span class="text-[11px] text-slate-400 font-medium">
+                                        <span class="font-bold text-slate-900 block truncate text-xs teacher-name" title="{{ $t->user->name }}">{{ $t->user->name }}</span>
+                                        <span class="text-[10.5px] text-slate-400 font-medium block truncate">
                                             {{ $t->user->profile?->phone ?? 'Kontak belum diisi' }}
                                         </span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[140px]">
-                                <span class="font-mono font-bold text-slate-800 text-xs teacher-nip whitespace-nowrap">{{ $t->nip ?? '-' }}</span>
+                            <td class="py-3 px-3 whitespace-nowrap">
+                                <span class="font-mono font-bold text-slate-800 text-[11px] teacher-nip">{{ $t->nip ?? '-' }}</span>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[140px]">
+                            <td class="py-3 px-3 max-w-[160px]">
                                 @if($t->majors->isNotEmpty())
                                     <div class="flex flex-wrap gap-1">
                                         @foreach($t->majors as $mj)
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200/60" title="{{ $mj->name }}">
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200/60" title="{{ $mj->name }}">
                                                 {{ $mj->code }}
                                             </span>
                                         @endforeach
                                     </div>
                                 @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                                         Lintas Jurusan
                                     </span>
                                 @endif
                                 @if($t->is_wakasek || $t->headedMajors->isNotEmpty() || $t->homeroomClasses->isNotEmpty())
                                     <div class="flex flex-wrap gap-1 mt-1">
                                         @if($t->is_wakasek)
-                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">Wakasek</span>
-                            @endif
-                            @foreach($t->headedMajors as $hm)
+                                            <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">Wakasek</span>
+                                        @endif
+                                        @foreach($t->headedMajors as $hm)
                                             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70" title="Kepala Program {{ $hm->name }}">
                                                 Kajur {{ $hm->code }}
                                             </span>
@@ -310,57 +310,59 @@
                                     </div>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 font-mono text-[11px] text-slate-600 min-w-[160px]">
+                            <td class="py-3 px-3 font-mono text-[11px] text-slate-600 max-w-[170px]">
                                 <span class="block truncate" title="{{ $t->user->email }}">{{ $t->user->email }}</span>
                             </td>
-                            <td class="py-3.5 px-6 text-center min-w-[120px] whitespace-nowrap">
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
                                 <x-badge variant="indigo" size="sm">
-                                    {{ $t->studentPkls->count() }} Siswa Binaan
+                                    {{ $t->studentPkls->count() }} Siswa
                                 </x-badge>
                             </td>
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5 table-sticky-right">
-                                <button type="button" 
-                                        onclick="openEditTeacherModal({{ json_encode([
-                                            'id' => $t->id,
-                                            'name' => $t->user->name,
-                                            'email' => $t->user->email,
-                                            'nip' => $t->nip ?? '',
-                                            'is_wakasek' => (bool) $t->is_wakasek,
-                                            'phone' => $t->user->profile?->phone ?? '',
-                                            'major_ids' => $t->majors->pluck('id')->toArray(),
-                                            'update_url' => route('adminsekolah.teachers.update', $t),
-                                        ]) }})"
-                                        class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                                        title="Ubah data guru pembimbing">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    <span>Edit</span>
-                                </button>
-                                <button type="button"
-                                        onclick="openResetPasswordModal({{ json_encode([
-                                            'name' => $t->user->name,
-                                            'email' => $t->user->email,
-                                            'reset_url' => route('adminsekolah.teachers.reset-password', $t),
-                                            'skip_prompt' => (bool) $t->user->skip_default_password_prompt,
-                                        ]) }})"
-                                        class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors cursor-pointer"
-                                        title="Reset kata sandi guru pembimbing">
-                                    Reset Sandi
-                                </button>
-                                <form action="{{ route('impersonate.start', $t->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $t->user->name }} (Mode Impersonasi)?')">
-                                    @csrf
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 transition-colors cursor-pointer" title="Masuk sebagai akun ini untuk inspeksi sistem">
-                                        Login As
+                            <td class="py-3 px-4 text-right">
+                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                    <button type="button" 
+                                            onclick="openEditTeacherModal({{ json_encode([
+                                                'id' => $t->id,
+                                                'name' => $t->user->name,
+                                                'email' => $t->user->email,
+                                                'nip' => $t->nip ?? '',
+                                                'is_wakasek' => (bool) $t->is_wakasek,
+                                                'phone' => $t->user->profile?->phone ?? '',
+                                                'major_ids' => $t->majors->pluck('id')->toArray(),
+                                                'update_url' => route('adminsekolah.teachers.update', $t),
+                                            ]) }})"
+                                            class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-[10.5px] font-bold border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                            title="Ubah data guru pembimbing">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                        <span>Edit</span>
                                     </button>
-                                </form>
-                                @if($t->studentPkls->whereIn('status', ['assigned', 'active'])->count() === 0)
-                                    <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" data-teacher-name="{{ $t->user->name }}" onsubmit="return confirmTeacherDelete(this)">
+                                    <button type="button"
+                                            onclick="openResetPasswordModal({{ json_encode([
+                                                'name' => $t->user->name,
+                                                'email' => $t->user->email,
+                                                'reset_url' => route('adminsekolah.teachers.reset-password', $t),
+                                                'skip_prompt' => (bool) $t->user->skip_default_password_prompt,
+                                            ]) }})"
+                                            class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold border border-indigo-200 transition-colors cursor-pointer whitespace-nowrap"
+                                            title="Reset kata sandi guru pembimbing">
+                                        Reset
+                                    </button>
+                                    <form action="{{ route('impersonate.start', $t->user) }}" method="POST" class="inline" onsubmit="return confirm('Masuk sebagai {{ $t->user->name }} (Mode Impersonasi)?')">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 transition-colors cursor-pointer" title="Hapus akun guru pembimbing">
-                                            Hapus
+                                        <button type="submit" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10.5px] font-bold border border-amber-200 transition-colors cursor-pointer whitespace-nowrap" title="Masuk sebagai akun ini untuk inspeksi sistem">
+                                            Login As
                                         </button>
                                     </form>
-                                @endif
+                                    @if($t->studentPkls->whereIn('status', ['assigned', 'active'])->count() === 0)
+                                        <form action="{{ route('adminsekolah.teachers.destroy', $t) }}" method="POST" class="inline" data-teacher-name="{{ $t->user->name }}" onsubmit="return confirmTeacherDelete(this)">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold border border-rose-200 transition-colors cursor-pointer whitespace-nowrap" title="Hapus akun guru pembimbing">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

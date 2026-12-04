@@ -283,51 +283,59 @@
         </div>
 
         <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[1100px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[220px]">Nama Perusahaan & Alamat</th>
-                        <th class="py-3.5 px-4 min-w-[140px]">Jurusan Terkait</th>
-                        <th class="py-3.5 px-4 min-w-[130px]">Kontak PIC</th>
-                        <th class="py-3.5 px-4 min-w-[130px]">Geofencing GPS</th>
-                        <th class="py-3.5 px-4 min-w-[120px]">Hari Kerja</th>
-                        <th class="py-3.5 px-4 min-w-[150px]">Mentor Lapangan</th>
-                        <th class="py-3.5 px-4 text-center min-w-[100px]">Siswa Aktif</th>
-                        <th class="py-3.5 px-6 text-center table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Perusahaan &amp; Jurusan</th>
+                        <th class="py-3 px-3">PIC &amp; Mentor</th>
+                        <th class="py-3 px-3">Geofencing GPS</th>
+                        <th class="py-3 px-3">Hari Kerja &amp; Alur</th>
+                        <th class="py-3 px-3 text-center">Siswa</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($companies as $cp)
                         <tr class="hover:bg-slate-50/70 transition-colors group">
-                            <td class="py-3.5 px-6">
-                                <div class="flex items-start space-x-3">
-                                    <div class="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                            <td class="py-3 px-4 max-w-[260px]">
+                                <div class="flex items-start space-x-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                                         <svg class="w-4 h-4 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                                     </div>
-                                    <div class="min-w-0 max-w-xs">
-                                        <span class="font-bold text-slate-900 block truncate">{{ $cp->name }}</span>
-                                        <span class="text-[11px] text-slate-500 block truncate leading-snug font-normal mt-0.5">{{ $cp->address }}</span>
+                                    <div class="min-w-0 flex-1">
+                                        <span class="font-bold text-slate-900 block truncate" title="{{ $cp->name }}">{{ $cp->name }}</span>
+                                        <span class="text-[11px] text-slate-500 block truncate leading-snug font-normal mt-0.5" title="{{ $cp->address }}">{{ $cp->address }}</span>
+                                        <div class="flex flex-wrap gap-1 mt-1.5">
+                                            @forelse($cp->majors as $m)
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80" title="{{ $m->name }}">
+                                                    {{ $m->code }}
+                                                </span>
+                                            @empty
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                                    Semua Jurusan
+                                                </span>
+                                            @endforelse
+                                        </div>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4">
-                                <div class="flex flex-wrap gap-1 max-w-[180px]">
-                                    @forelse($cp->majors as $m)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80" title="{{ $m->name }}">
-                                            {{ $m->code }}
-                                        </span>
+                            <td class="py-3 px-3 max-w-[180px]">
+                                <div class="min-w-0">
+                                    <span class="font-bold text-slate-800 block truncate" title="{{ $cp->contact_person }}">{{ $cp->contact_person }}</span>
+                                    <span class="text-[10.5px] text-slate-400 font-mono block truncate">{{ $cp->phone }}</span>
+                                </div>
+                                <div class="mt-1.5 pt-1.5 border-t border-slate-100">
+                                    @forelse($cp->supervisors as $sup)
+                                        <div class="mb-0.5 last:mb-0">
+                                            <span class="block font-semibold text-slate-700 text-[11px] truncate" title="{{ $sup->user->name }}">{{ $sup->user->name }}</span>
+                                            <span class="block text-[10px] text-slate-400 font-mono truncate" title="{{ $sup->user->email }}">{{ $sup->user->email }}</span>
+                                        </div>
                                     @empty
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                            Semua Jurusan
-                                        </span>
+                                        <span class="text-[10.5px] text-slate-400 italic">Belum ada mentor</span>
                                     @endforelse
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4">
-                                <span class="font-bold text-slate-800 block">{{ $cp->contact_person }}</span>
-                                <span class="text-[11px] text-slate-400 font-mono block mt-0.5">{{ $cp->phone }}</span>
-                            </td>
-                            <td class="py-3.5 px-4">
+                            <td class="py-3 px-3 whitespace-nowrap">
                                 @if($cp->gps_enabled)
                                     <x-badge variant="success" size="xs">
                                         Radius {{ $cp->radius_meters }}m
@@ -341,16 +349,16 @@
                                     </x-badge>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4">
-                                <span class="font-semibold text-slate-800 block">
+                            <td class="py-3 px-3 max-w-[190px]">
+                                <span class="font-semibold text-slate-800 block leading-snug">
                                     {{ $cp->work_days_label }}
                                 </span>
                                 @if($cp->custom_work_hours_summary)
-                                    <span class="block text-[10.5px] text-indigo-700 font-semibold mt-0.5">
+                                    <span class="block text-[10.5px] text-indigo-700 font-semibold mt-0.5 leading-snug">
                                         {{ $cp->custom_work_hours_summary }}
                                     </span>
                                 @endif
-                                <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                                <div class="flex items-center gap-1 flex-wrap mt-1">
                                     <span class="inline-flex items-center text-[10px] {{ $cp->is_pkl_started ? 'text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60' : 'text-slate-600 font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200' }}" title="{{ $cp->is_pkl_started ? 'Pelaksanaan PKL Sudah Mulai: Seluruh kewajiban aktif' : 'Belum Mulai PKL: Siswa dianulir dari kewajiban presensi & tidak dicatat alfa' }}">
                                         <span class="w-1.5 h-1.5 rounded-full {{ $cp->is_pkl_started ? 'bg-emerald-500' : 'bg-slate-400' }} mr-1 shrink-0"></span>
                                         {{ $cp->is_pkl_started ? 'Sudah Mulai' : 'Belum Mulai' }}
@@ -361,50 +369,42 @@
                                     </span>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4">
-                                @forelse($cp->supervisors as $sup)
-                                    <div class="mb-1 last:mb-0">
-                                        <span class="block font-bold text-slate-900 text-xs">{{ $sup->user->name }}</span>
-                                        <span class="block text-[10px] text-slate-400 font-mono">{{ $sup->user->email }}</span>
-                                    </div>
-                                @empty
-                                    <span class="text-xs text-slate-400 italic">Belum ada mentor</span>
-                                @endforelse
-                            </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
                                 <x-badge variant="indigo" size="sm">
                                     {{ $cp->studentPkls->count() }} Siswa
                                 </x-badge>
                             </td>
-                            <td class="py-3.5 px-6 text-center whitespace-nowrap space-x-1.5 table-sticky-right">
+                            <td class="py-3 px-4 text-right">
                                 @php $modalData = $companyModalMap[$cp->id]; @endphp
-                                <a href="{{ route('adminsekolah.companies.schedule', $cp) }}"
-                                   class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                                   title="Atur jadwal shift ganjil-genap, jam per grup, rotasi & override tanggal">
-                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                    Shift{{ ($cp->work_groups_count ?? 0) > 0 ? ' (' . $cp->work_groups_count . ')' : '' }}
-                                </a>
-                                <button type="button" 
-                                        onclick="openEditCompanyModal({{ json_encode($modalData) }})"
-                                        class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer"
-                                        title="Kelola & edit data kemitraan DU/DI">
-                                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    Kelola & Edit
-                                </button>
-                                @if($cp->studentPkls->count() === 0)
-                                    <form action="{{ route('adminsekolah.companies.destroy', $cp) }}" method="POST" class="inline" onsubmit="return confirm('Hapus data mitra industri {{ $cp->name }}?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer" title="Hapus mitra industri">
-                                            Hapus
-                                        </button>
-                                    </form>
-                                @endif
+                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                    <a href="{{ route('adminsekolah.companies.schedule', $cp) }}"
+                                       class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors whitespace-nowrap"
+                                       title="Atur jadwal shift ganjil-genap, jam per grup, rotasi & override tanggal">
+                                        <svg class="w-3.5 h-3.5 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                        Shift{{ ($cp->work_groups_count ?? 0) > 0 ? ' (' . $cp->work_groups_count . ')' : '' }}
+                                    </a>
+                                    <button type="button" 
+                                            onclick="openEditCompanyModal({{ json_encode($modalData) }})"
+                                            class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer whitespace-nowrap"
+                                            title="Kelola & edit data kemitraan DU/DI">
+                                        <svg class="w-3.5 h-3.5 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                        Kelola &amp; Edit
+                                    </button>
+                                    @if($cp->studentPkls->count() === 0)
+                                        <form action="{{ route('adminsekolah.companies.destroy', $cp) }}" method="POST" class="inline" onsubmit="return confirm('Hapus data mitra industri {{ $cp->name }}?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap" title="Hapus mitra industri">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12">
+                            <td colspan="6" class="py-12">
                                 <x-empty-state 
                                     title="Belum Ada Mitra DU/DI" 
                                     description="Tambahkan perusahaan rekanan untuk penempatan PKL dan geofencing radius absensi."
@@ -858,7 +858,7 @@
 
                 <!-- Student List Table (Desktop) -->
                 <div id="modal-student-table-wrap" class="admin-desktop-only overflow-x-auto custom-scrollbar border border-slate-200/80 rounded-2xl">
-                    <table class="w-full text-left text-xs min-w-[720px]">
+                    <table class="w-full text-left text-xs">
                         <thead class="bg-slate-50 text-slate-500 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200/80">
                             <tr>
                                 <th class="py-3 px-4">Nama Siswa</th>

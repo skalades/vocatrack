@@ -464,7 +464,7 @@
 
                 <div class="admin-desktop-only">
                 <x-table-container>
-                    <table class="w-full text-left border-collapse min-w-[920px]">
+                    <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3 px-3">#</th>
@@ -618,7 +618,7 @@
 
                 <div class="admin-desktop-only">
                 <x-table-container>
-                    <table class="w-full text-left border-collapse min-w-[1020px]">
+                    <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3 px-3">Guru Pembimbing</th>
@@ -759,7 +759,7 @@
 
                 <div class="admin-desktop-only">
                 <x-table-container>
-                    <table class="w-full text-left border-collapse min-w-[920px]">
+                    <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3 px-3">Perusahaan (DU/DI)</th>

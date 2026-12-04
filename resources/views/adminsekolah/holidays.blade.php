@@ -154,14 +154,14 @@
             </div>
 
             <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left border-collapse min-w-[700px]">
+                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                            <th class="py-3.5 px-4 w-12 text-center">No</th>
-                            <th class="py-3.5 px-4 min-w-[160px]">Tanggal Libur</th>
-                            <th class="py-3.5 px-4 min-w-[220px]">Nama Hari Libur / Keterangan</th>
-                            <th class="py-3.5 px-4 min-w-[130px]">Tipe</th>
-                            <th class="py-3.5 px-4 text-right table-sticky-right">Aksi</th>
+                            <th class="py-3 px-4 w-12 text-center">No</th>
+                            <th class="py-3 px-4">Tanggal Libur</th>
+                            <th class="py-3 px-4">Nama Hari Libur / Keterangan</th>
+                            <th class="py-3 px-4">Tipe</th>
+                            <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
@@ -170,7 +170,7 @@
                                 <td class="py-3.5 px-4 text-center text-slate-400 font-semibold">
                                     {{ $index + 1 }}
                                 </td>
-                                <td class="py-3.5 px-4 whitespace-nowrap min-w-[160px]">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="font-bold text-slate-900">
                                         {{ \Carbon\Carbon::parse($holiday->holiday_date)->translatedFormat('l, d F Y') }}
                                     </div>
@@ -178,20 +178,20 @@
                                         {{ \Carbon\Carbon::parse($holiday->holiday_date)->format('Y-m-d') }}
                                     </span>
                                 </td>
-                                <td class="py-3.5 px-4 min-w-[220px]">
+                                <td class="py-3.5 px-4">
                                     <div class="font-bold text-slate-800">{{ $holiday->title }}</div>
                                     @if($holiday->description)
                                         <div class="text-[11px] text-slate-500">{{ $holiday->description }}</div>
                                     @endif
                                 </td>
-                                <td class="py-3.5 px-4 whitespace-nowrap min-w-[130px]">
+                                <td class="py-3.5 px-4 whitespace-nowrap">
                                     @if($holiday->is_national)
                                         <x-badge color="emerald">Libur Nasional</x-badge>
                                     @else
                                         <x-badge color="indigo">Khusus Sekolah</x-badge>
                                     @endif
                                 </td>
-                                <td class="py-3.5 px-4 text-right whitespace-nowrap table-sticky-right">
+                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                     <form action="{{ route('adminsekolah.holidays.destroy', $holiday) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus hari libur ini?')">
                                         @csrf
                                         @method('DELETE')

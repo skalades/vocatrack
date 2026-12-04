@@ -478,16 +478,16 @@
         <!-- ========================================================================= -->
         <div id="assessment-table-container" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
             <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left border-collapse min-w-[940px]">
+                <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                            <th class="py-3.5 px-4 sm:px-5 min-w-[200px]">Siswa & Kelas</th>
-                            <th class="py-3.5 px-4 min-w-[160px]">Mitra DU/DI</th>
-                            <th class="py-3.5 px-3 text-center min-w-[110px]">Skor Industri ({{ $wDudi }}%)</th>
-                            <th class="py-3.5 px-3 text-center min-w-[110px]">Skor Sekolah ({{ $wGuru }}%)</th>
-                            <th class="py-3.5 px-3 text-center min-w-[110px]">Nilai Akhir Terpadu</th>
-                            <th class="py-3.5 px-4 text-center min-w-[110px]">Predikat / Status</th>
-                            <th class="py-3.5 px-4 text-right table-sticky-right">Aksi</th>
+                        <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[10.5px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3 px-4">Siswa &amp; Kelas</th>
+                            <th class="py-3 px-3">Mitra DU/DI</th>
+                            <th class="py-3 px-2.5 text-center">Skor Industri ({{ $wDudi }}%)</th>
+                            <th class="py-3 px-2.5 text-center">Skor Sekolah ({{ $wGuru }}%)</th>
+                            <th class="py-3 px-2.5 text-center">Nilai Akhir</th>
+                            <th class="py-3 px-3 text-center">Predikat</th>
+                            <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
@@ -569,7 +569,7 @@
                                     @endif
                                 </td>
 
-                                <td class="py-3.5 px-4 text-right whitespace-nowrap table-sticky-right">
+                                <td class="py-3 px-4 text-right whitespace-nowrap">
                                     <button type="button" 
                                             onclick="openCardForStudent('{{ $sp->id }}')" 
                                             class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors">

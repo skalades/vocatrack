@@ -347,7 +347,7 @@
                     </div>
                 @else
                     <div class="overflow-x-auto border-t border-slate-100">
-                        <table class="w-full text-xs min-w-[680px]">
+                        <table class="w-full text-xs">
                             <thead>
                                 <tr class="text-[10px] uppercase tracking-wider text-slate-400 font-bold text-left bg-slate-50/60">
                                     <th class="px-5 py-2.5">Siswa</th>

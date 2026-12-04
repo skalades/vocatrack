@@ -325,23 +325,22 @@
         </div>
 
         <div class="admin-desktop-only overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-xs min-w-[1020px]">
+            <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                     <tr>
-                        <th class="py-3.5 px-6 min-w-[210px]">Nama Siswa & Rombel</th>
-                        <th class="py-3.5 px-4 min-w-[200px]">Perusahaan Mitra (DU/DI)</th>
-                        <th class="py-3.5 px-4 min-w-[160px]">Guru Pembimbing</th>
-                        <th class="py-3.5 px-4 min-w-[160px]">Mentor DU/DI</th>
-                        <th class="py-3.5 px-4 min-w-[180px]">Periode PKL</th>
-                        <th class="py-3.5 px-6 text-center min-w-[100px]">Status</th>
-                        <th class="py-3.5 px-4 text-right table-sticky-right">Aksi</th>
+                        <th class="py-3 px-4">Nama Siswa &amp; Rombel</th>
+                        <th class="py-3 px-3">Perusahaan Mitra</th>
+                        <th class="py-3 px-3">Pembimbing &amp; Mentor</th>
+                        <th class="py-3 px-3">Periode PKL</th>
+                        <th class="py-3 px-3 text-center">Status</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($studentPkls as $sp)
                         <tr class="hover:bg-slate-50/70 transition-colors group">
-                            <td class="py-3.5 px-6 min-w-[210px]">
-                                <div class="flex items-center space-x-3">
+                            <td class="py-3 px-4 max-w-[210px]">
+                                <div class="flex items-center space-x-2.5">
                                     <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
                                         {{ substr($sp->student->user->name, 0, 1) }}
                                     </div>
@@ -349,16 +348,16 @@
                                         <div class="flex items-center space-x-1.5">
                                             <span class="font-bold text-slate-900 block truncate" title="{{ $sp->student->user->name }}">{{ $sp->student->user->name }}</span>
                                             @if($sp->student->class && $sp->student->class->major)
-                                                <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
+                                                <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0">
                                                     {{ $sp->student->class->major->code }}
                                                 </span>
                                             @endif
                                         </div>
-                                        <span class="text-[11px] text-slate-500 font-medium whitespace-nowrap">{{ $sp->student->class->name ?? '-' }} &bull; NISN: {{ $sp->student->nisn }}</span>
+                                        <span class="text-[10.5px] text-slate-500 font-medium block truncate">{{ $sp->student->class->name ?? '-' }} &bull; {{ $sp->student->nisn }}</span>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[200px] max-w-[240px]">
+                            <td class="py-3 px-3 max-w-[200px]">
                                 <span class="font-bold text-indigo-900 block truncate" title="{{ $sp->company->name }}">{{ $sp->company->name }}</span>
                                 <div class="flex flex-wrap gap-1 mt-1">
                                     @forelse($sp->company->majors as $m)
@@ -367,121 +366,123 @@
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-100 text-slate-500">Semua Jurusan</span>
                                     @endforelse
                                 </div>
-                                <span class="text-[11px] text-slate-400 block truncate font-normal mt-0.5" title="{{ $sp->company->address }}">{{ $sp->company->address }}</span>
+                                <span class="text-[10.5px] text-slate-400 block truncate font-normal mt-0.5" title="{{ $sp->company->address }}">{{ $sp->company->address }}</span>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[160px]">
-                                <span class="font-semibold text-slate-900 block truncate" title="{{ $sp->teacher->user->name }}">{{ $sp->teacher->user->name }}</span>
-                                <span class="text-[10px] text-slate-400 font-mono block whitespace-nowrap">NIP: {{ $sp->teacher->nip ?? '-' }}</span>
+                            <td class="py-3 px-3 max-w-[180px]">
+                                <div class="min-w-0">
+                                    <span class="font-semibold text-slate-900 block truncate" title="{{ $sp->teacher->user->name }}">{{ $sp->teacher->user->name }}</span>
+                                    <span class="text-[10px] text-slate-400 font-mono block truncate">NIP: {{ $sp->teacher->nip ?? '-' }}</span>
+                                </div>
+                                <div class="mt-1 pt-1 border-t border-slate-100 min-w-0">
+                                    @if($sp->supervisor)
+                                        <span class="text-[10.5px] font-semibold text-slate-600 block truncate" title="Mentor: {{ $sp->supervisor->user->name }}">Mentor: {{ $sp->supervisor->user->name }}</span>
+                                    @else
+                                        <span class="text-slate-400 text-[10.5px] italic">Mentor belum ditentukan</span>
+                                    @endif
+                                </div>
                             </td>
-                            <td class="py-3.5 px-4 min-w-[160px]">
-                                @if($sp->supervisor)
-                                    <span class="font-semibold text-slate-900 block truncate" title="{{ $sp->supervisor->user->name }}">{{ $sp->supervisor->user->name }}</span>
-                                    <span class="text-[10px] text-slate-400 font-mono block truncate" title="{{ $sp->supervisor->user->email }}">{{ $sp->supervisor->user->email }}</span>
-                                @else
-                                    <span class="text-slate-400 text-xs italic">Belum Ditentukan</span>
-                                @endif
-                            </td>
-                            <td class="py-3.5 px-4 min-w-[190px] max-w-[240px]">
+                            <td class="py-3 px-3 max-w-[165px]">
                                 <span class="text-xs font-semibold text-slate-700 block truncate" title="{{ $sp->pklPeriod->name }}">{{ $sp->pklPeriod->name }}</span>
-                                <span class="text-[10px] text-slate-500 font-mono whitespace-nowrap block mt-0.5">
+                                <span class="text-[10px] text-slate-500 font-mono block mt-0.5">
                                     {{ $sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-' }} &rarr; {{ $sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-' }}
                                 </span>
                                 @if($sp->start_date || $sp->end_date || $sp->company?->default_start_date || $sp->company?->default_end_date)
                                     <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-50 text-purple-700 border border-purple-200 mt-0.5">
-                                        Jadwal Khusus DU/DI
+                                        Jadwal Khusus
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-6 text-center min-w-[120px] whitespace-nowrap">
+                            <td class="py-3 px-3 text-center whitespace-nowrap">
                                 @if($sp->computed_status === 'completed')
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200" title="Penugasan PKL telah selesai">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200" title="Penugasan PKL telah selesai">
                                         <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
                                         SELESAI
                                     </span>
                                 @elseif($sp->computed_status === 'withdrawn')
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200" title="Penugasan PKL dibatalkan">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200" title="Penugasan PKL dibatalkan">
                                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                                         BATAL
                                     </span>
                                 @elseif($sp->computed_status === 'active')
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs" title="Pelaksanaan PKL Sudah Mulai: Presensi dan jurnal kegiatan industri aktif berjalan">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs" title="Pelaksanaan PKL Sudah Mulai: Presensi dan jurnal kegiatan industri aktif berjalan">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                         AKTIF
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80" title="Setingan DU/DI Belum Mulai: Siswa belum mulai PKL & bebas dari kewajiban presensi">
-                                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80" title="Setingan DU/DI Belum Mulai: Siswa belum mulai PKL & bebas dari kewajiban presensi">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                                         BELUM MULAI
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap table-sticky-right space-x-1">
+                            <td class="py-3 px-4 text-right">
                                 @php
                                     $stUser = $sp->student->user;
                                     $studentPhone = $stUser?->formatted_wa_number ?: ($stUser?->profile?->phone ?? null);
                                     $hasPhone = !empty($studentPhone) && \App\Services\WhatsAppGatewayService::isValidIndonesianNumber($studentPhone);
                                 @endphp
+                                <div class="flex flex-wrap items-center justify-end gap-1">
+                                    <!-- Tombol Kirim Link Orang Tua Otomatis ke Nomor Siswa -->
+                                    <form action="{{ route('adminsekolah.plotting.send-parent-link', $sp) }}" method="POST" class="inline" 
+                                          onsubmit="return confirm('Kirim otomatis link portal pemantauan orang tua untuk {{ addslashes($stUser->name ?? 'Siswa') }} ke nomor WhatsApp siswa ({{ $studentPhone ?: 'Belum Terdaftar' }})?')">
+                                        @csrf
+                                        <button type="submit" 
+                                                class="px-2 py-1 rounded-lg {{ $hasPhone ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer' : 'bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 cursor-pointer' }} text-[10.5px] font-bold transition-colors inline-flex items-center gap-1 shadow-2xs whitespace-nowrap" 
+                                                title="{{ $hasPhone ? 'Kirim link portal pemantauan orang tua via WhatsApp ke: ' . $studentPhone : 'Nomor WhatsApp siswa belum terdaftar / format tidak valid (Klik untuk periksa)' }}">
+                                            <svg class="w-3 h-3 {{ $hasPhone ? 'text-emerald-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                            <span>Link Ortu</span>
+                                        </button>
+                                    </form>
 
-                                <!-- Tombol Kirim Link Orang Tua Otomatis ke Nomor Siswa -->
-                                <form action="{{ route('adminsekolah.plotting.send-parent-link', $sp) }}" method="POST" class="inline" 
-                                      onsubmit="return confirm('Kirim otomatis link portal pemantauan orang tua untuk {{ addslashes($stUser->name ?? 'Siswa') }} ke nomor WhatsApp siswa ({{ $studentPhone ?: 'Belum Terdaftar' }})?')">
-                                    @csrf
-                                    <button type="submit" 
-                                            class="px-2.5 py-1 rounded-lg {{ $hasPhone ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer' : 'bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 cursor-pointer' }} text-[11px] font-bold transition-colors inline-flex items-center gap-1 shadow-2xs" 
-                                            title="{{ $hasPhone ? 'Kirim link portal pemantauan orang tua via WhatsApp ke: ' . $studentPhone : 'Nomor WhatsApp siswa belum terdaftar / format tidak valid (Klik untuk periksa)' }}">
-                                        <svg class="w-3.5 h-3.5 {{ $hasPhone ? 'text-emerald-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        <span>Kirim Link Ortu</span>
-                                    </button>
-                                </form>
-
-                                <button type="button" 
-                                        onclick="openEditPlottingModal({{ json_encode([
-                                            'id' => $sp->id,
-                                            'student_name' => $sp->student->user->name ?? 'Siswa',
-                                            'company_name' => $sp->company->name ?? 'DU/DI',
-                                            'teacher_id' => $sp->teacher_id,
-                                            'supervisor_id' => $sp->supervisor_id,
-                                            'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
-                                            'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
-                                            'update_url' => route('adminsekolah.plotting.reassign', $sp),
-                                            'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
-                                        ]) }})"
-                                        class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors cursor-pointer" 
-                                        title="Ubah Jadwal atau Guru Pembimbing">
-                                    Edit Jadwal
-                                </button>
-                                @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
-                                    <button type="button"
-                                            onclick="openTransferPlottingModal({{ json_encode([
+                                    <button type="button" 
+                                            onclick="openEditPlottingModal({{ json_encode([
+                                                'id' => $sp->id,
                                                 'student_name' => $sp->student->user->name ?? 'Siswa',
-                                                'nisn' => $sp->student->nisn ?? '-',
-                                                'class_name' => $sp->student->class->name ?? '-',
-                                                'major_id' => $sp->student->class->major_id ?? null,
-                                                'major_code' => $sp->student->class->major->code ?? '-',
-                                                'company_id' => $sp->company_id,
                                                 'company_name' => $sp->company->name ?? 'DU/DI',
-                                                'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
-                                                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
                                                 'teacher_id' => $sp->teacher_id,
-                                                'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                                                'supervisor_id' => $sp->supervisor_id,
+                                                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                                'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                                                'update_url' => route('adminsekolah.plotting.reassign', $sp),
+                                                'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
                                             ]) }})"
-                                            class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 transition-colors cursor-pointer"
-                                            title="Pindahkan siswa ke perusahaan mitra lain mulai tanggal tertentu">
-                                        Pindah DU/DI
+                                            class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10.5px] font-bold border border-indigo-200 transition-colors cursor-pointer whitespace-nowrap" 
+                                            title="Ubah Jadwal atau Guru Pembimbing">
+                                        Edit Jadwal
                                     </button>
-                                @endif
-                                <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 transition-colors cursor-pointer" title="Batalkan penugasan siswa (unplot)">
-                                        Unplot
-                                    </button>
-                                </form>
+                                    @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
+                                        <button type="button"
+                                                onclick="openTransferPlottingModal({{ json_encode([
+                                                    'student_name' => $sp->student->user->name ?? 'Siswa',
+                                                    'nisn' => $sp->student->nisn ?? '-',
+                                                    'class_name' => $sp->student->class->name ?? '-',
+                                                    'major_id' => $sp->student->class->major_id ?? null,
+                                                    'major_code' => $sp->student->class->major->code ?? '-',
+                                                    'company_id' => $sp->company_id,
+                                                    'company_name' => $sp->company->name ?? 'DU/DI',
+                                                    'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                                                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                                    'teacher_id' => $sp->teacher_id,
+                                                    'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                                                ]) }})"
+                                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10.5px] font-bold border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+                                                title="Pindahkan siswa ke perusahaan mitra lain mulai tanggal tertentu">
+                                            Pindah
+                                        </button>
+                                    @endif
+                                    <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold border border-rose-200 transition-colors cursor-pointer whitespace-nowrap" title="Batalkan penugasan siswa (unplot)">
+                                            Unplot
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-12">
+                            <td colspan="6" class="py-12">
                                 <x-empty-state 
                                     title="Belum Ada Plotting Penugasan" 
                                     description="Hubungkan siswa dengan mitra industri DU/DI dan guru pembimbing sekolah."
