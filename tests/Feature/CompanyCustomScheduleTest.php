@@ -14,8 +14,11 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Services\MassAttendanceOverrideService;
+use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CompanyCustomScheduleTest extends TestCase
@@ -258,6 +261,158 @@ class CompanyCustomScheduleTest extends TestCase
         $this->assertFalse($company->isWorkDay());
         $this->artisan('vokatrack:evaluate-absence')->assertSuccessful();
         $this->assertFalse(Attendance::where('student_pkl_id', $spkl->id)->whereDate('date', '2026-12-13')->exists());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_admin_can_store_and_update_per_day_custom_work_hours(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $response = $this->post(route('adminsekolah.companies.store'), [
+            'name' => 'VISUAL SPACE OTISTA',
+            'address' => 'Jl. Otista No. 275, Garut',
+            'contact_person' => 'Kantor',
+            'phone' => '0000000000',
+            'work_days' => 'custom',
+            'custom_work_days' => [1, 2, 3, 4, 5, 6],
+            'override_hours' => '1',
+            'checkin_start' => '06:00',
+            'checkin_late' => '08:00',
+            'checkin_alfa' => '11:00',
+            'checkout_start' => '16:00',
+            'daily_work_hours' => [
+                '1' => ['enabled' => '0', 'checkin_start' => '06:00', 'checkin_late' => '08:00', 'checkin_alfa' => '11:00', 'checkout_start' => '16:00'],
+                '5' => ['enabled' => '1', 'checkin_start' => '06:00', 'checkin_late' => '08:00', 'checkin_alfa' => '11:00', 'checkout_start' => '11:30'],
+                '6' => ['enabled' => '1', 'checkin_start' => '07:00', 'checkin_late' => '08:30', 'checkin_alfa' => '11:00', 'checkout_start' => '13:00'],
+            ],
+            'major_ids' => [$this->major->id],
+        ]);
+        $response->assertSessionHasNoErrors();
+
+        $company = Company::where('name', 'VISUAL SPACE OTISTA')->firstOrFail();
+        $this->assertTrue($company->override_hours);
+        $this->assertArrayHasKey('by_day', $company->custom_work_hours);
+        $this->assertArrayNotHasKey('1', $company->custom_work_hours['by_day']);
+        $this->assertSame('11:30:00', $company->custom_work_hours['by_day']['5']['checkout_start']);
+        $this->assertSame('07:00:00', $company->custom_work_hours['by_day']['6']['checkin_start']);
+        $this->assertSame('13:00:00', $company->custom_work_hours['by_day']['6']['checkout_start']);
+
+        $this->assertStringContainsString('Khusus: Jum (06:00-11:30), Sab (07:00-13:00)', (string) $company->custom_work_hours_summary);
+
+        // Update: hapus custom Jumat, pertahankan custom Sabtu saja
+        $updateRes = $this->put(route('adminsekolah.companies.update', $company), [
+            'name' => 'VISUAL SPACE OTISTA',
+            'address' => 'Jl. Otista No. 275, Garut',
+            'contact_person' => 'Kantor',
+            'phone' => '0000000000',
+            'work_days' => 'custom',
+            'custom_work_days' => [1, 2, 3, 4, 5, 6],
+            'override_hours' => '1',
+            'checkin_start' => '06:00',
+            'checkin_late' => '08:00',
+            'checkin_alfa' => '11:00',
+            'checkout_start' => '16:00',
+            'daily_work_hours' => [
+                '5' => ['enabled' => '0'],
+                '6' => ['enabled' => '1', 'checkin_start' => '07:30', 'checkin_late' => '08:30', 'checkin_alfa' => '11:00', 'checkout_start' => '12:30'],
+            ],
+            'major_ids' => [$this->major->id],
+        ]);
+        $updateRes->assertSessionHasNoErrors();
+
+        $company->refresh();
+        $this->assertArrayNotHasKey('5', $company->custom_work_hours['by_day']);
+        $this->assertSame('07:30:00', $company->custom_work_hours['by_day']['6']['checkin_start']);
+        $this->assertSame('12:30:00', $company->custom_work_hours['by_day']['6']['checkout_start']);
+
+        $this->get(route('adminsekolah.companies'))->assertOk()->assertSee('Jam Khusus Hari Tertentu');
+    }
+
+    public function test_per_day_custom_work_hours_apply_to_schedule_attendance_and_mass_override(): void
+    {
+        $company = Company::create([
+            'school_id' => $this->school->id,
+            'created_by_user_id' => $this->adminUser->id,
+            'name' => 'PT Jam Per Hari',
+            'address' => 'Garut',
+            'contact_person' => 'HRD',
+            'phone' => '08123456',
+            'work_days' => '6_days',
+            'override_hours' => true,
+            'custom_work_hours' => [
+                'checkin_start' => '06:00:00',
+                'checkin_late' => '08:00:00',
+                'checkin_alfa' => '11:00:00',
+                'checkout_start' => '16:00:00',
+                'by_day' => [
+                    '5' => [ // Jumat pulang 11:30
+                        'checkin_start' => '06:00:00',
+                        'checkin_late' => '08:00:00',
+                        'checkin_alfa' => '11:00:00',
+                        'checkout_start' => '11:30:00',
+                    ],
+                    '6' => [ // Sabtu masuk 07:00, batas telat 08:30, pulang 13:00
+                        'checkin_start' => '07:00:00',
+                        'checkin_late' => '08:30:00',
+                        'checkin_alfa' => '11:00:00',
+                        'checkout_start' => '13:00:00',
+                    ],
+                ],
+            ],
+            'is_pkl_started' => true,
+        ]);
+
+        $spkl = StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $this->student->id,
+            'company_id' => $company->id,
+            'pkl_period_id' => $this->period->id,
+            'teacher_id' => $this->teacher->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2027-01-31',
+            'status' => 'active',
+        ]);
+
+        $scheduleService = app(StudentScheduleService::class);
+        $attendanceService = app(AttendanceService::class);
+
+        // 1. Kamis 2026-12-10 -> pakai jam default (06:00 - 16:00)
+        $thursdaySchedule = $scheduleService->resolveDaySchedule($spkl, Carbon::parse('2026-12-10'));
+        $this->assertSame('06:00:00', $thursdaySchedule['work_hours']['checkin_start']);
+        $this->assertSame('16:00:00', $thursdaySchedule['work_hours']['checkout_start']);
+        $this->assertArrayNotHasKey('by_day', $thursdaySchedule['work_hours']);
+
+        // 2. Sabtu 2026-12-12 -> pakai jam custom Sabtu (07:00 - 13:00, batas telat 08:30)
+        Carbon::setTestNow(Carbon::parse('2026-12-12 06:30:00'));
+        try {
+            $attendanceService->recordCheckIn($spkl, []);
+            $this->fail('Check-in pukul 06:30 di hari Sabtu seharusnya ditolak karena mulai masuk Sabtu adalah 07:00.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('07:00', implode(' ', $e->errors()['time'] ?? []));
+        }
+
+        // Check-in pukul 08:20 di hari Sabtu -> tetap HADIR (batas telat Sabtu 08:30)
+        Carbon::setTestNow(Carbon::parse('2026-12-12 08:20:00'));
+        $satAttendance = $attendanceService->recordCheckIn($spkl, []);
+        $this->assertSame('hadir', $satAttendance->status);
+
+        // Check-out pukul 13:10 di hari Sabtu -> BERHASIL (jam pulang Sabtu 13:00, bukan 16:00)
+        Carbon::setTestNow(Carbon::parse('2026-12-12 13:10:00'));
+        $satCheckout = $attendanceService->recordCheckOut($spkl, []);
+        $this->assertNotNull($satCheckout->checkout_time);
+
+        // 3. Jumat 2026-12-11 -> Override Massal full memakai jam custom Jumat (06:00:00 - 11:30:00)
+        Carbon::setTestNow(Carbon::parse('2026-12-12 14:00:00'));
+        app(MassAttendanceOverrideService::class)->execute($this->school->id, $this->adminUser, [
+            'date' => '2026-12-11',
+            'scope' => 'full',
+            'reason' => 'Gangguan jaringan Jumat',
+        ]);
+
+        $friAttendance = Attendance::where('student_pkl_id', $spkl->id)->forDate('2026-12-11')->firstOrFail();
+        $this->assertSame('06:00:00', $friAttendance->checkin_time);
+        $this->assertSame('11:30:00', $friAttendance->checkout_time);
 
         Carbon::setTestNow();
     }

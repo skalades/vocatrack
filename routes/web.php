@@ -263,10 +263,13 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::post('/plotting/{studentPkl}/transfer', [AdminSekolahPlottingController::class, 'transferPlotting'])->name('adminsekolah.plotting.transfer');
     Route::delete('/plotting/{studentPkl}', [AdminSekolahPlottingController::class, 'destroyPlotting'])->name('adminsekolah.plotting.destroy');
 
-    // Monitoring Absensi & Jurnal Harian + Eskalasi Guru Pembimbing
+    // Monitoring Absensi & Jurnal Harian + Eskalasi Guru Pembimbing + Override Massal Darurat
     Route::get('/attendance-monitoring', [AdminSekolahAttendanceMonitoringController::class, 'index'])->name('adminsekolah.attendance-monitoring');
     Route::get('/attendance-monitoring/pdf', [AdminSekolahAttendanceMonitoringController::class, 'exportPdf'])->name('adminsekolah.attendance-monitoring.pdf');
     Route::post('/attendance-monitoring/escalate', [AdminSekolahAttendanceMonitoringController::class, 'escalate'])->name('adminsekolah.attendance-monitoring.escalate');
+    Route::get('/attendance-monitoring/mass-override/preview', [AdminSekolahAttendanceMonitoringController::class, 'previewMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.preview');
+    Route::post('/attendance-monitoring/mass-override', [AdminSekolahAttendanceMonitoringController::class, 'storeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.store');
+    Route::post('/attendance-monitoring/mass-override/{massOverride}/revoke', [AdminSekolahAttendanceMonitoringController::class, 'revokeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.revoke');
 
     // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing
     Route::get('/compliance-analytics', [AdminSekolahComplianceAnalyticsController::class, 'index'])->name('adminsekolah.compliance-analytics');

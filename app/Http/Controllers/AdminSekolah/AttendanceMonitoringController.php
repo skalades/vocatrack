@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\AdminSekolah;
 
 use App\Models\AttendanceEscalation;
+use App\Models\AttendanceMassOverride;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\School;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Services\AdminAttendanceMonitoringService;
+use App\Services\MassAttendanceOverrideService;
 use App\Services\PdfReportAssetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -18,8 +20,11 @@ use Illuminate\Validation\Rule;
 
 class AttendanceMonitoringController extends BaseAdminSekolahController
 {
-    public function index(Request $request, AdminAttendanceMonitoringService $monitoringService)
-    {
+    public function index(
+        Request $request,
+        AdminAttendanceMonitoringService $monitoringService,
+        MassAttendanceOverrideService $massOverrideService
+    ) {
         $schoolId = $this->getSchoolId();
 
         $monitoring = $monitoringService->getDailyMonitoringData($schoolId, $request->only([
@@ -38,12 +43,17 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             ->forMajorOrCrossMajor($selectedMajorId)
             ->orderBy('name')
             ->get();
+        $allCompanies = Company::where('school_id', $schoolId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user', 'majors'])
             ->forMajorOrCrossMajor($selectedMajorId)
             ->get()
             ->sortBy(fn ($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
+
+        $massOverrideHistory = $massOverrideService->getHistoryForDate($schoolId, $monitoring['date']);
 
         return view('adminsekolah.attendance-monitoring', [
             'date' => $monitoring['date'],
@@ -53,7 +63,9 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'compliance' => $monitoring['compliance'],
             'majors' => $majors,
             'companies' => $companies,
+            'allCompanies' => $allCompanies,
             'teachers' => $teachers,
+            'massOverrideHistory' => $massOverrideHistory,
         ]);
     }
 
@@ -172,5 +184,128 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             : 'melalui notifikasi aplikasi (nomor WA guru belum tersedia atau gateway nonaktif)';
 
         return back()->with('success', "Eskalasi untuk {$studentName} telah dikirim ke {$teacherName} {$channelInfo}.");
+    }
+
+    /**
+     * Pratinjau jumlah siswa wajib kerja yang akan terdampak oleh override massal (AJAX JSON).
+     */
+    public function previewMassOverride(Request $request, MassAttendanceOverrideService $massOverrideService)
+    {
+        $schoolId = $this->getSchoolId();
+
+        $validated = $request->validate([
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'scope' => ['required', Rule::in(array_keys(AttendanceMassOverride::SCOPE_LABELS))],
+            'major_id' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
+                    if ($value !== null && $value !== '' && $value !== 'all') {
+                        if (!Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                            $fail('Jurusan yang dipilih tidak valid.');
+                        }
+                    }
+                },
+            ],
+            'company_id' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
+                    if ($value !== null && $value !== '' && $value !== 'all') {
+                        if (!Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                            $fail('Perusahaan (DU/DI) yang dipilih tidak valid.');
+                        }
+                    }
+                },
+            ],
+        ]);
+
+        $preview = $massOverrideService->preview($schoolId, $validated);
+
+        return response()->json($preview);
+    }
+
+    /**
+     * Eksekusi override presensi massal darurat oleh Admin Sekolah.
+     */
+    public function storeMassOverride(Request $request, MassAttendanceOverrideService $massOverrideService)
+    {
+        $schoolId = $this->getSchoolId();
+
+        $validated = $request->validate([
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'scope' => ['required', Rule::in(array_keys(AttendanceMassOverride::SCOPE_LABELS))],
+            'major_id' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
+                    if ($value !== null && $value !== '' && $value !== 'all') {
+                        if (!Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                            $fail('Jurusan yang dipilih tidak valid.');
+                        }
+                    }
+                },
+            ],
+            'company_id' => [
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
+                    if ($value !== null && $value !== '' && $value !== 'all') {
+                        if (!Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                            $fail('Perusahaan (DU/DI) yang dipilih tidak valid.');
+                        }
+                    }
+                },
+            ],
+            'custom_checkin_time' => ['nullable', 'string', 'max:8'],
+            'custom_checkout_time' => ['nullable', 'string', 'max:8'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+            'confirm_mass_override' => ['accepted'],
+        ], [
+            'confirm_mass_override.accepted' => 'Anda harus mencentang konfirmasi sebelum menjalankan override massal.',
+            'reason.min' => 'Alasan gangguan wajib diisi minimal 5 karakter.',
+        ]);
+
+        $batch = $massOverrideService->execute($schoolId, Auth::user(), $validated);
+
+        return back()->with(
+            'success',
+            "Override massal ({$batch->scope_label}) tanggal {$batch->date->format('d/m/Y')} berhasil diterapkan ke {$batch->affected_count} siswa wajib kerja ({$batch->skipped_count} siswa off/libur/izin/sudah tercatat otomatis dilewati). Siswa tetap wajib mengisi jurnal harian."
+        );
+    }
+
+    /**
+     * Batalkan (rollback) satu batch override massal oleh Admin Sekolah.
+     */
+    public function revokeMassOverride(
+        Request $request,
+        AttendanceMassOverride $massOverride,
+        MassAttendanceOverrideService $massOverrideService
+    ) {
+        $schoolId = $this->getSchoolId();
+
+        if ((int) $massOverride->school_id !== (int) $schoolId) {
+            abort(403, 'Anda tidak memiliki izin membatalkan batch override milik sekolah lain.');
+        }
+
+        $validated = $request->validate([
+            'revoke_reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $result = $massOverrideService->revoke(
+            $massOverride,
+            Auth::user(),
+            $validated['revoke_reason'] ?? null
+        );
+
+        $summaryParts = [];
+        if ($result['deleted'] > 0) {
+            $summaryParts[] = "{$result['deleted']} presensi baru dihapus";
+        }
+        if ($result['restored'] > 0) {
+            $summaryParts[] = "{$result['restored']} presensi dipulihkan ke kondisi sebelumnya";
+        }
+        if ($result['preserved'] > 0) {
+            $summaryParts[] = "{$result['preserved']} presensi dipertahankan karena sudah ada foto selfie asli siswa";
+        }
+        $detail = !empty($summaryParts) ? ' (' . implode(', ', $summaryParts) . ')' : '';
+
+        return back()->with('success', "Override massal ({$massOverride->scope_label}) berhasil dibatalkan{$detail}.");
     }
 }

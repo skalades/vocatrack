@@ -88,7 +88,8 @@ class Attendance extends Model
 
         if ($this->checkout_overridden_at === null && is_string($this->checkout_notes)) {
             return str_contains($this->checkout_notes, '[OVERRIDE GURU:')
-                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:');
+                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:')
+                || str_contains($this->checkout_notes, '[OVERRIDE ADMIN');
         }
 
         return false;
@@ -107,7 +108,8 @@ class Attendance extends Model
             && is_string($this->checkout_notes)
         ) {
             return str_contains($this->checkout_notes, '[OVERRIDE GURU:')
-                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:');
+                || str_contains($this->checkout_notes, '[OVERRIDE KAJUR:')
+                || str_contains($this->checkout_notes, '[OVERRIDE ADMIN');
         }
 
         return false;

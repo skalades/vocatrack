@@ -117,7 +117,7 @@ class StudentScheduleService
         $isEffectiveHoliday = $isCalendarHoliday && !$worksOnHolidays;
 
         $override = $this->resolveOverride($spkl, $dateString, $activeGroup, $preloadedOverrides);
-        $workHours = $this->resolveWorkHours($spkl, $company, $activeGroup, $override);
+        $workHours = $this->resolveWorkHours($spkl, $company, $activeGroup, $override, $date);
         $isCrossDay = $this->isCrossDayWorkHours($workHours);
 
         if ($override) {
@@ -408,7 +408,7 @@ class StudentScheduleService
     }
 
     /**
-     * Resolusi jam kerja efektif: Override -> Target Shift Override -> Grup Aktif -> Perusahaan -> Sekolah.
+     * Resolusi jam kerja efektif: Override -> Target Shift Override -> Grup Aktif -> Perusahaan (termasuk custom per hari) -> Sekolah.
      *
      * @return array<string, string>
      */
@@ -416,7 +416,8 @@ class StudentScheduleService
         StudentPkl $spkl,
         ?Company $company = null,
         ?CompanyWorkGroup $activeGroup = null,
-        ?CompanyScheduleOverride $override = null
+        ?CompanyScheduleOverride $override = null,
+        ?Carbon $date = null
     ): array {
         $company ??= $spkl->company;
 
@@ -441,9 +442,7 @@ class StudentScheduleService
         }
 
         if ($company && $company->override_hours) {
-            $companyHours = is_string($company->custom_work_hours)
-                ? json_decode($company->custom_work_hours, true)
-                : $company->custom_work_hours;
+            $companyHours = $company->resolveCustomWorkHoursForDate($date);
 
             if ($this->hasCompleteWorkHours($companyHours)) {
                 return $companyHours;

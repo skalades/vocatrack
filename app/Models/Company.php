@@ -94,6 +94,16 @@ class Company extends Model
         7 => 'Min',
     ];
 
+    public const DAY_NAMES_FULL = [
+        1 => 'Senin',
+        2 => 'Selasa',
+        3 => 'Rabu',
+        4 => 'Kamis',
+        5 => 'Jumat',
+        6 => 'Sabtu',
+        7 => 'Minggu',
+    ];
+
     /**
      * Normalisasi daftar hari ISO-8601 (1=Senin .. 7=Minggu) menjadi array unik terurut.
      *
@@ -170,6 +180,74 @@ class Company extends Model
     }
 
     /**
+     * Ekstrak dan normalisasi jam kerja khusus per hari ISO-8601 (1..7) dari struktur custom_work_hours.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function extractDailyWorkHours(mixed $hours): array
+    {
+        if (is_string($hours)) {
+            $hours = json_decode($hours, true);
+        }
+
+        if (!is_array($hours) || !isset($hours['by_day']) || !is_array($hours['by_day'])) {
+            return [];
+        }
+
+        $base = self::normalizeWorkHoursInput($hours);
+        $normalized = [];
+
+        for ($day = 1; $day <= 7; $day++) {
+            $entry = $hours['by_day'][(string) $day] ?? $hours['by_day'][$day] ?? null;
+            if (!is_array($entry)) {
+                continue;
+            }
+
+            $normalized[(string) $day] = self::normalizeWorkHoursInput([
+                'checkin_start' => $entry['checkin_start'] ?? $base['checkin_start'],
+                'checkin_late' => $entry['checkin_late'] ?? $base['checkin_late'],
+                'checkin_alfa' => $entry['checkin_alfa'] ?? $base['checkin_alfa'],
+                'checkout_start' => $entry['checkout_start'] ?? $base['checkout_start'],
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Resolusi 4 field jam kerja khusus perusahaan untuk tanggal tertentu (memperhitungkan override per hari Sen-Min).
+     *
+     * @return array<string, string>|null
+     */
+    public function resolveCustomWorkHoursForDate(mixed $date = null): ?array
+    {
+        if (!$this->override_hours) {
+            return null;
+        }
+
+        $hours = is_string($this->custom_work_hours)
+            ? json_decode($this->custom_work_hours, true)
+            : $this->custom_work_hours;
+
+        if (!is_array($hours) || !isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start'])) {
+            return null;
+        }
+
+        $base = self::normalizeWorkHoursInput($hours);
+        $dateObj = $date
+            ? ($date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date))
+            : \Carbon\Carbon::today();
+        $isoDay = (string) $dateObj->dayOfWeekIso;
+
+        $byDay = self::extractDailyWorkHours($hours);
+        if (isset($byDay[$isoDay])) {
+            return $byDay[$isoDay];
+        }
+
+        return $base;
+    }
+
+    /**
      * Format ringkasan jam kerja khusus menjadi string singkat untuk UI.
      */
     public static function formatWorkHoursSummary(bool $overrideHours, ?array $hours): ?string
@@ -187,8 +265,19 @@ class Company extends Model
         }
 
         $entryLabel = $late ? substr($late, 0, 5) : substr($start, 0, 5);
+        $summary = 'Masuk ' . substr($start, 0, 5) . ' (Batas ' . $entryLabel . ') - Pulang ' . substr($out, 0, 5);
 
-        return 'Masuk ' . substr($start, 0, 5) . ' (Batas ' . $entryLabel . ') - Pulang ' . substr($out, 0, 5);
+        $daily = self::extractDailyWorkHours($hours);
+        if (!empty($daily)) {
+            $parts = [];
+            foreach ($daily as $isoDay => $dayHours) {
+                $dayLabel = self::DAY_NAMES_SHORT[(int) $isoDay] ?? $isoDay;
+                $parts[] = $dayLabel . ' (' . substr($dayHours['checkin_start'], 0, 5) . '-' . substr($dayHours['checkout_start'], 0, 5) . ')';
+            }
+            $summary .= ' • Khusus: ' . implode(', ', $parts);
+        }
+
+        return $summary;
     }
 
     /**
@@ -225,7 +314,7 @@ class Company extends Model
     }
 
     /**
-     * Aturan validasi bersama untuk jadwal hari kerja & jam kerja khusus perusahaan.
+     * Aturan validasi bersama untuk jadwal hari kerja & jam kerja khusus perusahaan (termasuk custom per hari).
      */
     public static function scheduleValidationRules(): array
     {
@@ -238,6 +327,12 @@ class Company extends Model
             'checkin_late' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkin_alfa' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkout_start' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours' => ['nullable', 'array'],
+            'daily_work_hours.*.enabled' => ['nullable', 'boolean'],
+            'daily_work_hours.*.checkin_start' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkin_late' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkin_alfa' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkout_start' => ['nullable', 'date_format:H:i,H:i:s'],
         ];
     }
 
@@ -254,9 +349,40 @@ class Company extends Model
         }
 
         $overrideHours = $request->boolean('override_hours');
-        $customWorkHours = $overrideHours
-            ? self::normalizeWorkHoursInput($request->only(['checkin_start', 'checkin_late', 'checkin_alfa', 'checkout_start']))
-            : null;
+        $customWorkHours = null;
+
+        if ($overrideHours) {
+            $baseHours = self::normalizeWorkHoursInput(
+                $request->only(['checkin_start', 'checkin_late', 'checkin_alfa', 'checkout_start'])
+            );
+
+            $rawDaily = (array) $request->input('daily_work_hours', []);
+            $byDay = [];
+
+            for ($day = 1; $day <= 7; $day++) {
+                $entry = $rawDaily[$day] ?? $rawDaily[(string) $day] ?? null;
+                if (!is_array($entry)) {
+                    continue;
+                }
+
+                $enabled = filter_var($entry['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                if (!$enabled) {
+                    continue;
+                }
+
+                $byDay[(string) $day] = self::normalizeWorkHoursInput([
+                    'checkin_start' => !empty($entry['checkin_start']) ? $entry['checkin_start'] : $baseHours['checkin_start'],
+                    'checkin_late' => !empty($entry['checkin_late']) ? $entry['checkin_late'] : $baseHours['checkin_late'],
+                    'checkin_alfa' => !empty($entry['checkin_alfa']) ? $entry['checkin_alfa'] : $baseHours['checkin_alfa'],
+                    'checkout_start' => !empty($entry['checkout_start']) ? $entry['checkout_start'] : $baseHours['checkout_start'],
+                ]);
+            }
+
+            $customWorkHours = $baseHours;
+            if (!empty($byDay)) {
+                $customWorkHours['by_day'] = $byDay;
+            }
+        }
 
         return [
             'work_days' => $workDays,

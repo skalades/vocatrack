@@ -265,13 +265,10 @@ class AttendanceService
         return $earthRadius * $c;
     }
 
-    public function resolveWorkHours(Company $company, int $schoolId): array
+    public function resolveWorkHours(Company $company, int $schoolId, ?Carbon $date = null): array
     {
-        if ($company->override_hours && !empty($company->custom_work_hours)) {
-            $hours = is_string($company->custom_work_hours) 
-                ? json_decode($company->custom_work_hours, true) 
-                : $company->custom_work_hours;
-
+        if ($company->override_hours) {
+            $hours = $company->resolveCustomWorkHoursForDate($date);
             if (is_array($hours) && isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start'])) {
                 return $hours;
             }
