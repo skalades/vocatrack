@@ -379,6 +379,7 @@ class StudentMessagingAndSosDisableTest extends TestCase
             'teacher_id' => $this->teacher->id,
         ]));
         $filtered->assertOk();
+        $filtered->assertSee('Pak Pembimbing Utama');
         $filtered->assertSee('Andi Siswa PKL');
         $filtered->assertSee('GPS error saat check-in pagi');
 

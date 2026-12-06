@@ -27,6 +27,12 @@
             'subtitle' => 'Audit kepatuhan & eskalasi pembimbing',
             'back' => route('adminsekolah.dashboard'),
         ],
+        str_starts_with($currentRoute, 'adminsekolah.messages') => [
+            'eyebrow' => 'Komunikasi Bimbingan',
+            'title' => 'Pusat Pesan Siswa',
+            'subtitle' => 'Pantau & balas percakapan siswa PKL',
+            'back' => route('adminsekolah.dashboard'),
+        ],
         str_starts_with($currentRoute, 'adminsekolah.incidents') => [
             'eyebrow' => 'Perlindungan Siswa',
             'title' => 'Kendala & SOS',

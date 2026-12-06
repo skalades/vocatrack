@@ -27,7 +27,7 @@ class MessageController extends BaseAdminSekolahController
         $threads = $inbox['threads'];
         $stats = $inbox['stats'];
 
-        $teachers = Teacher::where('school_id', $schoolId)
+        $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with('user:id,name')
             ->get()
             ->sortBy(fn ($t) => strtolower($t->user?->name ?? ''))
