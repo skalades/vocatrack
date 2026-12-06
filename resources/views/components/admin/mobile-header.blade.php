@@ -10,6 +10,8 @@
     $initials = strtoupper(substr($nameParts[0] ?? 'A', 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
 
     $isDashboard = $currentRoute === 'adminsekolah.dashboard';
+    $isStudentDetail = $currentRoute === 'adminsekolah.students.show';
+    $detailStudent = $isStudentDetail ? ($__env->getShared()['student'] ?? null) : null;
 
     // Route metadata for clean native mobile page headers
     $routeMeta = match (true) {
@@ -39,8 +41,8 @@
         ],
         $currentRoute === 'adminsekolah.students.show' => [
             'eyebrow' => 'Profil 360° Siswa',
-            'title' => 'Detail Siswa PKL',
-            'subtitle' => 'Biodata, presensi, jurnal & nilai',
+            'title' => $detailStudent?->user?->name ?? 'Detail Siswa PKL',
+            'subtitle' => ($detailStudent?->class?->name ? $detailStudent->class->name . ' • ' : '') . 'Biodata, presensi, jurnal & nilai',
             'back' => route('adminsekolah.students'),
         ],
         str_starts_with($currentRoute, 'adminsekolah.students') => [
@@ -310,7 +312,7 @@
                     <span class="font-space font-bold text-xs shrink-0 {{ $dashUnplotted > 0 ? 'text-amber-300' : 'text-[#C6F26B]' }}">{{ $dashUnplotted }}</span>
                 </a>
             </div>
-        @else
+        @elseif(!$isStudentDetail)
             <!-- Compact Subpage Meta Strip (Date & Live Clock) -->
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-[10.5px]">
                 <span class="text-[#A9C2B9] font-medium truncate">{{ $school?->name ?? 'SMK Terpadu' }}</span>

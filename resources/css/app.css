@@ -938,3 +938,157 @@ nav[aria-label="Navigasi Cepat Guru"] a svg,
 nav[aria-label="Navigasi Cepat Guru"] button svg { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
 nav[aria-label="Navigasi Cepat Guru"] a:active svg,
 nav[aria-label="Navigasi Cepat Guru"] button:active svg { transform: scale(0.85); }
+
+/* ==========================================================================
+   PROFIL 360° SISWA — UNIFIED MOBILE & 440px PREVIEW SHELL SYSTEM
+   Applies consistently on real phones (<1024px), Admin ?view=mobile,
+   and Teacher/Wali Kelas/Kajur [data-teacher-shell] without breaking desktop.
+   ========================================================================== */
+.s360-mobile-only { display: none; }
+.s360-mobile-flex { display: none; }
+.s360-desktop-only { display: inline-flex; }
+.s360-filter-panel { display: flex; }
+
+/* Real mobile & tablet viewports (except explicit desktop override) */
+@media (max-width: 1023.98px) {
+    body:not([data-admin-view="desktop"]) .s360-mobile-only { display: block !important; }
+    body:not([data-admin-view="desktop"]) .s360-mobile-flex { display: flex !important; }
+    body:not([data-admin-view="desktop"]) .s360-desktop-only { display: none !important; }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .s360-back-btn { display: none !important; }
+
+    body:not([data-admin-view="desktop"]) .s360-hero-card {
+        padding: 1rem !important;
+        border-radius: 1.375rem !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-kpi-card {
+        padding: 0.75rem !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-shell-2col {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.5rem !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-shell-span2 {
+        grid-column: span 2 / span 2 !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-shell-1col {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-shell-stack {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-strip-7col {
+        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-filter-panel:not(.is-open) {
+        display: none !important;
+    }
+    body:not([data-admin-view="desktop"]) .s360-filter-panel.is-open {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Explicit 440px Mobile Shells on any viewport (Admin ?view=mobile & Teacher Mobile Shell) */
+body[data-admin-view="mobile"] .s360-mobile-only,
+[data-teacher-shell] .s360-mobile-only { display: block !important; }
+
+body[data-admin-view="mobile"] .s360-mobile-flex,
+[data-teacher-shell] .s360-mobile-flex { display: flex !important; }
+
+body[data-admin-view="mobile"] .s360-desktop-only,
+[data-teacher-shell] .s360-desktop-only { display: none !important; }
+
+body[data-admin-view="mobile"] .s360-back-btn,
+[data-teacher-shell] .s360-back-btn { display: none !important; }
+
+body[data-admin-view="mobile"] .s360-hero-card,
+[data-teacher-shell] .s360-hero-card {
+    padding: 1rem !important;
+    border-radius: 1.375rem !important;
+}
+
+body[data-admin-view="mobile"] .s360-kpi-card,
+[data-teacher-shell] .s360-kpi-card {
+    padding: 0.75rem !important;
+}
+
+body[data-admin-view="mobile"] .s360-shell-2col,
+[data-teacher-shell] .s360-shell-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+}
+
+body[data-admin-view="mobile"] .s360-shell-span2,
+[data-teacher-shell] .s360-shell-span2 {
+    grid-column: span 2 / span 2 !important;
+}
+
+body[data-admin-view="mobile"] .s360-shell-1col,
+[data-teacher-shell] .s360-shell-1col {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+body[data-admin-view="mobile"] .s360-shell-stack,
+[data-teacher-shell] .s360-shell-stack {
+    flex-direction: column !important;
+    align-items: stretch !important;
+}
+
+body[data-admin-view="mobile"] .s360-strip-7col,
+[data-teacher-shell] .s360-strip-7col {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+}
+
+body[data-admin-view="mobile"] .s360-filter-panel:not(.is-open),
+[data-teacher-shell] .s360-filter-panel:not(.is-open) {
+    display: none !important;
+}
+
+body[data-admin-view="mobile"] .s360-filter-panel.is-open,
+[data-teacher-shell] .s360-filter-panel.is-open {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* Mobile-safe Attendance Detail & GPS Modal inside phones & 440px preview shells */
+@media (max-width: 767.98px) {
+    #attendance-detail-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+    }
+    #attendance-detail-modal .adm-modal-card {
+        max-height: 92dvh !important;
+        border-radius: 1.5rem !important;
+    }
+}
+
+body[data-admin-view="mobile"] #attendance-detail-modal,
+[data-teacher-shell] #attendance-detail-modal {
+    padding: 0.75rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+body[data-admin-view="mobile"] #attendance-detail-modal .adm-modal-card,
+[data-teacher-shell] #attendance-detail-modal .adm-modal-card {
+    max-width: 420px !important;
+    max-height: 90dvh !important;
+    border-radius: 1.5rem !important;
+}
+
+body[data-admin-view="mobile"] #attendance-detail-modal .adm-modal-grid,
+[data-teacher-shell] #attendance-detail-modal .adm-modal-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1rem !important;
+}
+
+body[data-admin-view="mobile"] #attendance-detail-modal .adm-modal-col,
+[data-teacher-shell] #attendance-detail-modal .adm-modal-col {
+    grid-column: span 1 / span 1 !important;
+}
+
+body[data-admin-view="mobile"] #attendance-detail-modal .adm-modal-actions,
+[data-teacher-shell] #attendance-detail-modal .adm-modal-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}

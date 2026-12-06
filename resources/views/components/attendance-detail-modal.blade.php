@@ -35,33 +35,33 @@
 </style>
 
 <!-- Modal Detail Presensi & Geofencing GPS (Modular Reusable Component) -->
-<div id="attendance-detail-modal" onclick="if(event.target === this) closeAttendanceDetailModal()" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 transition-all duration-200">
-    <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col border border-slate-200/80 animate-in zoom-in-95 duration-200 overflow-hidden">
+<div id="attendance-detail-modal" onclick="if(event.target === this) closeAttendanceDetailModal()" class="hidden fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 transition-all duration-200">
+    <div class="adm-modal-card bg-white w-full max-w-3xl rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col border border-slate-200/80 animate-in zoom-in-95 duration-200 overflow-hidden">
 
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/60">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-2xl bg-[#0B2B25] text-[#C6F26B] flex items-center justify-center shrink-0 shadow-xs">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
                 <div class="min-w-0">
-                    <h3 class="text-sm font-extrabold text-slate-900 tracking-tight truncate">Detail Bukti Presensi & Lokasi</h3>
-                    <p class="text-xs text-slate-500 font-medium truncate" id="adm-student-info">Verifikasi swafoto dan validasi titik koordinat GPS</p>
+                    <h3 class="text-sm font-extrabold text-slate-900 tracking-tight truncate">Detail Bukti Presensi &amp; Lokasi</h3>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium truncate" id="adm-student-info">Verifikasi swafoto dan validasi titik koordinat GPS</p>
                 </div>
             </div>
-            <button type="button" onclick="closeAttendanceDetailModal()" class="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0">
+            <button type="button" onclick="closeAttendanceDetailModal()" aria-label="Tutup Modal" class="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
 
         <!-- Scrollable Content -->
-        <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
+        <div class="p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 text-xs text-slate-700">
             
             <!-- Grid: Swafoto & Ringkasan Waktu -->
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div class="adm-modal-grid grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start">
                 
                 <!-- Swafoto Container (5 Cols) -->
-                <div class="md:col-span-5 space-y-3">
+                <div class="adm-modal-col md:col-span-5 space-y-3">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                             <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -78,10 +78,12 @@
                             <span class="text-[11px] font-semibold text-slate-400 block">Tidak ada berkas swafoto</span>
                             <span class="text-[10px] text-slate-400 block mt-0.5">Check-in tanpa unggahan foto</span>
                         </div>
-                        <!-- Zoom Overlay Trigger -->
-                        <button type="button" id="adm-photo-zoom-btn" onclick="openImageLightbox(document.getElementById('adm-photo-img').src)" class="hidden absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1.5 cursor-pointer backdrop-blur-2xs">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
-                            <span class="text-xs font-bold">Perbesar Foto</span>
+                        <!-- Zoom Overlay Trigger (Touch-friendly pill + Desktop hover) -->
+                        <button type="button" id="adm-photo-zoom-btn" onclick="openImageLightbox(document.getElementById('adm-photo-img').src)" class="hidden absolute inset-0 bg-slate-950/0 hover:bg-slate-950/35 transition-colors flex items-end justify-end p-2.5 cursor-pointer">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[10px] font-bold backdrop-blur-xs shadow-xs">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
+                                Perbesar
+                            </span>
                         </button>
                     </div>
 
@@ -111,16 +113,18 @@
                         </div>
                         <div class="relative aspect-4/3 w-full rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group shadow-xs">
                             <img id="adm-checkout-photo-img" src="" alt="Swafoto Pulang" class="w-full h-full object-cover">
-                            <button type="button" onclick="openImageLightbox(document.getElementById('adm-checkout-photo-img').src)" class="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1.5 cursor-pointer backdrop-blur-2xs">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
-                                <span class="text-xs font-bold">Perbesar Foto</span>
+                            <button type="button" onclick="openImageLightbox(document.getElementById('adm-checkout-photo-img').src)" class="absolute inset-0 bg-slate-950/0 hover:bg-slate-950/35 transition-colors flex items-end justify-end p-2.5 cursor-pointer">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[10px] font-bold backdrop-blur-xs shadow-xs">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
+                                    Perbesar
+                                </span>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Info DU/DI & Geofencing Minimap (7 Cols) -->
-                <div class="md:col-span-7 space-y-3">
+                <div class="adm-modal-col md:col-span-7 space-y-3">
                     <!-- Info Mitra & Status -->
                     <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
                         <div class="flex items-center justify-between pb-2 border-b border-slate-200/60">
@@ -187,13 +191,13 @@
                         </div>
 
                         <!-- Direct Maps Action Buttons -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                            <a id="adm-btn-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-indigo-700 font-bold border border-indigo-200/80 text-xs shadow-2xs transition-all text-center">
+                        <div class="adm-modal-actions grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                            <a id="adm-btn-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold border border-slate-200 text-xs shadow-2xs transition-all text-center">
                                 <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
-                                <span>Buka Google Maps</span>
+                                <span>Google Maps</span>
                             </a>
-                            <a id="adm-btn-route" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs transition-all text-center">
-                                <svg class="w-3.5 h-3.5 text-indigo-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                            <a id="adm-btn-route" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] font-extrabold text-xs shadow-2xs transition-all text-center">
+                                <svg class="w-3.5 h-3.5 text-[#C6F26B] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
                                 <span>Rute ke DU/DI</span>
                             </a>
                         </div>

@@ -397,4 +397,27 @@ class StudentDetailAndKepsekPortalTest extends TestCase
         $rekap->assertSee('Andi Pratama');
         $rekap->assertSee('showAttendanceDetail', false);
     }
+
+    public function test_student_detail_renders_optimized_mobile_shell_for_admin_and_teachers(): void
+    {
+        $mobileRoutes = [
+            ['user' => $this->adminUser, 'route' => route('adminsekolah.students.show', [$this->studentA, 'view' => 'mobile']), 'back' => route('adminsekolah.students')],
+            ['user' => $this->guruUser, 'route' => route('guru.students.show', [$this->studentA, 'view' => 'mobile']), 'back' => route('guru.students')],
+            ['user' => $this->waliKelasUser, 'route' => route('walikelas.students.show', [$this->studentA, 'view' => 'mobile']), 'back' => route('walikelas.students')],
+            ['user' => $this->kajurUser, 'route' => route('kajur.students.show', [$this->studentA, 'view' => 'mobile']), 'back' => route('kajur.students')],
+        ];
+
+        foreach ($mobileRoutes as $entry) {
+            $response = $this->actingAs($entry['user'])->get($entry['route']);
+
+            $response->assertOk();
+            $response->assertSee('Profil 360° Siswa');
+            $response->assertSee($entry['back'], false);
+            $response->assertSee('s360-shell-2col', false);
+            $response->assertSee('s360-strip-7col', false);
+            $response->assertSee('s360-shell-stack', false);
+            $response->assertSee('s360-filter-toggle-btn', false);
+            $response->assertSee('adm-modal-card', false);
+        }
+    }
 }

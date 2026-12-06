@@ -21,6 +21,8 @@
     $initials = strtoupper(substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
 
     // Detect Page Route Mode
+    $isStudentDetail = request()->routeIs('guru.students.show', 'walikelas.students.show', 'kajur.students.show');
+    $detailStudent = $isStudentDetail ? ($shared['student'] ?? null) : null;
     $isDashboard = request()->routeIs('guru.dashboard');
     $isWaliKelasDashboard = request()->routeIs('walikelas.dashboard');
     $isWaliKelasStudents = request()->routeIs('walikelas.students*');
@@ -202,7 +204,7 @@
 <!-- ============================================================== -->
 <!-- GURU MOBILE HERO HEADER (UNIVERSAL REUSABLE COMMAND CENTER)   -->
 <!-- ============================================================== -->
-<header class="relative px-5 pt-6 pb-6 bg-[#0B2B25] rounded-b-[32px] overflow-hidden shadow-lg shadow-[#0B2B25]/20 select-none">
+<header class="relative {{ $isStudentDetail ? 'px-4 pt-4 pb-4 rounded-b-[24px]' : 'px-5 pt-6 pb-6 rounded-b-[32px]' }} bg-[#0B2B25] overflow-hidden shadow-lg shadow-[#0B2B25]/20 select-none">
     <!-- Animated decorative background rings (Identik VokaTrack Forest) -->
     <svg viewBox="0 0 390 260" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none">
         <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:350px 40px">
@@ -224,7 +226,17 @@
         {{-- TOP ROW: Back / Avatar + Page Title + Header Action Capsule --}}
         {{-- ========================================================== --}}
         <div class="flex items-center gap-3">
-            @if(!$isDashboard && !$isWaliKelasDashboard && !$isKajurDashboard)
+            @if($isStudentDetail)
+                <!-- Tombol Kembali ke Daftar Siswa untuk Profil 360° -->
+                <a href="{{ $isWaliKelasRoute ? route('walikelas.students') : ($isKajurRoute ? route('kajur.students') : route('guru.students')) }}"
+                   class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white shrink-0 border border-white/10 transition-all shadow-xs"
+                   title="Kembali ke Daftar Siswa"
+                   aria-label="Kembali ke Daftar Siswa">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 12H5M12 19l-7-7 7-7"/>
+                    </svg>
+                </a>
+            @elseif(!$isDashboard && !$isWaliKelasDashboard && !$isKajurDashboard)
                 <!-- Tombol Kembali ke Dashboard untuk Sub-halaman -->
                 <a href="{{ $isWaliKelasRoute ? route('walikelas.dashboard') : ($isKajurRoute ? route('kajur.dashboard') : route('guru.dashboard')) }}" 
                    class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white shrink-0 border border-white/10 transition-all shadow-xs"
@@ -235,14 +247,26 @@
                 </a>
             @endif
 
+            @if(!$isStudentDetail)
             <!-- Avatar in Neon Lime -->
             <div class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-bold text-base shrink-0 shadow-sm ring-2 ring-white/10" aria-label="Profil {{ $teacherName }}">
                 {{ $initials }}
             </div>
+            @endif
 
             <!-- Identity / Page Information Tailored Per Page -->
             <div class="flex-1 min-w-0">
-                @if($isDashboard)
+                @if($isStudentDetail)
+                    <span class="text-[9.5px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none truncate">
+                        Profil 360° Siswa
+                    </span>
+                    <span class="font-bold text-[16px] leading-tight text-white block truncate mt-0.5">
+                        {{ $detailStudent?->user?->name ?? 'Detail Siswa PKL' }}
+                    </span>
+                    <span class="text-[11px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $detailStudent?->class?->name ? $detailStudent->class->name . ' • ' : '' }}Presensi, Jurnal &amp; Nilai
+                    </span>
+                @elseif($isDashboard)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
                         Portal Guru Pembimbing
                     </span>
@@ -583,7 +607,7 @@
             </div>
         </div>
 
-        @if($teacherUser && ($teacherUser->isWaliKelas() || $teacherUser->isKajur()))
+        @if(!$isStudentDetail && $teacherUser && ($teacherUser->isWaliKelas() || $teacherUser->isKajur()))
             <!-- Portal Switcher (Bimbingan / Wali Kelas / Kajur) -->
             <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-white/[0.08] border border-white/10">
                 <a href="{{ route('guru.dashboard') }}"
@@ -611,6 +635,7 @@
         {{-- ========================================================== --}}
         {{-- MIDDLE FOCUS CARD: Disesuaikan per Halaman                  --}}
         {{-- ========================================================== --}}
+        @if(!$isStudentDetail)
         <div class="flex items-stretch rounded-[22px] bg-white/[0.07] border border-white/10 backdrop-blur-xs">
             @if($isDashboard)
                 <!-- Left: Live Clock & Date -->
@@ -940,11 +965,14 @@
                 </div>
             @endif
         </div>
+        @endif
 
         {{-- ========================================================== --}}
         {{-- BOTTOM STRIP: Disesuaikan per Halaman                      --}}
         {{-- ========================================================== --}}
-        @if($isDashboard)
+        @if($isStudentDetail)
+            {{-- Slim detail mode: Profile 360° hero card sits immediately below --}}
+        @elseif($isDashboard)
             <!-- Mini Summary Strip inside Header (Pending Verification Counters) -->
             <div class="grid grid-cols-2 gap-2 pt-0.5">
                 <a href="{{ route('guru.journals') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 transition-colors">
