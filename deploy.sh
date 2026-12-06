@@ -64,6 +64,7 @@ chown -R www:www storage bootstrap/cache public/build 2>/dev/null || true
 chmod -R 775 storage bootstrap/cache
 
 php artisan queue:restart || true
+php artisan reverb:restart || true
 
 echo "✨ Menonaktifkan Mode Pemeliharaan..."
 php artisan up
