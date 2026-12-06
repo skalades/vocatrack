@@ -121,6 +121,11 @@
                                 <img src="{{ $ann->image_url }}" alt="" loading="lazy"
                                      class="absolute inset-0 w-full h-full object-cover"
                                      onerror="this.remove()">
+                                @if(count($ann->image_urls) > 1)
+                                    <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-[#0B2B25]/85 text-[#C6F26B] text-[9px] font-black">
+                                        +{{ count($ann->image_urls) - 1 }}
+                                    </span>
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -214,15 +219,19 @@
                 catBadge.append(d, document.createTextNode(data.category_label));
             }
 
-            const imgContainer = document.getElementById('modal-image-container');
-            const imgElem = document.getElementById('modal-image');
-            if (imgContainer && imgElem) {
-                if (data.image_url) {
-                    imgElem.src = data.image_url;
-                    imgContainer.classList.remove('hidden');
-                } else {
-                    imgContainer.classList.add('hidden');
-                    imgElem.removeAttribute('src');
+            if (window.renderStudentAnnouncementImages) {
+                window.renderStudentAnnouncementImages(data.image_urls, data.image_url, data.title);
+            } else {
+                const imgContainer = document.getElementById('modal-image-container');
+                const imgElem = document.getElementById('modal-image');
+                if (imgContainer && imgElem) {
+                    if (data.image_url) {
+                        imgElem.src = data.image_url;
+                        imgContainer.classList.remove('hidden');
+                    } else {
+                        imgContainer.classList.add('hidden');
+                        imgElem.removeAttribute('src');
+                    }
                 }
             }
 

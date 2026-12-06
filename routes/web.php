@@ -309,7 +309,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
 
     // Pusat Pesan Siswa (Baca Semua & Balas)
     Route::get('/pesan', [AdminSekolahMessageController::class, 'index'])->name('adminsekolah.messages');
-    Route::post('/pesan/{studentPkl}', [AdminSekolahMessageController::class, 'reply'])->name('adminsekolah.messages.reply');
+    Route::post('/pesan/{studentPkl}', [AdminSekolahMessageController::class, 'reply'])->middleware('throttle:30,1')->name('adminsekolah.messages.reply');
 
     // E-Sertifikat & Transkrip PKL
     Route::get('/certificates', [AdminSekolahCertificateController::class, 'certificates'])->name('adminsekolah.certificates');
@@ -393,7 +393,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
 
     // Pesan 2-Arah Siswa Bimbingan
     Route::get('/pesan', [StudentMessageController::class, 'guruIndex'])->name('guru.messages');
-    Route::post('/pesan/{studentPkl}', [StudentMessageController::class, 'guruReply'])->name('guru.messages.reply');
+    Route::post('/pesan/{studentPkl}', [StudentMessageController::class, 'guruReply'])->middleware('throttle:30,1')->name('guru.messages.reply');
 
     // Supervisi Lapangan & Berita Acara Kunjungan Guru
     Route::get('/supervisions', [TeacherController::class, 'supervisions'])->name('guru.supervisions');

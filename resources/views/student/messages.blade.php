@@ -152,7 +152,7 @@
                                     @endif
 
                                     <div class="text-[10px] text-slate-400 text-right pt-0.5">
-                                        {{ $msg->created_at->format('H:i') }} WIB
+                                        {{ $msg->created_at->format('H:i') }}
                                     </div>
                                 </div>
                             </div>
@@ -163,6 +163,7 @@
 
             <!-- Composer Form + Template Khusus -->
             <form action="{{ route('student.messages.store') }}" method="POST" enctype="multipart/form-data"
+                  onsubmit="const b=this.querySelector('button[type=submit]'); if(b){ if(b.dataset.submitting==='1'){ return false; } b.dataset.submitting='1'; b.disabled=true; b.classList.add('opacity-70','cursor-wait'); const s=b.querySelector('span'); if(s) s.textContent='Mengirim...'; }"
                   class="bg-white rounded-[24px] p-4 border border-[#DCE7E2] shadow-sm space-y-3">
                 @csrf
                 <input type="hidden" name="template_key" id="student-msg-template-key" value="{{ old('template_key') }}">

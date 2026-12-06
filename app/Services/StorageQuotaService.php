@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\JournalPhoto;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\StudentMessage;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +61,30 @@ class StorageQuotaService
                 $totalBytes += $this->sensitiveFileSize($photo->photo_path);
             }
         });
+
+        // 4b. Student message attachments (chunked query)
+        StudentMessage::where('school_id', $school->id)
+            ->whereNotNull('attachment_path')
+            ->select('id', 'attachment_path')
+            ->chunk(250, function ($messages) use (&$totalBytes) {
+                foreach ($messages as $msg) {
+                    $totalBytes += $this->sensitiveFileSize($msg->attachment_path);
+                }
+            });
+
+        // 4c. Announcement images (single & multi-photo)
+        Announcement::where('school_id', $school->id)
+            ->where(function ($q) {
+                $q->whereNotNull('image_path')->orWhereNotNull('image_paths');
+            })
+            ->select('id', 'image_path', 'image_paths')
+            ->chunk(250, function ($announcements) use ($disk, &$totalBytes) {
+                foreach ($announcements as $ann) {
+                    foreach ($ann->all_image_paths as $imgPath) {
+                        $totalBytes += $this->getFileSizeSafe($disk, $imgPath);
+                    }
+                }
+            });
 
         // 5. Update school storage_used_bytes cache & database safely
         try {

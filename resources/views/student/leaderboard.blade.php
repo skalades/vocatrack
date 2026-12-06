@@ -3,7 +3,7 @@
 @section('content')
 @php
     $companyName = $spkl?->company?->name ?? 'Perusahaan PKL';
-    $summary = $todayPeers['summary'] ?? ['total' => 0, 'checked_in' => 0, 'checked_out' => 0, 'journal_filled' => 0, 'missing_checkin' => 0, 'missing_checkout' => 0, 'missing_journal' => 0];
+    $summary = $todayPeers['summary'] ?? ['total' => 0, 'checked_in' => 0, 'checked_out' => 0, 'journal_filled' => 0, 'missing_checkin' => 0, 'missing_checkout' => 0, 'missing_journal' => 0, 'is_company_day_off' => false, 'company_day_off_reason' => null];
     $peers = $todayPeers['peers'] ?? collect();
     $entries = $leaderboard['entries'] ?? collect();
     $topThree = $leaderboard['top_three'] ?? collect();
@@ -11,7 +11,9 @@
     $nextEntry = $leaderboard['next_entry'] ?? null;
     $totalParticipants = $leaderboard['total_participants'] ?? 0;
     $periodLabel = $leaderboard['period_label'] ?? \Carbon\Carbon::today()->isoFormat('MMMM Y');
+    $hasAnyPoints = (bool) ($leaderboard['has_any_points'] ?? false);
     $needsAttentionCount = $peers->filter(fn ($p) => !$p->is_me && ($p->needs_checkin_reminder || $p->needs_checkout_reminder || $p->needs_journal_reminder))->count();
+    $isCompanyDayOff = (bool) ($summary['is_company_day_off'] ?? false);
 @endphp
 
 <div class="relative w-full flex flex-col font-sans pb-8">
@@ -201,18 +203,20 @@
                         </div>
 
                         <p class="text-[11px] text-[#CBE0D7] font-medium">
-                            @if($myEntry->rank === 1)
+                            @if(!$hasAnyPoints)
+                                Belum ada poin tercatat pada periode ini. Mulai presensi tepat waktu & isi jurnal untuk memimpin!
+                            @elseif($myEntry->rank === 1)
                                 Kamu sedang memimpin peringkat! Pertahankan disiplin absen dan jurnalmu.
                             @elseif($nextEntry)
                                 @php $gap = max(1, $nextEntry->points - $myEntry->points); @endphp
-                                Selisih <strong class="text-[#C6F26B]">{{ $gap }} poin</strong> lagi untuk menyalip posisi <strong>#{{ $nextEntry->rank }}</strong>!
+                                Selisih <strong class="text-[#C6F26B]">{{ $gap }} poin</strong> lagi untuk menyamai posisi <strong>#{{ $nextEntry->rank }}</strong>!
                             @endif
                         </p>
                     </div>
                 @endif
 
-                <!-- Podium Top 3 -->
-                @if($topThree->count() >= 2)
+                <!-- Podium Top 3 (hanya tampil bila sudah ada peserta yang mengumpulkan poin) -->
+                @if($hasAnyPoints && $topThree->count() >= 2)
                     @php
                         $first = $topThree->get(0);
                         $second = $topThree->get(1);
@@ -272,7 +276,7 @@
                 <div class="bg-white rounded-[24px] border border-[#DCE7E2] shadow-2xs overflow-hidden">
                     <div class="px-4 py-3 border-b border-[#EEF3F1] flex items-center justify-between">
                         <h2 class="text-xs font-extrabold text-[#10211D]">
-                            Peringkat {{ $scope === 'school' ? 'Sekolah (Top 30)' : 'Satu Perusahaan' }}
+                            Peringkat {{ $scope === 'school' ? 'Sekolah (Top 30)' : ($totalParticipants > $entries->count() ? 'Satu Perusahaan (Top ' . $entries->count() . ')' : 'Satu Perusahaan') }}
                         </h2>
                         <span class="text-[10.5px] font-bold text-[#5A6B65]">{{ $periodLabel }}</span>
                     </div>
@@ -327,15 +331,26 @@
                  PANEL 2: STATUS HARIAN REKAN SATU PERUSAHAAN
                  ========================================================= -->
             <section id="panel-rekan" class="{{ $activeTab === 'rekan' ? 'space-y-3.5' : 'hidden space-y-3.5' }}">
-                <!-- Banner Saling Mengingatkan -->
-                <div class="p-3.5 rounded-2xl bg-[#DDF3EC]/80 border border-[#B5E3D4] text-[#0B4A3E] text-[11.5px] leading-relaxed flex items-start gap-2.5">
-                    <svg class="w-4 h-4 text-[#0F7A66] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                    </svg>
-                    <span>
-                        Status hari ini ({{ \Carbon\Carbon::today()->isoFormat('dddd, D MMM Y') }}) untuk rekan di <strong>{{ $companyName }}</strong>. Yuk saling ingatkan bila ada teman yang belum absen atau isi jurnal!
-                    </span>
-                </div>
+                <!-- Banner Saling Mengingatkan / Info Hari Libur -->
+                @if($isCompanyDayOff)
+                    <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200/90 text-slate-700 text-[11.5px] leading-relaxed flex items-start gap-2.5">
+                        <svg class="w-4 h-4 text-slate-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <span>
+                            Hari ini ({{ \Carbon\Carbon::today()->isoFormat('dddd, D MMM Y') }}) adalah <strong>{{ $summary['company_day_off_reason'] ?? 'Hari Libur / Non-Hari Kerja' }}</strong> untuk <strong>{{ $companyName }}</strong>. Pengingat absen & jurnal dinonaktifkan.
+                        </span>
+                    </div>
+                @else
+                    <div class="p-3.5 rounded-2xl bg-[#DDF3EC]/80 border border-[#B5E3D4] text-[#0B4A3E] text-[11.5px] leading-relaxed flex items-start gap-2.5">
+                        <svg class="w-4 h-4 text-[#0F7A66] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span>
+                            Status hari ini ({{ \Carbon\Carbon::today()->isoFormat('dddd, D MMM Y') }}) untuk rekan di <strong>{{ $companyName }}</strong>. Yuk saling ingatkan bila ada teman yang belum absen atau isi jurnal!
+                        </span>
+                    </div>
+                @endif
 
                 <!-- Quick Filter Pills -->
                 <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -391,7 +406,11 @@
                                     </div>
                                 </div>
 
-                                @if($peer->is_non_working)
+                                @if($peer->is_day_off)
+                                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-extrabold shrink-0">
+                                        Libur / Off
+                                    </span>
+                                @elseif($peer->is_non_working)
                                     <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-extrabold shrink-0 uppercase">
                                         {{ $peer->attendance_status }}
                                     </span>
@@ -409,13 +428,15 @@
                             <!-- 3 Status Indicators: Absen Masuk, Absen Pulang, Jurnal -->
                             <div class="grid grid-cols-3 gap-1.5">
                                 <!-- Absen Masuk -->
-                                <div class="rounded-xl px-2.5 py-2 border text-center {{ $peer->has_checkin ? ($peer->is_late ? 'bg-amber-50/80 border-amber-200/80' : 'bg-emerald-50/80 border-emerald-200/80') : ($peer->is_non_working ? 'bg-slate-50 border-slate-200/70' : 'bg-rose-50/60 border-rose-200/70') }}">
+                                <div class="rounded-xl px-2.5 py-2 border text-center {{ $peer->has_checkin ? ($peer->is_late ? 'bg-amber-50/80 border-amber-200/80' : 'bg-emerald-50/80 border-emerald-200/80') : ($peer->is_day_off || $peer->is_non_working ? 'bg-slate-50 border-slate-200/70' : 'bg-rose-50/60 border-rose-200/70') }}">
                                     <span class="block text-[9.5px] font-bold text-slate-500">Absen Masuk</span>
                                     @if($peer->has_checkin)
                                         <span class="inline-flex items-center justify-center gap-1 text-[11px] font-extrabold mt-0.5 {{ $peer->is_late ? 'text-amber-800' : 'text-emerald-800' }}">
                                             <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                             <span class="tabular-nums">{{ $peer->checkin_time }}</span>
                                         </span>
+                                    @elseif($peer->is_day_off)
+                                        <span class="block text-[11px] font-bold text-slate-400 mt-0.5">Libur</span>
                                     @elseif($peer->is_non_working)
                                         <span class="block text-[11px] font-bold text-slate-500 mt-0.5 uppercase">{{ $peer->attendance_status }}</span>
                                     @else
@@ -439,14 +460,16 @@
                                 </div>
 
                                 <!-- Jurnal -->
-                                <div class="rounded-xl px-2.5 py-2 border text-center {{ $peer->has_journal ? 'bg-emerald-50/80 border-emerald-200/80' : ($peer->is_non_working ? 'bg-slate-50 border-slate-200/70' : 'bg-rose-50/60 border-rose-200/70') }}">
+                                <div class="rounded-xl px-2.5 py-2 border text-center {{ $peer->has_journal ? 'bg-emerald-50/80 border-emerald-200/80' : ($peer->has_incomplete_journal ? 'bg-amber-50/80 border-amber-200/80' : ($peer->is_day_off || $peer->is_non_working ? 'bg-slate-50 border-slate-200/70' : 'bg-rose-50/60 border-rose-200/70')) }}">
                                     <span class="block text-[9.5px] font-bold text-slate-500">Jurnal</span>
                                     @if($peer->has_journal)
                                         <span class="inline-flex items-center justify-center gap-1 text-[11px] font-extrabold text-emerald-800 mt-0.5">
                                             <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                             <span class="truncate">{{ $peer->journal_status_label }}</span>
                                         </span>
-                                    @elseif($peer->is_non_working)
+                                    @elseif($peer->has_incomplete_journal)
+                                        <span class="block text-[11px] font-extrabold text-amber-800 mt-0.5 truncate">{{ $peer->journal_status_label }}</span>
+                                    @elseif($peer->is_day_off || $peer->is_non_working)
                                         <span class="block text-[11px] font-bold text-slate-400 mt-0.5">—</span>
                                     @else
                                         <span class="block text-[11px] font-extrabold text-rose-700 mt-0.5">Belum</span>
@@ -556,16 +579,26 @@
             }, 1800);
         };
 
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(onCopied).catch(() => {});
-        } else {
+        const fallbackCopy = () => {
             const ta = document.createElement('textarea');
             ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
             document.body.appendChild(ta);
             ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            onCopied();
+            try {
+                document.execCommand('copy');
+                onCopied();
+            } finally {
+                document.body.removeChild(ta);
+            }
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(onCopied).catch(fallbackCopy);
+        } else {
+            fallbackCopy();
         }
     };
 </script>

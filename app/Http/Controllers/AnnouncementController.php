@@ -61,20 +61,26 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
         ], [
             'title.required' => 'Judul pengumuman wajib diisi.',
             'content.required' => 'Isi teks pengumuman wajib ditulis.',
             'image.max' => 'Ukuran gambar maksimal 2MB.',
             'image.mimes' => 'Format gambar harus berupa JPG, PNG, atau WEBP.',
+            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
+            'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
         $this->validateTargetScope($request, $schoolId);
+        $uploadedImages = $this->extractUploadedImages($request);
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
             $request->all(),
-            $request->file('image')
+            $uploadedImages
         );
 
         return redirect()->route('adminsekolah.announcements')
@@ -99,18 +105,30 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'removed_images' => ['nullable', 'array'],
+            'removed_images.*' => ['string'],
             'remove_image' => ['nullable', 'boolean'],
             'is_pinned' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
+            'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
         $this->validateTargetScope($request, $schoolId);
+        $uploadedImages = $this->extractUploadedImages($request);
+        $removedImages = array_values(array_filter((array) $request->input('removed_images', []), 'is_string'));
+        $this->validateTotalImageLimit($announcement, $uploadedImages, $request->boolean('remove_image'), $removedImages);
 
         $this->announcementService->updateAnnouncement(
             $announcement,
             $request->all(),
-            $request->file('image'),
-            $request->boolean('remove_image')
+            $uploadedImages,
+            $request->boolean('remove_image'),
+            $removedImages
         );
 
         return redirect()->route('adminsekolah.announcements')
@@ -189,15 +207,22 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
+        ], [
+            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
+            'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
         $this->validateTargetScope($request, $schoolId);
+        $uploadedImages = $this->extractUploadedImages($request);
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
             $request->all(),
-            $request->file('image')
+            $uploadedImages
         );
 
         return redirect()->route('guru.announcements')
@@ -221,17 +246,29 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'removed_images' => ['nullable', 'array'],
+            'removed_images.*' => ['string'],
             'remove_image' => ['nullable', 'boolean'],
             'is_pinned' => ['nullable', 'boolean'],
+        ], [
+            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
+            'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
         $this->validateTargetScope($request, Auth::user()->school_id);
+        $uploadedImages = $this->extractUploadedImages($request);
+        $removedImages = array_values(array_filter((array) $request->input('removed_images', []), 'is_string'));
+        $this->validateTotalImageLimit($announcement, $uploadedImages, $request->boolean('remove_image'), $removedImages);
 
         $this->announcementService->updateAnnouncement(
             $announcement,
             $request->all(),
-            $request->file('image'),
-            $request->boolean('remove_image')
+            $uploadedImages,
+            $request->boolean('remove_image'),
+            $removedImages
         );
 
         return redirect()->route('guru.announcements')
@@ -381,6 +418,7 @@ class AnnouncementController extends Controller
                 'major_name' => $announcement->major?->name ?? 'Semua Jurusan',
                 'company_name' => $announcement->company?->name,
                 'image_url' => $announcement->image_url,
+                'image_urls' => $announcement->image_urls,
                 'author_name' => $announcement->author?->name ?? 'Pihak Sekolah',
                 'author_role' => $announcement->author?->role ?? '-',
                 'published_at' => $announcement->published_at ? $announcement->published_at->isoFormat('dddd, D MMMM Y • HH:mm') : $announcement->created_at->isoFormat('dddd, D MMMM Y • HH:mm'),
@@ -441,11 +479,69 @@ class AnnouncementController extends Controller
             'major_name' => $latest->major?->name ?? 'Semua Jurusan',
             'company_name' => $latest->company?->name,
             'image_url' => $latest->image_url,
+            'image_urls' => $latest->image_urls,
             'author_name' => $latest->author?->name ?? 'Pihak Sekolah',
             'author_role' => $latest->author?->role ?? '-',
             'published_at' => $latest->published_at ? $latest->published_at->isoFormat('dddd, D MMMM Y • HH:mm') : $latest->created_at->isoFormat('dddd, D MMMM Y • HH:mm'),
             'is_pinned' => $latest->is_pinned,
         ]);
+    }
+
+    /**
+     * Gabungkan input single legacy (`image`) dan multi-upload (`images[]`) menjadi array UploadedFile tervalidasi.
+     *
+     * @return array<int, \Illuminate\Http\UploadedFile>
+     */
+    protected function extractUploadedImages(Request $request): array
+    {
+        $files = [];
+        $multi = $request->file('images');
+        if (is_array($multi)) {
+            foreach ($multi as $file) {
+                if ($file instanceof \Illuminate\Http\UploadedFile) {
+                    $files[] = $file;
+                }
+            }
+        }
+        $single = $request->file('image');
+        if ($single instanceof \Illuminate\Http\UploadedFile) {
+            $files[] = $single;
+        }
+
+        if (count($files) > AnnouncementService::MAX_IMAGES) {
+            throw ValidationException::withMessages([
+                'images' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            ]);
+        }
+
+        return $files;
+    }
+
+    /**
+     * Pastikan total gambar yang dipertahankan + gambar baru tidak melebihi batas maksimal.
+     *
+     * @param  array<int, \Illuminate\Http\UploadedFile>  $uploadedImages
+     * @param  array<int, string>  $removedImages
+     */
+    protected function validateTotalImageLimit(
+        Announcement $announcement,
+        array $uploadedImages,
+        bool $removeAll,
+        array $removedImages
+    ): void {
+        if (empty($uploadedImages)) {
+            return;
+        }
+
+        $keptCount = $removeAll
+            ? 0
+            : count(array_diff($announcement->all_image_paths, $removedImages));
+
+        if (($keptCount + count($uploadedImages)) > AnnouncementService::MAX_IMAGES) {
+            throw ValidationException::withMessages([
+                'images' => 'Total gambar pengumuman maksimal ' . AnnouncementService::MAX_IMAGES . ' foto. Hapus beberapa gambar lama terlebih dahulu.',
+            ]);
+        }
     }
 
     /**

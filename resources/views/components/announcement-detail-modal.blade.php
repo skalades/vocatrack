@@ -16,6 +16,7 @@
         <div id="shared-ann-img-container" class="hidden rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 cursor-zoom-in max-h-64" onclick="zoomSharedAnnouncementImage()">
             <img id="shared-ann-img" src="" alt="Lampiran Pengumuman" class="w-full h-full object-cover">
         </div>
+        <div id="shared-ann-gallery" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
         <div class="space-y-1.5">
             <h3 id="shared-ann-title" class="text-base font-extrabold text-slate-900 tracking-tight leading-snug"></h3>
@@ -58,15 +59,46 @@
 
         const imgContainer = document.getElementById('shared-ann-img-container');
         const imgElem = document.getElementById('shared-ann-img');
+        const gallery = document.getElementById('shared-ann-gallery');
 
-        if (ann.image_path) {
-            sharedAnnouncementImageUrl = ann.image_url || ('/storage/' + ann.image_path);
+        const urls = (Array.isArray(ann.image_urls) && ann.image_urls.length > 0)
+            ? ann.image_urls.filter(Boolean)
+            : (ann.image_path ? [ann.image_url || ('/storage/' + ann.image_path)] : []);
+
+        if (urls.length > 0) {
+            sharedAnnouncementImageUrl = urls[0];
             imgElem.src = sharedAnnouncementImageUrl;
             imgContainer.classList.remove('hidden');
         } else {
             sharedAnnouncementImageUrl = null;
             imgContainer.classList.add('hidden');
             imgElem.src = '';
+        }
+
+        if (gallery) {
+            gallery.innerHTML = '';
+            if (urls.length > 1) {
+                urls.slice(1).forEach((url, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'rounded-xl overflow-hidden bg-slate-100 border border-slate-200 aspect-[4/3] cursor-zoom-in group';
+                    btn.title = 'Klik untuk memperbesar foto ' + (idx + 2);
+                    btn.onclick = () => {
+                        if (typeof openImageLightbox === 'function') {
+                            openImageLightbox(url, ann.title || 'Lampiran Pengumuman');
+                        }
+                    };
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = 'Lampiran ' + (idx + 2);
+                    img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-200';
+                    btn.appendChild(img);
+                    gallery.appendChild(btn);
+                });
+                gallery.classList.remove('hidden');
+            } else {
+                gallery.classList.add('hidden');
+            }
         }
 
         document.getElementById('modal-shared-announcement-detail').classList.remove('hidden');

@@ -26,16 +26,23 @@ class StudentLeaderboardController extends Controller
 
         $todayPeers = null;
         $leaderboard = null;
+        $hasCompany = (bool) $spkl?->company_id;
 
         if ($spkl) {
             $spkl->loadMissing(['company', 'student.class']);
-            $todayPeers = $this->leaderboardService->getCompanyPeersTodayStatus($spkl);
-            $leaderboard = $this->leaderboardService->getLeaderboard($spkl, $scope, $period, 30);
+            if ($hasCompany) {
+                $todayPeers = $this->leaderboardService->getCompanyPeersTodayStatus($spkl);
+            }
+            $effectiveScope = $hasCompany ? $scope : 'school';
+            $limit = $effectiveScope === 'company' ? 100 : 30;
+            $leaderboard = $this->leaderboardService->getLeaderboard($spkl, $effectiveScope, $period, $limit);
+            $scope = $effectiveScope;
         }
 
         return view('student.leaderboard', compact(
             'student',
             'spkl',
+            'hasCompany',
             'activeTab',
             'scope',
             'period',

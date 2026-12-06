@@ -4,7 +4,7 @@
     $sbPendingResets = $sbTeacher ? \App\Models\StudentPasswordResetRequest::where('teacher_id', $sbTeacher->id)->where('status', 'pending')->count() : 0;
     $sbPendingJournals = $sbSpklIds->isNotEmpty() ? \App\Models\Journal::whereIn('student_pkl_id', $sbSpklIds)->where('status', 'review_guru')->count() : 0;
     $sbPendingRequests = $sbSpklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $sbSpklIds)->forTeacherReview()->where('status', 'pending')->count() : 0;
-    $sbUnreadMessages = $sbSpklIds->isNotEmpty() ? \App\Models\StudentMessage::whereIn('student_pkl_id', $sbSpklIds)->where('sender_role', 'siswa')->whereNull('read_by_teacher_at')->count() : 0;
+    $sbUnreadMessages = $sbTeacher ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher($sbTeacher) : 0;
 @endphp
 
 @if(auth()->user()->isKajur() && request()->is('kajur*'))

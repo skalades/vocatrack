@@ -21,6 +21,7 @@ class Announcement extends Model
         'content',
         'category',
         'image_path',
+        'image_paths',
         'target_role',
         'target_major_id',
         'target_company_id',
@@ -29,9 +30,16 @@ class Announcement extends Model
         'published_at',
     ];
 
+    protected $appends = [
+        'image_url',
+        'image_urls',
+        'all_image_paths',
+    ];
+
     protected function casts(): array
     {
         return [
+            'image_paths' => 'array',
             'is_pinned' => 'boolean',
             'is_active' => 'boolean',
             'published_at' => 'datetime',
@@ -153,9 +161,40 @@ class Announcement extends Model
         });
     }
 
+    /**
+     * Daftar seluruh path gambar pengumuman yang dinormalisasi (kompatibel penuh dengan data lama image_path tunggal).
+     *
+     * @return array<int, string>
+     */
+    public function getAllImagePathsAttribute(): array
+    {
+        $paths = is_array($this->image_paths) ? $this->image_paths : [];
+        if (empty($paths) && !empty($this->image_path)) {
+            $paths = [$this->image_path];
+        }
+
+        return array_values(array_unique(array_filter(array_map(
+            fn ($p) => is_string($p) ? trim($p) : '',
+            $paths
+        ))));
+    }
+
+    /**
+     * Daftar URL publik seluruh gambar pengumuman.
+     *
+     * @return array<int, string>
+     */
+    public function getImageUrlsAttribute(): array
+    {
+        return array_map(
+            fn (string $path) => asset('storage/' . $path),
+            $this->all_image_paths
+        );
+    }
+
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image_path ? asset('storage/' . $this->image_path) : null;
+        return $this->image_urls[0] ?? null;
     }
 
     public function getCategoryLabelAttribute(): string

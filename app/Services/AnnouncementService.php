@@ -11,12 +11,14 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AnnouncementService
 {
+    public const MAX_IMAGES = 5;
     /**
      * Get scoped announcements for the authenticated user with optional filtering.
      */
@@ -106,6 +108,7 @@ class AnnouncementService
                     'major_name' => $ann->major?->name,
                     'company_name' => $ann->company?->name,
                     'image_url' => $ann->image_url,
+                    'image_urls' => $ann->image_urls,
                     'author_name' => $ann->author?->name ?? 'Pihak Sekolah',
                     'author_role' => $ann->author?->role ?? '-',
                     'published_at' => $timestamp->isoFormat('dddd, D MMMM Y • HH:mm'),
@@ -132,38 +135,46 @@ class AnnouncementService
     }
 
     /**
-     * Create a new announcement with optional image.
+     * Create a new announcement with optional single or multiple images (max 5).
+     *
+     * @param  UploadedFile|array<int, UploadedFile>|null  $imageFiles
      */
-    public function createAnnouncement(User $author, array $data, ?UploadedFile $imageFile = null): Announcement
+    public function createAnnouncement(User $author, array $data, UploadedFile|array|null $imageFiles = null): Announcement
     {
         $schoolId = $author->school_id;
-        $imagePath = null;
-
-        if ($imageFile && $imageFile->isValid()) {
-            $extension = $imageFile->getClientOriginalExtension() ?: 'jpg';
-            $fileName = Str::random(32) . '.' . strtolower($extension);
-            $year = Carbon::now()->format('Y');
-            $dir = "schools/{$schoolId}/announcements/{$year}";
-            
-            $imagePath = $imageFile->storeAs($dir, $fileName, 'public');
-        }
+        [$storedPaths, $storedBytes] = $this->storeUploadedImages($schoolId, $imageFiles, self::MAX_IMAGES);
 
         $targets = $this->resolveNormalizedTargets($data);
 
-        $announcement = Announcement::create([
-            'school_id' => $schoolId,
-            'author_id' => $author->id,
-            'title' => $data['title'],
-            'content' => $data['content'],
-            'category' => $data['category'] ?? 'umum',
-            'image_path' => $imagePath,
-            'target_role' => $targets['target_role'],
-            'target_major_id' => $targets['target_major_id'],
-            'target_company_id' => $targets['target_company_id'],
-            'is_pinned' => !empty($data['is_pinned']),
-            'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : true,
-            'published_at' => Carbon::now(),
-        ]);
+        try {
+            $announcement = Announcement::create([
+                'school_id' => $schoolId,
+                'author_id' => $author->id,
+                'title' => $data['title'],
+                'content' => $data['content'],
+                'category' => $data['category'] ?? 'umum',
+                'image_path' => $storedPaths[0] ?? null,
+                'image_paths' => !empty($storedPaths) ? $storedPaths : null,
+                'target_role' => $targets['target_role'],
+                'target_major_id' => $targets['target_major_id'],
+                'target_company_id' => $targets['target_company_id'],
+                'is_pinned' => !empty($data['is_pinned']),
+                'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : true,
+                'published_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+            foreach ($storedPaths as $p) {
+                Storage::disk('public')->delete($p);
+            }
+            throw $e;
+        }
+
+        if ($storedBytes > 0 && $author->school_id) {
+            $author->loadMissing('school');
+            if ($author->school) {
+                app(StorageQuotaService::class)->recordUpload($author->school, $storedBytes);
+            }
+        }
 
         $this->markAsRead($announcement, $author);
         $this->notifyTargetedUsers($announcement);
@@ -306,31 +317,43 @@ class AnnouncementService
     }
 
     /**
-     * Update an existing announcement.
+     * Update an existing announcement, supporting selective photo removal and multi-photo additions.
+     *
+     * @param  UploadedFile|array<int, UploadedFile>|null  $imageFiles
+     * @param  array<int, string>  $removedImagePaths
      */
-    public function updateAnnouncement(Announcement $announcement, array $data, ?UploadedFile $imageFile = null, bool $removeImage = false): Announcement
-    {
+    public function updateAnnouncement(
+        Announcement $announcement,
+        array $data,
+        UploadedFile|array|null $imageFiles = null,
+        bool $removeImage = false,
+        array $removedImagePaths = []
+    ): Announcement {
         $wasActive = (bool) $announcement->is_active;
-        $imagePath = $announcement->image_path;
+        $currentPaths = $announcement->all_image_paths;
 
-        if ($removeImage && $imagePath) {
-            Storage::disk('public')->delete($imagePath);
-            $imagePath = null;
-        }
-
-        if ($imageFile && $imageFile->isValid()) {
-            if ($imagePath) {
-                Storage::disk('public')->delete($imagePath);
+        if ($removeImage && !empty($currentPaths)) {
+            foreach ($currentPaths as $oldPath) {
+                Storage::disk('public')->delete($oldPath);
             }
-
-            $schoolId = $announcement->school_id;
-            $extension = $imageFile->getClientOriginalExtension() ?: 'jpg';
-            $fileName = Str::random(32) . '.' . strtolower($extension);
-            $year = Carbon::now()->format('Y');
-            $dir = "schools/{$schoolId}/announcements/{$year}";
-            
-            $imagePath = $imageFile->storeAs($dir, $fileName, 'public');
+            $currentPaths = [];
+        } elseif (!empty($removedImagePaths)) {
+            // Hanya hapus path yang benar-benar milik pengumuman ini (cegah path traversal / penghapusan lintas tenant)
+            $removeSet = array_flip(array_map('strval', $removedImagePaths));
+            $kept = [];
+            foreach ($currentPaths as $existingPath) {
+                if (isset($removeSet[$existingPath])) {
+                    Storage::disk('public')->delete($existingPath);
+                } else {
+                    $kept[] = $existingPath;
+                }
+            }
+            $currentPaths = $kept;
         }
+
+        $remainingSlots = max(0, self::MAX_IMAGES - count($currentPaths));
+        [$newPaths, $storedBytes] = $this->storeUploadedImages($announcement->school_id, $imageFiles, $remainingSlots);
+        $finalPaths = array_values(array_merge($currentPaths, $newPaths));
 
         $targets = $this->resolveNormalizedTargets($data, $announcement);
 
@@ -338,13 +361,21 @@ class AnnouncementService
             'title' => $data['title'] ?? $announcement->title,
             'content' => $data['content'] ?? $announcement->content,
             'category' => $data['category'] ?? $announcement->category,
-            'image_path' => $imagePath,
+            'image_path' => $finalPaths[0] ?? null,
+            'image_paths' => !empty($finalPaths) ? $finalPaths : null,
             'target_role' => $targets['target_role'],
             'target_major_id' => $targets['target_major_id'],
             'target_company_id' => $targets['target_company_id'],
             'is_pinned' => isset($data['is_pinned']) ? (bool)$data['is_pinned'] : $announcement->is_pinned,
             'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : $announcement->is_active,
         ]);
+
+        if ($storedBytes > 0 && $announcement->school_id) {
+            $announcement->loadMissing('school');
+            if ($announcement->school) {
+                app(StorageQuotaService::class)->recordUpload($announcement->school, $storedBytes);
+            }
+        }
 
         if (! $wasActive && $announcement->is_active) {
             $this->notifyTargetedUsers($announcement);
@@ -354,15 +385,72 @@ class AnnouncementService
     }
 
     /**
-     * Delete an announcement and its media.
+     * Delete an announcement and all of its media files.
      */
     public function deleteAnnouncement(Announcement $announcement): bool
     {
-        if ($announcement->image_path) {
-            Storage::disk('public')->delete($announcement->image_path);
+        foreach ($announcement->all_image_paths as $path) {
+            Storage::disk('public')->delete($path);
         }
 
         return (bool) $announcement->delete();
+    }
+
+    /**
+     * Simpan satu atau beberapa gambar pengumuman dengan kompresi ringan pada disk public.
+     *
+     * @param  UploadedFile|array<int, UploadedFile>|null  $imageFiles
+     * @return array{0: array<int, string>, 1: int}
+     */
+    protected function storeUploadedImages(?int $schoolId, UploadedFile|array|null $imageFiles, int $maxCount): array
+    {
+        if ($maxCount <= 0 || $imageFiles === null) {
+            return [[], 0];
+        }
+
+        $files = $imageFiles instanceof UploadedFile ? [$imageFiles] : array_values(array_filter(
+            $imageFiles,
+            fn ($f) => $f instanceof UploadedFile && $f->isValid()
+        ));
+
+        if (empty($files)) {
+            return [[], 0];
+        }
+
+        $files = array_slice($files, 0, $maxCount);
+        $year = Carbon::now()->format('Y');
+        $dir = "schools/{$schoolId}/announcements/{$year}";
+        $storedPaths = [];
+        $totalBytes = 0;
+
+        foreach ($files as $imageFile) {
+            $stored = null;
+            try {
+                $compressed = app(ImageCompressionService::class)->compressUploadedFile($imageFile, 1600, 82);
+                if (!empty($compressed['data'])) {
+                    $ext = strtolower($compressed['extension'] ?: 'jpg');
+                    $path = "{$dir}/" . Str::random(32) . '.' . $ext;
+                    Storage::disk('public')->put($path, $compressed['data']);
+                    $stored = $path;
+                    $totalBytes += (int) ($compressed['size'] ?? strlen($compressed['data']));
+                }
+            } catch (\Throwable $e) {
+                Log::warning('[ANNOUNCEMENT] Fallback simpan gambar tanpa kompresi: ' . $e->getMessage());
+            }
+
+            if ($stored === null) {
+                $extension = $imageFile->getClientOriginalExtension() ?: 'jpg';
+                $fileName = Str::random(32) . '.' . strtolower($extension);
+                $stored = $imageFile->storeAs($dir, $fileName, 'public');
+                $totalBytes += (int) ($imageFile->getSize() ?: 0);
+            }
+
+            if ($stored) {
+                $storedPaths[] = $stored;
+            }
+        }
+
+        return [$storedPaths, $totalBytes];
     }
 
     /**

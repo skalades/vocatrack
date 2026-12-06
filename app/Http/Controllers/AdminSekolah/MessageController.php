@@ -35,13 +35,15 @@ class MessageController extends BaseAdminSekolahController
 
         $selectedSpklId = $request->integer('spkl');
         $selectedSpkl = null;
+        $isMobileRequest = \App\Services\DeviceService::isAdminMobilePreview()
+            || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
 
         if ($selectedSpklId > 0) {
             $selectedSpkl = StudentPkl::where('id', $selectedSpklId)
                 ->where('school_id', $schoolId)
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
-        } elseif ($threads->isNotEmpty()) {
+        } elseif (!$isMobileRequest && $threads->isNotEmpty()) {
             $selectedSpkl = $threads->first()->spkl;
         }
 
@@ -50,14 +52,17 @@ class MessageController extends BaseAdminSekolahController
             $this->messageService->markReadByAdmin($selectedSpkl);
             $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
 
-            $threads = $threads->map(function ($t) use ($selectedSpkl) {
-                if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
-                    $t->unread_count = 0;
-                }
+            $threads->setCollection(
+                $threads->getCollection()->map(function ($t) use ($selectedSpkl) {
+                    if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
+                        $t->unread_count = 0;
+                    }
 
-                return $t;
-            });
-            $stats['unread_messages'] = $this->messageService->countUnreadForAdmin($schoolId);
+                    return $t;
+                })
+            );
+            $teacherFilterId = !empty($filters['teacher_id']) ? (int) $filters['teacher_id'] : null;
+            $stats['unread_messages'] = $this->messageService->countUnreadForAdmin($schoolId, $teacherFilterId);
         }
 
         $templates = StudentMessage::TEMPLATES;

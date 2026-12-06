@@ -94,7 +94,7 @@
         <!-- Daftar Percakapan -->
         <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
             <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Daftar Percakapan ({{ $threads->count() }})</h2>
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Daftar Percakapan ({{ method_exists($threads, 'total') ? $threads->total() : $threads->count() }})</h2>
             </div>
 
             @if($threads->isEmpty())
@@ -111,7 +111,7 @@
                             $sClass = $thread->spkl->student?->class?->name ?? '-';
                             $cName = $thread->spkl->company?->name ?? 'DU/DI';
                         @endphp
-                        <a href="{{ route('guru.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}"
+                        <a href="{{ route('guru.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}#chat-pane-anchor"
                            class="block px-4 py-3.5 transition-colors {{ $isSelected ? 'bg-[#DDF3EC]/70 border-l-4 border-l-[#0B2B25]' : 'hover:bg-slate-50' }}">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0 flex-1">
@@ -147,13 +147,23 @@
 
                             <p class="text-[11.5px] text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
                                 @if(!$thread->latest_message->isFromStudent())
-                                    <span class="font-bold text-[#0B5E4E]">{{ $thread->latest_message->isFromAdmin() ? 'Admin:' : 'Anda:' }}</span>
+                                    @php
+                                        $staffLabel = $thread->latest_message->isFromAdmin()
+                                            ? 'Admin:'
+                                            : ((int) $thread->latest_message->sender_id === (int) auth()->id() ? 'Anda:' : ($thread->latest_message->sender?->name . ':'));
+                                    @endphp
+                                    <span class="font-bold text-[#0B5E4E]">{{ $staffLabel }}</span>
                                 @endif
                                 {{ $thread->latest_message->body }}
                             </p>
                         </a>
                     @endforeach
                 </div>
+                @if(method_exists($threads, 'hasPages') && $threads->hasPages())
+                    <div class="p-3 border-t border-slate-100 bg-slate-50/50">
+                        {{ $threads->links() }}
+                    </div>
+                @endif
             @endif
         </div>
 

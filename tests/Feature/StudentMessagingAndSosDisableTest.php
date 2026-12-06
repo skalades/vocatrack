@@ -322,4 +322,71 @@ class StudentMessagingAndSosDisableTest extends TestCase
             ->count();
         $this->assertSame(0, $unreadByStudent);
     }
+
+    public function test_backend_rejects_sos_emergency_submission_when_sos_is_disabled(): void
+    {
+        $this->assertFalse($this->school->isSosEnabled());
+
+        // Coba bypass UI dengan POST langsung urgency=critical & category=emergency -> wajib ditolak
+        $blocked = $this->actingAs($this->studentUser)->post(route('student.incident.store'), [
+            'category' => 'emergency',
+            'urgency' => 'critical',
+            'subject' => 'Bypass SOS',
+            'description' => 'Mencoba mengirim SOS padahal fitur dinonaktifkan.',
+        ]);
+        $blocked->assertSessionHasErrors(['category', 'urgency']);
+        $this->assertDatabaseCount('incident_reports', 0);
+
+        // Laporan kendala biasa (non-SOS) tetap diperbolehkan
+        $normal = $this->actingAs($this->studentUser)->post(route('student.incident.store'), [
+            'category' => 'administrative',
+            'urgency' => 'medium',
+            'subject' => 'Kendala Jam Kerja',
+            'description' => 'Jam kerja tidak sesuai kesepakatan awal.',
+        ]);
+        $normal->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('incident_reports', 1);
+
+        // Setelah sos_enabled diaktifkan, emergency/critical kembali diterima
+        SchoolSetting::create([
+            'school_id' => $this->school->id,
+            'key' => 'sos_enabled',
+            'value' => '1',
+        ]);
+        $this->studentUser->refresh();
+
+        $allowed = $this->actingAs($this->studentUser)->post(route('student.incident.store'), [
+            'category' => 'emergency',
+            'urgency' => 'critical',
+            'subject' => 'Kondisi Darurat Aktif',
+            'description' => 'Darurat saat fitur SOS telah diaktifkan kembali.',
+        ]);
+        $allowed->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('incident_reports', 2);
+    }
+
+    public function test_sql_inbox_filters_and_teacher_scoped_unread_stats(): void
+    {
+        $this->actingAs($this->studentUser)->post(route('student.messages.store'), [
+            'template_key' => 'kendala_aplikasi',
+            'body' => 'GPS error saat check-in pagi di pabrik.',
+        ])->assertRedirect(route('student.messages'));
+
+        // Filter admin berdasarkan template & keyword pencarian
+        $filtered = $this->actingAs($this->adminUser)->get(route('adminsekolah.messages', [
+            'template' => 'kendala_aplikasi',
+            'search' => 'GPS error',
+            'teacher_id' => $this->teacher->id,
+        ]));
+        $filtered->assertOk();
+        $filtered->assertSee('Andi Siswa PKL');
+        $filtered->assertSee('GPS error saat check-in pagi');
+
+        // Filter dengan guru lain yang tidak punya bimbingan -> daftar kosong
+        $emptyForOther = $this->actingAs($this->adminUser)->get(route('adminsekolah.messages', [
+            'teacher_id' => $this->otherTeacher->id,
+        ]));
+        $emptyForOther->assertOk();
+        $emptyForOther->assertSee('Belum ada percakapan siswa');
+    }
 }

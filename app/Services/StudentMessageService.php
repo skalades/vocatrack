@@ -7,11 +7,25 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\StudentMessageReceivedNotification;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\LengthAwarePaginator as ConcretePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class StudentMessageService
 {
+    /** @var array<string, int> Memoisasi ringan per-request agar badge di sidebar/dock/sheet tidak query ganda. */
+    protected static array $unreadMemo = [];
+
+    public static function clearUnreadMemo(): void
+    {
+        self::$unreadMemo = [];
+    }
+
     /**
      * Kirim pesan baru pada percakapan StudentPkl (oleh siswa, guru pembimbing, atau admin sekolah).
      */
@@ -23,72 +37,146 @@ class StudentMessageService
         ?UploadedFile $attachment = null
     ): StudentMessage {
         $attachmentPath = null;
+        $storedBytes = 0;
+        $secureFiles = app(SecureFileService::class);
+
         if ($attachment) {
-            $attachmentPath = app(SecureFileService::class)->storeUploadedFile(
-                $attachment,
-                'schools/' . $spkl->school_id . '/messages/' . date('Y')
-            );
+            [$attachmentPath, $storedBytes] = $this->storeCompressedAttachment($spkl, $attachment, $secureFiles);
         }
 
         $now = now();
         $senderRole = (string) $sender->role;
 
-        $message = StudentMessage::create([
-            'school_id' => $spkl->school_id,
-            'student_pkl_id' => $spkl->id,
-            'sender_id' => $sender->id,
-            'sender_role' => $senderRole,
-            'template_key' => ($senderRole === 'siswa' && $templateKey && array_key_exists($templateKey, StudentMessage::TEMPLATES))
-                ? $templateKey
-                : null,
-            'body' => trim($body),
-            'attachment_path' => $attachmentPath,
-            'read_by_student_at' => $senderRole === 'siswa' ? $now : null,
-            'read_by_teacher_at' => $senderRole === 'guru-pembimbing' ? $now : null,
-            'read_by_admin_at' => $senderRole === 'admin-sekolah' ? $now : null,
-        ]);
+        try {
+            $message = StudentMessage::create([
+                'school_id' => $spkl->school_id,
+                'student_pkl_id' => $spkl->id,
+                'sender_id' => $sender->id,
+                'sender_role' => $senderRole,
+                'template_key' => ($senderRole === 'siswa' && $templateKey && array_key_exists($templateKey, StudentMessage::TEMPLATES))
+                    ? $templateKey
+                    : null,
+                'body' => trim($body),
+                'attachment_path' => $attachmentPath,
+                'read_by_student_at' => $senderRole === 'siswa' ? $now : null,
+                'read_by_teacher_at' => $senderRole === 'guru-pembimbing' ? $now : null,
+                'read_by_admin_at' => $senderRole === 'admin-sekolah' ? $now : null,
+            ]);
+        } catch (\Throwable $e) {
+            if ($attachmentPath) {
+                $secureFiles->delete($attachmentPath);
+            }
+            throw $e;
+        }
+
+        if ($attachmentPath && $storedBytes > 0 && $spkl->school_id) {
+            $spkl->loadMissing('school');
+            if ($spkl->school) {
+                app(StorageQuotaService::class)->recordUpload($spkl->school, $storedBytes);
+            }
+        }
+
+        self::clearUnreadMemo();
 
         $message->load(['sender', 'studentPkl.student.user', 'studentPkl.teacher.user']);
 
-        $this->notifyRecipients($message, $spkl, $sender);
+        try {
+            $this->notifyRecipients($message, $spkl, $sender);
+        } catch (\Throwable $e) {
+            Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage(), [
+                'student_message_id' => $message->id,
+                'student_pkl_id' => $spkl->id,
+            ]);
+        }
 
         return $message;
     }
 
     /**
-     * Ambil seluruh pesan kronologis untuk 1 penugasan PKL siswa.
+     * Kompres lampiran gambar sebelum disimpan ke disk privat agar hemat kuota penyimpanan sekolah.
+     *
+     * @return array{0: string, 1: int}
      */
-    public function getMessagesForStudentPkl(StudentPkl $spkl): Collection
+    protected function storeCompressedAttachment(
+        StudentPkl $spkl,
+        UploadedFile $attachment,
+        SecureFileService $secureFiles
+    ): array {
+        $dir = 'schools/' . $spkl->school_id . '/messages/' . date('Y');
+
+        try {
+            $compressed = app(ImageCompressionService::class)->compressUploadedFile($attachment);
+            if (!empty($compressed['data'])) {
+                $ext = strtolower($compressed['extension'] ?: 'jpg');
+                $path = $dir . '/' . Str::random(32) . '.' . $ext;
+                $secureFiles->putContents($path, $compressed['data']);
+
+                return [$path, (int) ($compressed['size'] ?? strlen($compressed['data']))];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('[STUDENT MESSAGE] Fallback simpan lampiran tanpa kompresi: ' . $e->getMessage());
+        }
+
+        $path = $secureFiles->storeUploadedFile($attachment, $dir);
+
+        return [$path, $secureFiles->size($path)];
+    }
+
+    /**
+     * Ambil pesan kronologis untuk 1 penugasan PKL siswa (dibatasi agar thread panjang tetap ringan).
+     */
+    public function getMessagesForStudentPkl(StudentPkl $spkl, int $limit = 100): Collection
     {
         return StudentMessage::where('student_pkl_id', $spkl->id)
             ->with('sender:id,name,role')
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(max(1, $limit))
+            ->get()
+            ->reverse()
+            ->values();
     }
 
     public function markReadByStudent(StudentPkl $spkl): int
     {
-        return StudentMessage::where('student_pkl_id', $spkl->id)
+        $updated = StudentMessage::where('student_pkl_id', $spkl->id)
             ->where('sender_role', '!=', 'siswa')
             ->whereNull('read_by_student_at')
             ->update(['read_by_student_at' => now()]);
+
+        if ($updated > 0) {
+            self::clearUnreadMemo();
+        }
+
+        return $updated;
     }
 
     public function markReadByTeacher(StudentPkl $spkl): int
     {
-        return StudentMessage::where('student_pkl_id', $spkl->id)
+        $updated = StudentMessage::where('student_pkl_id', $spkl->id)
             ->where('sender_role', '!=', 'guru-pembimbing')
             ->whereNull('read_by_teacher_at')
             ->update(['read_by_teacher_at' => now()]);
+
+        if ($updated > 0) {
+            self::clearUnreadMemo();
+        }
+
+        return $updated;
     }
 
     public function markReadByAdmin(StudentPkl $spkl): int
     {
-        return StudentMessage::where('student_pkl_id', $spkl->id)
+        $updated = StudentMessage::where('student_pkl_id', $spkl->id)
             ->where('sender_role', '!=', 'admin-sekolah')
             ->whereNull('read_by_admin_at')
             ->update(['read_by_admin_at' => now()]);
+
+        if ($updated > 0) {
+            self::clearUnreadMemo();
+        }
+
+        return $updated;
     }
 
     public function countUnreadForStudent(?StudentPkl $spkl): int
@@ -97,10 +185,15 @@ class StudentMessageService
             return 0;
         }
 
-        return StudentMessage::where('student_pkl_id', $spkl->id)
-            ->where('sender_role', '!=', 'siswa')
-            ->whereNull('read_by_student_at')
-            ->count();
+        $key = 'student:' . $spkl->id;
+        if (!array_key_exists($key, self::$unreadMemo)) {
+            self::$unreadMemo[$key] = StudentMessage::where('student_pkl_id', $spkl->id)
+                ->where('sender_role', '!=', 'siswa')
+                ->whereNull('read_by_student_at')
+                ->count();
+        }
+
+        return self::$unreadMemo[$key];
     }
 
     public function countUnreadForTeacher(?Teacher $teacher): int
@@ -109,174 +202,302 @@ class StudentMessageService
             return 0;
         }
 
-        $spklIds = $teacher->studentPkls()->pluck('id');
-        if ($spklIds->isEmpty()) {
-            return 0;
+        $key = 'teacher:' . $teacher->id;
+        if (!array_key_exists($key, self::$unreadMemo)) {
+            $spklIds = $teacher->studentPkls()->pluck('id');
+            self::$unreadMemo[$key] = $spklIds->isEmpty()
+                ? 0
+                : StudentMessage::whereIn('student_pkl_id', $spklIds)
+                    ->where('sender_role', 'siswa')
+                    ->whereNull('read_by_teacher_at')
+                    ->count();
         }
 
-        return StudentMessage::whereIn('student_pkl_id', $spklIds)
-            ->where('sender_role', 'siswa')
-            ->whereNull('read_by_teacher_at')
-            ->count();
+        return self::$unreadMemo[$key];
     }
 
-    public function countUnreadForAdmin(?int $schoolId): int
+    public function countUnreadForAdmin(?int $schoolId, ?int $teacherId = null): int
     {
         if (!$schoolId) {
             return 0;
         }
 
-        return StudentMessage::where('school_id', $schoolId)
-            ->where('sender_role', 'siswa')
-            ->whereNull('read_by_admin_at')
-            ->count();
+        $key = 'admin:' . $schoolId . ':' . ($teacherId ?? 'all');
+        if (!array_key_exists($key, self::$unreadMemo)) {
+            $query = StudentMessage::where('school_id', $schoolId)
+                ->where('sender_role', 'siswa')
+                ->whereNull('read_by_admin_at');
+
+            if ($teacherId) {
+                $teacherSpklIds = StudentPkl::where('school_id', $schoolId)
+                    ->where('teacher_id', $teacherId)
+                    ->pluck('id');
+                if ($teacherSpklIds->isEmpty()) {
+                    return self::$unreadMemo[$key] = 0;
+                }
+                $query->whereIn('student_pkl_id', $teacherSpklIds);
+            }
+
+            self::$unreadMemo[$key] = $query->count();
+        }
+
+        return self::$unreadMemo[$key];
     }
 
     /**
-     * Daftar thread percakapan untuk Guru Pembimbing beserta statistik ringkas.
+     * Daftar thread percakapan untuk Guru Pembimbing beserta statistik ringkas (agregasi SQL & paginasi).
      *
-     * @return array{threads: Collection, stats: array<string, int>}
+     * @return array{threads: LengthAwarePaginator, stats: array<string, int>}
      */
-    public function getInboxForTeacher(Teacher $teacher, array $filters = []): array
+    public function getInboxForTeacher(Teacher $teacher, array $filters = [], int $perPage = 20): array
     {
         $spklIds = StudentPkl::where('teacher_id', $teacher->id)->pluck('id');
 
         if ($spklIds->isEmpty()) {
-            return [
-                'threads' => collect(),
-                'stats' => [
-                    'total_threads' => 0,
-                    'unread_messages' => 0,
-                    'waiting_reply' => 0,
-                    'total_messages' => 0,
-                ],
-            ];
+            return $this->emptyInboxPayload($perPage);
         }
 
-        $allMessages = StudentMessage::whereIn('student_pkl_id', $spklIds)
-            ->with('sender:id,name,role')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->get();
-
-        return $this->buildInboxPayload($allMessages, 'teacher', $filters);
+        return $this->buildSqlInboxPayload(
+            baseScope: fn (Builder $q) => $q->whereIn('student_pkl_id', $spklIds),
+            viewerRole: 'teacher',
+            filters: $filters,
+            perPage: $perPage
+        );
     }
 
     /**
-     * Daftar seluruh thread percakapan siswa di sekolah untuk Admin Sekolah beserta statistik.
+     * Daftar seluruh thread percakapan siswa di sekolah untuk Admin Sekolah beserta statistik (agregasi SQL & paginasi).
      *
-     * @return array{threads: Collection, stats: array<string, int>}
+     * @return array{threads: LengthAwarePaginator, stats: array<string, int>}
      */
-    public function getInboxForSchool(int $schoolId, array $filters = []): array
+    public function getInboxForSchool(int $schoolId, array $filters = [], int $perPage = 20): array
     {
-        $query = StudentMessage::where('school_id', $schoolId)
-            ->with('sender:id,name,role')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
-
+        $teacherSpklIds = null;
         if (!empty($filters['teacher_id'])) {
             $teacherSpklIds = StudentPkl::where('school_id', $schoolId)
                 ->where('teacher_id', (int) $filters['teacher_id'])
                 ->pluck('id');
-            $query->whereIn('student_pkl_id', $teacherSpklIds);
+
+            if ($teacherSpklIds->isEmpty()) {
+                return $this->emptyInboxPayload($perPage);
+            }
         }
 
-        $allMessages = $query->get();
-
-        return $this->buildInboxPayload($allMessages, 'admin', $filters);
+        return $this->buildSqlInboxPayload(
+            baseScope: function (Builder $q) use ($schoolId, $teacherSpklIds): void {
+                $q->where('school_id', $schoolId);
+                if ($teacherSpklIds !== null) {
+                    $q->whereIn('student_pkl_id', $teacherSpklIds);
+                }
+            },
+            viewerRole: 'admin',
+            filters: $filters,
+            perPage: $perPage
+        );
     }
 
     /**
-     * Susun ringkasan per thread (student_pkl_id), statistik, dan filter pencarian.
+     * Susun ringkasan thread percakapan berbasis agregasi SQL (tanpa memuat seluruh pesan sekolah ke RAM).
+     *
+     * @param  callable(Builder): void  $baseScope
+     * @return array{threads: LengthAwarePaginator, stats: array<string, int>}
      */
-    protected function buildInboxPayload(Collection $allMessages, string $viewerRole, array $filters): array
-    {
-        $grouped = $allMessages->groupBy('student_pkl_id');
+    protected function buildSqlInboxPayload(
+        callable $baseScope,
+        string $viewerRole,
+        array $filters,
+        int $perPage
+    ): array {
         $readColumn = $viewerRole === 'admin' ? 'read_by_admin_at' : 'read_by_teacher_at';
 
-        $spklMap = StudentPkl::whereIn('id', $grouped->keys())
-            ->with(['student.user', 'student.class', 'company', 'teacher.user'])
-            ->get()
-            ->keyBy('id');
+        // 1. Agregasi per-thread ringan di SQL (hanya ID terbaru, jumlah pesan, & unread count — tanpa narik body)
+        $summaryQuery = StudentMessage::query()
+            ->tap($baseScope)
+            ->selectRaw("
+                student_pkl_id,
+                MAX(id) as latest_message_id,
+                MAX(CASE WHEN sender_role = 'siswa' AND template_key IS NOT NULL THEN id ELSE NULL END) as latest_template_msg_id,
+                COUNT(*) as total_messages,
+                SUM(CASE WHEN sender_role = 'siswa' AND {$readColumn} IS NULL THEN 1 ELSE 0 END) as unread_count,
+                MAX(created_at) as last_activity_at
+            ")
+            ->groupBy('student_pkl_id');
 
-        $rawThreads = collect();
-        $totalUnread = 0;
-        $waitingReply = 0;
+        $threadSummaries = $summaryQuery->get();
 
-        foreach ($grouped as $spklId => $msgs) {
-            $spkl = $spklMap->get($spklId);
-            if (!$spkl) {
-                continue;
-            }
-
-            /** @var StudentMessage $latest */
-            $latest = $msgs->first();
-            $latestStudentMsg = $msgs->firstWhere('sender_role', 'siswa');
-            $unreadCount = $msgs->filter(fn (StudentMessage $m) => $m->sender_role === 'siswa' && $m->{$readColumn} === null)->count();
-            $isWaitingReply = $latest && $latest->sender_role === 'siswa';
-
-            $totalUnread += $unreadCount;
-            if ($isWaitingReply) {
-                $waitingReply++;
-            }
-
-            $rawThreads->push((object) [
-                'student_pkl_id' => (int) $spklId,
-                'spkl' => $spkl,
-                'latest_message' => $latest,
-                'latest_template_key' => $latestStudentMsg?->template_key,
-                'latest_template_meta' => $latestStudentMsg?->template_meta,
-                'template_keys' => $msgs->pluck('template_key')->filter()->unique()->values()->all(),
-                'unread_count' => $unreadCount,
-                'total_messages' => $msgs->count(),
-                'is_waiting_reply' => $isWaitingReply,
-                'last_activity_at' => $latest->created_at,
-                'searchable_text' => strtolower(implode(' ', array_filter([
-                    $spkl->student?->user?->name,
-                    $spkl->student?->nis,
-                    $spkl->student?->class?->name,
-                    $spkl->company?->name,
-                    $spkl->teacher?->user?->name,
-                    $msgs->pluck('body')->implode(' '),
-                ]))),
-            ]);
+        if ($threadSummaries->isEmpty()) {
+            return $this->emptyInboxPayload($perPage);
         }
 
+        // Ambil sender_role pesan terakhir per thread saja (1 query kecil berdasarkan latest_message_id)
+        $allLatestIds = $threadSummaries->pluck('latest_message_id')->filter()->values();
+        $latestRoleMap = StudentMessage::whereIn('id', $allLatestIds)
+            ->pluck('sender_role', 'student_pkl_id');
+
+        // Hitung statistik KPI ringkas dari agregasi di atas (konsisten dengan scope guru/sekolah)
         $stats = [
-            'total_threads' => $rawThreads->count(),
-            'unread_messages' => $totalUnread,
-            'waiting_reply' => $waitingReply,
-            'total_messages' => $allMessages->count(),
+            'total_threads' => $threadSummaries->count(),
+            'unread_messages' => (int) $threadSummaries->sum('unread_count'),
+            'waiting_reply' => $threadSummaries->filter(fn ($row) => ($latestRoleMap->get($row->student_pkl_id) ?? null) === 'siswa')->count(),
+            'total_messages' => (int) $threadSummaries->sum('total_messages'),
         ];
 
-        $filtered = $rawThreads;
-
-        if (!empty($filters['template'])) {
-            $tpl = (string) $filters['template'];
-            $filtered = $filtered->filter(fn ($t) => in_array($tpl, $t->template_keys, true));
-        }
+        // 2. Terapkan filter di level SQL / ID sebelum menghydrate detail thread
+        $candidateIds = $threadSummaries->pluck('student_pkl_id')->map(fn ($id) => (int) $id)->values();
 
         if (!empty($filters['status'])) {
             if ($filters['status'] === 'unread') {
-                $filtered = $filtered->filter(fn ($t) => $t->unread_count > 0);
+                $candidateIds = $threadSummaries
+                    ->filter(fn ($r) => (int) $r->unread_count > 0)
+                    ->pluck('student_pkl_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values();
             } elseif ($filters['status'] === 'waiting') {
-                $filtered = $filtered->filter(fn ($t) => $t->is_waiting_reply);
+                $candidateIds = $threadSummaries
+                    ->filter(fn ($r) => ($latestRoleMap->get($r->student_pkl_id) ?? null) === 'siswa')
+                    ->pluck('student_pkl_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values();
             }
         }
 
-        if (!empty($filters['search'])) {
-            $needle = strtolower(trim((string) $filters['search']));
-            $filtered = $filtered->filter(fn ($t) => str_contains($t->searchable_text, $needle));
+        if (!empty($filters['template']) && $candidateIds->isNotEmpty()) {
+            $tpl = (string) $filters['template'];
+            $candidateIds = StudentMessage::whereIn('student_pkl_id', $candidateIds)
+                ->where('template_key', $tpl)
+                ->distinct()
+                ->pluck('student_pkl_id')
+                ->map(fn ($id) => (int) $id)
+                ->values();
         }
 
-        $sorted = $filtered->sortByDesc(fn ($t) => [
-            $t->unread_count > 0 ? 1 : 0,
-            $t->last_activity_at?->timestamp ?? 0,
-        ])->values();
+        if (!empty($filters['search']) && $candidateIds->isNotEmpty()) {
+            $needle = trim((string) $filters['search']);
+            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $needle) . '%';
+
+            $matchedBySpkl = StudentPkl::whereIn('id', $candidateIds)
+                ->where(function (Builder $q) use ($like) {
+                    $q->whereHas('student', function (Builder $sq) use ($like) {
+                        $sq->where('nis', 'like', $like)
+                            ->orWhereHas('user', fn (Builder $uq) => $uq->where('name', 'like', $like))
+                            ->orWhereHas('class', fn (Builder $cq) => $cq->where('name', 'like', $like));
+                    })
+                    ->orWhereHas('company', fn (Builder $cq) => $cq->where('name', 'like', $like))
+                    ->orWhereHas('teacher.user', fn (Builder $tq) => $tq->where('name', 'like', $like));
+                })
+                ->pluck('id');
+
+            $matchedByBody = StudentMessage::whereIn('student_pkl_id', $candidateIds)
+                ->where('body', 'like', $like)
+                ->distinct()
+                ->pluck('student_pkl_id');
+
+            $candidateIds = $matchedBySpkl
+                ->merge($matchedByBody)
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+        }
+
+        // 3. Urutkan kandidat (belum dibaca lebih dulu, lalu aktivitas terbaru) dan paginasi
+        $allowedSet = array_flip($candidateIds->all());
+        $sortedSummaries = $threadSummaries
+            ->filter(fn ($row) => isset($allowedSet[(int) $row->student_pkl_id]))
+            ->sortByDesc(fn ($row) => [
+                ((int) $row->unread_count) > 0 ? 1 : 0,
+                strtotime((string) $row->last_activity_at) ?: 0,
+                (int) $row->latest_message_id,
+            ])
+            ->values();
+
+        $totalFiltered = $sortedSummaries->count();
+        $page = max(1, (int) request()->query('page', 1));
+        $pageSummaries = $sortedSummaries->slice(($page - 1) * $perPage, $perPage)->values();
+
+        if ($pageSummaries->isEmpty()) {
+            return [
+                'threads' => new ConcretePaginator(
+                    collect(),
+                    $totalFiltered,
+                    $perPage,
+                    $page,
+                    ['path' => request()->url(), 'query' => request()->query()]
+                ),
+                'stats' => $stats,
+            ];
+        }
+
+        // 4. Hydrate hanya 1 halaman thread (maks $perPage baris) -> hemat memori & bebas N+1
+        $pageSpklIds = $pageSummaries->pluck('student_pkl_id')->values();
+        $pageLatestMsgIds = $pageSummaries->pluck('latest_message_id')->filter()->values();
+        $pageTemplateMsgIds = $pageSummaries->pluck('latest_template_msg_id')->filter()->values();
+
+        $spklMap = StudentPkl::whereIn('id', $pageSpklIds)
+            ->with(['student.user:id,name', 'student.class:id,name', 'company:id,name', 'teacher.user:id,name'])
+            ->get()
+            ->keyBy('id');
+
+        $messageIdsToLoad = $pageLatestMsgIds->merge($pageTemplateMsgIds)->unique()->values();
+        $messageMap = StudentMessage::whereIn('id', $messageIdsToLoad)
+            ->with('sender:id,name,role')
+            ->get()
+            ->keyBy('id');
+
+        $items = $pageSummaries->map(function ($row) use ($spklMap, $messageMap) {
+            $spkl = $spklMap->get($row->student_pkl_id);
+            $latest = $messageMap->get($row->latest_message_id);
+            if (!$spkl || !$latest) {
+                return null;
+            }
+
+            $templateMsg = $row->latest_template_msg_id ? $messageMap->get($row->latest_template_msg_id) : null;
+
+            return (object) [
+                'student_pkl_id' => (int) $row->student_pkl_id,
+                'spkl' => $spkl,
+                'latest_message' => $latest,
+                'latest_template_key' => $templateMsg?->template_key,
+                'latest_template_meta' => $templateMsg?->template_meta,
+                'unread_count' => (int) $row->unread_count,
+                'total_messages' => (int) $row->total_messages,
+                'is_waiting_reply' => $latest->sender_role === 'siswa',
+                'last_activity_at' => $latest->created_at,
+            ];
+        })->filter()->values();
+
+        $paginator = new ConcretePaginator(
+            $items,
+            $totalFiltered,
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
 
         return [
-            'threads' => $sorted,
+            'threads' => $paginator,
             'stats' => $stats,
+        ];
+    }
+
+    /**
+     * @return array{threads: LengthAwarePaginator, stats: array<string, int>}
+     */
+    protected function emptyInboxPayload(int $perPage): array
+    {
+        return [
+            'threads' => new ConcretePaginator(
+                collect(),
+                0,
+                $perPage,
+                1,
+                ['path' => request()->url(), 'query' => request()->query()]
+            ),
+            'stats' => [
+                'total_threads' => 0,
+                'unread_messages' => 0,
+                'waiting_reply' => 0,
+                'total_messages' => 0,
+            ],
         ];
     }
 

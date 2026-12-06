@@ -78,7 +78,9 @@
                 catBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${style.dot}"></span><span>${item.category_label || 'Umum'}</span>`;
             }
 
-            if (imgContainer && img) {
+            if (window.renderStudentAnnouncementImages) {
+                window.renderStudentAnnouncementImages(item.image_urls, item.image_url, item.title);
+            } else if (imgContainer && img) {
                 if (item.image_url) {
                     img.src = item.image_url;
                     imgContainer.classList.remove('hidden');

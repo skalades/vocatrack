@@ -143,6 +143,11 @@
                         @if($ann->image_path)
                             <div class="relative w-full h-40 bg-slate-100 overflow-hidden cursor-zoom-in group/img" onclick="openImageLightbox('{{ $ann->image_url }}')" title="Klik untuk membaca tulisan pada gambar">
                                 <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" class="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-300">
+                                @if(count($ann->image_urls) > 1)
+                                    <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#0B2B25]/85 text-[#C6F26B] text-[10px] font-extrabold shadow-xs">
+                                        +{{ count($ann->image_urls) - 1 }} foto
+                                    </span>
+                                @endif
                                 <div class="absolute inset-0 bg-slate-950/20 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
                                     <svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
                                     <span>Perbesar</span>
@@ -231,6 +236,7 @@
                                 'category_label' => $ann->category_label,
                                 'image_path' => $ann->image_path,
                                 'image_url' => $ann->image_url,
+                                'image_urls' => $ann->image_urls,
                                 'author' => ['name' => $ann->author->name ?? 'Pihak Sekolah'],
                                 'major' => $ann->major ? ['name' => $ann->major->name] : null,
                                 'company' => $ann->company ? ['name' => $ann->company->name] : null,
@@ -339,15 +345,12 @@
                 'companies' => $companies ?? collect(),
             ])
 
-            <!-- Upload Gambar -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Foto / Gambar Pengumuman (Opsional)</label>
-                <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="previewGuruImage(this, 'guru-add-preview')"
-                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold hover:file:bg-indigo-100 cursor-pointer">
-                <div id="guru-add-preview" class="hidden mt-2 rounded-xl overflow-hidden bg-slate-100 max-h-48 border border-slate-200">
-                    <img src="" alt="Pratinjau" class="w-full h-auto object-cover max-h-48">
-                </div>
-            </div>
+            <!-- Upload Multi Gambar -->
+            @include('announcements.partials.multi-image-uploader', [
+                'prefix' => 'guru-add',
+                'showExisting' => false,
+                'label' => 'Foto / Gambar Pengumuman (Opsional, maks. 5 foto)',
+            ])
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Isi Pengumuman <span class="text-rose-500">*</span></label>
@@ -429,21 +432,11 @@
                 'companies' => $companies ?? collect(),
             ])
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Ganti Foto / Gambar (Opsional)</label>
-                <div id="guru-current-img-box" class="hidden mb-2">
-                    <img id="guru-current-img" src="" alt="Gambar" class="w-full h-auto max-h-36 object-cover rounded-xl border border-slate-200">
-                    <div class="mt-1 flex items-center gap-2">
-                        <input type="checkbox" name="remove_image" id="guru-remove-image" value="1" class="rounded text-rose-600">
-                        <label for="guru-remove-image" class="text-xs font-bold text-rose-600 cursor-pointer">Hapus foto ini</label>
-                    </div>
-                </div>
-                <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="previewGuruImage(this, 'guru-edit-preview')"
-                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold hover:file:bg-indigo-100 cursor-pointer">
-                <div id="guru-edit-preview" class="hidden mt-2 rounded-xl overflow-hidden bg-slate-100 max-h-48 border border-slate-200">
-                    <img src="" alt="Pratinjau Baru" class="w-full h-auto object-cover max-h-48">
-                </div>
-            </div>
+            @include('announcements.partials.multi-image-uploader', [
+                'prefix' => 'guru-edit',
+                'showExisting' => true,
+                'label' => 'Foto / Gambar Pengumuman (Opsional, maks. 5 foto)',
+            ])
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Isi Pengumuman <span class="text-rose-500">*</span></label>
@@ -479,6 +472,7 @@
 
     function openGuruAddModal() {
         syncGuruAddAnnouncementTargets('');
+        window.vtAnnUploader?.reset('guru-add', []);
         document.getElementById('modal-guru-add-announcement').classList.remove('hidden');
     }
     function closeGuruAddModal() {
@@ -497,19 +491,11 @@
         document.getElementById('guru-edit-content').value = ann.content;
         document.getElementById('guru-edit-pinned').checked = Boolean(ann.is_pinned);
 
-        const imgBox = document.getElementById('guru-current-img-box');
-        const imgElem = document.getElementById('guru-current-img');
-        document.getElementById('guru-remove-image').checked = false;
+        const existingPaths = Array.isArray(ann.all_image_paths) && ann.all_image_paths.length > 0
+            ? ann.all_image_paths
+            : (ann.image_path ? [ann.image_path] : []);
+        window.vtAnnUploader?.reset('guru-edit', existingPaths);
 
-        if (ann.image_path) {
-            imgElem.src = `/storage/${ann.image_path}`;
-            imgBox.classList.remove('hidden');
-        } else {
-            imgBox.classList.add('hidden');
-            imgElem.src = '';
-        }
-
-        document.getElementById('guru-edit-preview').classList.add('hidden');
         document.getElementById('modal-guru-edit-announcement').classList.remove('hidden');
     }
 

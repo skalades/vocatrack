@@ -21,6 +21,7 @@
                     'category_label' => $ann->category_label,
                     'image_path' => $ann->image_path,
                     'image_url' => $ann->image_url,
+                    'image_urls' => $ann->image_urls,
                     'author' => ['name' => $ann->author->name ?? 'Pihak Sekolah'],
                     'major' => $ann->major ? ['name' => $ann->major->name] : null,
                     'published_at_human' => ($ann->published_at ?? $ann->created_at)->isoFormat('D MMM Y • HH:mm'),

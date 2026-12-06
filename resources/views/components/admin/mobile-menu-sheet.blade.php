@@ -8,7 +8,7 @@
         ? \App\Models\IncidentReport::where('school_id', $schoolId)->whereIn('status', ['submitted', 'in_progress'])->count()
         : 0;
     $unreadMessages = $schoolId
-        ? \App\Models\StudentMessage::where('school_id', $schoolId)->where('sender_role', 'siswa')->whereNull('read_by_admin_at')->count()
+        ? app(\App\Services\StudentMessageService::class)->countUnreadForAdmin($schoolId)
         : 0;
 
     $desktopSwitchUrl = $adminViewMode === 'mobile'

@@ -39,6 +39,7 @@
                     Perbesar
                 </span>
             </div>
+            <div id="modal-image-gallery" class="hidden grid grid-cols-2 gap-2"></div>
 
             <h3 id="modal-title" class="font-space font-bold text-base leading-snug text-[#10211D] break-words"></h3>
 
@@ -64,3 +65,50 @@
         </div>
     </div>
 </div>
+
+@once
+<script>
+    window.renderStudentAnnouncementImages = function (urls, fallbackUrl, title) {
+        const imgContainer = document.getElementById('modal-image-container');
+        const imgElem = document.getElementById('modal-image');
+        const gallery = document.getElementById('modal-image-gallery');
+        const list = (Array.isArray(urls) && urls.length > 0)
+            ? urls.filter(Boolean)
+            : (fallbackUrl ? [fallbackUrl] : []);
+
+        if (imgContainer && imgElem) {
+            if (list.length > 0) {
+                imgElem.src = list[0];
+                imgContainer.classList.remove('hidden');
+            } else {
+                imgContainer.classList.add('hidden');
+                imgElem.removeAttribute('src');
+            }
+        }
+
+        if (gallery) {
+            gallery.innerHTML = '';
+            if (list.length > 1) {
+                list.slice(1).forEach((url, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'relative rounded-xl overflow-hidden bg-[#EEF3F1] border border-[#DCE7E2] aspect-[4/3] cursor-zoom-in group';
+                    btn.title = 'Ketuk untuk memperbesar foto ' + (idx + 2);
+                    btn.onclick = () => {
+                        if (window.openImageLightbox) window.openImageLightbox(url, title || 'Lampiran pengumuman');
+                    };
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = 'Lampiran pengumuman ' + (idx + 2);
+                    img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-200';
+                    btn.appendChild(img);
+                    gallery.appendChild(btn);
+                });
+                gallery.classList.remove('hidden');
+            } else {
+                gallery.classList.add('hidden');
+            }
+        }
+    };
+</script>
+@endonce

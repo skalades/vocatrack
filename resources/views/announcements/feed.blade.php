@@ -68,6 +68,7 @@
                         'category_label' => $ann->category_label,
                         'image_path' => $ann->image_path,
                         'image_url' => $ann->image_url,
+                        'image_urls' => $ann->image_urls,
                         'author' => ['name' => $ann->author->name ?? 'Pihak Sekolah'],
                         'major' => $ann->major ? ['name' => $ann->major->name] : null,
                         'published_at_human' => ($ann->published_at ?? $ann->created_at)->isoFormat('D MMM Y • HH:mm'),
@@ -78,6 +79,11 @@
                         @if($ann->image_path)
                             <div class="relative w-full h-40 bg-slate-100 overflow-hidden cursor-zoom-in group/img" onclick="openImageLightbox('{{ $ann->image_url }}')" title="Klik untuk membaca tulisan pada gambar">
                                 <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" class="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-300">
+                                @if(count($ann->image_urls) > 1)
+                                    <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#0B2B25]/85 text-[#C6F26B] text-[10px] font-extrabold shadow-xs">
+                                        +{{ count($ann->image_urls) - 1 }} foto
+                                    </span>
+                                @endif
                                 @if($ann->is_pinned)
                                     <span class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[9px] font-extrabold shadow-sm">
                                         Pinned

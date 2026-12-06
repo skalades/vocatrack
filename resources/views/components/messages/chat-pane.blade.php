@@ -33,7 +33,7 @@
             ->implode('') ?: 'SW';
     @endphp
 
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px]">
+    <div id="chat-pane-anchor" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
         <div class="px-5 py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-3 min-w-0">
@@ -100,7 +100,7 @@
                                     <span class="font-extrabold text-[#C6F26B]">
                                         Anda ({{ $viewerRole === 'admin-sekolah' ? 'Admin Sekolah' : 'Guru Pembimbing' }})
                                     </span>
-                                    <span class="text-[#A9C2B9]">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                    <span class="text-[#A9C2B9]">{{ $msg->created_at->format('H:i') }}</span>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words">{{ $msg->body }}</p>
@@ -131,7 +131,7 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <span class="text-[10px] text-slate-400">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                    <span class="text-[10px] text-slate-400">{{ $msg->created_at->format('H:i') }}</span>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-700">{{ $msg->body }}</p>
@@ -157,7 +157,7 @@
                                             {{ $isAdminMsg ? 'Admin Sekolah' : 'Guru Pembimbing' }}
                                         </span>
                                     </div>
-                                    <span class="text-slate-500">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                    <span class="text-slate-500">{{ $msg->created_at->format('H:i') }}</span>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-800">{{ $msg->body }}</p>
@@ -178,6 +178,7 @@
         <!-- Form Balasan 2-Arah -->
         @if($replyRoute)
             <form action="{{ $replyRoute }}" method="POST" enctype="multipart/form-data"
+                  onsubmit="const b=this.querySelector('button[type=submit]'); if(b){ if(b.dataset.submitting==='1'){ return false; } b.dataset.submitting='1'; b.disabled=true; b.classList.add('opacity-70','cursor-wait'); const s=b.querySelector('span'); if(s) s.textContent='Mengirim...'; }"
                   class="p-4 bg-white border-t border-slate-200/80 space-y-2.5 shrink-0">
                 @csrf
                 <div>

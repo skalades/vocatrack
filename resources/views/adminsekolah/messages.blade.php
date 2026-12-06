@@ -89,7 +89,7 @@
         <!-- Daftar Semua Percakapan Sekolah -->
         <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
             <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Semua Percakapan ({{ $threads->count() }})</h2>
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Semua Percakapan ({{ method_exists($threads, 'total') ? $threads->total() : $threads->count() }})</h2>
                 @if(!empty($filters['search']) || !empty($filters['teacher_id']) || !empty($filters['template']) || !empty($filters['status']))
                     <a href="{{ route('adminsekolah.messages') }}" class="text-[11px] font-bold text-[#0B5E4E] hover:underline">Reset filter</a>
                 @endif
@@ -110,7 +110,7 @@
                             $cName = $thread->spkl->company?->name ?? 'DU/DI';
                             $tName = $thread->spkl->teacher?->user?->name ?? 'Belum ada guru';
                         @endphp
-                        <a href="{{ route('adminsekolah.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}"
+                        <a href="{{ route('adminsekolah.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}#chat-pane-anchor"
                            class="block px-4 py-3.5 transition-colors {{ $isSelected ? 'bg-[#DDF3EC]/70 border-l-4 border-l-[#0B2B25]' : 'hover:bg-slate-50' }}">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0 flex-1">
@@ -157,6 +157,11 @@
                         </a>
                     @endforeach
                 </div>
+                @if(method_exists($threads, 'hasPages') && $threads->hasPages())
+                    <div class="p-3 border-t border-slate-100 bg-slate-50/50">
+                        {{ $threads->links() }}
+                    </div>
+                @endif
             @endif
         </div>
 

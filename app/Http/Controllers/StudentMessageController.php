@@ -65,7 +65,11 @@ class StudentMessageController extends Controller
             $request->file('attachment')
         );
 
-        return redirect()->route('student.messages')->with('success', 'Pesan Anda berhasil terkirim ke Guru Pembimbing.');
+        $flashMessage = $spkl->teacher_id
+            ? 'Pesan Anda berhasil terkirim ke Guru Pembimbing.'
+            : 'Pesan Anda berhasil terkirim ke Admin Sekolah.';
+
+        return redirect()->route('student.messages')->with('success', $flashMessage);
     }
 
     /**
@@ -81,21 +85,24 @@ class StudentMessageController extends Controller
         $threads = $inbox['threads'];
         $stats = $inbox['stats'];
 
-        // Semua siswa bimbingan guru agar guru juga bisa memulai percakapan proaktif bila perlu
+        // Semua siswa bimbingan aktif/terjadwal agar guru juga bisa memulai percakapan proaktif bila perlu
         $assignedSpkls = StudentPkl::where('teacher_id', $teacher->id)
-            ->with(['student.user', 'student.class', 'company'])
+            ->whereNotIn('status', ['withdrawn', 'canceled'])
+            ->with(['student.user:id,name', 'student.class:id,name', 'company:id,name'])
             ->latest('id')
             ->get();
 
         $selectedSpklId = $request->integer('spkl');
         $selectedSpkl = null;
+        $isMobileView = \App\Services\DeviceService::isTeacherMobile();
 
         if ($selectedSpklId > 0) {
             $selectedSpkl = StudentPkl::where('id', $selectedSpklId)
                 ->where('teacher_id', $teacher->id)
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
-        } elseif ($threads->isNotEmpty()) {
+        } elseif (!$isMobileView && $threads->isNotEmpty()) {
+            // Di desktop split-pane, otomatis pilih thread pertama; di mobile tunggu guru mengetuk thread agar unread tidak hilang diam-diam
             $selectedSpkl = $threads->first()->spkl;
         }
 
@@ -105,13 +112,15 @@ class StudentMessageController extends Controller
             $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
 
             // Segarkan badge unread thread yang baru saja dibuka agar sinkron di sidebar daftar thread
-            $threads = $threads->map(function ($t) use ($selectedSpkl) {
-                if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
-                    $t->unread_count = 0;
-                }
+            $threads->setCollection(
+                $threads->getCollection()->map(function ($t) use ($selectedSpkl) {
+                    if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
+                        $t->unread_count = 0;
+                    }
 
-                return $t;
-            });
+                    return $t;
+                })
+            );
             $stats['unread_messages'] = $this->messageService->countUnreadForTeacher($teacher);
         }
 

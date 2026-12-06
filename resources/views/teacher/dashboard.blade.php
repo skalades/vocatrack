@@ -862,6 +862,7 @@
         <div id="modal-dash-img-container" class="hidden rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 cursor-zoom-in max-h-60" onclick="zoomModalImage()">
             <img id="modal-dash-img" src="" alt="Lampiran" class="w-full h-full object-cover">
         </div>
+        <div id="modal-dash-gallery" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
         <div class="space-y-2">
             <h3 id="modal-dash-title" class="text-base font-extrabold text-slate-900 tracking-tight leading-snug"></h3>
@@ -893,15 +894,45 @@
 
         const imgContainer = document.getElementById('modal-dash-img-container');
         const imgElem = document.getElementById('modal-dash-img');
+        const gallery = document.getElementById('modal-dash-gallery');
 
-        if (ann.image_path) {
-            currentModalImgUrl = ann.image_url || ('/storage/' + ann.image_path);
+        const urls = (Array.isArray(ann.image_urls) && ann.image_urls.length > 0)
+            ? ann.image_urls.filter(Boolean)
+            : (ann.image_path ? [ann.image_url || ('/storage/' + ann.image_path)] : []);
+
+        if (urls.length > 0) {
+            currentModalImgUrl = urls[0];
             imgElem.src = currentModalImgUrl;
             imgContainer.classList.remove('hidden');
         } else {
             currentModalImgUrl = null;
             imgContainer.classList.add('hidden');
             imgElem.src = '';
+        }
+
+        if (gallery) {
+            gallery.innerHTML = '';
+            if (urls.length > 1) {
+                urls.slice(1).forEach((url, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'rounded-xl overflow-hidden bg-slate-100 border border-slate-200 aspect-[4/3] cursor-zoom-in group';
+                    btn.onclick = () => {
+                        if (typeof openImageLightbox === 'function') {
+                            openImageLightbox(url, ann.title || 'Lampiran');
+                        }
+                    };
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = 'Lampiran ' + (idx + 2);
+                    img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-200';
+                    btn.appendChild(img);
+                    gallery.appendChild(btn);
+                });
+                gallery.classList.remove('hidden');
+            } else {
+                gallery.classList.add('hidden');
+            }
         }
 
         document.getElementById('modal-dashboard-announcement').classList.remove('hidden');

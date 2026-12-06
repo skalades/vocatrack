@@ -1058,12 +1058,24 @@ class StudentController extends Controller
             return back()->withErrors(['category' => 'Anda tidak memiliki penugasan PKL aktif untuk melaporkan kendala.']);
         }
 
+        $sosEnabled = (bool) (Auth::user()?->school?->isSosEnabled() ?? false);
+        $allowedCategories = ['administrative', 'curriculum_mismatch', 'interpersonal', 'safety_health'];
+        $allowedUrgencies = ['low', 'medium', 'high'];
+
+        if ($sosEnabled) {
+            $allowedCategories[] = 'emergency';
+            $allowedUrgencies[] = 'critical';
+        }
+
         $validated = $request->validate([
-            'category' => ['required', 'in:administrative,curriculum_mismatch,interpersonal,safety_health,emergency'],
-            'urgency' => ['required', 'in:low,medium,high,critical'],
+            'category' => ['required', 'in:' . implode(',', $allowedCategories)],
+            'urgency' => ['required', 'in:' . implode(',', $allowedUrgencies)],
             'subject' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'max:2000'],
             'attachment' => ['nullable', 'file', 'image', 'max:5120'], // max 5MB image
+        ], [
+            'category.in' => 'Kategori laporan tidak valid atau fitur darurat SOS sedang dinonaktifkan oleh sekolah.',
+            'urgency.in' => 'Tingkat urgensi tidak valid atau fitur darurat SOS sedang dinonaktifkan oleh sekolah.',
         ]);
 
         $incidentService->createReport($spkl, $validated, $request->file('attachment'));

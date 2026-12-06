@@ -151,8 +151,8 @@ class SecureFileService
             'admin-sekolah', 'kepala-sekolah' => true,
             'siswa' => $user->student && (int) $user->student->id === (int) $spkl->student_id,
             'guru-pembimbing' => ($user->teacher && (int) $user->teacher->id === (int) $spkl->teacher_id)
-                || ($user->isKajur() && in_array((int) $spkl->student?->class?->major_id, array_map('intval', $user->headed_major_ids), true))
-                || ($user->isWaliKelas() && in_array((int) $spkl->student?->class_id, $user->homeroom_class_ids, true)),
+                || ($type !== 'pesan' && $user->isKajur() && in_array((int) $spkl->student?->class?->major_id, array_map('intval', $user->headed_major_ids), true))
+                || ($type !== 'pesan' && $user->isWaliKelas() && in_array((int) $spkl->student?->class_id, $user->homeroom_class_ids, true)),
             // Laporan kendala/SOS dan pesan bimbingan sengaja tidak terlihat oleh pihak DU/DI.
             'pembimbing-dudi' => !in_array($type, ['kendala', 'pesan'], true)
                 && $user->supervisor

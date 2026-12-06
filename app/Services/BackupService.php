@@ -75,6 +75,7 @@ class BackupService
         'school_holidays',
         'incident_reports',
         'incident_followups',
+        'student_messages',
         'supervision_assignments',
         'supervision_visits',
         'supervision_visit_students',

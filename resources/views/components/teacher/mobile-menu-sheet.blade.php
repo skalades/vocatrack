@@ -8,7 +8,7 @@
     $pendingJournals = $spklIds->isNotEmpty() ? \App\Models\Journal::whereIn('student_pkl_id', $spklIds)->where('status', 'review_guru')->count() : 0;
     $pendingRequests = $spklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $spklIds)->forTeacherReview()->where('status', 'pending')->count() : 0;
     $openIncidents = $spklIds->isNotEmpty() ? \App\Models\IncidentReport::whereIn('student_pkl_id', $spklIds)->whereIn('status', ['submitted', 'in_progress'])->count() : 0;
-    $unreadMessages = $spklIds->isNotEmpty() ? \App\Models\StudentMessage::whereIn('student_pkl_id', $spklIds)->where('sender_role', 'siswa')->whereNull('read_by_teacher_at')->count() : 0;
+    $unreadMessages = $teacher ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher($teacher) : 0;
 
     $isKajurPortal = $user?->isKajur() && request()->is('kajur*');
     $isWaliKelasPortal = $user?->isWaliKelas() && request()->is('wali-kelas*');

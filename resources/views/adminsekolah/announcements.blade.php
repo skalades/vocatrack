@@ -130,7 +130,12 @@
                     <div class="space-y-2">
                         <div class="flex items-start gap-2.5">
                             @if($ann->image_path)
-                                <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" onclick="openImageLightbox('{{ $ann->image_url }}')" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 cursor-zoom-in">
+                                <div class="relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in" onclick="openImageLightbox('{{ $ann->image_url }}')">
+                                    <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" class="w-full h-full object-cover">
+                                    @if(count($ann->image_urls) > 1)
+                                        <span class="absolute bottom-0.5 right-0.5 px-1 rounded bg-[#0B2B25]/85 text-[#C6F26B] text-[9px] font-black">+{{ count($ann->image_urls) - 1 }}</span>
+                                    @endif
+                                </div>
                             @endif
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-1 mb-1">
@@ -204,6 +209,9 @@
                                     @if($ann->image_path)
                                         <div class="relative group/thumb w-12 h-10 rounded-xl bg-slate-100 overflow-hidden border border-slate-200 shrink-0 cursor-zoom-in" onclick="openImageLightbox('{{ $ann->image_url }}')" title="Klik untuk membaca tulisan pada gambar">
                                             <img src="{{ $ann->image_url }}" alt="{{ $ann->title }}" class="w-full h-full object-cover group-hover/thumb:scale-110 transition-transform duration-200">
+                                            @if(count($ann->image_urls) > 1)
+                                                <span class="absolute bottom-0.5 right-0.5 px-1 rounded bg-[#0B2B25]/85 text-[#C6F26B] text-[8.5px] font-black">+{{ count($ann->image_urls) - 1 }}</span>
+                                            @endif
                                             <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
                                                 <svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>
                                             </div>
@@ -385,19 +393,11 @@
                 'companies' => $companies ?? collect(),
             ])
 
-            <!-- Upload Gambar / Banner -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Gambar / Banner Pengumuman (Opsional)</label>
-                <div class="flex items-center gap-3">
-                    <input type="file" name="image" id="add-image-input" accept="image/png,image/jpeg,image/webp" onchange="previewImage(this, 'add-image-preview')"
-                           class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold hover:file:bg-indigo-100 cursor-pointer">
-                </div>
-                <p class="text-[10px] text-slate-400 mt-1">Format didukung: JPG, PNG, WEBP. Ukuran file maksimal 2MB.</p>
-                
-                <div id="add-image-preview" class="hidden mt-2 rounded-xl overflow-hidden bg-slate-100 max-h-48 border border-slate-200">
-                    <img src="" alt="Pratinjau Gambar" class="w-full h-auto object-cover max-h-48">
-                </div>
-            </div>
+            <!-- Upload Multi Gambar / Banner -->
+            @include('announcements.partials.multi-image-uploader', [
+                'prefix' => 'admin-add',
+                'showExisting' => false,
+            ])
 
             <!-- Isi Pengumuman -->
             <div>
@@ -485,26 +485,11 @@
                 'companies' => $companies ?? collect(),
             ])
 
-            <!-- Current image preview & replace option -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Gambar / Banner Pengumuman</label>
-                <div id="edit-current-image-wrapper" class="hidden mb-2">
-                    <p class="text-[10px] text-slate-400 mb-1 font-semibold">Gambar Saat Ini:</p>
-                    <div class="relative w-full max-h-40 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                        <img id="edit-current-image" src="" alt="Gambar Saat Ini" class="w-full h-auto max-h-40 object-cover">
-                    </div>
-                    <div class="mt-1.5 flex items-center gap-2">
-                        <input type="checkbox" name="remove_image" id="edit-remove-image" value="1" class="rounded text-rose-600 focus:ring-rose-500">
-                        <label for="edit-remove-image" class="text-xs font-bold text-rose-600 cursor-pointer">Hapus gambar ini</label>
-                    </div>
-                </div>
-
-                <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="previewImage(this, 'edit-image-preview')"
-                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold hover:file:bg-indigo-100 cursor-pointer">
-                <div id="edit-image-preview" class="hidden mt-2 rounded-xl overflow-hidden bg-slate-100 max-h-48 border border-slate-200">
-                    <img src="" alt="Pratinjau Baru" class="w-full h-auto object-cover max-h-48">
-                </div>
-            </div>
+            <!-- Multi Gambar / Banner Pengumuman (Edit & Tambah Foto) -->
+            @include('announcements.partials.multi-image-uploader', [
+                'prefix' => 'admin-edit',
+                'showExisting' => true,
+            ])
 
             <!-- Isi Pengumuman -->
             <div>
@@ -547,6 +532,7 @@
 
     function openAddModal() {
         syncAdminAddAnnouncementTargets('');
+        window.vtAnnUploader?.reset('admin-add', []);
         document.getElementById('modal-add-announcement').classList.remove('hidden');
     }
     function closeAddModal() {
@@ -566,37 +552,16 @@
         document.getElementById('edit-is-pinned').checked = Boolean(ann.is_pinned);
         document.getElementById('edit-is-active').checked = Boolean(ann.is_active);
 
-        const currentImgWrapper = document.getElementById('edit-current-image-wrapper');
-        const currentImg = document.getElementById('edit-current-image');
-        document.getElementById('edit-remove-image').checked = false;
+        const existingPaths = Array.isArray(ann.all_image_paths) && ann.all_image_paths.length > 0
+            ? ann.all_image_paths
+            : (ann.image_path ? [ann.image_path] : []);
+        window.vtAnnUploader?.reset('admin-edit', existingPaths);
 
-        if (ann.image_path) {
-            currentImg.src = `/storage/${ann.image_path}`;
-            currentImgWrapper.classList.remove('hidden');
-        } else {
-            currentImgWrapper.classList.add('hidden');
-            currentImg.src = '';
-        }
-
-        document.getElementById('edit-image-preview').classList.add('hidden');
         document.getElementById('modal-edit-announcement').classList.remove('hidden');
     }
 
     function closeEditModal() {
         document.getElementById('modal-edit-announcement').classList.add('hidden');
-    }
-
-    function previewImage(input, previewId) {
-        const previewContainer = document.getElementById(previewId);
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = previewContainer.querySelector('img');
-                img.src = e.target.result;
-                previewContainer.classList.remove('hidden');
-            }
-            reader.readAsDataURL(input.files[0]);
-        }
     }
 </script>
 @endsection

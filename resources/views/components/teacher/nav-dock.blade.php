@@ -50,13 +50,16 @@
             if ($openIncidents === null) {
                 $openIncidents = \App\Models\IncidentReport::whereIn('student_pkl_id', $spklIds)->whereIn('status', ['submitted', 'in_progress'])->count();
             }
-            $unreadMessages = \App\Models\StudentMessage::whereIn('student_pkl_id', $spklIds)->where('sender_role', 'siswa')->whereNull('read_by_teacher_at')->count();
         }
     }
+    // Hitung unread pesan hanya pada portal Guru Pembimbing (bukan Wali Kelas / Kajur yang tidak memiliki menu Pesan Siswa)
+    $unreadMessages = (!$isWaliKelasPortal && !$isKajurPortal && $teacher)
+        ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher($teacher)
+        : 0;
     $pendingJournals = (int) ($pendingJournals ?? 0);
     $pendingRequests = (int) ($pendingRequests ?? 0);
     $openIncidents = (int) ($openIncidents ?? 0);
-    $moreBadgeTotal = $openIncidents + (int) ($unreadMessages ?? 0);
+    $moreBadgeTotal = $openIncidents + $unreadMessages;
 @endphp
 
 <!-- Responsive Bottom Navigation Dock (Visible inside Teacher Mobile Shell & Mobile Screens) -->

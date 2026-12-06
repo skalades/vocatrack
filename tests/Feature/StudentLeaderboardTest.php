@@ -205,7 +205,11 @@ class StudentLeaderboardTest extends TestCase
 
     public function test_student_can_view_company_peers_daily_status_and_leaderboard_rankings(): void
     {
-        $today = Carbon::today()->toDateString();
+        // Bekukan ke hari kerja (Rabu) agar pengujian deterministik terhadap jadwal 5 hari kerja
+        Carbon::setTestNow(Carbon::create(2026, 12, 9, 10, 0, 0));
+
+        try {
+            $today = Carbon::today()->toDateString();
 
         // Siti Rajin: sudah absen masuk (tepat waktu), sudah absen pulang, dan jurnal approved -> 10 + 5 + 10 + 3 = 28 poin
         Attendance::create([
@@ -267,10 +271,86 @@ class StudentLeaderboardTest extends TestCase
         $boardRes->assertSee('#2');
 
         // 4. Cek scope=school menampilkan siswa beda perusahaan dari sekolah yang sama, tapi tetap mengisolasi sekolah asing
-        $schoolRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'leaderboard', 'scope' => 'school']));
-        $schoolRes->assertOk();
-        $schoolRes->assertSee('Dina Beda Kantor');
-        $schoolRes->assertSee('PT Beta Solusi');
-        $schoolRes->assertDontSee('Siswa Sekolah Asing');
+            $schoolRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'leaderboard', 'scope' => 'school']));
+            $schoolRes->assertOk();
+            $schoolRes->assertSee('Dina Beda Kantor');
+            $schoolRes->assertSee('PT Beta Solusi');
+            $schoolRes->assertDontSee('Siswa Sekolah Asing');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_draft_and_future_records_do_not_inflate_leaderboard_and_weekend_disables_reminders(): void
+    {
+        // 1. Pada hari Minggu (non-hari kerja untuk perusahaan 5_days), tidak boleh ada alarm "Salin Pengingat" palsu
+        Carbon::setTestNow(Carbon::create(2026, 12, 6, 10, 0, 0)); // Minggu
+
+        try {
+            $sundayRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'rekan']));
+            $sundayRes->assertOk();
+            $sundayRes->assertSee('Libur / Off');
+            $sundayRes->assertDontSee('data-reminder-text=', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        // 2. Pada hari kerja: jurnal draft & presensi tanggal masa depan TIDAK dihitung poin
+        Carbon::setTestNow(Carbon::create(2026, 12, 9, 10, 0, 0)); // Rabu
+
+        try {
+            $today = Carbon::today()->toDateString();
+            $tomorrow = Carbon::tomorrow()->toDateString();
+
+            // Budi Santai membuat jurnal DRAFT (bukan submitted) + presensi masa depan -> tetap 0 poin
+            Journal::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklPeerPending->id,
+                'date' => $today,
+                'activity_description' => 'Masih draft belum dikirim.',
+                'status' => 'draft',
+            ]);
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklPeerPending->id,
+                'date' => $tomorrow,
+                'status' => 'hadir',
+                'checkin_time' => '07:45:00',
+            ]);
+
+            // Raka & Siti sama-sama punya 10 poin (hadir tepat waktu) -> keduanya seri di peringkat #1
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklMe->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:45:00',
+            ]);
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklPeerComplete->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:50:00',
+            ]);
+
+            $service = app(\App\Services\StudentLeaderboardService::class);
+            $board = $service->getLeaderboard($this->spklMe, 'company', 'month');
+
+            $budiEntry = $board['entries']->firstWhere('student_pkl_id', $this->spklPeerPending->id);
+            $rakaEntry = $board['entries']->firstWhere('student_pkl_id', $this->spklMe->id);
+            $sitiEntry = $board['entries']->firstWhere('student_pkl_id', $this->spklPeerComplete->id);
+
+            $this->assertSame(0, $budiEntry->points);
+            $this->assertSame(0, $budiEntry->journal_days);
+            $this->assertSame(10, $rakaEntry->points);
+            $this->assertSame(10, $sitiEntry->points);
+            // Tie-handling: Raka & Siti sama-sama rank #1, Budi rank #3
+            $this->assertSame(1, $rakaEntry->rank);
+            $this->assertSame(1, $sitiEntry->rank);
+            $this->assertSame(3, $budiEntry->rank);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }
