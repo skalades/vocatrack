@@ -65,6 +65,38 @@
         </div>
     </div>
 
+    <!-- Unread Student Messages Alert Banner (Desktop & Mobile) -->
+    @php
+        $adminSchoolId = auth()->user()?->school_id;
+        $unreadStudentMessages = $adminSchoolId
+            ? app(\App\Services\StudentMessageService::class)->countUnreadForAdmin($adminSchoolId)
+            : 0;
+    @endphp
+    @if($unreadStudentMessages > 0)
+        <section class="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-[#0B2B25] to-[#12453B] text-white shadow-md border border-[#C6F26B]/25">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#C6F26B]/15 border border-[#C6F26B]/30 text-[#C6F26B] flex items-center justify-center shrink-0 relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                    </svg>
+                    <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                    <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-xs sm:text-sm font-extrabold leading-tight text-white">
+                        {{ $unreadStudentMessages }} Pesan Baru dari Siswa PKL
+                    </h4>
+                    <p class="text-[10.5px] sm:text-xs text-[#A9C2B9] truncate mt-0.5">
+                        Ada pesan siswa belum ditinjau di Pusat Pesan Sekolah.
+                    </p>
+                </div>
+            </div>
+            <a href="{{ route('adminsekolah.messages') }}" class="px-3.5 py-2 rounded-xl bg-[#C6F26B] hover:bg-[#b5e458] text-[#0B2B25] font-extrabold text-[11px] sm:text-xs shrink-0 shadow-xs active:scale-95 transition-all">
+                Buka Pesan
+            </a>
+        </section>
+    @endif
+
     <!-- Mobile Urgent SOS Alert Banner (Only when critical incidents exist) -->
     @if(($criticalIncidentsCount ?? 0) > 0)
         <section class="admin-mobile-flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-[#B42318] to-rose-700 text-white shadow-md">
@@ -344,6 +376,17 @@
 
         </div>
     </div>
+
+    <!-- Aktivasi Notifikasi Push Web (Pesan Siswa & Kendala Real-Time) -->
+    <x-pwa-install-card
+        cardId="admin-pwa-card"
+        :title="'Notifikasi Real-Time ' . ($systemName ?? 'VokaTrack') . ' Admin'"
+        subtitle="Aktifkan notifikasi perangkat agar pesan baru dari siswa PKL dan laporan kendala langsung muncul di layar Anda."
+        feature1="Peringatan pesan siswa masuk"
+        feature2="Notifikasi kendala & monitoring"
+        pushDescription="Pesan baru dari siswa PKL dan laporan kendala akan muncul langsung di browser maupun layar HP Anda."
+        containerClass="mt-0"
+    />
 
 </div>
 

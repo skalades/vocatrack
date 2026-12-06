@@ -502,17 +502,43 @@ class StudentMessageService
     }
 
     /**
-     * Kirim notifikasi in-app & WebPush ke pihak yang relevan (DU/DI tidak pernah dikirimi).
+     * Tandai notifikasi in-app (lonceng) terkait percakapan StudentPkl ini sebagai dibaca untuk user terkait.
+     */
+    public function markBellNotificationsReadForThread(?User $user, StudentPkl $spkl): void
+    {
+        if (!$user) {
+            return;
+        }
+
+        $targetSpklId = (int) $spkl->id;
+        $user->unreadNotifications()
+            ->get()
+            ->filter(fn ($n) => ($n->data['type'] ?? null) === 'student_message'
+                && (int) ($n->data['student_pkl_id'] ?? 0) === $targetSpklId)
+            ->each->markAsRead();
+    }
+
+    /**
+     * Kirim notifikasi in-app & WebPush real-time ke pihak yang relevan (DU/DI tidak pernah dikirimi).
+     * Setiap penerima dibungkus try/catch terpisah agar kegagalan push 1 perangkat tidak menghambat penerima lain.
      */
     protected function notifyRecipients(StudentMessage $message, StudentPkl $spkl, User $sender): void
     {
         $notification = new StudentMessageReceivedNotification($message);
 
-        if ($sender->role === 'siswa') {
-            $teacherUser = $spkl->teacher?->user;
-            if ($teacherUser && $teacherUser->id !== $sender->id) {
-                $teacherUser->notify($notification);
+        $sendSafe = static function (?User $recipient) use ($notification, $sender, $message): void {
+            if (!$recipient || (int) $recipient->id === (int) $sender->id) {
+                return;
             }
+            try {
+                $recipient->notify($notification);
+            } catch (\Throwable $e) {
+                Log::warning("[STUDENT MESSAGE] Gagal mengirim notifikasi ke User #{$recipient->id} untuk pesan #{$message->id}: " . $e->getMessage());
+            }
+        };
+
+        if ($sender->role === 'siswa') {
+            $sendSafe($spkl->teacher?->user);
 
             $admins = User::where('school_id', $spkl->school_id)
                 ->where('role', 'admin-sekolah')
@@ -520,26 +546,18 @@ class StudentMessageService
                 ->get();
 
             foreach ($admins as $admin) {
-                if ($admin->id !== $sender->id) {
-                    $admin->notify($notification);
-                }
+                $sendSafe($admin);
             }
 
             return;
         }
 
         // Balasan dari Guru Pembimbing atau Admin Sekolah -> beri tahu siswa
-        $studentUser = $spkl->student?->user;
-        if ($studentUser && $studentUser->id !== $sender->id) {
-            $studentUser->notify($notification);
-        }
+        $sendSafe($spkl->student?->user);
 
         // Bila Admin Sekolah ikut membalas, beri tahu Guru Pembimbing terkait agar tetap sinkron
         if ($sender->role === 'admin-sekolah') {
-            $teacherUser = $spkl->teacher?->user;
-            if ($teacherUser && $teacherUser->id !== $sender->id) {
-                $teacherUser->notify($notification);
-            }
+            $sendSafe($spkl->teacher?->user);
         }
     }
 }

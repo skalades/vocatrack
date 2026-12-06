@@ -16,9 +16,11 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
             @if($unreadCount > 0)
-                <span class="absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs animate-scale-in">
+                <span data-notif-badge class="absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs animate-scale-in">
                     {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                 </span>
+            @else
+                <span data-notif-badge class="hidden absolute top-0.5 right-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs"></span>
             @endif
         </button>
     </div>
@@ -133,9 +135,11 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
             @if($unreadCount > 0)
-                <span class="absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
+                <span data-notif-badge class="absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs">
                     {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                 </span>
+            @else
+                <span data-notif-badge class="hidden absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white shadow-xs"></span>
             @endif
         </button>
 
@@ -176,7 +180,7 @@
                         </p>
                         @if(!empty($data['url']) && $data['url'] !== '#')
                             <div class="mt-2 flex items-center justify-between">
-                                <a href="{{ $data['url'] }}" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                                <a href="{{ $data['url'] }}" onclick="markNotifRead('{{ $notif->id }}')" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
                                     <span>Tinjau</span>
                                     <svg class="w-3 h-3 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                                 </a>
@@ -213,5 +217,108 @@
                 menu.classList.add('hidden');
             }
         });
+
+        if (typeof window.markNotifRead !== 'function') {
+            window.markNotifRead = function (id) {
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                if (!token) return;
+                fetch('/notifications/' + id + '/read', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                    keepalive: true
+                }).catch(() => {});
+            };
+        }
     </script>
 @endif
+
+@once
+<script>
+    (function () {
+        // Polling ringan notifikasi in-app (setiap 30 detik saat tab aktif) agar pesan siswa baru langsung memunculkan badge & toast
+        let lastUnreadCount = {{ (int) $unreadCount }};
+        let lastTopNotifId = @json($recentNotifications->first()?->id);
+
+        function showIncomingNotificationToast(notif) {
+            const existing = document.getElementById('vt-live-notif-toast');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.id = 'vt-live-notif-toast';
+            toast.className = 'fixed top-4 right-4 z-[95] max-w-sm w-[calc(100%-2rem)] bg-[#0B2B25] text-white border border-[#C6F26B]/30 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-200';
+
+            const iconWrap = document.createElement('div');
+            iconWrap.className = 'w-9 h-9 rounded-xl bg-[#C6F26B]/15 text-[#C6F26B] flex items-center justify-center shrink-0 mt-0.5';
+            iconWrap.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>';
+
+            const body = document.createElement('div');
+            body.className = 'min-w-0 flex-1 space-y-0.5';
+
+            const title = document.createElement('p');
+            title.className = 'text-xs font-extrabold text-[#C6F26B] leading-snug truncate';
+            title.textContent = notif.title || 'Notifikasi Baru';
+
+            const msg = document.createElement('p');
+            msg.className = 'text-[11px] text-white/90 leading-snug line-clamp-2';
+            msg.textContent = notif.message || '';
+
+            body.append(title, msg);
+
+            if (notif.url && notif.url !== '#') {
+                const link = document.createElement('a');
+                link.href = notif.url;
+                link.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-lg bg-[#C6F26B] text-[#0B2B25] text-[10.5px] font-extrabold';
+                link.textContent = 'Buka Sekarang';
+                link.onclick = () => {
+                    if (typeof window.markNotifRead === 'function' && notif.id) {
+                        window.markNotifRead(notif.id);
+                    }
+                };
+                body.appendChild(link);
+            }
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'text-white/60 hover:text-white text-sm font-bold px-1 cursor-pointer';
+            closeBtn.textContent = '×';
+            closeBtn.onclick = () => toast.remove();
+
+            toast.append(iconWrap, body, closeBtn);
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.isConnected) toast.remove();
+            }, 9000);
+        }
+
+        function pollNotifications() {
+            if (document.hidden) return;
+            fetch('/notifications', {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (!data || typeof data.unread_count !== 'number') return;
+                document.querySelectorAll('[data-notif-badge]').forEach(badge => {
+                    if (data.unread_count > 0) {
+                        badge.textContent = data.unread_count > 9 ? '9+' : String(data.unread_count);
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                });
+
+                const topNotif = Array.isArray(data.notifications) ? data.notifications[0] : null;
+                if (topNotif && !topNotif.is_read && topNotif.id !== lastTopNotifId && data.unread_count >= lastUnreadCount) {
+                    showIncomingNotificationToast(topNotif);
+                }
+                if (topNotif) lastTopNotifId = topNotif.id;
+                lastUnreadCount = data.unread_count;
+            })
+            .catch(() => {});
+        }
+
+        setInterval(pollNotifications, 30000);
+    })();
+</script>
+@endonce

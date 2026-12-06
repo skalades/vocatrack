@@ -27,6 +27,7 @@ class StudentMessageController extends Controller
         if ($spkl) {
             $spkl->loadMissing(['teacher.user', 'company']);
             $this->messageService->markReadByStudent($spkl);
+            $this->messageService->markBellNotificationsReadForThread(Auth::user(), $spkl);
             $messages = $this->messageService->getMessagesForStudentPkl($spkl);
         }
 
@@ -109,6 +110,7 @@ class StudentMessageController extends Controller
         $messages = collect();
         if ($selectedSpkl) {
             $this->messageService->markReadByTeacher($selectedSpkl);
+            $this->messageService->markBellNotificationsReadForThread(Auth::user(), $selectedSpkl);
             $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
 
             // Segarkan badge unread thread yang baru saja dibuka agar sinkron di sidebar daftar thread

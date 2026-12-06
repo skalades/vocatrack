@@ -236,10 +236,22 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $this->assertNull($message->read_by_admin_at);
         $this->assertNotNull($message->attachment_path);
 
-        // Guru pembimbing & admin sekolah menerima notifikasi in-app, DU/DI tidak menerima sama sekali
+        // Guru pembimbing & admin sekolah menerima notifikasi in-app secara real-time (tanpa queue), DU/DI tidak menerima sama sekali
+        $this->assertFalse(is_subclass_of(StudentMessageReceivedNotification::class, \Illuminate\Contracts\Queue\ShouldQueue::class));
         $this->assertSame(1, $this->teacherUser->unreadNotifications()->count());
         $this->assertSame(1, $this->adminUser->unreadNotifications()->count());
         $this->assertSame(0, $this->dudiUser->unreadNotifications()->count());
+
+        $adminNotif = $this->adminUser->unreadNotifications()->first();
+        $this->assertSame('student_message', $adminNotif->data['type'] ?? null);
+        $this->assertStringContainsString('Andi Siswa PKL', $adminNotif->data['title'] ?? '');
+        $this->assertStringContainsString('/admin-sekolah/pesan', $adminNotif->data['url'] ?? '');
+
+        // Dashboard Admin menampilkan banner notifikasi pesan siswa belum dibaca
+        $adminDash = $this->actingAs($this->adminUser)->get(route('adminsekolah.dashboard'));
+        $adminDash->assertOk();
+        $adminDash->assertSee('1 Pesan Baru dari Siswa PKL');
+        $adminDash->assertSee(route('adminsekolah.messages'), false);
 
         // Notifikasi pesan tidak boleh menggunakan WhatsAppChannel (anti-spam)
         $notif = new StudentMessageReceivedNotification($message);

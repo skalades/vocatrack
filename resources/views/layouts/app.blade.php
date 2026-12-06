@@ -34,7 +34,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     
-    @if($currentRole === 'guru-pembimbing')
+    @if(in_array($currentRole, ['guru-pembimbing', 'admin-sekolah'], true))
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/teacher-pwa.js'])
     @else
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -47,7 +47,7 @@
       @if($adminViewMode)
           data-admin-view="{{ $adminViewMode }}"
       @endif
-      @if($currentRole === 'guru-pembimbing')
+      @if(in_array($currentRole, ['guru-pembimbing', 'admin-sekolah'], true))
           data-user-id="{{ auth()->id() }}"
           data-app-logo="{{ $systemLogo ?? asset('images/logo.png') }}"
           data-app-name="{{ $systemName ?? 'VokaTrack' }}"

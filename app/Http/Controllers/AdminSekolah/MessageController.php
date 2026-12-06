@@ -50,6 +50,7 @@ class MessageController extends BaseAdminSekolahController
         $messages = collect();
         if ($selectedSpkl) {
             $this->messageService->markReadByAdmin($selectedSpkl);
+            $this->messageService->markBellNotificationsReadForThread(Auth::user(), $selectedSpkl);
             $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
 
             $threads->setCollection(
