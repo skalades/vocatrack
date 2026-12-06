@@ -20,12 +20,136 @@ function getReverbConfig() {
     return { key, host, port, scheme };
 }
 
+// ---------------------------------------------------------------------------
+// WhatsApp-style Notification Sound (Web Audio API — zero external MP3 files)
+// & Browser Tab Title Badge
+// ---------------------------------------------------------------------------
+let audioCtx = null;
+let audioUnlocked = false;
+
+function unlockAudioContext() {
+    if (audioUnlocked) return;
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        audioUnlocked = true;
+    } catch {
+        // Non-blocking bila browser memblokir AudioContext
+    }
+}
+
+function registerAudioUnlockListeners() {
+    if (window.__vtAudioUnlockRegistered) return;
+    window.__vtAudioUnlockRegistered = true;
+    ['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+        window.addEventListener(evt, unlockAudioContext, { passive: true, once: true });
+    });
+}
+
+function playNotificationChime(subtle = false) {
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        if (audioCtx.state !== 'running') return;
+
+        const now = audioCtx.currentTime;
+        const playTone = (freq, startOffset, duration, peakGain) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + startOffset);
+            gain.gain.setValueAtTime(0.0001, now + startOffset);
+            gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + startOffset);
+            osc.stop(now + startOffset + duration + 0.02);
+        };
+
+        if (subtle) {
+            // Soft single pop ala WhatsApp saat pesan masuk di room yang sedang aktif
+            playTone(740, 0, 0.11, 0.07);
+        } else {
+            // Crisp two-note chime ala WhatsApp saat pesan masuk di halaman lain / tab background
+            playTone(660, 0, 0.12, 0.11);
+            playTone(990, 0.09, 0.18, 0.12);
+        }
+    } catch {
+        // Abaikan bila perangkat bisu / tidak mendukung Web Audio
+    }
+}
+
+const originalDocumentTitle = document.title;
+let unreadTabTitleCount = 0;
+
+function bumpTabTitle() {
+    unreadTabTitleCount += 1;
+    document.title = `(${unreadTabTitleCount}) ${originalDocumentTitle}`;
+}
+
+function resetTabTitle() {
+    if (unreadTabTitleCount > 0) {
+        unreadTabTitleCount = 0;
+        document.title = originalDocumentTitle;
+    }
+}
+
+function showBrowserDesktopNotification({ title, message, url, tag }) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+        return;
+    }
+    try {
+        const notif = new Notification(title || 'VokaTrack PKL', {
+            body: message || 'Ada pesan baru masuk.',
+            icon: '/images/logo.png',
+            badge: '/images/logo.png',
+            tag: tag || 'vokatrack-chat',
+            renotify: true,
+        });
+        notif.onclick = () => {
+            window.focus();
+            if (url && url !== '#') {
+                window.location.href = url;
+            }
+            notif.close();
+        };
+    } catch {
+        // Fallback diam bila browser membatasi constructor Notification (misal sebagian mobile WebView)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Bubble Builders (XSS-safe textContent + Admin-only Delete button)
+// ---------------------------------------------------------------------------
+function createDeleteButton(deleteUrl, msgId, isDarkBg) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.deleteMsgUrl = deleteUrl;
+    btn.dataset.deleteMsgId = String(msgId);
+    btn.title = 'Hapus pesan';
+    btn.className = (isDarkBg
+        ? 'text-white/50 hover:text-rose-300'
+        : 'text-slate-400 hover:text-rose-600') + ' transition-colors cursor-pointer p-0.5 rounded';
+    btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>';
+    return btn;
+}
+
 function createBubbleForStudentView(msg) {
     const isFromStudent = msg.sender_role === 'siswa';
     const isAdmin = msg.sender_role === 'admin-sekolah';
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
+    row.dataset.msgScope = 'student';
     if (msg.created_at_date) row.dataset.msgDate = String(msg.created_at_date);
     row.className = isFromStudent ? 'flex justify-end' : 'flex justify-start';
 
@@ -101,9 +225,11 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
     const isOwn = Number(msg.sender_id) === Number(currentUserId);
     const isStudent = msg.sender_role === 'siswa';
     const isAdmin = msg.sender_role === 'admin-sekolah';
+    const canDelete = viewerRole === 'admin-sekolah' && Boolean(msg.delete_url);
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
+    row.dataset.msgScope = 'student';
     if (msg.created_at_date) row.dataset.msgDate = String(msg.created_at_date);
     row.className = isStudent ? 'flex justify-start' : 'flex justify-end';
 
@@ -116,10 +242,16 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
         const who = document.createElement('span');
         who.className = 'font-extrabold text-[#C6F26B]';
         who.textContent = `Anda (${viewerRole === 'admin-sekolah' ? 'Admin Sekolah' : 'Guru Pembimbing'})`;
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2';
         const tm = document.createElement('span');
         tm.className = 'text-[#A9C2B9]';
         tm.textContent = msg.created_at_time || '';
-        top.append(who, tm);
+        rightMeta.appendChild(tm);
+        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, true));
+
+        top.append(who, rightMeta);
         bubble.appendChild(top);
     } else if (isStudent) {
         bubble.className = 'max-w-[84%] bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs space-y-1.5';
@@ -146,10 +278,15 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
             left.appendChild(tpl);
         }
 
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2';
         const tm = document.createElement('span');
         tm.className = 'text-[10px] text-slate-400';
         tm.textContent = msg.created_at_time || '';
-        top.append(left, tm);
+        rightMeta.appendChild(tm);
+        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+
+        top.append(left, rightMeta);
         bubble.appendChild(top);
     } else {
         bubble.className = 'max-w-[82%] rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5 ' +
@@ -170,10 +307,16 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
         roleBadge.textContent = msg.sender_role_label;
 
         left.append(who, roleBadge);
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2';
         const tm = document.createElement('span');
         tm.className = 'text-slate-500';
         tm.textContent = msg.created_at_time || '';
-        top.append(left, tm);
+        rightMeta.appendChild(tm);
+        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+
+        top.append(left, rightMeta);
         bubble.appendChild(top);
     }
 
@@ -207,6 +350,100 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
     return row;
 }
 
+function createBubbleForDirectStaffView(msg, currentUserId, viewerRole) {
+    const isOwn = Number(msg.sender_id) === Number(currentUserId);
+    const isAdminMsg = msg.sender_role === 'admin-sekolah';
+    const isAdminViewer = viewerRole === 'admin-sekolah';
+    const canDelete = isAdminViewer && Boolean(msg.delete_url);
+
+    const row = document.createElement('div');
+    row.dataset.msgId = String(msg.id);
+    row.dataset.msgScope = 'staff';
+    if (msg.created_at_date) row.dataset.msgDate = String(msg.created_at_date);
+    row.className = isOwn ? 'flex justify-end' : 'flex justify-start';
+
+    const bubble = document.createElement('div');
+    if (isOwn) {
+        bubble.className = 'max-w-[82%] bg-[#0B2B25] text-white rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2 text-[10px]';
+        const who = document.createElement('span');
+        who.className = 'font-extrabold text-[#C6F26B]';
+        who.textContent = `Anda (${isAdminViewer ? 'Admin Sekolah' : 'Guru Pembimbing'})`;
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2';
+        const tm = document.createElement('span');
+        tm.className = 'text-[#A9C2B9]';
+        tm.textContent = msg.created_at_time || '';
+        rightMeta.appendChild(tm);
+        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, true));
+
+        top.append(who, rightMeta);
+        bubble.appendChild(top);
+    } else {
+        bubble.className = 'max-w-[84%] rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs space-y-1.5 ' +
+            (isAdminMsg ? 'bg-amber-50 border border-amber-200/90 text-slate-900' : 'bg-white border border-slate-200/90 text-slate-800');
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2 flex-wrap text-[10px]';
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-1.5 flex-wrap';
+
+        const who = document.createElement('span');
+        who.className = 'text-[11px] font-extrabold ' + (isAdminMsg ? 'text-amber-900' : 'text-[#0B5E4E]');
+        who.textContent = msg.sender_name || msg.sender_role_label;
+
+        const roleBadge = document.createElement('span');
+        roleBadge.className = 'px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold ' +
+            (isAdminMsg ? 'bg-amber-200/80 text-amber-950' : 'bg-[#DDF3EC] text-[#0B5E4E]');
+        roleBadge.textContent = isAdminMsg ? 'Admin Sekolah' : 'Guru Pembimbing';
+
+        left.append(who, roleBadge);
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-center gap-2';
+        const tm = document.createElement('span');
+        tm.className = 'text-slate-400';
+        tm.textContent = msg.created_at_time || '';
+        rightMeta.appendChild(tm);
+        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+
+        top.append(left, rightMeta);
+        bubble.appendChild(top);
+    }
+
+    const bodyEl = document.createElement('p');
+    bodyEl.className = 'text-xs leading-relaxed whitespace-pre-line break-words' + (isOwn ? '' : ' text-slate-800');
+    bodyEl.textContent = msg.body || '';
+    bubble.appendChild(bodyEl);
+
+    if (msg.attachment_url) {
+        const link = document.createElement('a');
+        link.href = msg.attachment_url;
+        link.target = '_blank';
+        link.className = 'block pt-1';
+
+        const img = document.createElement('img');
+        img.src = msg.attachment_url;
+        img.alt = 'Lampiran pesan';
+        img.className = 'rounded-xl max-h-48 w-auto object-cover border ' + (isOwn ? 'border-white/15' : 'border-slate-200');
+        link.appendChild(img);
+        bubble.appendChild(link);
+    }
+
+    if (isOwn) {
+        const st = document.createElement('div');
+        st.className = 'text-[10px] text-right text-[#A9C2B9]';
+        st.textContent = isAdminViewer ? 'Terkirim ke guru' : 'Terkirim ke admin';
+        bubble.appendChild(st);
+    }
+
+    row.appendChild(bubble);
+    return row;
+}
+
 function createDateDivider(label, mode) {
     const wrap = document.createElement('div');
     wrap.className = 'flex justify-center py-1';
@@ -228,7 +465,6 @@ function appendMessageToThread(threadEl, msg, mode, currentUserId, viewerRole) {
     const emptyBox = threadEl.querySelector('[data-chat-empty]');
     if (emptyBox) {
         emptyBox.remove();
-        // Ubah container kosong siswa menjadi thread scrollable saat pesan pertama masuk
         if (mode === 'student' && !threadEl.classList.contains('overflow-y-auto')) {
             threadEl.className = 'space-y-3 overflow-y-auto max-h-[46vh] pr-0.5';
         }
@@ -242,13 +478,29 @@ function appendMessageToThread(threadEl, msg, mode, currentUserId, viewerRole) {
         }
     }
 
-    const bubble = mode === 'student'
-        ? createBubbleForStudentView(msg)
-        : createBubbleForStaffView(msg, currentUserId, viewerRole);
+    let bubble;
+    if (mode === 'student') {
+        bubble = createBubbleForStudentView(msg);
+    } else if (mode === 'direct-staff') {
+        bubble = createBubbleForDirectStaffView(msg, currentUserId, viewerRole);
+    } else {
+        bubble = createBubbleForStaffView(msg, currentUserId, viewerRole);
+    }
 
     threadEl.appendChild(bubble);
     threadEl.scrollTop = threadEl.scrollHeight;
     return true;
+}
+
+function removeMessageFromThread(threadEl, messageId) {
+    if (!threadEl || !messageId) return;
+    const row = threadEl.querySelector(`[data-msg-id="${messageId}"]`);
+    if (row) {
+        row.style.transition = 'opacity 180ms ease, transform 180ms ease';
+        row.style.opacity = '0';
+        row.style.transform = 'scale(0.97)';
+        setTimeout(() => row.remove(), 190);
+    }
 }
 
 async function refreshCsrfToken() {
@@ -288,8 +540,72 @@ async function sendMarkRead(url) {
             keepalive: true,
         });
     } catch {
-        // Non-blocking: akan tersinkron ulang saat halaman dibuka kembali
+        // Non-blocking
     }
+}
+
+function wireAdminDeleteButtons() {
+    if (window.__vtDeleteBtnWired) return;
+    window.__vtDeleteBtnWired = true;
+
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-delete-msg-url]');
+        if (!btn) return;
+
+        const url = btn.dataset.deleteMsgUrl;
+        const msgId = btn.dataset.deleteMsgId;
+        if (!url || btn.dataset.deleting === '1') return;
+
+        if (!window.confirm('Hapus pesan ini untuk semua pihak? Tindakan ini tidak dapat dibatalkan.')) {
+            return;
+        }
+
+        btn.dataset.deleting = '1';
+        btn.disabled = true;
+        btn.classList.add('opacity-40', 'cursor-wait');
+
+        const sendDelete = async (tokenOverride = null) => {
+            const csrf = tokenOverride || getMeta('csrf-token');
+            const headers = {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            };
+            if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+            if (window.Echo && typeof window.Echo.socketId === 'function') {
+                const sid = window.Echo.socketId();
+                if (sid) headers['X-Socket-ID'] = sid;
+            }
+            return fetch(url, {
+                method: 'DELETE',
+                headers,
+                credentials: 'same-origin',
+            });
+        };
+
+        try {
+            let res = await sendDelete();
+            if (res.status === 419) {
+                const fresh = await refreshCsrfToken();
+                if (fresh) res = await sendDelete(fresh);
+            }
+
+            if (res.ok) {
+                const threadEl = btn.closest('#staff-chat-thread, #direct-staff-chat-thread');
+                removeMessageFromThread(threadEl, msgId);
+            } else {
+                const payload = await res.json().catch(() => null);
+                window.alert(payload?.message || 'Gagal menghapus pesan.');
+                btn.dataset.deleting = '0';
+                btn.disabled = false;
+                btn.classList.remove('opacity-40', 'cursor-wait');
+            }
+        } catch {
+            window.alert('Koneksi terganggu saat menghapus pesan. Silakan coba lagi.');
+            btn.dataset.deleting = '0';
+            btn.disabled = false;
+            btn.classList.remove('opacity-40', 'cursor-wait');
+        }
+    });
 }
 
 function wireAjaxChatForms(currentUserId) {
@@ -352,7 +668,6 @@ function wireAjaxChatForms(currentUserId) {
             try {
                 let res = await postMessage();
 
-                // Auto-refresh CSRF token 1x bila sesi lama memicu 419
                 if (res.status === 419) {
                     const freshToken = await refreshCsrfToken();
                     if (freshToken) {
@@ -382,10 +697,17 @@ function wireAjaxChatForms(currentUserId) {
 
                 const mode = form.dataset.chatMode || 'staff';
                 const viewerRole = form.dataset.viewerRole || '';
-                const threadEl = document.getElementById(mode === 'student' ? 'student-chat-thread' : 'staff-chat-thread');
+                const threadElId = mode === 'student'
+                    ? 'student-chat-thread'
+                    : (mode === 'direct-staff' ? 'direct-staff-chat-thread' : 'staff-chat-thread');
+                const threadEl = document.getElementById(threadElId);
 
                 appendMessageToThread(threadEl, payload.message, mode, currentUserId, viewerRole);
-                updateStaffThreadRow(payload.message, true);
+                if (mode === 'direct-staff') {
+                    updateDirectStaffThreadRow(payload.message, true);
+                } else {
+                    updateStaffThreadRow(payload.message, true);
+                }
 
                 const textarea = form.querySelector('textarea[name="body"]');
                 if (textarea) {
@@ -400,6 +722,9 @@ function wireAjaxChatForms(currentUserId) {
                     fileInput.value = '';
                     if (mode === 'student' && typeof window.onMsgAttachmentChange === 'function') {
                         window.onMsgAttachmentChange(fileInput);
+                    } else if (mode === 'direct-staff') {
+                        const lbl = document.getElementById('direct-staff-reply-file-label');
+                        if (lbl) lbl.textContent = 'Lampirkan Foto';
                     } else {
                         const lbl = document.getElementById('staff-reply-file-label');
                         if (lbl) lbl.textContent = 'Lampirkan Foto';
@@ -410,7 +735,6 @@ function wireAjaxChatForms(currentUserId) {
                     window.clearMessageTemplate();
                 }
             } catch {
-                // Jangan auto-submit form di catch agar tidak memicu duplikasi pesan saat koneksi terputus
                 showFormError('Koneksi terganggu saat mengirim pesan. Periksa jaringan Anda lalu coba kirim ulang.');
             } finally {
                 if (submitBtn) {
@@ -467,13 +791,46 @@ function updateStaffThreadRow(event, isActiveThread) {
     }
 }
 
+function updateDirectStaffThreadRow(event, isActiveThread) {
+    const list = document.querySelector('[data-staff-thread-list]');
+    if (!list || !event?.teacher_id) return;
+
+    const row = list.querySelector(`[data-staff-thread-teacher="${event.teacher_id}"]`);
+    if (!row) return;
+
+    const snippetEl = row.querySelector('[data-thread-snippet]');
+    if (snippetEl) {
+        const prefix = event.sender_role === 'admin-sekolah' ? 'Admin: ' : '';
+        snippetEl.textContent = `${prefix}${event.snippet || event.body || ''}`;
+    }
+
+    const timeEl = row.querySelector('[data-thread-time]');
+    if (timeEl) {
+        timeEl.textContent = event.created_at_time || 'Baru saja';
+    }
+
+    if (!isActiveThread && event.sender_role === 'guru-pembimbing') {
+        const unreadEl = row.querySelector('[data-thread-unread]');
+        if (unreadEl) {
+            const cur = parseInt((unreadEl.textContent || '0').replace('+', ''), 10) || 0;
+            unreadEl.textContent = String(cur + 1);
+            unreadEl.classList.remove('hidden');
+        }
+        const waitingEl = row.querySelector('[data-thread-waiting]');
+        if (waitingEl) waitingEl.classList.add('hidden');
+    }
+
+    if (list.firstElementChild !== row) {
+        list.prepend(row);
+    }
+}
+
 function showLiveToast(notif) {
     if (typeof window.vtShowLiveNotifToast === 'function') {
         window.vtShowLiveNotifToast(notif);
         return;
     }
 
-    // Fallback global untuk layout mobile siswa & guru yang tidak merender <x-notification-center>
     const existing = document.getElementById('vt-live-notif-toast');
     if (existing) existing.remove();
 
@@ -530,8 +887,17 @@ export function initReverbRealtime() {
         window.__vtReverbShownMsgIds = new Set();
     }
 
-    // Selalu aktifkan AJAX form submit pada halaman chat (tanpa reload) bahkan sebelum Reverb aktif
+    registerAudioUnlockListeners();
     wireAjaxChatForms(currentUserId);
+    wireAdminDeleteButtons();
+
+    // Reset badge judul tab saat pengguna kembali fokus ke tab browser VokaTrack
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            resetTabTitle();
+        }
+    });
+    window.addEventListener('focus', resetTabTitle);
 
     const cfg = getReverbConfig();
     if (!cfg || !currentUserId) {
@@ -556,7 +922,6 @@ export function initReverbRealtime() {
         },
     });
 
-    // Pantau status koneksi WebSocket agar polling notification-center tahu kapan Reverb benar-benar tersambung
     const pusherConn = window.Echo?.connector?.pusher?.connection;
     if (pusherConn && typeof pusherConn.bind === 'function') {
         pusherConn.bind('connected', () => {
@@ -569,7 +934,7 @@ export function initReverbRealtime() {
         });
     }
 
-    // 1. Subscribe pada thread chat aktif (jika berada di halaman /pesan)
+    // 1A. Subscribe pada thread chat siswa aktif (jika berada di halaman /pesan siswa)
     const activeChatRoot = document.querySelector('[data-reverb-chat-spkl]');
     const activeSpklId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbChatSpkl || '0', 10) : 0;
     const markReadUrl = activeChatRoot?.dataset.markReadUrl || '';
@@ -598,19 +963,97 @@ export function initReverbRealtime() {
                     window.__vtReverbShownMsgIds.add(Number(event.id));
                 }
 
-                // Tandai otomatis sebagai dibaca bila pesan dari pihak lain tiba di thread aktif
-                if (inserted && markReadUrl && Number(event.sender_id) !== currentUserId) {
+                if (inserted && Number(event.sender_id) !== currentUserId) {
                     if (document.hidden) {
                         pendingMarkRead = true;
+                        playNotificationChime(false);
+                        bumpTabTitle();
+                        const title = mode === 'student'
+                            ? `Balasan dari ${event.sender_role_label || 'Sekolah'}`
+                            : `Pesan Baru: ${event.student_name || event.sender_name}`;
+                        const url = mode === 'student'
+                            ? (event.url_student || '/siswa/pesan')
+                            : (currentRole === 'admin-sekolah' ? (event.url_admin || '/admin-sekolah/pesan') : (event.url_teacher || '/guru/pesan'));
+                        showBrowserDesktopNotification({
+                            title,
+                            message: event.snippet || event.body || '',
+                            url,
+                            tag: `student-message-${event.student_pkl_id}`,
+                        });
                     } else {
-                        sendMarkRead(markReadUrl);
+                        // WhatsApp-style soft pop saat pesan tiba di room aktif yang sedang dilihat
+                        playNotificationChime(true);
+                        if (markReadUrl) sendMarkRead(markReadUrl);
                     }
+                }
+            })
+            .listen('.message.deleted', (event) => {
+                if (event?.scope === 'student' && event?.message_id) {
+                    removeMessageFromThread(threadEl, event.message_id);
                 }
             });
     }
 
-    // 2. Subscribe pada channel inbox global per peran untuk notifikasi real-time sub-detik
-    const handleInboxEvent = (event) => {
+    // 1B. Subscribe pada thread chat privat Admin <-> Guru aktif
+    const activeStaffRoot = document.querySelector('[data-reverb-chat-teacher]');
+    const activeStaffTeacherId = activeStaffRoot ? parseInt(activeStaffRoot.dataset.reverbChatTeacher || '0', 10) : 0;
+    const staffMarkReadUrl = activeStaffRoot?.dataset.markReadUrl || '';
+    let pendingStaffMarkRead = false;
+
+    if (staffMarkReadUrl) {
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && pendingStaffMarkRead) {
+                pendingStaffMarkRead = false;
+                sendMarkRead(staffMarkReadUrl);
+            }
+        });
+    }
+
+    if (activeStaffRoot && activeStaffTeacherId > 0) {
+        const viewerRole = activeStaffRoot.dataset.viewerRole || currentRole;
+        const staffThreadEl = document.getElementById('direct-staff-chat-thread');
+
+        window.Echo.private(`staff-messages.teacher.${activeStaffTeacherId}`)
+            .listen('.staff.message.sent', (event) => {
+                const inserted = appendMessageToThread(staffThreadEl, event, 'direct-staff', currentUserId, viewerRole);
+                updateDirectStaffThreadRow(event, true);
+
+                if (event?.id) {
+                    window.__vtReverbShownMsgIds.add(Number(event.id));
+                }
+
+                if (inserted && Number(event.sender_id) !== currentUserId) {
+                    if (document.hidden) {
+                        pendingStaffMarkRead = true;
+                        playNotificationChime(false);
+                        bumpTabTitle();
+                        const title = currentRole === 'admin-sekolah'
+                            ? `Pesan Guru: ${event.teacher_name || event.sender_name}`
+                            : 'Pesan dari Admin Sekolah';
+                        const url = currentRole === 'admin-sekolah'
+                            ? (event.url_admin || '/admin-sekolah/pesan?tab=guru')
+                            : (event.url_teacher || '/guru/pesan?tab=admin');
+                        showBrowserDesktopNotification({
+                            title,
+                            message: event.snippet || event.body || '',
+                            url,
+                            tag: `staff-message-${event.teacher_id}`,
+                        });
+                    } else {
+                        playNotificationChime(true);
+                        if (staffMarkReadUrl) sendMarkRead(staffMarkReadUrl);
+                    }
+                }
+            })
+            .listen('.message.deleted', (event) => {
+                if (event?.scope === 'staff' && event?.message_id) {
+                    removeMessageFromThread(staffThreadEl, event.message_id);
+                }
+            });
+    }
+
+    // 2A. Handler inbox global untuk pesan Siswa
+    const handleStudentInboxEvent = (event) => {
         if (!event || Number(event.sender_id) === currentUserId) {
             return;
         }
@@ -618,7 +1061,7 @@ export function initReverbRealtime() {
         const isViewingSameThread = activeSpklId > 0 && Number(event.student_pkl_id) === activeSpklId;
         updateStaffThreadRow(event, isViewingSameThread);
 
-        // Jika sedang membuka thread yang sama persis, bubble sudah langsung tampil tanpa perlu toast dobel
+        // Jika sedang membuka thread yang sama persis, channel thread di atas sudah menangani bunyi & notif background
         if (isViewingSameThread) {
             return;
         }
@@ -633,6 +1076,7 @@ export function initReverbRealtime() {
 
         bumpBadgesBySelector('[data-notif-badge]', 9);
         bumpBadgesBySelector('[data-message-badge]', 99);
+        bumpBadgesBySelector('[data-tab-student-unread]', 99);
 
         let title = 'Pesan Baru';
         let url = '#';
@@ -651,21 +1095,84 @@ export function initReverbRealtime() {
             url = event.url_student || '/siswa/pesan';
         }
 
-        showLiveToast({
-            title,
-            message: `${prefix}${event.snippet || event.body || ''}`,
-            url,
-        });
+        const messageText = `${prefix}${event.snippet || event.body || ''}`;
+
+        // WhatsApp-style alert: suara chime + toast in-app + tab title & browser notif bila tab background
+        playNotificationChime(false);
+        showLiveToast({ title, message: messageText, url });
+
+        if (document.hidden) {
+            bumpTabTitle();
+            showBrowserDesktopNotification({
+                title,
+                message: messageText,
+                url,
+                tag: `student-message-${event.student_pkl_id}`,
+            });
+        }
+    };
+
+    // 2B. Handler inbox global untuk pesan privat Admin <-> Guru
+    const handleStaffInboxEvent = (event) => {
+        if (!event || Number(event.sender_id) === currentUserId) {
+            return;
+        }
+
+        const isViewingSameStaffThread = activeStaffTeacherId > 0 && Number(event.teacher_id) === activeStaffTeacherId;
+        updateDirectStaffThreadRow(event, isViewingSameStaffThread);
+
+        if (isViewingSameStaffThread) {
+            return;
+        }
+
+        if (currentRole === 'admin-sekolah' && event.sender_role !== 'guru-pembimbing') {
+            return;
+        }
+
+        if (currentRole === 'guru-pembimbing' && event.sender_role !== 'admin-sekolah') {
+            return;
+        }
+
+        if (event.id) {
+            window.__vtReverbShownMsgIds.add(Number(event.id));
+        }
+
+        bumpBadgesBySelector('[data-notif-badge]', 9);
+        bumpBadgesBySelector('[data-message-badge]', 99);
+        bumpBadgesBySelector('[data-tab-staff-unread]', 99);
+
+        const title = currentRole === 'admin-sekolah'
+            ? `Pesan Guru: ${event.teacher_name || event.sender_name}`
+            : 'Pesan dari Admin Sekolah';
+        const url = currentRole === 'admin-sekolah'
+            ? (event.url_admin || '/admin-sekolah/pesan?tab=guru')
+            : (event.url_teacher || '/guru/pesan?tab=admin');
+        const messageText = event.snippet || event.body || '';
+
+        playNotificationChime(false);
+        showLiveToast({ title, message: messageText, url });
+
+        if (document.hidden) {
+            bumpTabTitle();
+            showBrowserDesktopNotification({
+                title,
+                message: messageText,
+                url,
+                tag: `staff-message-${event.teacher_id}`,
+            });
+        }
     };
 
     if (currentRole === 'admin-sekolah' && schoolId > 0) {
         window.Echo.private(`school-inbox.${schoolId}`)
-            .listen('.student.message.sent', handleInboxEvent);
+            .listen('.student.message.sent', handleStudentInboxEvent)
+            .listen('.staff.message.sent', handleStaffInboxEvent);
     } else if (currentRole === 'guru-pembimbing' && teacherId > 0) {
         window.Echo.private(`teacher-inbox.${teacherId}`)
-            .listen('.student.message.sent', handleInboxEvent);
+            .listen('.student.message.sent', handleStudentInboxEvent)
+            .listen('.staff.message.sent', handleStaffInboxEvent);
     } else if (currentRole === 'siswa') {
         window.Echo.private(`student-inbox.${currentUserId}`)
-            .listen('.student.message.sent', handleInboxEvent);
+            .listen('.student.message.sent', handleStudentInboxEvent);
     }
 }

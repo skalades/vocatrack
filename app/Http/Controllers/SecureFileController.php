@@ -23,10 +23,14 @@ class SecureFileController extends Controller
         $resolved = $this->files->resolve($type, $id);
         abort_if($resolved === null, 404, 'Berkas tidak ditemukan.');
 
-        [, $path, $spkl] = $resolved;
+        [$model, $path, $spkl] = $resolved;
+
+        $allowed = $type === 'pesan-guru' && $model instanceof \App\Models\StaffMessage
+            ? $this->files->canAccessStaffMessage(Auth::user(), $model)
+            : ($spkl !== null && $this->files->canAccess(Auth::user(), $spkl, $type));
 
         abort_unless(
-            $this->files->canAccess(Auth::user(), $spkl, $type),
+            $allowed,
             403,
             'Akses ditolak: Anda tidak berwenang melihat berkas ini.'
         );

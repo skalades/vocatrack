@@ -54,7 +54,7 @@
     }
     // Hitung unread pesan hanya pada portal Guru Pembimbing (bukan Wali Kelas / Kajur yang tidak memiliki menu Pesan Siswa)
     $unreadMessages = (!$isWaliKelasPortal && !$isKajurPortal && $teacher)
-        ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher($teacher)
+        ? app(\App\Services\StaffMessageService::class)->countTotalUnreadForTeacher($teacher)
         : 0;
     $pendingJournals = (int) ($pendingJournals ?? 0);
     $pendingRequests = (int) ($pendingRequests ?? 0);

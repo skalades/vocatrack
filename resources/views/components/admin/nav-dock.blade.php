@@ -5,7 +5,7 @@
         ? \App\Models\IncidentReport::where('school_id', $schoolId)->whereIn('status', ['submitted', 'in_progress'])->count()
         : 0;
     $unreadMessages = $schoolId
-        ? app(\App\Services\StudentMessageService::class)->countUnreadForAdmin($schoolId)
+        ? app(\App\Services\StaffMessageService::class)->countTotalUnreadForAdmin($schoolId)
         : 0;
     $menuBadgeTotal = $openIncidents + $unreadMessages;
 

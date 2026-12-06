@@ -5,7 +5,7 @@
     $initials = strtoupper(substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
     $verifTotal = $pendingRequests + $pendingJournals;
     $unreadMessagesCount = auth()->user()?->teacher
-        ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher(auth()->user()->teacher)
+        ? app(\App\Services\StaffMessageService::class)->countTotalUnreadForTeacher(auth()->user()->teacher)
         : 0;
     $attendancePct = $attendancePct ?? ($expectedToday > 0 ? (int) round($todayPresentCount / $expectedToday * 100) : 0);
     $stateMeta = [

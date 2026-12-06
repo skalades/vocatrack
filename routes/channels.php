@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\StudentPkl;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -78,4 +79,27 @@ Broadcast::channel('student-inbox.{userId}', function (User $user, int $userId) 
     return $isActiveTenantUser($user)
         && $user->role === 'siswa'
         && (int) $user->id === $userId;
+});
+
+Broadcast::channel('staff-messages.teacher.{teacherId}', function (User $user, int $teacherId) use ($isActiveTenantUser): bool {
+    if (!$isActiveTenantUser($user)) {
+        return false;
+    }
+
+    $teacher = Teacher::withoutGlobalScopes()->with('user:id,school_id')->find($teacherId);
+    $teacherSchoolId = (int) ($teacher?->user?->school_id ?? 0);
+    if (!$teacher || $teacherSchoolId <= 0 || (int) $user->school_id !== $teacherSchoolId) {
+        return false;
+    }
+
+    return match ($user->role) {
+        'admin-sekolah' => true,
+        'guru-pembimbing' => (function () use ($user, $teacherId): bool {
+            $user->loadMissing('teacher');
+
+            return $user->teacher && (int) $user->teacher->id === $teacherId;
+        })(),
+        // Siswa, Pembimbing DU/DI, Kepala Sekolah, dan peran lain dilarang mengakses chat privat Admin <-> Guru
+        default => false,
+    };
 });

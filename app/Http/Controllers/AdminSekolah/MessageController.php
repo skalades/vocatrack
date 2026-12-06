@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\AdminSekolah;
 
+use App\Events\StaffMessageSent;
+use App\Events\StudentMessageSent;
+use App\Models\StaffMessage;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
+use App\Services\StaffMessageService;
 use App\Services\StudentMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,31 +16,92 @@ use Illuminate\Support\Facades\Auth;
 class MessageController extends BaseAdminSekolahController
 {
     public function __construct(
-        protected StudentMessageService $messageService
+        protected StudentMessageService $messageService,
+        protected StaffMessageService $staffMessageService
     ) {}
 
     /**
-     * Pusat Pesan Siswa Sekolah: Admin Sekolah dapat membaca seluruh percakapan & ikut membalas.
+     * Pusat Pesan Sekolah:
+     * - Tab "siswa": baca seluruh percakapan siswa & guru, balas, atau hapus pesan.
+     * - Tab "guru": chat privat 2-arah Admin Sekolah <-> Guru Pembimbing (tidak terlihat siswa).
      */
     public function index(Request $request)
     {
         $schoolId = $this->getSchoolId();
+        $activeTab = $request->query('tab') === 'guru' ? 'guru' : 'siswa';
         $filters = $request->only(['search', 'teacher_id', 'template', 'status']);
 
-        $inbox = $this->messageService->getInboxForSchool($schoolId, $filters);
-        $threads = $inbox['threads'];
-        $stats = $inbox['stats'];
+        $isMobileRequest = \App\Services\DeviceService::isAdminMobilePreview()
+            || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
 
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
-            ->with('user:id,name')
+            ->with('user:id,name,email')
             ->get()
             ->sortBy(fn ($t) => strtolower($t->user?->name ?? ''))
             ->values();
 
+        // Hitung unread badge untuk kedua tab
+        $studentUnreadTotal = $this->messageService->countUnreadForAdmin($schoolId);
+        $staffUnreadTotal = $this->staffMessageService->countUnreadForAdmin($schoolId);
+
+        if ($activeTab === 'guru') {
+            $staffInbox = $this->staffMessageService->getInboxForSchool($schoolId, $filters);
+            $staffThreads = $staffInbox['threads'];
+            $stats = $staffInbox['stats'];
+
+            $selectedTeacherId = $request->integer('teacher');
+            $selectedTeacher = null;
+
+            if ($selectedTeacherId > 0) {
+                $selectedTeacher = Teacher::where('id', $selectedTeacherId)
+                    ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+                    ->with('user:id,name,email')
+                    ->first();
+            } elseif (!$isMobileRequest && $staffThreads->isNotEmpty()) {
+                $selectedTeacher = $staffThreads->first()->teacher;
+            }
+
+            $staffMessages = collect();
+            if ($selectedTeacher) {
+                $this->staffMessageService->markReadByAdmin($selectedTeacher);
+                $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $selectedTeacher);
+                $staffMessages = $this->staffMessageService->getMessagesForTeacher($selectedTeacher);
+
+                $staffThreads = $staffThreads->map(function ($item) use ($selectedTeacher) {
+                    if ((int) $item->teacher_id === (int) $selectedTeacher->id) {
+                        $item->unread_count = 0;
+                    }
+
+                    return $item;
+                });
+                $staffUnreadTotal = $this->staffMessageService->countUnreadForAdmin($schoolId);
+                $stats['unread_messages'] = $staffUnreadTotal;
+            }
+
+            return view('adminsekolah.messages', [
+                'activeTab' => 'guru',
+                'threads' => collect(),
+                'staffThreads' => $staffThreads,
+                'stats' => $stats,
+                'teachers' => $teachers,
+                'selectedSpkl' => null,
+                'selectedTeacher' => $selectedTeacher,
+                'messages' => collect(),
+                'staffMessages' => $staffMessages,
+                'templates' => StudentMessage::TEMPLATES,
+                'filters' => $filters,
+                'studentUnreadTotal' => $studentUnreadTotal,
+                'staffUnreadTotal' => $staffUnreadTotal,
+            ]);
+        }
+
+        // Default tab: "siswa"
+        $inbox = $this->messageService->getInboxForSchool($schoolId, $filters);
+        $threads = $inbox['threads'];
+        $stats = $inbox['stats'];
+
         $selectedSpklId = $request->integer('spkl');
         $selectedSpkl = null;
-        $isMobileRequest = \App\Services\DeviceService::isAdminMobilePreview()
-            || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
 
         if ($selectedSpklId > 0) {
             $selectedSpkl = StudentPkl::where('id', $selectedSpklId)
@@ -64,19 +129,24 @@ class MessageController extends BaseAdminSekolahController
             );
             $teacherFilterId = !empty($filters['teacher_id']) ? (int) $filters['teacher_id'] : null;
             $stats['unread_messages'] = $this->messageService->countUnreadForAdmin($schoolId, $teacherFilterId);
+            $studentUnreadTotal = $this->messageService->countUnreadForAdmin($schoolId);
         }
 
-        $templates = StudentMessage::TEMPLATES;
-
-        return view('adminsekolah.messages', compact(
-            'threads',
-            'stats',
-            'teachers',
-            'selectedSpkl',
-            'messages',
-            'templates',
-            'filters'
-        ));
+        return view('adminsekolah.messages', [
+            'activeTab' => 'siswa',
+            'threads' => $threads,
+            'staffThreads' => collect(),
+            'stats' => $stats,
+            'teachers' => $teachers,
+            'selectedSpkl' => $selectedSpkl,
+            'selectedTeacher' => null,
+            'messages' => $messages,
+            'staffMessages' => collect(),
+            'templates' => StudentMessage::TEMPLATES,
+            'filters' => $filters,
+            'studentUnreadTotal' => $studentUnreadTotal,
+            'staffUnreadTotal' => $staffUnreadTotal,
+        ]);
     }
 
     /**
@@ -110,7 +180,7 @@ class MessageController extends BaseAdminSekolahController
             return response()->json([
                 'success' => true,
                 'notice' => 'Balasan Admin Sekolah berhasil dikirim ke siswa.',
-                'message' => (new \App\Events\StudentMessageSent($message))->broadcastWith(),
+                'message' => (new StudentMessageSent($message))->broadcastWith(),
             ], 201);
         }
 
@@ -120,7 +190,7 @@ class MessageController extends BaseAdminSekolahController
     }
 
     /**
-     * Tandai pesan masuk sebagai sudah dibaca oleh Admin Sekolah (dipanggil real-time saat thread aktif).
+     * Tandai pesan masuk siswa sebagai sudah dibaca oleh Admin Sekolah.
      */
     public function markRead(StudentPkl $studentPkl)
     {
@@ -134,5 +204,117 @@ class MessageController extends BaseAdminSekolahController
             'success' => true,
             'marked' => $marked,
         ]);
+    }
+
+    /**
+     * Hapus 1 pesan pada percakapan siswa (KHUSUS Admin Sekolah).
+     */
+    public function destroyStudentMessage(Request $request, StudentMessage $studentMessage)
+    {
+        $schoolId = $this->getSchoolId();
+        abort_if((int) $studentMessage->school_id !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $spklId = (int) $studentMessage->student_pkl_id;
+        $messageId = (int) $studentMessage->id;
+
+        $this->messageService->deleteMessage($studentMessage, Auth::user());
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'scope' => 'student',
+                'message_id' => $messageId,
+                'notice' => 'Pesan berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()
+            ->route('adminsekolah.messages', ['spkl' => $spklId])
+            ->with('success', 'Pesan berhasil dihapus.');
+    }
+
+    /**
+     * Admin Sekolah mengirim pesan privat langsung ke Guru Pembimbing.
+     */
+    public function replyTeacher(Request $request, Teacher $teacher)
+    {
+        $schoolId = $this->getSchoolId();
+        $teacher->loadMissing('user:id,school_id,name');
+        abort_if((int) ($teacher->user?->school_id ?? 0) !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:1', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+        ], [
+            'body.required' => 'Isi pesan tidak boleh kosong.',
+            'body.max' => 'Pesan maksimal 2000 karakter.',
+            'attachment.image' => 'Lampiran harus berupa gambar.',
+            'attachment.mimes' => 'Format lampiran harus JPG, PNG, WebP, atau GIF.',
+            'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
+        ]);
+
+        $message = $this->staffMessageService->sendMessage(
+            $teacher,
+            Auth::user(),
+            $validated['body'],
+            $request->file('attachment')
+        );
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'notice' => 'Pesan berhasil dikirim ke Guru Pembimbing.',
+                'message' => (new StaffMessageSent($message))->broadcastWith(),
+            ], 201);
+        }
+
+        return redirect()
+            ->route('adminsekolah.messages', ['tab' => 'guru', 'teacher' => $teacher->id])
+            ->with('success', 'Pesan berhasil dikirim ke Guru Pembimbing.');
+    }
+
+    /**
+     * Tandai pesan dari Guru Pembimbing sebagai sudah dibaca oleh Admin Sekolah.
+     */
+    public function markReadTeacher(Teacher $teacher)
+    {
+        $schoolId = $this->getSchoolId();
+        $teacher->loadMissing('user:id,school_id');
+        abort_if((int) ($teacher->user?->school_id ?? 0) !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $marked = $this->staffMessageService->markReadByAdmin($teacher);
+        $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $teacher);
+
+        return response()->json([
+            'success' => true,
+            'marked' => $marked,
+        ]);
+    }
+
+    /**
+     * Hapus 1 pesan pada percakapan privat Admin Sekolah <-> Guru Pembimbing (KHUSUS Admin Sekolah).
+     */
+    public function destroyStaffMessage(Request $request, StaffMessage $staffMessage)
+    {
+        $schoolId = $this->getSchoolId();
+        abort_if((int) $staffMessage->school_id !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $teacherId = (int) $staffMessage->teacher_id;
+        $messageId = (int) $staffMessage->id;
+
+        $this->staffMessageService->deleteMessage($staffMessage, Auth::user());
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'scope' => 'staff',
+                'message_id' => $messageId,
+                'notice' => 'Pesan berhasil dihapus.',
+            ]);
+        }
+
+        return redirect()
+            ->route('adminsekolah.messages', ['tab' => 'guru', 'teacher' => $teacherId])
+            ->with('success', 'Pesan berhasil dihapus.');
     }
 }

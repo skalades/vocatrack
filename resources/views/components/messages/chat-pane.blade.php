@@ -82,6 +82,8 @@
                         $isOwnMessage = (int) $msg->sender_id === (int) auth()->id();
                         $isStudentMsg = $msg->isFromStudent();
                         $isAdminMsg = $msg->isFromAdmin();
+                        $canDelete = $viewerRole === 'admin-sekolah';
+                        $deleteUrl = $canDelete ? route('adminsekolah.messages.destroy', $msg) : null;
                     @endphp
 
                     @if($lastDate !== $msgDate)
@@ -101,7 +103,18 @@
                                     <span class="font-extrabold text-[#C6F26B]">
                                         Anda ({{ $viewerRole === 'admin-sekolah' ? 'Admin Sekolah' : 'Guru Pembimbing' }})
                                     </span>
-                                    <span class="text-[#A9C2B9]">{{ $msg->created_at->format('H:i') }}</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[#A9C2B9]">{{ $msg->created_at->format('H:i') }}</span>
+                                        @if($canDelete)
+                                            <button type="button"
+                                                    data-delete-msg-url="{{ $deleteUrl }}"
+                                                    data-delete-msg-id="{{ $msg->id }}"
+                                                    title="Hapus pesan"
+                                                    class="text-white/50 hover:text-rose-300 transition-colors cursor-pointer p-0.5 rounded">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words">{{ $msg->body }}</p>
@@ -132,7 +145,18 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <span class="text-[10px] text-slate-400">{{ $msg->created_at->format('H:i') }}</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] text-slate-400">{{ $msg->created_at->format('H:i') }}</span>
+                                        @if($canDelete)
+                                            <button type="button"
+                                                    data-delete-msg-url="{{ $deleteUrl }}"
+                                                    data-delete-msg-id="{{ $msg->id }}"
+                                                    title="Hapus pesan"
+                                                    class="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-0.5 rounded">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-700">{{ $msg->body }}</p>
@@ -158,7 +182,18 @@
                                             {{ $isAdminMsg ? 'Admin Sekolah' : 'Guru Pembimbing' }}
                                         </span>
                                     </div>
-                                    <span class="text-slate-500">{{ $msg->created_at->format('H:i') }}</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-slate-500">{{ $msg->created_at->format('H:i') }}</span>
+                                        @if($canDelete)
+                                            <button type="button"
+                                                    data-delete-msg-url="{{ $deleteUrl }}"
+                                                    data-delete-msg-id="{{ $msg->id }}"
+                                                    title="Hapus pesan"
+                                                    class="text-slate-400 hover:text-rose-600 transition-colors cursor-pointer p-0.5 rounded">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-800">{{ $msg->body }}</p>

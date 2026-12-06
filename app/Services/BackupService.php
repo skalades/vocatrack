@@ -76,6 +76,7 @@ class BackupService
         'incident_reports',
         'incident_followups',
         'student_messages',
+        'staff_messages',
         'supervision_assignments',
         'supervision_visits',
         'supervision_visit_students',

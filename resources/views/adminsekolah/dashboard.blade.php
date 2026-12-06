@@ -69,7 +69,7 @@
     @php
         $adminSchoolId = auth()->user()?->school_id;
         $unreadStudentMessages = $adminSchoolId
-            ? app(\App\Services\StudentMessageService::class)->countUnreadForAdmin($adminSchoolId)
+            ? app(\App\Services\StaffMessageService::class)->countTotalUnreadForAdmin($adminSchoolId)
             : 0;
     @endphp
     @if($unreadStudentMessages > 0)

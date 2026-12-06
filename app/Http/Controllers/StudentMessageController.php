@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\StaffMessageSent;
+use App\Events\StudentMessageSent;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
+use App\Services\StaffMessageService;
 use App\Services\StudentMessageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +15,8 @@ use Illuminate\Validation\Rule;
 class StudentMessageController extends Controller
 {
     public function __construct(
-        protected StudentMessageService $messageService
+        protected StudentMessageService $messageService,
+        protected StaffMessageService $staffMessageService
     ) {}
 
     /**
@@ -83,7 +87,7 @@ class StudentMessageController extends Controller
             return response()->json([
                 'success' => true,
                 'notice' => $flashMessage,
-                'message' => (new \App\Events\StudentMessageSent($message))->broadcastWith(),
+                'message' => (new StudentMessageSent($message))->broadcastWith(),
             ], 201);
         }
 
@@ -91,19 +95,52 @@ class StudentMessageController extends Controller
     }
 
     /**
-     * Halaman Inbox Pesan Siswa untuk Guru Pembimbing.
+     * Halaman Inbox Pesan untuk Guru Pembimbing:
+     * - Tab "siswa": pesan 2-arah siswa bimbingan
+     * - Tab "admin": pesan privat 2-arah dengan Admin Sekolah (tidak terlihat siswa)
      */
     public function guruIndex(Request $request)
     {
         $teacher = Auth::user()->teacher;
         abort_unless($teacher, 403, 'Akun guru tidak ditemukan.');
 
+        $activeTab = $request->query('tab') === 'admin' ? 'admin' : 'siswa';
         $filters = $request->only(['search', 'template', 'status']);
+
+        $studentUnreadTotal = $this->messageService->countUnreadForTeacher($teacher);
+        $adminUnreadTotal = $this->staffMessageService->countUnreadForTeacher($teacher);
+
+        if ($activeTab === 'admin') {
+            $this->staffMessageService->markReadByTeacher($teacher);
+            $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $teacher);
+            $staffMessages = $this->staffMessageService->getMessagesForTeacher($teacher);
+            $adminUnreadTotal = $this->staffMessageService->countUnreadForTeacher($teacher);
+
+            return view('teacher.messages', [
+                'activeTab' => 'admin',
+                'teacher' => $teacher->loadMissing('user:id,name,school_id'),
+                'threads' => collect(),
+                'stats' => [
+                    'total_threads' => 1,
+                    'unread_messages' => $adminUnreadTotal,
+                    'waiting_reply' => 0,
+                    'total_messages' => $staffMessages->count(),
+                ],
+                'selectedSpkl' => null,
+                'messages' => collect(),
+                'staffMessages' => $staffMessages,
+                'templates' => StudentMessage::TEMPLATES,
+                'assignedSpkls' => collect(),
+                'filters' => $filters,
+                'studentUnreadTotal' => $studentUnreadTotal,
+                'adminUnreadTotal' => $adminUnreadTotal,
+            ]);
+        }
+
         $inbox = $this->messageService->getInboxForTeacher($teacher, $filters);
         $threads = $inbox['threads'];
         $stats = $inbox['stats'];
 
-        // Semua siswa bimbingan aktif/terjadwal agar guru juga bisa memulai percakapan proaktif bila perlu
         $assignedSpkls = StudentPkl::where('teacher_id', $teacher->id)
             ->whereNotIn('status', ['withdrawn', 'canceled'])
             ->with(['student.user:id,name', 'student.class:id,name', 'company:id,name'])
@@ -120,7 +157,6 @@ class StudentMessageController extends Controller
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
         } elseif (!$isMobileView && $threads->isNotEmpty()) {
-            // Di desktop split-pane, otomatis pilih thread pertama; di mobile tunggu guru mengetuk thread agar unread tidak hilang diam-diam
             $selectedSpkl = $threads->first()->spkl;
         }
 
@@ -130,7 +166,6 @@ class StudentMessageController extends Controller
             $this->messageService->markBellNotificationsReadForThread(Auth::user(), $selectedSpkl);
             $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
 
-            // Segarkan badge unread thread yang baru saja dibuka agar sinkron di sidebar daftar thread
             $threads->setCollection(
                 $threads->getCollection()->map(function ($t) use ($selectedSpkl) {
                     if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
@@ -141,19 +176,23 @@ class StudentMessageController extends Controller
                 })
             );
             $stats['unread_messages'] = $this->messageService->countUnreadForTeacher($teacher);
+            $studentUnreadTotal = $stats['unread_messages'];
         }
 
-        $templates = StudentMessage::TEMPLATES;
-
-        return view('teacher.messages', compact(
-            'threads',
-            'stats',
-            'selectedSpkl',
-            'messages',
-            'templates',
-            'assignedSpkls',
-            'filters'
-        ));
+        return view('teacher.messages', [
+            'activeTab' => 'siswa',
+            'teacher' => $teacher->loadMissing('user:id,name,school_id'),
+            'threads' => $threads,
+            'stats' => $stats,
+            'selectedSpkl' => $selectedSpkl,
+            'messages' => $messages,
+            'staffMessages' => collect(),
+            'templates' => StudentMessage::TEMPLATES,
+            'assignedSpkls' => $assignedSpkls,
+            'filters' => $filters,
+            'studentUnreadTotal' => $studentUnreadTotal,
+            'adminUnreadTotal' => $adminUnreadTotal,
+        ]);
     }
 
     /**
@@ -191,7 +230,7 @@ class StudentMessageController extends Controller
             return response()->json([
                 'success' => true,
                 'notice' => 'Balasan berhasil dikirim ke siswa.',
-                'message' => (new \App\Events\StudentMessageSent($message))->broadcastWith(),
+                'message' => (new StudentMessageSent($message))->broadcastWith(),
             ], 201);
         }
 
@@ -201,7 +240,63 @@ class StudentMessageController extends Controller
     }
 
     /**
-     * Tandai pesan masuk sebagai sudah dibaca oleh siswa (dipanggil real-time saat pesan diterima di thread aktif).
+     * Guru Pembimbing mengirim / membalas pesan privat ke Admin Sekolah.
+     */
+    public function guruReplyAdmin(Request $request)
+    {
+        $teacher = Auth::user()->teacher;
+        abort_unless($teacher, 403, 'Akun guru tidak ditemukan.');
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:1', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+        ], [
+            'body.required' => 'Isi pesan tidak boleh kosong.',
+            'body.max' => 'Pesan maksimal 2000 karakter.',
+            'attachment.image' => 'Lampiran harus berupa gambar.',
+            'attachment.mimes' => 'Format lampiran harus JPG, PNG, WebP, atau GIF.',
+            'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
+        ]);
+
+        $message = $this->staffMessageService->sendMessage(
+            $teacher,
+            Auth::user(),
+            $validated['body'],
+            $request->file('attachment')
+        );
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'notice' => 'Pesan berhasil dikirim ke Admin Sekolah.',
+                'message' => (new StaffMessageSent($message))->broadcastWith(),
+            ], 201);
+        }
+
+        return redirect()
+            ->route('guru.messages', ['tab' => 'admin'])
+            ->with('success', 'Pesan berhasil dikirim ke Admin Sekolah.');
+    }
+
+    /**
+     * Tandai pesan dari Admin Sekolah sebagai sudah dibaca oleh Guru Pembimbing.
+     */
+    public function guruMarkReadAdmin()
+    {
+        $teacher = Auth::user()->teacher;
+        abort_unless($teacher, 403, 'Akun guru tidak ditemukan.');
+
+        $marked = $this->staffMessageService->markReadByTeacher($teacher);
+        $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $teacher);
+
+        return response()->json([
+            'success' => true,
+            'marked' => $marked,
+        ]);
+    }
+
+    /**
+     * Tandai pesan masuk sebagai sudah dibaca oleh siswa.
      */
     public function studentMarkRead()
     {
@@ -220,7 +315,7 @@ class StudentMessageController extends Controller
     }
 
     /**
-     * Tandai pesan masuk sebagai sudah dibaca oleh guru pembimbing (dipanggil real-time saat pesan diterima di thread aktif).
+     * Tandai pesan masuk siswa sebagai sudah dibaca oleh guru pembimbing.
      */
     public function guruMarkRead(StudentPkl $studentPkl)
     {

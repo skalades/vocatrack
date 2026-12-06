@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\IncidentReport;
 use App\Models\JournalPhoto;
+use App\Models\StaffMessage;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
 use App\Models\User;
@@ -38,6 +39,7 @@ class SecureFileService
         'permohonan' => [AttendanceRequest::class, 'attachment_path'],
         'kendala' => [IncidentReport::class, 'attachment_path'],
         'pesan' => [StudentMessage::class, 'attachment_path'],
+        'pesan-guru' => [StaffMessage::class, 'attachment_path'],
     ];
 
     protected const INLINE_MIME_TYPES = [
@@ -123,6 +125,10 @@ class SecureFileService
             return null;
         }
 
+        if ($type === 'pesan-guru') {
+            return [$model, $model->{$column}, null];
+        }
+
         $spkl = $type === 'jurnal'
             ? $model->journal?->studentPkl
             : $model->studentPkl;
@@ -132,6 +138,30 @@ class SecureFileService
         }
 
         return [$model, $model->{$column}, $spkl];
+    }
+
+    /**
+     * Apakah pengguna berhak melihat lampiran pesan privat Admin Sekolah <-> Guru Pembimbing.
+     */
+    public function canAccessStaffMessage(User $user, StaffMessage $message): bool
+    {
+        if ($user->hasRole('super-admin')) {
+            return true;
+        }
+
+        if (!$user->school_id || (int) $user->school_id !== (int) $message->school_id) {
+            return false;
+        }
+
+        return match ($user->role) {
+            'admin-sekolah' => true,
+            'guru-pembimbing' => (function () use ($user, $message): bool {
+                $user->loadMissing('teacher');
+
+                return $user->teacher && (int) $user->teacher->id === (int) $message->teacher_id;
+            })(),
+            default => false,
+        };
     }
 
     /**

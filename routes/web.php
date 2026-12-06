@@ -307,10 +307,14 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/incidents', [AdminSekolahIncidentController::class, 'incidents'])->name('adminsekolah.incidents');
     Route::post('/incidents/{report}/followup', [AdminSekolahIncidentController::class, 'followupIncident'])->name('adminsekolah.incidents.followup');
 
-    // Pusat Pesan Siswa (Baca Semua & Balas)
+    // Pusat Pesan Siswa & Chat Privat Guru (Admin Sekolah dapat membaca, membalas, & menghapus pesan)
     Route::get('/pesan', [AdminSekolahMessageController::class, 'index'])->name('adminsekolah.messages');
     Route::post('/pesan/{studentPkl}', [AdminSekolahMessageController::class, 'reply'])->middleware('throttle:30,1')->name('adminsekolah.messages.reply');
     Route::post('/pesan/{studentPkl}/baca', [AdminSekolahMessageController::class, 'markRead'])->middleware('throttle:60,1')->name('adminsekolah.messages.mark-read');
+    Route::delete('/pesan/{studentMessage}', [AdminSekolahMessageController::class, 'destroyStudentMessage'])->middleware('throttle:60,1')->name('adminsekolah.messages.destroy');
+    Route::post('/pesan-guru/{teacher}', [AdminSekolahMessageController::class, 'replyTeacher'])->middleware('throttle:30,1')->name('adminsekolah.staff-messages.reply');
+    Route::post('/pesan-guru/{teacher}/baca', [AdminSekolahMessageController::class, 'markReadTeacher'])->middleware('throttle:60,1')->name('adminsekolah.staff-messages.mark-read');
+    Route::delete('/pesan-guru/{staffMessage}', [AdminSekolahMessageController::class, 'destroyStaffMessage'])->middleware('throttle:60,1')->name('adminsekolah.staff-messages.destroy');
 
     // E-Sertifikat & Transkrip PKL
     Route::get('/certificates', [AdminSekolahCertificateController::class, 'certificates'])->name('adminsekolah.certificates');
@@ -393,10 +397,12 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     Route::get('/incidents', [TeacherController::class, 'incidents'])->name('guru.incidents');
     Route::post('/incidents/{report}/followup', [TeacherController::class, 'followupIncident'])->name('guru.incidents.followup');
 
-    // Pesan 2-Arah Siswa Bimbingan
+    // Pesan 2-Arah Siswa Bimbingan & Chat Privat Admin Sekolah (Guru tidak memiliki akses hapus pesan)
     Route::get('/pesan', [StudentMessageController::class, 'guruIndex'])->name('guru.messages');
     Route::post('/pesan/{studentPkl}', [StudentMessageController::class, 'guruReply'])->middleware('throttle:30,1')->name('guru.messages.reply');
     Route::post('/pesan/{studentPkl}/baca', [StudentMessageController::class, 'guruMarkRead'])->middleware('throttle:60,1')->name('guru.messages.mark-read');
+    Route::post('/pesan-admin', [StudentMessageController::class, 'guruReplyAdmin'])->middleware('throttle:30,1')->name('guru.staff-messages.reply');
+    Route::post('/pesan-admin/baca', [StudentMessageController::class, 'guruMarkReadAdmin'])->middleware('throttle:60,1')->name('guru.staff-messages.mark-read');
 
     // Supervisi Lapangan & Berita Acara Kunjungan Guru
     Route::get('/supervisions', [TeacherController::class, 'supervisions'])->name('guru.supervisions');

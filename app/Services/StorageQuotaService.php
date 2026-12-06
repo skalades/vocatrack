@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\JournalPhoto;
 use App\Models\School;
+use App\Models\StaffMessage;
 use App\Models\Student;
 use App\Models\StudentMessage;
 use App\Models\User;
@@ -62,7 +63,7 @@ class StorageQuotaService
             }
         });
 
-        // 4b. Student message attachments (chunked query)
+        // 4b. Student & Staff message attachments (chunked query)
         StudentMessage::where('school_id', $school->id)
             ->whereNotNull('attachment_path')
             ->select('id', 'attachment_path')
@@ -71,6 +72,17 @@ class StorageQuotaService
                     $totalBytes += $this->sensitiveFileSize($msg->attachment_path);
                 }
             });
+
+        if (Schema::hasTable('staff_messages')) {
+            StaffMessage::where('school_id', $school->id)
+                ->whereNotNull('attachment_path')
+                ->select('id', 'attachment_path')
+                ->chunk(250, function ($messages) use (&$totalBytes) {
+                    foreach ($messages as $msg) {
+                        $totalBytes += $this->sensitiveFileSize($msg->attachment_path);
+                    }
+                });
+        }
 
         // 4c. Announcement images (single & multi-photo)
         Announcement::where('school_id', $school->id)

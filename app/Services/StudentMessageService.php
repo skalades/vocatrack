@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Events\MessageDeleted;
 use App\Events\StudentMessageSent;
+use App\Models\School;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
@@ -111,6 +113,58 @@ class StudentMessageService
         }
 
         return $message;
+    }
+
+    /**
+     * Hapus pesan pada percakapan siswa (HANYA diizinkan untuk Admin Sekolah di sekolah yang sama).
+     */
+    public function deleteMessage(StudentMessage $message, User $actor): void
+    {
+        abort_unless(
+            $actor->role === 'admin-sekolah' && (int) $actor->school_id === (int) $message->school_id,
+            403,
+            'Hanya Admin Sekolah yang berwenang menghapus pesan.'
+        );
+
+        $message->loadMissing('studentPkl.student:id,user_id');
+
+        $messageId = (int) $message->id;
+        $schoolId = (int) $message->school_id;
+        $spklId = (int) $message->student_pkl_id;
+        $teacherId = $message->studentPkl?->teacher_id ? (int) $message->studentPkl->teacher_id : null;
+        $studentUserId = $message->studentPkl?->student?->user_id ? (int) $message->studentPkl->student->user_id : null;
+        $attachmentPath = $message->attachment_path;
+
+        $freedBytes = 0;
+        if ($attachmentPath) {
+            $secureFiles = app(SecureFileService::class);
+            $freedBytes = $secureFiles->size($attachmentPath);
+            $secureFiles->delete($attachmentPath);
+        }
+
+        $message->delete();
+
+        if ($freedBytes > 0 && $schoolId > 0) {
+            $school = School::find($schoolId);
+            if ($school) {
+                app(StorageQuotaService::class)->recordDeletion($school, $freedBytes);
+            }
+        }
+
+        self::clearUnreadMemo();
+
+        try {
+            broadcast(new MessageDeleted(
+                scope: 'student',
+                messageId: $messageId,
+                schoolId: $schoolId,
+                studentPklId: $spklId,
+                teacherId: $teacherId,
+                studentUserId: $studentUserId,
+            ))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning('[STUDENT MESSAGE] Broadcast hapus pesan #' . $messageId . ' gagal: ' . $e->getMessage());
+        }
     }
 
     /**
