@@ -148,7 +148,9 @@ class SecureFileService
         }
 
         return match ($user->role) {
-            'admin-sekolah', 'kepala-sekolah' => true,
+            'admin-sekolah' => true,
+            // Kepala sekolah dapat melihat berkas operasional PKL, namun percakapan pesan siswa bersifat privat (siswa <-> guru pembimbing & admin sekolah)
+            'kepala-sekolah' => $type !== 'pesan',
             'siswa' => $user->student && (int) $user->student->id === (int) $spkl->student_id,
             'guru-pembimbing' => ($user->teacher && (int) $user->teacher->id === (int) $spkl->teacher_id)
                 || ($type !== 'pesan' && $user->isKajur() && in_array((int) $spkl->student?->class?->major_id, array_map('intval', $user->headed_major_ids), true))

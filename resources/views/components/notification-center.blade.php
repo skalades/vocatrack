@@ -311,7 +311,21 @@
                 });
 
                 const topNotif = Array.isArray(data.notifications) ? data.notifications[0] : null;
-                if (topNotif && !topNotif.is_read && topNotif.id !== lastTopNotifId && data.unread_count >= lastUnreadCount) {
+                const reverbActive = Boolean(window.__vtReverbConnected);
+                const msgId = topNotif?.data?.student_message_id ?? topNotif?.student_message_id ?? null;
+                const alreadyShownByReverb = Boolean(
+                    msgId && window.__vtReverbShownMsgIds instanceof Set && window.__vtReverbShownMsgIds.has(Number(msgId))
+                );
+                const isReverbMessage = (topNotif?.type === 'student_message' || topNotif?.data?.type === 'student_message');
+
+                if (
+                    topNotif
+                    && !topNotif.is_read
+                    && topNotif.id !== lastTopNotifId
+                    && data.unread_count >= lastUnreadCount
+                    && !alreadyShownByReverb
+                    && !(reverbActive && isReverbMessage)
+                ) {
                     showIncomingNotificationToast(topNotif);
                 }
                 if (topNotif) lastTopNotifId = topNotif.id;

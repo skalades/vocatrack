@@ -63,7 +63,7 @@
                 </p>
             </div>
         @else
-            <div data-reverb-chat-spkl="{{ $spkl->id }}" data-chat-mode="student" data-viewer-role="siswa" class="space-y-3.5">
+            <div data-reverb-chat-spkl="{{ $spkl->id }}" data-chat-mode="student" data-viewer-role="siswa" data-mark-read-url="{{ route('student.messages.mark-read') }}" class="space-y-3.5">
             <!-- Area Riwayat Chat 2-Arah -->
             @if($messages->isEmpty())
                 <div id="student-chat-thread" class="space-y-3">
@@ -103,7 +103,7 @@
 
                         @if($msg->isFromStudent())
                             <!-- Bubble Siswa (Kanan) -->
-                            <div data-msg-id="{{ $msg->id }}" class="flex justify-end">
+                            <div data-msg-id="{{ $msg->id }}" data-msg-date="{{ $msgDate }}" class="flex justify-end">
                                 <div class="max-w-[85%] bg-[#0B2B25] text-white rounded-[20px] rounded-br-md px-3.5 py-2.5 shadow-xs space-y-1.5">
                                     @if($msg->template_label)
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C6F26B]/20 text-[#C6F26B] border border-[#C6F26B]/30 text-[10px] font-extrabold">
@@ -136,7 +136,7 @@
                         @else
                             <!-- Bubble Guru Pembimbing / Admin Sekolah (Kiri) -->
                             @php $isAdminSender = $msg->isFromAdmin(); @endphp
-                            <div data-msg-id="{{ $msg->id }}" class="flex justify-start">
+                            <div data-msg-id="{{ $msg->id }}" data-msg-date="{{ $msgDate }}" class="flex justify-start">
                                 <div class="max-w-[86%] rounded-[20px] rounded-bl-md px-3.5 py-2.5 shadow-xs space-y-1.5 {{ $isAdminSender ? 'bg-amber-50 border border-amber-200/90 text-[#10211D]' : 'bg-white border border-[#DCE7E2] text-[#10211D]' }}">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="text-[11px] font-extrabold {{ $isAdminSender ? 'text-amber-900' : 'text-[#0B5E4E]' }}">
@@ -206,6 +206,7 @@
                     <textarea id="student-msg-body"
                               name="body"
                               rows="3"
+                              minlength="3"
                               maxlength="2000"
                               required
                               placeholder="Tulis pesan untuk Guru Pembimbing Anda di sini..."

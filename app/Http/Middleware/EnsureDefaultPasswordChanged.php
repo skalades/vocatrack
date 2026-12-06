@@ -26,6 +26,10 @@ class EnsureDefaultPasswordChanged
             if ($mustChangeDefault) {
                 if (!$user->isUsingDefaultPassword()) {
                     $request->session()->forget('force_default_password_change');
+                } elseif ($request->is('broadcasting/auth')) {
+                    return response()->json([
+                        'message' => 'Anda wajib mengganti kata sandi default sistem terlebih dahulu sebelum menghubungkan real-time.',
+                    ], 403);
                 } elseif (!$this->shouldPassThrough($request)) {
                     if ($request->expectsJson()) {
                         return response()->json([

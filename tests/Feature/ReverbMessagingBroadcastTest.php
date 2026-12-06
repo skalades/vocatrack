@@ -281,5 +281,89 @@ class ReverbMessagingBroadcastTest extends TestCase
             'socket_id' => '1234.5678',
             'channel_name' => $schoolInbox,
         ])->assertForbidden();
+
+        // DITOLAK (403): Kepala Sekolah tidak berwenang pada channel pesan privat
+        $kepsekUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Kepala Sekolah Reverb',
+            'email' => 'kepsek.reverb@sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'kepala-sekolah',
+            'is_active' => true,
+        ]);
+        $this->actingAs($kepsekUser)->post('/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => $spklChannel,
+        ])->assertForbidden();
+
+        // DITOLAK (403): User nonaktif tidak boleh mengautentikasi channel Reverb
+        $this->studentUser->update(['is_active' => false]);
+        $this->actingAs($this->studentUser->fresh())->post('/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => $spklChannel,
+        ])->assertForbidden();
+        $this->studentUser->update(['is_active' => true]);
+
+        // DITOLAK (403): Tenant/sekolah nonaktif tidak boleh mengautentikasi channel Reverb
+        $this->school->update(['is_active' => false]);
+        $this->actingAs($this->adminUser->fresh())->post('/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => $schoolInbox,
+        ])->assertForbidden();
+        $this->school->update(['is_active' => true]);
+    }
+
+    public function test_realtime_mark_read_endpoints_and_hardened_reverb_config(): void
+    {
+        // Pastikan konfigurasi hardening Reverb & Guzzle timeout aktif
+        $allowedOrigins = config('reverb.apps.apps.0.allowed_origins');
+        $this->assertIsArray($allowedOrigins);
+        $this->assertNotContains('*', $allowedOrigins);
+        $this->assertTrue((bool) config('reverb.apps.apps.0.rate_limiting.enabled'));
+        $this->assertGreaterThan(0, (float) config('broadcasting.connections.reverb.client_options.timeout'));
+
+        // Siswa mengirim pesan -> guru & admin menandai baca via endpoint real-time mark-read
+        Event::fake([StudentMessageSent::class]);
+
+        $this->actingAs($this->studentUser)->postJson(route('student.messages.store'), [
+            'body' => 'Mohon izin bertanya soal jadwal bimbingan minggu depan.',
+        ])->assertCreated();
+
+        // Guru lain ditolak 403
+        $this->actingAs($this->otherTeacherUser)
+            ->postJson(route('guru.messages.mark-read', $this->spkl))
+            ->assertForbidden();
+
+        // Admin sekolah lain ditolak 404 (terisolasi tenant)
+        $this->actingAs($this->otherAdminUser)
+            ->postJson(route('adminsekolah.messages.mark-read', $this->spkl))
+            ->assertNotFound();
+
+        // Guru pembimbing & Admin sekolah berhasil mark-read
+        $this->actingAs($this->teacherUser)
+            ->postJson(route('guru.messages.mark-read', $this->spkl))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('marked', 1);
+        $this->assertSame(0, $this->teacherUser->fresh()->unreadNotifications()->count());
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('adminsekolah.messages.mark-read', $this->spkl))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('marked', 1);
+        $this->assertSame(0, $this->adminUser->fresh()->unreadNotifications()->count());
+
+        // Guru membalas -> siswa mark-read via endpoint real-time
+        $this->actingAs($this->teacherUser)->postJson(route('guru.messages.reply', $this->spkl), [
+            'body' => 'Jadwal bimbingan hari Kamis pukul 10.00 WIB ya.',
+        ])->assertCreated();
+
+        $this->actingAs($this->studentUser)
+            ->postJson(route('student.messages.mark-read'))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('marked', 1);
+        $this->assertSame(0, $this->studentUser->fresh()->unreadNotifications()->count());
     }
 }

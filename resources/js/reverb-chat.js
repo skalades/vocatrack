@@ -26,6 +26,7 @@ function createBubbleForStudentView(msg) {
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
+    if (msg.created_at_date) row.dataset.msgDate = String(msg.created_at_date);
     row.className = isFromStudent ? 'flex justify-end' : 'flex justify-start';
 
     const bubble = document.createElement('div');
@@ -103,6 +104,7 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
+    if (msg.created_at_date) row.dataset.msgDate = String(msg.created_at_date);
     row.className = isStudent ? 'flex justify-start' : 'flex justify-end';
 
     const bubble = document.createElement('div');
@@ -205,10 +207,22 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
     return row;
 }
 
+function createDateDivider(label, mode) {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex justify-center py-1';
+    const badge = document.createElement('span');
+    badge.className = mode === 'student'
+        ? 'px-3 py-0.5 rounded-full bg-[#E2EAE6] text-[#4A615B] text-[10px] font-bold'
+        : 'px-3 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-bold';
+    badge.textContent = label || 'Hari ini';
+    wrap.appendChild(badge);
+    return wrap;
+}
+
 function appendMessageToThread(threadEl, msg, mode, currentUserId, viewerRole) {
-    if (!threadEl || !msg || !msg.id) return;
+    if (!threadEl || !msg || !msg.id) return false;
     if (threadEl.querySelector(`[data-msg-id="${msg.id}"]`)) {
-        return;
+        return false;
     }
 
     const emptyBox = threadEl.querySelector('[data-chat-empty]');
@@ -220,12 +234,62 @@ function appendMessageToThread(threadEl, msg, mode, currentUserId, viewerRole) {
         }
     }
 
+    if (msg.created_at_date) {
+        const datedRows = threadEl.querySelectorAll('[data-msg-date]');
+        const lastDate = datedRows.length ? datedRows[datedRows.length - 1].dataset.msgDate : null;
+        if (lastDate !== String(msg.created_at_date)) {
+            threadEl.appendChild(createDateDivider(msg.created_at_date_label || 'Hari ini', mode));
+        }
+    }
+
     const bubble = mode === 'student'
         ? createBubbleForStudentView(msg)
         : createBubbleForStaffView(msg, currentUserId, viewerRole);
 
     threadEl.appendChild(bubble);
     threadEl.scrollTop = threadEl.scrollHeight;
+    return true;
+}
+
+async function refreshCsrfToken() {
+    try {
+        const res = await fetch('/csrf-token', {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const freshToken = data?.token || null;
+        if (freshToken) {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.setAttribute('content', freshToken);
+            document.querySelectorAll('input[name="_token"]').forEach((el) => {
+                el.value = freshToken;
+            });
+        }
+        return freshToken;
+    } catch {
+        return null;
+    }
+}
+
+async function sendMarkRead(url) {
+    if (!url) return;
+    const csrf = getMeta('csrf-token');
+    try {
+        await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}),
+            },
+            credentials: 'same-origin',
+            keepalive: true,
+        });
+    } catch {
+        // Non-blocking: akan tersinkron ulang saat halaman dibuka kembali
+    }
 }
 
 function wireAjaxChatForms(currentUserId) {
@@ -251,14 +315,22 @@ function wireAjaxChatForms(currentUserId) {
             }
 
             const errorBox = form.querySelector('[data-chat-error]');
+            const showFormError = (text) => {
+                if (!errorBox) return;
+                errorBox.textContent = text;
+                errorBox.classList.remove('hidden');
+            };
             if (errorBox) {
                 errorBox.textContent = '';
                 errorBox.classList.add('hidden');
             }
 
-            try {
+            const postMessage = async (tokenOverride = null) => {
                 const formData = new FormData(form);
-                const csrf = getMeta('csrf-token');
+                const csrf = tokenOverride || getMeta('csrf-token');
+                if (csrf) {
+                    formData.set('_token', csrf);
+                }
                 const headers = {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -269,28 +341,42 @@ function wireAjaxChatForms(currentUserId) {
                     if (sid) headers['X-Socket-ID'] = sid;
                 }
 
-                const res = await fetch(form.action, {
+                return fetch(form.action, {
                     method: 'POST',
                     headers,
                     body: formData,
+                    credentials: 'same-origin',
                 });
+            };
+
+            try {
+                let res = await postMessage();
+
+                // Auto-refresh CSRF token 1x bila sesi lama memicu 419
+                if (res.status === 419) {
+                    const freshToken = await refreshCsrfToken();
+                    if (freshToken) {
+                        res = await postMessage(freshToken);
+                    }
+                }
 
                 const payload = await res.json().catch(() => null);
 
-                if (res.status === 422 && payload?.errors) {
-                    const firstErr = Object.values(payload.errors).flat()[0] || 'Periksa kembali isi pesan Anda.';
-                    if (errorBox) {
-                        errorBox.textContent = firstErr;
-                        errorBox.classList.remove('hidden');
-                    }
+                if (res.status === 422) {
+                    const firstErr = payload?.errors
+                        ? (Object.values(payload.errors).flat()[0] || 'Periksa kembali isi pesan Anda.')
+                        : (payload?.message || 'Periksa kembali isi pesan Anda.');
+                    showFormError(firstErr);
+                    return;
+                }
+
+                if (res.status === 429) {
+                    showFormError('Terlalu banyak pesan dalam waktu singkat. Mohon tunggu beberapa detik lalu coba lagi.');
                     return;
                 }
 
                 if (!res.ok || !payload?.message) {
-                    if (errorBox) {
-                        errorBox.textContent = payload?.message || 'Gagal mengirim pesan. Coba lagi.';
-                        errorBox.classList.remove('hidden');
-                    }
+                    showFormError(payload?.message || 'Gagal mengirim pesan. Silakan coba lagi.');
                     return;
                 }
 
@@ -299,6 +385,7 @@ function wireAjaxChatForms(currentUserId) {
                 const threadEl = document.getElementById(mode === 'student' ? 'student-chat-thread' : 'staff-chat-thread');
 
                 appendMessageToThread(threadEl, payload.message, mode, currentUserId, viewerRole);
+                updateStaffThreadRow(payload.message, true);
 
                 const textarea = form.querySelector('textarea[name="body"]');
                 if (textarea) {
@@ -322,9 +409,9 @@ function wireAjaxChatForms(currentUserId) {
                 if (mode === 'student' && typeof window.clearMessageTemplate === 'function') {
                     window.clearMessageTemplate();
                 }
-            } catch (err) {
-                // Fallback ke submit normal bila fetch bermasalah
-                form.submit();
+            } catch {
+                // Jangan auto-submit form di catch agar tidak memicu duplikasi pesan saat koneksi terputus
+                showFormError('Koneksi terganggu saat mengirim pesan. Periksa jaringan Anda lalu coba kirim ulang.');
             } finally {
                 if (submitBtn) {
                     submitBtn.dataset.submitting = '0';
@@ -338,13 +425,99 @@ function wireAjaxChatForms(currentUserId) {
     });
 }
 
-function bumpNotifBadges() {
-    document.querySelectorAll('[data-notif-badge]').forEach(badge => {
+function bumpBadgesBySelector(selector, maxCap = 9) {
+    document.querySelectorAll(selector).forEach(badge => {
         const current = parseInt((badge.textContent || '0').replace('+', ''), 10) || 0;
         const next = current + 1;
-        badge.textContent = next > 9 ? '9+' : String(next);
+        badge.textContent = next > maxCap ? `${maxCap}+` : String(next);
         badge.classList.remove('hidden');
     });
+}
+
+function updateStaffThreadRow(event, isActiveThread) {
+    const list = document.querySelector('[data-thread-list]');
+    if (!list || !event?.student_pkl_id) return;
+
+    const row = list.querySelector(`[data-thread-spkl="${event.student_pkl_id}"]`);
+    if (!row) return;
+
+    const snippetEl = row.querySelector('[data-thread-snippet]');
+    if (snippetEl) {
+        snippetEl.textContent = event.snippet || event.body || '';
+    }
+
+    const timeEl = row.querySelector('[data-thread-time]');
+    if (timeEl) {
+        timeEl.textContent = event.created_at_time || 'Baru saja';
+    }
+
+    if (!isActiveThread && event.sender_role === 'siswa') {
+        const unreadEl = row.querySelector('[data-thread-unread]');
+        if (unreadEl) {
+            const cur = parseInt((unreadEl.textContent || '0').replace('+', ''), 10) || 0;
+            unreadEl.textContent = String(cur + 1);
+            unreadEl.classList.remove('hidden');
+        }
+        const waitingEl = row.querySelector('[data-thread-waiting]');
+        if (waitingEl) waitingEl.classList.add('hidden');
+    }
+
+    if (list.firstElementChild !== row) {
+        list.prepend(row);
+    }
+}
+
+function showLiveToast(notif) {
+    if (typeof window.vtShowLiveNotifToast === 'function') {
+        window.vtShowLiveNotifToast(notif);
+        return;
+    }
+
+    // Fallback global untuk layout mobile siswa & guru yang tidak merender <x-notification-center>
+    const existing = document.getElementById('vt-live-notif-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'vt-live-notif-toast';
+    toast.className = 'fixed top-4 right-4 z-[95] max-w-sm w-[calc(100%-2rem)] bg-[#0B2B25] text-white border border-[#C6F26B]/30 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3';
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'w-9 h-9 rounded-xl bg-[#C6F26B]/15 text-[#C6F26B] flex items-center justify-center shrink-0 mt-0.5';
+    iconWrap.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+    const body = document.createElement('div');
+    body.className = 'min-w-0 flex-1 space-y-0.5';
+
+    const title = document.createElement('p');
+    title.className = 'text-xs font-extrabold text-[#C6F26B] leading-snug truncate';
+    title.textContent = notif.title || 'Pesan Baru';
+
+    const msg = document.createElement('p');
+    msg.className = 'text-[11px] text-white/90 leading-snug line-clamp-2';
+    msg.textContent = notif.message || '';
+
+    body.append(title, msg);
+
+    if (notif.url && notif.url !== '#') {
+        const link = document.createElement('a');
+        link.href = notif.url;
+        link.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-lg bg-[#C6F26B] text-[#0B2B25] text-[10.5px] font-extrabold';
+        link.textContent = 'Buka Pesan';
+        body.appendChild(link);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'text-white/60 hover:text-white text-sm font-bold px-1 cursor-pointer';
+    closeBtn.textContent = '×';
+    closeBtn.onclick = () => toast.remove();
+
+    toast.append(iconWrap, body, closeBtn);
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+        if (toast.isConnected) toast.remove();
+    }, 9000);
 }
 
 export function initReverbRealtime() {
@@ -353,11 +526,16 @@ export function initReverbRealtime() {
     const schoolId = parseInt(getMeta('vt-school-id') || '0', 10);
     const teacherId = parseInt(getMeta('vt-teacher-id') || '0', 10);
 
+    if (!(window.__vtReverbShownMsgIds instanceof Set)) {
+        window.__vtReverbShownMsgIds = new Set();
+    }
+
     // Selalu aktifkan AJAX form submit pada halaman chat (tanpa reload) bahkan sebelum Reverb aktif
     wireAjaxChatForms(currentUserId);
 
     const cfg = getReverbConfig();
     if (!cfg || !currentUserId) {
+        window.__vtReverbConnected = false;
         return;
     }
 
@@ -378,9 +556,33 @@ export function initReverbRealtime() {
         },
     });
 
+    // Pantau status koneksi WebSocket agar polling notification-center tahu kapan Reverb benar-benar tersambung
+    const pusherConn = window.Echo?.connector?.pusher?.connection;
+    if (pusherConn && typeof pusherConn.bind === 'function') {
+        pusherConn.bind('connected', () => {
+            window.__vtReverbConnected = true;
+        });
+        ['disconnected', 'unavailable', 'failed', 'error'].forEach((state) => {
+            pusherConn.bind(state, () => {
+                window.__vtReverbConnected = false;
+            });
+        });
+    }
+
     // 1. Subscribe pada thread chat aktif (jika berada di halaman /pesan)
     const activeChatRoot = document.querySelector('[data-reverb-chat-spkl]');
     const activeSpklId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbChatSpkl || '0', 10) : 0;
+    const markReadUrl = activeChatRoot?.dataset.markReadUrl || '';
+    let pendingMarkRead = false;
+
+    if (markReadUrl) {
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && pendingMarkRead) {
+                pendingMarkRead = false;
+                sendMarkRead(markReadUrl);
+            }
+        });
+    }
 
     if (activeChatRoot && activeSpklId > 0) {
         const mode = activeChatRoot.dataset.chatMode || 'staff';
@@ -389,7 +591,21 @@ export function initReverbRealtime() {
 
         window.Echo.private(`student-messages.spkl.${activeSpklId}`)
             .listen('.student.message.sent', (event) => {
-                appendMessageToThread(threadEl, event, mode, currentUserId, viewerRole);
+                const inserted = appendMessageToThread(threadEl, event, mode, currentUserId, viewerRole);
+                updateStaffThreadRow(event, true);
+
+                if (event?.id) {
+                    window.__vtReverbShownMsgIds.add(Number(event.id));
+                }
+
+                // Tandai otomatis sebagai dibaca bila pesan dari pihak lain tiba di thread aktif
+                if (inserted && markReadUrl && Number(event.sender_id) !== currentUserId) {
+                    if (document.hidden) {
+                        pendingMarkRead = true;
+                    } else {
+                        sendMarkRead(markReadUrl);
+                    }
+                }
             });
     }
 
@@ -398,8 +614,12 @@ export function initReverbRealtime() {
         if (!event || Number(event.sender_id) === currentUserId) {
             return;
         }
+
+        const isViewingSameThread = activeSpklId > 0 && Number(event.student_pkl_id) === activeSpklId;
+        updateStaffThreadRow(event, isViewingSameThread);
+
         // Jika sedang membuka thread yang sama persis, bubble sudah langsung tampil tanpa perlu toast dobel
-        if (activeSpklId > 0 && Number(event.student_pkl_id) === activeSpklId) {
+        if (isViewingSameThread) {
             return;
         }
 
@@ -407,7 +627,12 @@ export function initReverbRealtime() {
             return;
         }
 
-        bumpNotifBadges();
+        if (event.id) {
+            window.__vtReverbShownMsgIds.add(Number(event.id));
+        }
+
+        bumpBadgesBySelector('[data-notif-badge]', 9);
+        bumpBadgesBySelector('[data-message-badge]', 99);
 
         let title = 'Pesan Baru';
         let url = '#';
@@ -426,13 +651,11 @@ export function initReverbRealtime() {
             url = event.url_student || '/siswa/pesan';
         }
 
-        if (typeof window.vtShowLiveNotifToast === 'function') {
-            window.vtShowLiveNotifToast({
-                title,
-                message: `${prefix}${event.snippet || event.body || ''}`,
-                url,
-            });
-        }
+        showLiveToast({
+            title,
+            message: `${prefix}${event.snippet || event.body || ''}`,
+            url,
+        });
     };
 
     if (currentRole === 'admin-sekolah' && schoolId > 0) {

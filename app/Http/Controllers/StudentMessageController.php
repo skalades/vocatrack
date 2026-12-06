@@ -43,18 +43,27 @@ class StudentMessageController extends Controller
     {
         $spkl = $this->resolveStudentPklForCurrentStudent();
         if (!$spkl) {
-            return back()->with('error', 'Anda belum memiliki penugasan PKL aktif sehingga belum dapat mengirim pesan.');
+            $errMsg = 'Anda belum memiliki penugasan PKL aktif sehingga belum dapat mengirim pesan.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $errMsg,
+                ], 422);
+            }
+
+            return back()->with('error', $errMsg);
         }
 
         $validated = $request->validate([
             'template_key' => ['nullable', 'string', Rule::in(StudentMessage::templateKeys())],
             'body' => ['required', 'string', 'min:3', 'max:2000'],
-            'attachment' => ['nullable', 'file', 'image', 'max:5120'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
         ], [
             'body.required' => 'Isi pesan tidak boleh kosong.',
             'body.min' => 'Pesan minimal terdiri dari 3 karakter.',
             'body.max' => 'Pesan maksimal 2000 karakter.',
             'attachment.image' => 'Lampiran harus berupa berkas gambar (JPG, PNG, WebP).',
+            'attachment.mimes' => 'Format lampiran harus JPG, PNG, WebP, atau GIF.',
             'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
@@ -161,11 +170,12 @@ class StudentMessageController extends Controller
 
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:1', 'max:2000'],
-            'attachment' => ['nullable', 'file', 'image', 'max:5120'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
         ], [
             'body.required' => 'Isi balasan tidak boleh kosong.',
             'body.max' => 'Balasan maksimal 2000 karakter.',
             'attachment.image' => 'Lampiran harus berupa gambar.',
+            'attachment.mimes' => 'Format lampiran harus JPG, PNG, WebP, atau GIF.',
             'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
@@ -188,6 +198,46 @@ class StudentMessageController extends Controller
         return redirect()
             ->route('guru.messages', ['spkl' => $studentPkl->id])
             ->with('success', 'Balasan berhasil dikirim ke siswa.');
+    }
+
+    /**
+     * Tandai pesan masuk sebagai sudah dibaca oleh siswa (dipanggil real-time saat pesan diterima di thread aktif).
+     */
+    public function studentMarkRead()
+    {
+        $spkl = $this->resolveStudentPklForCurrentStudent();
+        if (!$spkl) {
+            return response()->json(['success' => true, 'marked' => 0]);
+        }
+
+        $marked = $this->messageService->markReadByStudent($spkl);
+        $this->messageService->markBellNotificationsReadForThread(Auth::user(), $spkl);
+
+        return response()->json([
+            'success' => true,
+            'marked' => $marked,
+        ]);
+    }
+
+    /**
+     * Tandai pesan masuk sebagai sudah dibaca oleh guru pembimbing (dipanggil real-time saat pesan diterima di thread aktif).
+     */
+    public function guruMarkRead(StudentPkl $studentPkl)
+    {
+        $teacher = Auth::user()->teacher;
+        abort_unless(
+            $teacher && (int) $studentPkl->teacher_id === (int) $teacher->id && (int) $studentPkl->school_id === (int) Auth::user()->school_id,
+            403,
+            'Anda tidak berwenang mengakses percakapan siswa ini.'
+        );
+
+        $marked = $this->messageService->markReadByTeacher($studentPkl);
+        $this->messageService->markBellNotificationsReadForThread(Auth::user(), $studentPkl);
+
+        return response()->json([
+            'success' => true,
+            'marked' => $marked,
+        ]);
     }
 
     protected function resolveStudentPklForCurrentStudent(): ?StudentPkl

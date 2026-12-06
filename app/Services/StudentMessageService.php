@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StudentMessageService
 {
@@ -42,6 +43,15 @@ class StudentMessageService
         $secureFiles = app(SecureFileService::class);
 
         if ($attachment) {
+            if ($spkl->school_id) {
+                $spkl->loadMissing('school');
+                if ($spkl->school && !app(StorageQuotaService::class)->canUpload($spkl->school, (int) $attachment->getSize())) {
+                    throw ValidationException::withMessages([
+                        'attachment' => 'Kuota penyimpanan sekolah sudah penuh. Hapus berkas lama atau hubungi Admin Sekolah sebelum melampirkan foto.',
+                    ]);
+                }
+            }
+
             [$attachmentPath, $storedBytes] = $this->storeCompressedAttachment($spkl, $attachment, $secureFiles);
         }
 
@@ -92,7 +102,7 @@ class StudentMessageService
 
         // Broadcast real-time via Laravel Reverb (gagal koneksi Reverb tidak pernah menggagalkan simpan pesan)
         try {
-            broadcast(new StudentMessageSent($message));
+            broadcast(new StudentMessageSent($message))->toOthers();
         } catch (\Throwable $e) {
             Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage(), [
                 'student_message_id' => $message->id,
@@ -522,11 +532,20 @@ class StudentMessageService
         }
 
         $targetSpklId = (int) $spkl->id;
-        $user->unreadNotifications()
+        $matchingIds = $user->unreadNotifications()
+            ->select(['id', 'data'])
             ->get()
             ->filter(fn ($n) => ($n->data['type'] ?? null) === 'student_message'
                 && (int) ($n->data['student_pkl_id'] ?? 0) === $targetSpklId)
-            ->each->markAsRead();
+            ->pluck('id')
+            ->all();
+
+        if ($matchingIds !== []) {
+            DB::table('notifications')
+                ->whereIn('id', $matchingIds)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
     }
 
     /**

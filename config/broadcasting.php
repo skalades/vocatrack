@@ -42,7 +42,9 @@ return [
                 'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
             ],
             'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                // Timeout singkat agar kegagalan/hang server Reverb tidak memblokir request simpan pesan
+                'connect_timeout' => (float) env('REVERB_HTTP_CONNECT_TIMEOUT', 2),
+                'timeout' => (float) env('REVERB_HTTP_TIMEOUT', 3),
             ],
         ],
 

@@ -43,11 +43,9 @@
             <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
         </svg>
         <span>Pesan</span>
-        @if($unreadMessageCount > 0)
-            <span class="absolute -top-1.5 right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-[#0B2B25] shadow-xs">
-                {{ $unreadMessageCount > 99 ? '99+' : $unreadMessageCount }}
-            </span>
-        @endif
+        <span data-message-badge class="{{ $unreadMessageCount > 0 ? '' : 'hidden' }} absolute -top-1.5 right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-[#0B2B25] shadow-xs">
+            {{ $unreadMessageCount > 99 ? '99+' : $unreadMessageCount }}
+        </span>
     </a>
 
     <!-- Jurnal -->

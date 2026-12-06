@@ -9,12 +9,35 @@ use Illuminate\Support\Facades\Broadcast;
 | Broadcast Channels (Laravel Reverb)
 |--------------------------------------------------------------------------
 | Seluruh channel menggunakan PrivateChannel dengan isolasi multi-tenant
-| (school_id) serta memblokir pihak DU/DI dari percakapan pesan siswa.
+| (school_id), validasi status aktif user & sekolah, serta memblokir
+| pihak DU/DI dari percakapan pesan siswa.
 */
 
-Broadcast::channel('student-messages.spkl.{studentPklId}', function (User $user, int $studentPklId): bool {
+$isActiveTenantUser = static function (User $user): bool {
+    if (!$user->is_active || !$user->school_id) {
+        return false;
+    }
+
+    $user->loadMissing('school');
+    if (!$user->school || !$user->school->is_active) {
+        return false;
+    }
+
+    $subscription = $user->school->activeSubscription();
+    if ($subscription && $subscription->isExpired() && !$subscription->isGracePeriod()) {
+        return session('impersonator_original_role') === 'super-admin';
+    }
+
+    return true;
+};
+
+Broadcast::channel('student-messages.spkl.{studentPklId}', function (User $user, int $studentPklId) use ($isActiveTenantUser): bool {
+    if (!$isActiveTenantUser($user)) {
+        return false;
+    }
+
     $spkl = StudentPkl::withoutGlobalScopes()->find($studentPklId);
-    if (!$spkl || (int) $user->school_id !== (int) $spkl->school_id) {
+    if (!$spkl || !$spkl->school_id || (int) $user->school_id !== (int) $spkl->school_id) {
         return false;
     }
 
@@ -30,18 +53,19 @@ Broadcast::channel('student-messages.spkl.{studentPklId}', function (User $user,
 
             return $user->teacher && (int) $user->teacher->id === (int) $spkl->teacher_id;
         })(),
-        // Pembimbing DU/DI dan peran lain dilarang mengakses percakapan privat siswa
+        // Pembimbing DU/DI, Kepala Sekolah, dan peran lain dilarang mengakses percakapan privat siswa
         default => false,
     };
 });
 
-Broadcast::channel('school-inbox.{schoolId}', function (User $user, int $schoolId): bool {
-    return $user->role === 'admin-sekolah'
+Broadcast::channel('school-inbox.{schoolId}', function (User $user, int $schoolId) use ($isActiveTenantUser): bool {
+    return $isActiveTenantUser($user)
+        && $user->role === 'admin-sekolah'
         && (int) $user->school_id === $schoolId;
 });
 
-Broadcast::channel('teacher-inbox.{teacherId}', function (User $user, int $teacherId): bool {
-    if ($user->role !== 'guru-pembimbing') {
+Broadcast::channel('teacher-inbox.{teacherId}', function (User $user, int $teacherId) use ($isActiveTenantUser): bool {
+    if (!$isActiveTenantUser($user) || $user->role !== 'guru-pembimbing') {
         return false;
     }
 
@@ -50,7 +74,8 @@ Broadcast::channel('teacher-inbox.{teacherId}', function (User $user, int $teach
     return $user->teacher && (int) $user->teacher->id === $teacherId;
 });
 
-Broadcast::channel('student-inbox.{userId}', function (User $user, int $userId): bool {
-    return $user->role === 'siswa'
+Broadcast::channel('student-inbox.{userId}', function (User $user, int $userId) use ($isActiveTenantUser): bool {
+    return $isActiveTenantUser($user)
+        && $user->role === 'siswa'
         && (int) $user->id === $userId;
 });

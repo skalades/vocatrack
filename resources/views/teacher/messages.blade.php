@@ -103,7 +103,7 @@
                     <p class="text-[11px] text-slate-500">Pesan dari siswa bimbingan Anda akan muncul di sini secara otomatis.</p>
                 </div>
             @else
-                <div class="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
+                <div data-thread-list class="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
                     @foreach($threads as $thread)
                         @php
                             $isSelected = $selectedSpkl && (int) $selectedSpkl->id === (int) $thread->student_pkl_id;
@@ -112,6 +112,7 @@
                             $cName = $thread->spkl->company?->name ?? 'DU/DI';
                         @endphp
                         <a href="{{ route('guru.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}#chat-pane-anchor"
+                           data-thread-spkl="{{ $thread->student_pkl_id }}"
                            class="block px-4 py-3.5 transition-colors {{ $isSelected ? 'bg-[#DDF3EC]/70 border-l-4 border-l-[#0B2B25]' : 'hover:bg-slate-50' }}">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0 flex-1">
@@ -122,17 +123,20 @@
                                     <p class="text-[11px] text-slate-500 truncate">{{ $cName }}</p>
                                 </div>
                                 <div class="flex flex-col items-end gap-1 shrink-0">
-                                    <span class="text-[10px] text-slate-400 font-medium">
+                                    <span data-thread-time class="text-[10px] text-slate-400 font-medium">
                                         {{ $thread->last_activity_at?->diffForHumans(null, true) }}
                                     </span>
                                     @if($thread->unread_count > 0)
-                                        <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                                        <span data-thread-unread class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
                                             {{ $thread->unread_count }}
                                         </span>
-                                    @elseif($thread->is_waiting_reply)
-                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold">
-                                            Perlu dibalas
-                                        </span>
+                                    @else
+                                        <span data-thread-unread class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">0</span>
+                                        @if($thread->is_waiting_reply)
+                                            <span data-thread-waiting class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold">
+                                                Perlu dibalas
+                                            </span>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -145,7 +149,7 @@
                                 </div>
                             @endif
 
-                            <p class="text-[11.5px] text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
+                            <p data-thread-snippet class="text-[11.5px] text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
                                 @if(!$thread->latest_message->isFromStudent())
                                     @php
                                         $staffLabel = $thread->latest_message->isFromAdmin()
@@ -173,6 +177,7 @@
                 :selectedSpkl="$selectedSpkl"
                 :messages="$messages"
                 :replyRoute="$selectedSpkl ? route('guru.messages.reply', $selectedSpkl) : null"
+                :markReadRoute="$selectedSpkl ? route('guru.messages.mark-read', $selectedSpkl) : null"
                 viewerRole="guru-pembimbing"
             />
         </div>

@@ -1,6 +1,6 @@
 {
-  "_heic2any-BqTuntkn.js": {
-    "file": "assets/heic2any-BqTuntkn.js",
+  "_heic2any-DsViafg4.js": {
+    "file": "assets/heic2any-DsViafg4.js",
     "name": "heic2any",
     "isDynamicEntry": true,
     "imports": [
@@ -21,12 +21,12 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CuGahG6f.js",
+    "file": "assets/app-CtWX1SZH.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
-      "_heic2any-BqTuntkn.js"
+      "_heic2any-DsViafg4.js"
     ]
   },
   "resources/js/student-pwa.js": {

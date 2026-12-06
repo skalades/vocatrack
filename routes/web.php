@@ -310,6 +310,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     // Pusat Pesan Siswa (Baca Semua & Balas)
     Route::get('/pesan', [AdminSekolahMessageController::class, 'index'])->name('adminsekolah.messages');
     Route::post('/pesan/{studentPkl}', [AdminSekolahMessageController::class, 'reply'])->middleware('throttle:30,1')->name('adminsekolah.messages.reply');
+    Route::post('/pesan/{studentPkl}/baca', [AdminSekolahMessageController::class, 'markRead'])->middleware('throttle:60,1')->name('adminsekolah.messages.mark-read');
 
     // E-Sertifikat & Transkrip PKL
     Route::get('/certificates', [AdminSekolahCertificateController::class, 'certificates'])->name('adminsekolah.certificates');
@@ -359,6 +360,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:siswa'])->prefix('siswa')->gr
     Route::get('/leaderboard', [StudentLeaderboardController::class, 'index'])->name('student.leaderboard');
     Route::get('/pesan', [StudentMessageController::class, 'studentIndex'])->name('student.messages');
     Route::post('/pesan', [StudentMessageController::class, 'studentStore'])->middleware('throttle:10,1')->name('student.messages.store');
+    Route::post('/pesan/baca', [StudentMessageController::class, 'studentMarkRead'])->middleware('throttle:60,1')->name('student.messages.mark-read');
     Route::get('/kendala', [StudentController::class, 'incidents'])->name('student.incidents');
     Route::post('/kendala/{report}/followup', [StudentController::class, 'followupIncident'])->name('student.incident.followup');
     Route::post('/parent-token/regenerate', [ParentMonitoringController::class, 'regenerate'])->middleware('throttle:3,1440')->name('student.parent-token.regenerate');
@@ -394,6 +396,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     // Pesan 2-Arah Siswa Bimbingan
     Route::get('/pesan', [StudentMessageController::class, 'guruIndex'])->name('guru.messages');
     Route::post('/pesan/{studentPkl}', [StudentMessageController::class, 'guruReply'])->middleware('throttle:30,1')->name('guru.messages.reply');
+    Route::post('/pesan/{studentPkl}/baca', [StudentMessageController::class, 'guruMarkRead'])->middleware('throttle:60,1')->name('guru.messages.mark-read');
 
     // Supervisi Lapangan & Berita Acara Kunjungan Guru
     Route::get('/supervisions', [TeacherController::class, 'supervisions'])->name('guru.supervisions');

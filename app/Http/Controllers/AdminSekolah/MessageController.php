@@ -89,11 +89,12 @@ class MessageController extends BaseAdminSekolahController
 
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:1', 'max:2000'],
-            'attachment' => ['nullable', 'file', 'image', 'max:5120'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
         ], [
             'body.required' => 'Isi balasan tidak boleh kosong.',
             'body.max' => 'Balasan maksimal 2000 karakter.',
             'attachment.image' => 'Lampiran harus berupa gambar.',
+            'attachment.mimes' => 'Format lampiran harus JPG, PNG, WebP, atau GIF.',
             'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
@@ -116,5 +117,22 @@ class MessageController extends BaseAdminSekolahController
         return redirect()
             ->route('adminsekolah.messages', ['spkl' => $studentPkl->id])
             ->with('success', 'Balasan Admin Sekolah berhasil dikirim ke siswa.');
+    }
+
+    /**
+     * Tandai pesan masuk sebagai sudah dibaca oleh Admin Sekolah (dipanggil real-time saat thread aktif).
+     */
+    public function markRead(StudentPkl $studentPkl)
+    {
+        $schoolId = $this->getSchoolId();
+        abort_if((int) $studentPkl->school_id !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $marked = $this->messageService->markReadByAdmin($studentPkl);
+        $this->messageService->markBellNotificationsReadForThread(Auth::user(), $studentPkl);
+
+        return response()->json([
+            'success' => true,
+            'marked' => $marked,
+        ]);
     }
 }

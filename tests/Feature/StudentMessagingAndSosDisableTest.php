@@ -402,4 +402,60 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $emptyForOther->assertOk();
         $emptyForOther->assertSee('Belum ada percakapan siswa');
     }
+
+    public function test_storage_quota_enforcement_kepsek_attachment_block_and_ajax_no_spkl(): void
+    {
+        Storage::fake('local');
+
+        // 1. Kepala Sekolah tidak boleh mengakses lampiran percakapan pesan siswa (403)
+        $kepsekUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Kepala Sekolah',
+            'email' => 'kepsek.pesan@smk1.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'kepala-sekolah',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->studentUser)->post(route('student.messages.store'), [
+            'body' => 'Lampiran privat untuk guru dan admin saja.',
+            'attachment' => UploadedFile::fake()->image('privat.jpg'),
+        ])->assertRedirect(route('student.messages'));
+
+        $msg = StudentMessage::latest('id')->firstOrFail();
+        $this->actingAs($kepsekUser)->get($msg->attachment_url)->assertForbidden();
+
+        // 2. Kuota penyimpanan sekolah penuh (melampaui default 2048 MB) -> upload lampiran pesan ditolak 422
+        $this->school->update([
+            'storage_used_bytes' => 3 * 1024 * 1024 * 1024,
+        ]);
+
+        $quotaBlocked = $this->actingAs($this->studentUser)->postJson(route('student.messages.store'), [
+            'body' => 'Mencoba upload lampiran saat kuota penuh.',
+            'attachment' => UploadedFile::fake()->image('penuh.jpg'),
+        ]);
+        $quotaBlocked->assertStatus(422);
+        $quotaBlocked->assertJsonValidationErrors(['attachment']);
+
+        // 3. Siswa tanpa penugasan PKL menerima 422 JSON pada request AJAX
+        $unassignedUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa Belum Plotting',
+            'email' => 'belum.plotting@smk1.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        Student::create([
+            'user_id' => $unassignedUser->id,
+            'class_id' => $this->studentUser->student->class_id,
+            'nisn' => '0099887700',
+            'nis' => '20260099',
+        ]);
+
+        $this->actingAs($unassignedUser)->postJson(route('student.messages.store'), [
+            'body' => 'Halo, saya belum di-plot PKL.',
+        ])->assertStatus(422)
+          ->assertJsonPath('success', false);
+    }
 }

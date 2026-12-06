@@ -2,6 +2,7 @@
     'selectedSpkl' => null,
     'messages' => collect(),
     'replyRoute' => null,
+    'markReadRoute' => null,
     'viewerRole' => 'guru-pembimbing',
 ])
 
@@ -33,7 +34,7 @@
             ->implode('') ?: 'SW';
     @endphp
 
-    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
+    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
         <div class="px-5 py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-3 min-w-0">
@@ -94,7 +95,7 @@
 
                     @if($isOwnMessage)
                         <!-- Pesan Saya (Kanan) -->
-                        <div data-msg-id="{{ $msg->id }}" class="flex justify-end">
+                        <div data-msg-id="{{ $msg->id }}" data-msg-date="{{ $msgDate }}" class="flex justify-end">
                             <div class="max-w-[82%] bg-[#0B2B25] text-white rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5">
                                 <div class="flex items-center justify-between gap-2 text-[10px]">
                                     <span class="font-extrabold text-[#C6F26B]">
@@ -119,7 +120,7 @@
                         </div>
                     @elseif($isStudentMsg)
                         <!-- Pesan Siswa (Kiri) -->
-                        <div data-msg-id="{{ $msg->id }}" class="flex justify-start">
+                        <div data-msg-id="{{ $msg->id }}" data-msg-date="{{ $msgDate }}" class="flex justify-start">
                             <div class="max-w-[84%] bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs space-y-1.5">
                                 <div class="flex items-center justify-between gap-2 flex-wrap">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -146,7 +147,7 @@
                         </div>
                     @else
                         <!-- Balasan Staf Lain (Admin di view Guru, atau Guru di view Admin) -->
-                        <div data-msg-id="{{ $msg->id }}" class="flex justify-end">
+                        <div data-msg-id="{{ $msg->id }}" data-msg-date="{{ $msgDate }}" class="flex justify-end">
                             <div class="max-w-[82%] rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5 {{ $isAdminMsg ? 'bg-amber-50 border border-amber-200/90 text-slate-900' : 'bg-[#DDF3EC] border border-[#A3DFC8] text-slate-900' }}">
                                 <div class="flex items-center justify-between gap-2 flex-wrap text-[10px]">
                                     <div class="flex items-center gap-1.5">
