@@ -8,6 +8,7 @@
     $pendingJournals = $spklIds->isNotEmpty() ? \App\Models\Journal::whereIn('student_pkl_id', $spklIds)->where('status', 'review_guru')->count() : 0;
     $pendingRequests = $spklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $spklIds)->forTeacherReview()->where('status', 'pending')->count() : 0;
     $openIncidents = $spklIds->isNotEmpty() ? \App\Models\IncidentReport::whereIn('student_pkl_id', $spklIds)->whereIn('status', ['submitted', 'in_progress'])->count() : 0;
+    $unreadMessages = $spklIds->isNotEmpty() ? \App\Models\StudentMessage::whereIn('student_pkl_id', $spklIds)->where('sender_role', 'siswa')->whereNull('read_by_teacher_at')->count() : 0;
 
     $isKajurPortal = $user?->isKajur() && request()->is('kajur*');
     $isWaliKelasPortal = $user?->isWaliKelas() && request()->is('wali-kelas*');
@@ -47,15 +48,16 @@
         ];
     } else {
         $portalTitle = 'Menu Guru Pembimbing';
-        $portalSub = ($school?->name ?? 'VokaTrack') . ' • 12 Modul';
+        $portalSub = ($school?->name ?? 'VokaTrack') . ' • 13 Modul';
         $sheetGroups = [
             'Bimbingan Harian' => [
                 ['guru.dashboard', 'guru.dashboard', 'Beranda', 'dashboard ringkasan', 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6', 'bg-emerald-50 text-emerald-700', 0],
                 ['guru.monitoring', 'guru.monitoring*', 'Presensi', 'monitoring absensi harian', 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z', 'bg-teal-50 text-teal-700', 0],
                 ['guru.journals', 'guru.journals*', 'Jurnal', 'review logbook validasi', 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', 'bg-amber-50 text-amber-700', $pendingJournals],
                 ['guru.requests', 'guru.requests*', 'Izin/Sakit', 'permohonan dispensasi', 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z', 'bg-sky-50 text-sky-700', $pendingRequests],
+                ['guru.messages', 'guru.messages*', 'Pesan Siswa', 'chat pesan komunikasi kendala', 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z', 'bg-emerald-50 text-emerald-700', $unreadMessages],
                 ['guru.students', 'guru.students*', 'Siswa', 'binaan reset sandi', 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z', 'bg-indigo-50 text-indigo-700', $pendingResets],
-                ['guru.incidents', 'guru.incidents*', 'Kendala SOS', 'darurat aduan', 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z', 'bg-rose-50 text-rose-700', $openIncidents],
+                ['guru.incidents', 'guru.incidents*', 'Kendala', 'aduan laporan', 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z', 'bg-rose-50 text-rose-700', $openIncidents],
             ],
             'Supervisi, Nilai & Komunikasi' => [
                 ['guru.assessments', 'guru.assessments*', 'Penilaian', 'nilai akhir laporan', 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2', 'bg-purple-50 text-purple-700', 0],

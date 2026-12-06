@@ -1,0 +1,172 @@
+@extends(\App\Services\DeviceService::teacherLayout())
+
+@section('page_title', 'Pesan Siswa Bimbingan')
+@section('page_subtitle', 'Komunikasi 2 arah dengan siswa bimbingan PKL terkait kendala kerja, aplikasi, maupun jadwal')
+
+@section('content')
+<div class="w-full space-y-6">
+
+    <!-- Hero Header -->
+    <x-page-header
+        title="Pesan Siswa Bimbingan"
+        subtitle="Baca dan balas pesan dari siswa bimbingan Anda secara langsung. Percakapan bersifat privat antara siswa, guru pembimbing, dan admin sekolah."
+        badge="KOMUNIKASI BIMBINGAN"
+    >
+        @if($assignedSpkls->isNotEmpty())
+            <form method="GET" action="{{ route('guru.messages') }}" class="flex items-center gap-2">
+                <select name="spkl" onchange="if(this.value) this.form.submit()"
+                        class="text-xs font-bold rounded-xl border border-white/20 bg-white/10 text-white px-3 py-2 focus:outline-none focus:bg-[#0B2B25]">
+                    <option value="" class="text-slate-800">+ Buka Chat Siswa...</option>
+                    @foreach($assignedSpkls as $item)
+                        <option value="{{ $item->id }}" class="text-slate-800" @selected($selectedSpkl && $selectedSpkl->id === $item->id)>
+                            {{ $item->student?->user?->name ?? 'Siswa' }} ({{ $item->student?->class?->name ?? '-' }})
+                        </option>
+                    @endforeach
+                </select>
+            </form>
+        @endif
+    </x-page-header>
+
+    <!-- KPI Metrics -->
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <x-stat-card title="Total Percakapan" :value="$stats['total_threads']" subtitle="Siswa yang mengirim pesan" color="indigo">
+            <x-slot:icon>
+                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            </x-slot:icon>
+        </x-stat-card>
+
+        <x-stat-card title="Belum Dibaca" :value="$stats['unread_messages']" subtitle="Pesan baru dari siswa" :color="$stats['unread_messages'] > 0 ? 'rose' : 'emerald'">
+            <x-slot:icon>
+                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </x-slot:icon>
+        </x-stat-card>
+
+        <x-stat-card title="Menunggu Balasan" :value="$stats['waiting_reply']" subtitle="Pesan terakhir dari siswa" :color="$stats['waiting_reply'] > 0 ? 'amber' : 'emerald'">
+            <x-slot:icon>
+                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </x-slot:icon>
+        </x-stat-card>
+
+        <x-stat-card title="Total Pesan" :value="$stats['total_messages']" subtitle="Seluruh riwayat komunikasi" color="emerald">
+            <x-slot:icon>
+                <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"/></svg>
+            </x-slot:icon>
+        </x-stat-card>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="GET" action="{{ route('guru.messages') }}"
+          class="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" name="search" value="{{ $filters['search'] ?? '' }}"
+                   placeholder="Cari nama siswa, DU/DI, atau isi pesan..."
+                   class="w-full text-xs pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:border-[#0F7A66]">
+        </div>
+
+        <select name="template" class="text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-slate-700">
+            <option value="">Semua Kategori Template</option>
+            @foreach($templates as $key => $tpl)
+                <option value="{{ $key }}" @selected(($filters['template'] ?? '') === $key)>{{ $tpl['label'] }}</option>
+            @endforeach
+        </select>
+
+        <select name="status" class="text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-slate-700">
+            <option value="">Semua Status</option>
+            <option value="unread" @selected(($filters['status'] ?? '') === 'unread')>Belum Dibaca</option>
+            <option value="waiting" @selected(($filters['status'] ?? '') === 'waiting')>Menunggu Balasan</option>
+        </select>
+
+        <div class="flex items-center gap-2">
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#124037] text-white text-xs font-extrabold cursor-pointer transition-colors">
+                Filter
+            </button>
+            @if(!empty($filters['search']) || !empty($filters['template']) || !empty($filters['status']))
+                <a href="{{ route('guru.messages') }}" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                    Reset
+                </a>
+            @endif
+        </div>
+    </form>
+
+    <!-- Split Inbox + Conversation -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Daftar Percakapan -->
+        <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Daftar Percakapan ({{ $threads->count() }})</h2>
+            </div>
+
+            @if($threads->isEmpty())
+                <div class="p-8 text-center space-y-2">
+                    <p class="text-xs font-bold text-slate-700">Belum ada pesan masuk</p>
+                    <p class="text-[11px] text-slate-500">Pesan dari siswa bimbingan Anda akan muncul di sini secara otomatis.</p>
+                </div>
+            @else
+                <div class="divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
+                    @foreach($threads as $thread)
+                        @php
+                            $isSelected = $selectedSpkl && (int) $selectedSpkl->id === (int) $thread->student_pkl_id;
+                            $sName = $thread->spkl->student?->user?->name ?? 'Siswa PKL';
+                            $sClass = $thread->spkl->student?->class?->name ?? '-';
+                            $cName = $thread->spkl->company?->name ?? 'DU/DI';
+                        @endphp
+                        <a href="{{ route('guru.messages', array_merge(array_filter($filters), ['spkl' => $thread->student_pkl_id])) }}"
+                           class="block px-4 py-3.5 transition-colors {{ $isSelected ? 'bg-[#DDF3EC]/70 border-l-4 border-l-[#0B2B25]' : 'hover:bg-slate-50' }}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs font-extrabold text-slate-900 truncate">{{ $sName }}</span>
+                                        <span class="text-[10px] font-bold text-slate-500">({{ $sClass }})</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 truncate">{{ $cName }}</p>
+                                </div>
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    <span class="text-[10px] text-slate-400 font-medium">
+                                        {{ $thread->last_activity_at?->diffForHumans(null, true) }}
+                                    </span>
+                                    @if($thread->unread_count > 0)
+                                        <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                                            {{ $thread->unread_count }}
+                                        </span>
+                                    @elseif($thread->is_waiting_reply)
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-extrabold">
+                                            Perlu dibalas
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @if($thread->latest_template_meta)
+                                <div class="mt-1.5">
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[9.5px] font-extrabold border {{ $thread->latest_template_meta['badge_class'] }}">
+                                        {{ $thread->latest_template_meta['label'] }}
+                                    </span>
+                                </div>
+                            @endif
+
+                            <p class="text-[11.5px] text-slate-600 line-clamp-2 mt-1.5 leading-relaxed">
+                                @if(!$thread->latest_message->isFromStudent())
+                                    <span class="font-bold text-[#0B5E4E]">{{ $thread->latest_message->isFromAdmin() ? 'Admin:' : 'Anda:' }}</span>
+                                @endif
+                                {{ $thread->latest_message->body }}
+                            </p>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
+        <!-- Panel Percakapan Aktif -->
+        <div class="lg:col-span-7">
+            <x-messages.chat-pane
+                :selectedSpkl="$selectedSpkl"
+                :messages="$messages"
+                :replyRoute="$selectedSpkl ? route('guru.messages.reply', $selectedSpkl) : null"
+                viewerRole="guru-pembimbing"
+            />
+        </div>
+    </div>
+
+</div>
+@endsection

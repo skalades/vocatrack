@@ -10,6 +10,7 @@ use App\Http\Controllers\AdminSekolah\ComplianceAnalyticsController as AdminSeko
 use App\Http\Controllers\AdminSekolah\DashboardController as AdminSekolahDashboardController;
 use App\Http\Controllers\AdminSekolah\HolidayController as AdminSekolahHolidayController;
 use App\Http\Controllers\AdminSekolah\IncidentController as AdminSekolahIncidentController;
+use App\Http\Controllers\AdminSekolah\MessageController as AdminSekolahMessageController;
 use App\Http\Controllers\AdminSekolah\PlottingController as AdminSekolahPlottingController;
 use App\Http\Controllers\AdminSekolah\SettingController as AdminSekolahSettingController;
 use App\Http\Controllers\AdminSekolah\StudentArchiveController as AdminSekolahStudentArchiveController;
@@ -32,6 +33,8 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SecureFileController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentDetailController;
+use App\Http\Controllers\StudentLeaderboardController;
+use App\Http\Controllers\StudentMessageController;
 use App\Http\Controllers\SuperAdmin\AuditLogController;
 use App\Http\Controllers\SuperAdmin\BackupController;
 use App\Http\Controllers\SuperAdmin\BroadcastController;
@@ -304,6 +307,10 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/incidents', [AdminSekolahIncidentController::class, 'incidents'])->name('adminsekolah.incidents');
     Route::post('/incidents/{report}/followup', [AdminSekolahIncidentController::class, 'followupIncident'])->name('adminsekolah.incidents.followup');
 
+    // Pusat Pesan Siswa (Baca Semua & Balas)
+    Route::get('/pesan', [AdminSekolahMessageController::class, 'index'])->name('adminsekolah.messages');
+    Route::post('/pesan/{studentPkl}', [AdminSekolahMessageController::class, 'reply'])->name('adminsekolah.messages.reply');
+
     // E-Sertifikat & Transkrip PKL
     Route::get('/certificates', [AdminSekolahCertificateController::class, 'certificates'])->name('adminsekolah.certificates');
     Route::post('/certificates/generate', [AdminSekolahCertificateController::class, 'generateCertificate'])->name('adminsekolah.certificates.generate');
@@ -349,6 +356,9 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:siswa'])->prefix('siswa')->gr
     Route::delete('/jurnal/{journal}', [StudentController::class, 'destroyJournal'])->name('student.journal.destroy');
 
     Route::get('/profil', [StudentController::class, 'profile'])->name('student.profile');
+    Route::get('/leaderboard', [StudentLeaderboardController::class, 'index'])->name('student.leaderboard');
+    Route::get('/pesan', [StudentMessageController::class, 'studentIndex'])->name('student.messages');
+    Route::post('/pesan', [StudentMessageController::class, 'studentStore'])->middleware('throttle:10,1')->name('student.messages.store');
     Route::get('/kendala', [StudentController::class, 'incidents'])->name('student.incidents');
     Route::post('/kendala/{report}/followup', [StudentController::class, 'followupIncident'])->name('student.incident.followup');
     Route::post('/parent-token/regenerate', [ParentMonitoringController::class, 'regenerate'])->middleware('throttle:3,1440')->name('student.parent-token.regenerate');
@@ -380,6 +390,10 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     // Laporan Kendala & SOS Siswa Bimbingan
     Route::get('/incidents', [TeacherController::class, 'incidents'])->name('guru.incidents');
     Route::post('/incidents/{report}/followup', [TeacherController::class, 'followupIncident'])->name('guru.incidents.followup');
+
+    // Pesan 2-Arah Siswa Bimbingan
+    Route::get('/pesan', [StudentMessageController::class, 'guruIndex'])->name('guru.messages');
+    Route::post('/pesan/{studentPkl}', [StudentMessageController::class, 'guruReply'])->name('guru.messages.reply');
 
     // Supervisi Lapangan & Berita Acara Kunjungan Guru
     Route::get('/supervisions', [TeacherController::class, 'supervisions'])->name('guru.supervisions');

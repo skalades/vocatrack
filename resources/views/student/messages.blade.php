@@ -1,0 +1,338 @@
+@extends('layouts.student-mobile', ['title' => 'Pesan ke Guru Pembimbing — VokaTrack Siswa'])
+
+@section('content')
+@php
+    $teacherName = $spkl?->teacher?->user?->name ?? 'Guru Pembimbing';
+    $companyName = $spkl?->company?->name ?? 'Belum ditempatkan di DU/DI';
+    $teacherInitials = collect(explode(' ', trim($teacherName)))
+        ->filter()
+        ->take(2)
+        ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))
+        ->implode('') ?: 'GP';
+@endphp
+
+<div class="flex flex-col min-h-[calc(100vh-88px)]">
+    <!-- Sticky Header Percakapan -->
+    <header class="sticky top-0 z-30 bg-[#0B2B25] text-white px-4 pt-3.5 pb-3.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <a href="{{ route('student.home') }}" aria-label="Kembali ke Beranda"
+                   class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 transition-colors">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 12H5M12 19l-7-7 7-7"/>
+                    </svg>
+                </a>
+                <div class="w-10 h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-space font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                    {{ $teacherInitials }}
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-[14px] font-extrabold text-white leading-tight truncate">{{ $teacherName }}</h1>
+                    <p class="text-[11px] text-[#A9C2B9] font-medium truncate mt-0.5">
+                        Guru Pembimbing · {{ $companyName }}
+                    </p>
+                </div>
+            </div>
+            <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B]">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Privat</span>
+            </span>
+        </div>
+    </header>
+
+    <div class="flex-1 flex flex-col px-4 pt-3.5 pb-4 gap-3.5">
+        <!-- Banner Informasi Privasi & Monitoring Sekolah -->
+        <div class="p-3 rounded-2xl bg-[#DDF3EC]/80 border border-[#B5E3D4] text-[#0B4A3E] text-[11px] leading-relaxed flex items-start gap-2.5">
+            <svg class="w-4 h-4 text-[#0F7A66] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>
+                Pesan diteruskan ke <strong>Guru Pembimbing</strong> dan dapat dibaca/dibalas oleh <strong>Admin Sekolah</strong>. Pihak DU/DI tidak dapat melihat percakapan ini.
+            </span>
+        </div>
+
+        @if(!$spkl)
+            <div class="bg-white rounded-[24px] p-6 border border-[#E3ECE8] text-center space-y-2.5 my-auto">
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 mx-auto flex items-center justify-center">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <h2 class="text-sm font-extrabold text-[#10211D]">Belum Ada Penugasan PKL</h2>
+                <p class="text-xs text-[#5A6B65] leading-relaxed">
+                    Anda belum terdaftar pada penugasan PKL aktif sehingga belum terhubung ke Guru Pembimbing. Silakan hubungi Admin Sekolah.
+                </p>
+            </div>
+        @else
+            <!-- Area Riwayat Chat 2-Arah -->
+            <div id="student-chat-thread" class="flex-1 space-y-3 overflow-y-auto max-h-[48vh] min-h-[200px] pr-0.5">
+                @if($messages->isEmpty())
+                    <div class="bg-white rounded-[24px] p-6 border border-[#E3ECE8] text-center space-y-2.5">
+                        <div class="w-12 h-12 rounded-2xl bg-[#DDF3EC] text-[#0B5E4E] mx-auto flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                            </svg>
+                        </div>
+                        <h2 class="text-[13.5px] font-extrabold text-[#10211D]">Mulai Percakapan</h2>
+                        <p class="text-xs text-[#5A6B65] leading-relaxed max-w-[270px] mx-auto">
+                            Ada kendala di tempat kerja, aplikasi, atau jadwal? Pilih template di bawah lalu tulis pesan Anda dengan sopan dan jelas.
+                        </p>
+                    </div>
+                @else
+                    @php $lastDate = null; @endphp
+                    @foreach($messages as $msg)
+                        @php
+                            $msgDate = $msg->created_at->format('Y-m-d');
+                            $dateLabel = $msg->created_at->isToday()
+                                ? 'Hari ini'
+                                : ($msg->created_at->isYesterday() ? 'Kemarin' : $msg->created_at->isoFormat('D MMM Y'));
+                        @endphp
+
+                        @if($lastDate !== $msgDate)
+                            @php $lastDate = $msgDate; @endphp
+                            <div class="flex justify-center py-1">
+                                <span class="px-3 py-0.5 rounded-full bg-[#E2EAE6] text-[#4A615B] text-[10px] font-bold">
+                                    {{ $dateLabel }}
+                                </span>
+                            </div>
+                        @endif
+
+                        @if($msg->isFromStudent())
+                            <!-- Bubble Siswa (Kanan) -->
+                            <div class="flex justify-end">
+                                <div class="max-w-[85%] bg-[#0B2B25] text-white rounded-[20px] rounded-br-md px-3.5 py-2.5 shadow-xs space-y-1.5">
+                                    @if($msg->template_label)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#C6F26B]/20 text-[#C6F26B] border border-[#C6F26B]/30 text-[10px] font-extrabold">
+                                            <span>{{ $msg->template_label }}</span>
+                                        </span>
+                                    @endif
+
+                                    <p class="text-[12.5px] leading-relaxed whitespace-pre-line break-words">{{ $msg->body }}</p>
+
+                                    @if($msg->attachment_path)
+                                        <a href="{{ $msg->attachment_url }}" target="_blank" class="block pt-1">
+                                            <img src="{{ $msg->attachment_url }}" alt="Lampiran pesan"
+                                                 class="rounded-xl max-h-44 w-auto object-cover border border-white/15">
+                                        </a>
+                                    @endif
+
+                                    <div class="flex items-center justify-end gap-1.5 text-[10px] text-[#A9C2B9] pt-0.5">
+                                        <span>{{ $msg->created_at->format('H:i') }}</span>
+                                        <span>·</span>
+                                        @if($msg->read_by_teacher_at)
+                                            <span class="text-[#C6F26B] font-bold">Dibaca guru</span>
+                                        @elseif($msg->read_by_admin_at)
+                                            <span class="text-[#C6F26B] font-bold">Dibaca admin</span>
+                                        @else
+                                            <span>Terkirim</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <!-- Bubble Guru Pembimbing / Admin Sekolah (Kiri) -->
+                            @php $isAdminSender = $msg->isFromAdmin(); @endphp
+                            <div class="flex justify-start">
+                                <div class="max-w-[86%] rounded-[20px] rounded-bl-md px-3.5 py-2.5 shadow-xs space-y-1.5 {{ $isAdminSender ? 'bg-amber-50 border border-amber-200/90 text-[#10211D]' : 'bg-white border border-[#DCE7E2] text-[#10211D]' }}">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[11px] font-extrabold {{ $isAdminSender ? 'text-amber-900' : 'text-[#0B5E4E]' }}">
+                                            {{ $msg->sender?->name ?? ($isAdminSender ? 'Admin Sekolah' : 'Guru Pembimbing') }}
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold {{ $isAdminSender ? 'bg-amber-200/80 text-amber-950' : 'bg-[#DDF3EC] text-[#0B5E4E]' }}">
+                                            {{ $isAdminSender ? 'Admin Sekolah' : 'Guru Pembimbing' }}
+                                        </span>
+                                    </div>
+
+                                    <p class="text-[12.5px] leading-relaxed whitespace-pre-line break-words text-slate-800">{{ $msg->body }}</p>
+
+                                    @if($msg->attachment_path)
+                                        <a href="{{ $msg->attachment_url }}" target="_blank" class="block pt-1">
+                                            <img src="{{ $msg->attachment_url }}" alt="Lampiran balasan"
+                                                 class="rounded-xl max-h-44 w-auto object-cover border border-slate-200">
+                                        </a>
+                                    @endif
+
+                                    <div class="text-[10px] text-slate-400 text-right pt-0.5">
+                                        {{ $msg->created_at->format('H:i') }} WIB
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+                    @endforeach
+                @endif
+            </div>
+
+            <!-- Composer Form + Template Khusus -->
+            <form action="{{ route('student.messages.store') }}" method="POST" enctype="multipart/form-data"
+                  class="bg-white rounded-[24px] p-4 border border-[#DCE7E2] shadow-sm space-y-3">
+                @csrf
+                <input type="hidden" name="template_key" id="student-msg-template-key" value="{{ old('template_key') }}">
+
+                <!-- Template Selector -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold text-[#10211D]">Pilih Template Pesan</span>
+                        <span id="student-msg-template-clear" class="hidden">
+                            <button type="button" onclick="clearMessageTemplate()" class="text-[10.5px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer">
+                                Hapus template
+                            </button>
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        @foreach($templates as $key => $tpl)
+                            <button type="button"
+                                    data-template-btn="{{ $key }}"
+                                    data-template-prefill="{{ $tpl['prefill'] }}"
+                                    data-template-desc="{{ $tpl['description'] }}"
+                                    data-active-class="{{ $tpl['pill_active_class'] }}"
+                                    onclick="toggleMessageTemplate('{{ $key }}')"
+                                    class="student-template-btn text-left px-3 py-2 rounded-2xl border border-slate-200 bg-[#F7FAF8] hover:border-[#0F7A66]/50 text-[#10211D] text-[11.5px] font-bold transition-all active:scale-[0.98] cursor-pointer leading-snug">
+                                {{ $tpl['label'] }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <p id="student-msg-template-hint" class="hidden text-[11px] text-[#0B5E4E] font-medium bg-[#DDF3EC]/60 px-3 py-1.5 rounded-xl"></p>
+                </div>
+
+                <!-- Textarea Pesan -->
+                <div class="space-y-1">
+                    <label for="student-msg-body" class="sr-only">Tulis pesan</label>
+                    <textarea id="student-msg-body"
+                              name="body"
+                              rows="3"
+                              maxlength="2000"
+                              required
+                              placeholder="Tulis pesan untuk Guru Pembimbing Anda di sini..."
+                              oninput="updateMsgCharCount(this)"
+                              class="w-full rounded-2xl bg-[#F4F8F6] border border-[#DCE7E2] px-3.5 py-2.5 text-[12.5px] text-[#10211D] placeholder:text-[#7E928C] focus:outline-none focus:bg-white focus:border-[#0F7A66] focus:ring-2 focus:ring-[#0F7A66]/15 resize-none">{{ old('body') }}</textarea>
+                    <div class="flex items-center justify-between text-[10.5px] text-[#6A7F78] px-1">
+                        <span id="student-msg-file-label" class="truncate max-w-[200px]">Lampiran foto opsional (maks 5 MB)</span>
+                        <span><span id="student-msg-char-count">{{ mb_strlen((string) old('body', '')) }}</span>/2000</span>
+                    </div>
+                </div>
+
+                <!-- Action Row: Lampiran + Kirim -->
+                <div class="flex items-center gap-2">
+                    <label for="student-msg-attachment"
+                           class="inline-flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-2xl bg-[#F4F8F6] hover:bg-[#E7F0EC] border border-[#DCE7E2] text-[#10211D] text-xs font-bold cursor-pointer active:scale-95 transition-all shrink-0">
+                        <svg class="w-4 h-4 text-[#0F7A66]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <span>Foto</span>
+                        <input type="file" id="student-msg-attachment" name="attachment" accept="image/*" class="hidden" onchange="onMsgAttachmentChange(this)">
+                    </label>
+
+                    <button type="submit"
+                            class="flex-1 h-11 rounded-2xl bg-[#0B2B25] hover:bg-[#124037] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-all cursor-pointer">
+                        <svg class="w-4 h-4 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                        </svg>
+                        <span>Kirim Pesan</span>
+                    </button>
+                </div>
+            </form>
+        @endif
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    (function () {
+        const thread = document.getElementById('student-chat-thread');
+        if (thread) {
+            thread.scrollTop = thread.scrollHeight;
+        }
+
+        const prefills = @json(collect($templates)->mapWithKeys(fn ($t, $k) => [$k => $t['prefill']])->all());
+        const allPrefillValues = Object.values(prefills).filter(Boolean);
+
+        function applyTemplateVisuals(selectedKey) {
+            document.querySelectorAll('.student-template-btn').forEach(btn => {
+                const key = btn.dataset.templateBtn;
+                const activeClasses = (btn.dataset.activeClass || 'bg-[#0B2B25] text-white border-[#0B2B25]').split(' ');
+                const baseInactive = ['border-slate-200', 'bg-[#F7FAF8]', 'text-[#10211D]', 'hover:border-[#0F7A66]/50'];
+
+                btn.classList.remove(...activeClasses, ...baseInactive, 'shadow-xs');
+                if (key === selectedKey) {
+                    btn.classList.add(...activeClasses, 'shadow-xs');
+                } else {
+                    btn.classList.add(...baseInactive);
+                }
+            });
+
+            const clearWrap = document.getElementById('student-msg-template-clear');
+            const hint = document.getElementById('student-msg-template-hint');
+            if (selectedKey) {
+                const activeBtn = document.querySelector(`[data-template-btn="${selectedKey}"]`);
+                if (clearWrap) clearWrap.classList.remove('hidden');
+                if (hint && activeBtn) {
+                    hint.textContent = activeBtn.dataset.templateDesc || '';
+                    hint.classList.remove('hidden');
+                }
+            } else {
+                if (clearWrap) clearWrap.classList.add('hidden');
+                if (hint) hint.classList.add('hidden');
+            }
+        }
+
+        window.toggleMessageTemplate = function (key) {
+            const hiddenInput = document.getElementById('student-msg-template-key');
+            const textarea = document.getElementById('student-msg-body');
+            if (!hiddenInput || !textarea) return;
+
+            if (hiddenInput.value === key) {
+                window.clearMessageTemplate();
+                return;
+            }
+
+            hiddenInput.value = key;
+            applyTemplateVisuals(key);
+
+            const currentVal = textarea.value.trim();
+            const isDefaultOrEmpty = currentVal === '' || allPrefillValues.some(p => p.trim() === currentVal);
+            if (isDefaultOrEmpty && prefills[key]) {
+                textarea.value = prefills[key];
+                window.updateMsgCharCount(textarea);
+            }
+            textarea.focus();
+            textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        };
+
+        window.clearMessageTemplate = function () {
+            const hiddenInput = document.getElementById('student-msg-template-key');
+            const textarea = document.getElementById('student-msg-body');
+            if (hiddenInput) hiddenInput.value = '';
+            applyTemplateVisuals('');
+            if (textarea) {
+                const currentVal = textarea.value.trim();
+                if (allPrefillValues.some(p => p.trim() === currentVal)) {
+                    textarea.value = '';
+                    window.updateMsgCharCount(textarea);
+                }
+            }
+        };
+
+        window.updateMsgCharCount = function (el) {
+            const counter = document.getElementById('student-msg-char-count');
+            if (counter) counter.textContent = el.value.length;
+        };
+
+        window.onMsgAttachmentChange = function (input) {
+            const label = document.getElementById('student-msg-file-label');
+            if (!label) return;
+            if (input.files && input.files[0]) {
+                label.textContent = 'Terpilih: ' + input.files[0].name;
+                label.classList.add('text-[#0B5E4E]', 'font-bold');
+            } else {
+                label.textContent = 'Lampiran foto opsional (maks 5 MB)';
+                label.classList.remove('text-[#0B5E4E]', 'font-bold');
+            }
+        };
+
+        const initialKey = document.getElementById('student-msg-template-key')?.value || '';
+        if (initialKey) {
+            applyTemplateVisuals(initialKey);
+        }
+    })();
+</script>
+@endpush
+@endsection

@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\StudentMessage;
+use App\Models\StudentPkl;
+use App\Services\StudentMessageService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+
+class StudentMessageController extends Controller
+{
+    public function __construct(
+        protected StudentMessageService $messageService
+    ) {}
+
+    /**
+     * Halaman Kirim Pesan & Riwayat Percakapan Siswa (Mobile-First).
+     */
+    public function studentIndex()
+    {
+        $student = Auth::user()->student?->load('class.major');
+        $spkl = $this->resolveStudentPklForCurrentStudent();
+
+        $messages = collect();
+        if ($spkl) {
+            $spkl->loadMissing(['teacher.user', 'company']);
+            $this->messageService->markReadByStudent($spkl);
+            $messages = $this->messageService->getMessagesForStudentPkl($spkl);
+        }
+
+        $templates = StudentMessage::TEMPLATES;
+
+        return view('student.messages', compact('student', 'spkl', 'messages', 'templates'));
+    }
+
+    /**
+     * Simpan pesan baru dari siswa ke Guru Pembimbing (dan dapat dibaca/dibalas Admin Sekolah).
+     */
+    public function studentStore(Request $request)
+    {
+        $spkl = $this->resolveStudentPklForCurrentStudent();
+        if (!$spkl) {
+            return back()->with('error', 'Anda belum memiliki penugasan PKL aktif sehingga belum dapat mengirim pesan.');
+        }
+
+        $validated = $request->validate([
+            'template_key' => ['nullable', 'string', Rule::in(StudentMessage::templateKeys())],
+            'body' => ['required', 'string', 'min:3', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'image', 'max:5120'],
+        ], [
+            'body.required' => 'Isi pesan tidak boleh kosong.',
+            'body.min' => 'Pesan minimal terdiri dari 3 karakter.',
+            'body.max' => 'Pesan maksimal 2000 karakter.',
+            'attachment.image' => 'Lampiran harus berupa berkas gambar (JPG, PNG, WebP).',
+            'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
+        ]);
+
+        $this->messageService->sendMessage(
+            $spkl,
+            Auth::user(),
+            $validated['body'],
+            $validated['template_key'] ?? null,
+            $request->file('attachment')
+        );
+
+        return redirect()->route('student.messages')->with('success', 'Pesan Anda berhasil terkirim ke Guru Pembimbing.');
+    }
+
+    /**
+     * Halaman Inbox Pesan Siswa untuk Guru Pembimbing.
+     */
+    public function guruIndex(Request $request)
+    {
+        $teacher = Auth::user()->teacher;
+        abort_unless($teacher, 403, 'Akun guru tidak ditemukan.');
+
+        $filters = $request->only(['search', 'template', 'status']);
+        $inbox = $this->messageService->getInboxForTeacher($teacher, $filters);
+        $threads = $inbox['threads'];
+        $stats = $inbox['stats'];
+
+        // Semua siswa bimbingan guru agar guru juga bisa memulai percakapan proaktif bila perlu
+        $assignedSpkls = StudentPkl::where('teacher_id', $teacher->id)
+            ->with(['student.user', 'student.class', 'company'])
+            ->latest('id')
+            ->get();
+
+        $selectedSpklId = $request->integer('spkl');
+        $selectedSpkl = null;
+
+        if ($selectedSpklId > 0) {
+            $selectedSpkl = StudentPkl::where('id', $selectedSpklId)
+                ->where('teacher_id', $teacher->id)
+                ->with(['student.user', 'student.class', 'company', 'teacher.user'])
+                ->first();
+        } elseif ($threads->isNotEmpty()) {
+            $selectedSpkl = $threads->first()->spkl;
+        }
+
+        $messages = collect();
+        if ($selectedSpkl) {
+            $this->messageService->markReadByTeacher($selectedSpkl);
+            $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
+
+            // Segarkan badge unread thread yang baru saja dibuka agar sinkron di sidebar daftar thread
+            $threads = $threads->map(function ($t) use ($selectedSpkl) {
+                if ((int) $t->student_pkl_id === (int) $selectedSpkl->id) {
+                    $t->unread_count = 0;
+                }
+
+                return $t;
+            });
+            $stats['unread_messages'] = $this->messageService->countUnreadForTeacher($teacher);
+        }
+
+        $templates = StudentMessage::TEMPLATES;
+
+        return view('teacher.messages', compact(
+            'threads',
+            'stats',
+            'selectedSpkl',
+            'messages',
+            'templates',
+            'assignedSpkls',
+            'filters'
+        ));
+    }
+
+    /**
+     * Balasan Guru Pembimbing pada percakapan siswa bimbingannya.
+     */
+    public function guruReply(Request $request, StudentPkl $studentPkl)
+    {
+        $teacher = Auth::user()->teacher;
+        abort_unless(
+            $teacher && (int) $studentPkl->teacher_id === (int) $teacher->id && (int) $studentPkl->school_id === (int) Auth::user()->school_id,
+            403,
+            'Anda tidak berwenang membalas pesan siswa ini.'
+        );
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:1', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'image', 'max:5120'],
+        ], [
+            'body.required' => 'Isi balasan tidak boleh kosong.',
+            'body.max' => 'Balasan maksimal 2000 karakter.',
+            'attachment.image' => 'Lampiran harus berupa gambar.',
+            'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
+        ]);
+
+        $this->messageService->sendMessage(
+            $studentPkl,
+            Auth::user(),
+            $validated['body'],
+            null,
+            $request->file('attachment')
+        );
+
+        return redirect()
+            ->route('guru.messages', ['spkl' => $studentPkl->id])
+            ->with('success', 'Balasan berhasil dikirim ke siswa.');
+    }
+
+    protected function resolveStudentPklForCurrentStudent(): ?StudentPkl
+    {
+        $student = Auth::user()->student;
+        if (!$student) {
+            return null;
+        }
+
+        return $student->resolveActivePkl()
+            ?? $student->studentPkls()->latest('id')->first();
+    }
+}

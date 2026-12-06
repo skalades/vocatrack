@@ -363,4 +363,11 @@ class StudentPkl extends Model
         return $this->hasMany(CompanyScheduleOverride::class)
             ->orderByDesc('override_date');
     }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(StudentMessage::class)
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
 }

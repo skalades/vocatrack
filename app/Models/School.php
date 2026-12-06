@@ -172,6 +172,14 @@ class School extends Model
         return $this->isFeatureEnabled('stress_test_mode', false);
     }
 
+    /**
+     * Memeriksa apakah fitur tombol darurat SOS siswa aktif (default: nonaktif).
+     */
+    public function isSosEnabled(): bool
+    {
+        return $this->isFeatureEnabled('sos_enabled', false);
+    }
+
     public function getStorageUsedMbAttribute(): float
     {
         return round(($this->storage_used_bytes ?? 0) / (1024 * 1024), 2);

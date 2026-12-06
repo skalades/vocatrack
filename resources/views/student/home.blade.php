@@ -75,8 +75,19 @@
                             <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">{{ $className }} · {{ $companyName }}</span>
                         </a>
 
-                        <!-- Header actions: notifikasi · profil · keluar -->
+                        <!-- Header actions: leaderboard · notifikasi · profil · keluar -->
                         <div class="flex items-center gap-0.5 p-1 rounded-full bg-white/[0.08] border border-white/10 shrink-0">
+                            <a href="{{ route('student.leaderboard') }}" aria-label="Leaderboard dan rekan satu perusahaan" title="Leaderboard & Rekan DU/DI"
+                               class="flex items-center justify-center w-9 h-9 rounded-full text-[#C6F26B] hover:bg-white/15 transition-colors">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                                    <path d="M4 22h16"/>
+                                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                                </svg>
+                            </a>
                             <a href="{{ route('student.announcements') }}" aria-label="Notifikasi pengumuman" title="Papan Pengumuman"
                                class="relative flex items-center justify-center w-9 h-9 rounded-full text-white hover:bg-white/15 transition-colors">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -523,6 +534,55 @@
                     </span>
                     <span class="text-xs font-bold text-[#0B5E4E] bg-[#DDF3EC] px-2 py-0.5 rounded-full">Lihat</span>
                 </a>
+            @endif
+
+            @if(!empty($leaderboardTeaser))
+                <!-- Leaderboard & Rekan Satu Perusahaan Card -->
+                <div class="mt-3 bg-white rounded-[22px] p-3.5 shadow-sm border border-[#DCE7E2] space-y-2.5">
+                    <a href="{{ route('student.leaderboard') }}" class="flex items-center gap-3 group">
+                        <span class="w-11 h-11 rounded-[15px] bg-[#0B2B25] text-[#C6F26B] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                                <path d="M4 22h16"/>
+                                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                            </svg>
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-sm font-extrabold text-[#10211D] truncate group-hover:text-[#0F7A66] transition-colors">Leaderboard & Rekan DU/DI</span>
+                                @if(!empty($leaderboardTeaser['my_rank']))
+                                    <span class="px-2 py-0.5 rounded-full bg-[#DDF3EC] text-[#0B5E4E] text-[10px] font-extrabold shrink-0">
+                                        #{{ $leaderboardTeaser['my_rank'] }}
+                                    </span>
+                                @endif
+                            </div>
+                            <span class="text-[11.5px] text-[#5A6B65] block truncate mt-0.5">
+                                Cek status harian rekan satu perusahaan & saling ingatkan
+                            </span>
+                        </div>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </a>
+
+                    <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-[#EEF3F1]">
+                        <a href="{{ route('student.leaderboard', ['tab' => 'rekan']) }}" class="rounded-xl bg-[#F5F9F7] hover:bg-[#E7F3EE] px-2.5 py-2 text-center transition-colors">
+                            <span class="block text-[10px] font-bold text-[#5A6B65]">Masuk</span>
+                            <span class="font-space text-sm font-bold text-[#0B2B25] tabular-nums">{{ $leaderboardTeaser['checked_in'] }}/{{ $leaderboardTeaser['total'] }}</span>
+                        </a>
+                        <a href="{{ route('student.leaderboard', ['tab' => 'rekan']) }}" class="rounded-xl bg-[#F5F9F7] hover:bg-[#E7F3EE] px-2.5 py-2 text-center transition-colors">
+                            <span class="block text-[10px] font-bold text-[#5A6B65]">Pulang</span>
+                            <span class="font-space text-sm font-bold text-[#0B2B25] tabular-nums">{{ $leaderboardTeaser['checked_out'] }}/{{ $leaderboardTeaser['total'] }}</span>
+                        </a>
+                        <a href="{{ route('student.leaderboard', ['tab' => 'rekan']) }}" class="rounded-xl bg-[#F5F9F7] hover:bg-[#E7F3EE] px-2.5 py-2 text-center transition-colors">
+                            <span class="block text-[10px] font-bold text-[#5A6B65]">Jurnal</span>
+                            <span class="font-space text-sm font-bold text-[#0B2B25] tabular-nums">{{ $leaderboardTeaser['journal_filled'] }}/{{ $leaderboardTeaser['total'] }}</span>
+                        </a>
+                    </div>
+                </div>
             @endif
 
             <!-- PWA Card: Pasang Aplikasi & Akses Offline di Layar Utama HP -->

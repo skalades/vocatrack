@@ -419,7 +419,7 @@
                 <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18"/><path stroke-linecap="round" stroke-linejoin="round" d="M7 14l4-4 4 4 5-5"/></svg>
             </span>
             <span class="flex-1 min-w-0">
-                <span class="block text-[13.5px] font-bold text-[#10211D]">Riwayat laporan & SOS</span>
+                <span class="block text-[13.5px] font-bold text-[#10211D]">{{ auth()->user()?->school?->isSosEnabled() ? 'Riwayat laporan & SOS' : 'Riwayat laporan kendala' }}</span>
                 <span class="block text-[11.5px] text-[#5A6B65] truncate">Pantau status tindak lanjut</span>
             </span>
             <svg class="w-4 h-4 text-[#9AABA5] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>

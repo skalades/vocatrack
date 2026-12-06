@@ -7,6 +7,9 @@
     $openIncidents = $schoolId
         ? \App\Models\IncidentReport::where('school_id', $schoolId)->whereIn('status', ['submitted', 'in_progress'])->count()
         : 0;
+    $unreadMessages = $schoolId
+        ? \App\Models\StudentMessage::where('school_id', $schoolId)->where('sender_role', 'siswa')->whereNull('read_by_admin_at')->count()
+        : 0;
 
     $desktopSwitchUrl = $adminViewMode === 'mobile'
         ? request()->fullUrlWithQuery(['view' => 'auto'])
@@ -16,6 +19,7 @@
         'Operasional Harian' => [
             ['adminsekolah.dashboard', 'adminsekolah.dashboard', 'Beranda', 'dashboard ringkasan', 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6', 'bg-emerald-50 text-emerald-700', 0],
             ['adminsekolah.attendance-monitoring', 'adminsekolah.attendance-monitoring*', 'Absensi', 'monitoring jurnal harian', 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', 'bg-teal-50 text-teal-700', 0],
+            ['adminsekolah.messages', 'adminsekolah.messages*', 'Pesan Siswa', 'chat pesan komunikasi kendala', 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z', 'bg-emerald-50 text-emerald-700', $unreadMessages],
             ['adminsekolah.incidents', 'adminsekolah.incidents*', 'Kendala SOS', 'darurat aduan', 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z', 'bg-rose-50 text-rose-700', $openIncidents],
             ['adminsekolah.announcements', 'adminsekolah.announcements*', 'Pengumuman', 'siaran berita', 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z', 'bg-amber-50 text-amber-700', 0],
         ],
@@ -63,7 +67,7 @@
         <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
                 <h3 class="font-display text-sm font-extrabold text-[#0B2B25] leading-tight">Menu Admin Sekolah</h3>
-                <p class="text-[11px] text-slate-500 truncate">{{ $school?->name ?? 'VokaTrack' }} &bull; 18 Modul</p>
+                <p class="text-[11px] text-slate-500 truncate">{{ $school?->name ?? 'VokaTrack' }} &bull; 19 Modul</p>
             </div>
             <button type="button"
                     onclick="closeAdminMenuSheet()"

@@ -158,11 +158,12 @@ class StudentController extends Controller
         $completedJournalsCount = $spkl ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count() : 18;
         $targetJournalsCount = max($completedJournalsCount, 20);
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
+        $leaderboardTeaser = app(\App\Services\StudentLeaderboardService::class)->getHomeTeaser($spkl);
 
         return view('student.home', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'stats', 'announcements', 'unreadAnnouncements',
             'dayStatus', 'dayNumber', 'currentWeek', 'attendanceRate', 'completedJournalsCount', 'targetJournalsCount',
-            'isPklStarted'
+            'isPklStarted', 'leaderboardTeaser'
         ));
     }
 

@@ -84,6 +84,7 @@ class AdminMobileLayoutTest extends TestCase
             'adminsekolah.supervisions',
             'adminsekolah.announcements',
             'adminsekolah.holidays',
+            'adminsekolah.messages',
             'adminsekolah.incidents',
             'adminsekolah.certificates',
             'adminsekolah.parent-links',

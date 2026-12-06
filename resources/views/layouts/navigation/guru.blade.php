@@ -4,6 +4,7 @@
     $sbPendingResets = $sbTeacher ? \App\Models\StudentPasswordResetRequest::where('teacher_id', $sbTeacher->id)->where('status', 'pending')->count() : 0;
     $sbPendingJournals = $sbSpklIds->isNotEmpty() ? \App\Models\Journal::whereIn('student_pkl_id', $sbSpklIds)->where('status', 'review_guru')->count() : 0;
     $sbPendingRequests = $sbSpklIds->isNotEmpty() ? \App\Models\AttendanceRequest::whereIn('student_pkl_id', $sbSpklIds)->forTeacherReview()->where('status', 'pending')->count() : 0;
+    $sbUnreadMessages = $sbSpklIds->isNotEmpty() ? \App\Models\StudentMessage::whereIn('student_pkl_id', $sbSpklIds)->where('sender_role', 'siswa')->whereNull('read_by_teacher_at')->count() : 0;
 @endphp
 
 @if(auth()->user()->isKajur() && request()->is('kajur*'))
@@ -142,6 +143,17 @@
     <a href="{{ route('guru.announcements') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs transition-colors {{ request()->routeIs('guru.announcements*') ? $activeClass : $inactiveClass }}">
         <svg class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
         <span>Pengumuman</span>
+    </a>
+    <a href="{{ route('guru.messages') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-colors {{ request()->routeIs('guru.messages*') ? $activeClass : $inactiveClass }}">
+        <div class="flex items-center space-x-3 min-w-0">
+            <svg class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            <span class="truncate">Pesan Siswa</span>
+        </div>
+        @if($sbUnreadMessages > 0)
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white shrink-0" title="{{ $sbUnreadMessages }} pesan siswa belum dibaca">
+                {{ $sbUnreadMessages > 99 ? '99+' : $sbUnreadMessages }}
+            </span>
+        @endif
     </a>
     <a href="{{ route('guru.monitoring') }}" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-colors {{ request()->routeIs('guru.monitoring*') ? $activeClass : $inactiveClass }}">
         <div class="flex items-center space-x-3 min-w-0">

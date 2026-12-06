@@ -4,6 +4,10 @@
     $openIncidents = $schoolId
         ? \App\Models\IncidentReport::where('school_id', $schoolId)->whereIn('status', ['submitted', 'in_progress'])->count()
         : 0;
+    $unreadMessages = $schoolId
+        ? \App\Models\StudentMessage::where('school_id', $schoolId)->where('sender_role', 'siswa')->whereNull('read_by_admin_at')->count()
+        : 0;
+    $menuBadgeTotal = $openIncidents + $unreadMessages;
 
     $isDashboard = $currentRoute === 'adminsekolah.dashboard';
     $isAttendance = str_starts_with($currentRoute, 'adminsekolah.attendance-monitoring') || str_starts_with($currentRoute, 'adminsekolah.compliance-analytics');
@@ -64,9 +68,9 @@
             <svg class="w-5 h-5 {{ $isMore ? 'stroke-[2.4]' : 'stroke-[1.8]' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
             </svg>
-            @if($openIncidents > 0)
+            @if($menuBadgeTotal > 0)
                 <span class="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center border border-[#0B2B25]">
-                    {{ $openIncidents > 9 ? '9+' : $openIncidents }}
+                    {{ $menuBadgeTotal > 9 ? '9+' : $menuBadgeTotal }}
                 </span>
             @endif
         </div>

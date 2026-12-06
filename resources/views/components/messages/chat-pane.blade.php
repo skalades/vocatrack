@@ -1,0 +1,222 @@
+@props([
+    'selectedSpkl' => null,
+    'messages' => collect(),
+    'replyRoute' => null,
+    'viewerRole' => 'guru-pembimbing',
+])
+
+@if(!$selectedSpkl)
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-10 text-center flex flex-col items-center justify-center min-h-[420px] space-y-3">
+        <div class="w-16 h-16 rounded-3xl bg-[#DDF3EC] text-[#0B5E4E] flex items-center justify-center">
+            <svg class="w-8 h-8 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            </svg>
+        </div>
+        <div class="space-y-1 max-w-sm">
+            <h3 class="text-sm font-extrabold text-slate-900">Pilih Percakapan Siswa</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+                Pilih salah satu siswa dari daftar percakapan di sebelah kiri untuk membaca isi pesan dan mengirimkan balasan secara langsung.
+            </p>
+        </div>
+    </div>
+@else
+    @php
+        $studentName = $selectedSpkl->student?->user?->name ?? 'Siswa PKL';
+        $studentClass = $selectedSpkl->student?->class?->name ?? '-';
+        $studentNis = $selectedSpkl->student?->nis ?? '-';
+        $companyName = $selectedSpkl->company?->name ?? 'Belum ditempatkan';
+        $teacherName = $selectedSpkl->teacher?->user?->name ?? 'Belum dialokasikan';
+        $initials = collect(explode(' ', trim($studentName)))
+            ->filter()
+            ->take(2)
+            ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))
+            ->implode('') ?: 'SW';
+    @endphp
+
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px]">
+        <!-- Header Percakapan -->
+        <div class="px-5 py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-sm flex items-center justify-center shrink-0">
+                    {{ $initials }}
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="text-sm font-extrabold text-white truncate">{{ $studentName }}</h3>
+                        <span class="px-2 py-0.5 rounded-full bg-white/10 text-[#C6F26B] text-[10px] font-bold">
+                            {{ $studentClass }}
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-[#A9C2B9] truncate mt-0.5">
+                        NIS: {{ $studentNis }} · DU/DI: {{ $companyName }} · Pembimbing: {{ $teacherName }}
+                    </p>
+                </div>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Privat · Non-DU/DI</span>
+            </span>
+        </div>
+
+        <!-- Timeline Pesan -->
+        <div id="staff-chat-thread" class="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#F6F9F7] space-y-3">
+            @if($messages->isEmpty())
+                <div class="h-full flex flex-col items-center justify-center text-center py-10 space-y-2">
+                    <span class="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                        </svg>
+                    </span>
+                    <p class="text-xs font-bold text-slate-700">Belum ada pesan dengan {{ $studentName }}</p>
+                    <p class="text-[11px] text-slate-500 max-w-xs">Anda dapat memulai percakapan langsung melalui kolom balasan di bawah.</p>
+                </div>
+            @else
+                @php $lastDate = null; @endphp
+                @foreach($messages as $msg)
+                    @php
+                        $msgDate = $msg->created_at->format('Y-m-d');
+                        $dateLabel = $msg->created_at->isToday()
+                            ? 'Hari ini'
+                            : ($msg->created_at->isYesterday() ? 'Kemarin' : $msg->created_at->isoFormat('D MMMM Y'));
+                        $isOwnMessage = (int) $msg->sender_id === (int) auth()->id();
+                        $isStudentMsg = $msg->isFromStudent();
+                        $isAdminMsg = $msg->isFromAdmin();
+                    @endphp
+
+                    @if($lastDate !== $msgDate)
+                        @php $lastDate = $msgDate; @endphp
+                        <div class="flex justify-center py-1">
+                            <span class="px-3 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[10px] font-bold">
+                                {{ $dateLabel }}
+                            </span>
+                        </div>
+                    @endif
+
+                    @if($isOwnMessage)
+                        <!-- Pesan Saya (Kanan) -->
+                        <div class="flex justify-end">
+                            <div class="max-w-[82%] bg-[#0B2B25] text-white rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-[10px]">
+                                    <span class="font-extrabold text-[#C6F26B]">
+                                        Anda ({{ $viewerRole === 'admin-sekolah' ? 'Admin Sekolah' : 'Guru Pembimbing' }})
+                                    </span>
+                                    <span class="text-[#A9C2B9]">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                </div>
+
+                                <p class="text-xs leading-relaxed whitespace-pre-line break-words">{{ $msg->body }}</p>
+
+                                @if($msg->attachment_path)
+                                    <a href="{{ $msg->attachment_url }}" target="_blank" class="block pt-1">
+                                        <img src="{{ $msg->attachment_url }}" alt="Lampiran pesan"
+                                             class="rounded-xl max-h-48 w-auto object-cover border border-white/15">
+                                    </a>
+                                @endif
+
+                                <div class="text-[10px] text-right text-[#A9C2B9]">
+                                    {{ $msg->read_by_student_at ? 'Dibaca siswa' : 'Terkirim ke siswa' }}
+                                </div>
+                            </div>
+                        </div>
+                    @elseif($isStudentMsg)
+                        <!-- Pesan Siswa (Kiri) -->
+                        <div class="flex justify-start">
+                            <div class="max-w-[84%] bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[11px] font-extrabold text-slate-900">{{ $msg->sender?->name ?? $studentName }}</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[9.5px] font-bold">Siswa</span>
+                                        @if($msg->template_meta)
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border {{ $msg->template_meta['badge_class'] }}">
+                                                {{ $msg->template_meta['label'] }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <span class="text-[10px] text-slate-400">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                </div>
+
+                                <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-700">{{ $msg->body }}</p>
+
+                                @if($msg->attachment_path)
+                                    <a href="{{ $msg->attachment_url }}" target="_blank" class="block pt-1">
+                                        <img src="{{ $msg->attachment_url }}" alt="Lampiran siswa"
+                                             class="rounded-xl max-h-48 w-auto object-cover border border-slate-200">
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @else
+                        <!-- Balasan Staf Lain (Admin di view Guru, atau Guru di view Admin) -->
+                        <div class="flex justify-end">
+                            <div class="max-w-[82%] rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5 {{ $isAdminMsg ? 'bg-amber-50 border border-amber-200/90 text-slate-900' : 'bg-[#DDF3EC] border border-[#A3DFC8] text-slate-900' }}">
+                                <div class="flex items-center justify-between gap-2 flex-wrap text-[10px]">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-extrabold {{ $isAdminMsg ? 'text-amber-900' : 'text-[#0B5E4E]' }}">
+                                            {{ $msg->sender?->name ?? ($isAdminMsg ? 'Admin Sekolah' : 'Guru Pembimbing') }}
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded-md font-extrabold {{ $isAdminMsg ? 'bg-amber-200/80 text-amber-950' : 'bg-white/80 text-[#0B5E4E]' }}">
+                                            {{ $isAdminMsg ? 'Admin Sekolah' : 'Guru Pembimbing' }}
+                                        </span>
+                                    </div>
+                                    <span class="text-slate-500">{{ $msg->created_at->format('H:i') }} WIB</span>
+                                </div>
+
+                                <p class="text-xs leading-relaxed whitespace-pre-line break-words text-slate-800">{{ $msg->body }}</p>
+
+                                @if($msg->attachment_path)
+                                    <a href="{{ $msg->attachment_url }}" target="_blank" class="block pt-1">
+                                        <img src="{{ $msg->attachment_url }}" alt="Lampiran staf"
+                                             class="rounded-xl max-h-48 w-auto object-cover border border-slate-200">
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+            @endif
+        </div>
+
+        <!-- Form Balasan 2-Arah -->
+        @if($replyRoute)
+            <form action="{{ $replyRoute }}" method="POST" enctype="multipart/form-data"
+                  class="p-4 bg-white border-t border-slate-200/80 space-y-2.5 shrink-0">
+                @csrf
+                <div>
+                    <label for="staff-reply-body" class="sr-only">Tulis balasan</label>
+                    <textarea id="staff-reply-body"
+                              name="body"
+                              rows="2"
+                              maxlength="2000"
+                              required
+                              placeholder="{{ $viewerRole === 'admin-sekolah' ? 'Tulis balasan Admin Sekolah untuk siswa...' : 'Tulis balasan untuk siswa bimbingan Anda...' }}"
+                              class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0F7A66] focus:ring-2 focus:ring-[#0F7A66]/15 resize-none">{{ old('body') }}</textarea>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors">
+                        <svg class="w-4 h-4 text-[#0F7A66]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <span id="staff-reply-file-label">Lampirkan Foto</span>
+                        <input type="file" name="attachment" accept="image/*" class="hidden"
+                               onchange="document.getElementById('staff-reply-file-label').textContent = this.files[0] ? this.files[0].name : 'Lampirkan Foto'">
+                    </label>
+
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#124037] text-white text-xs font-extrabold shadow-xs active:scale-95 transition-all cursor-pointer">
+                        <svg class="w-4 h-4 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+                        </svg>
+                        <span>Kirim Balasan</span>
+                    </button>
+                </div>
+            </form>
+        @endif
+    </div>
+
+    <script>
+        (function () {
+            const el = document.getElementById('staff-chat-thread');
+            if (el) el.scrollTop = el.scrollHeight;
+        })();
+    </script>
+@endif

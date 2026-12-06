@@ -1,4 +1,8 @@
-<!-- Modal Form Lapor Kendala & SOS Siswa (Floating Centered Modal Dialog) -->
+@php
+    $sosEnabled = (bool) (auth()->user()?->school?->isSosEnabled() ?? false);
+@endphp
+
+<!-- Modal Form Lapor Kendala Siswa (Floating Centered Modal Dialog) -->
 <div id="modal-incident-report" onclick="if(event.target === this) this.classList.add('hidden')" class="fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs hidden flex flex-col justify-center items-center p-3 sm:p-4 transition-all">
     <div class="bg-white rounded-3xl shadow-2xl max-w-[400px] w-full overflow-hidden border border-slate-200/80 max-h-[85vh] flex flex-col animate-in zoom-in-95 duration-150">
         <!-- Modal Header -->
@@ -40,13 +44,15 @@
                     <option value="curriculum_mismatch">Penugasan Tidak Sesuai Jurusan / Kompetensi</option>
                     <option value="interpersonal">Konflik Personal / Ketidaknyamanan Lingkungan</option>
                     <option value="safety_health">Kesehatan & Keselamatan Kerja (K3 Kurang Memadai)</option>
-                    <option value="emergency">Situasi Darurat / Kecelakaan Kerja / Pelecehan (SOS)</option>
+                    @if($sosEnabled)
+                        <option value="emergency">Situasi Darurat / Kecelakaan Kerja / Pelecehan (SOS)</option>
+                    @endif
                 </select>
             </div>
 
             <div>
                 <label for="urgency" class="block text-xs font-bold text-slate-700 mb-1">Tingkat Urgensi <span class="text-rose-500">*</span></label>
-                <div class="grid grid-cols-4 gap-2">
+                <div class="grid {{ $sosEnabled ? 'grid-cols-4' : 'grid-cols-3' }} gap-2">
                     <label class="cursor-pointer">
                         <input type="radio" name="urgency" value="low" class="peer sr-only">
                         <div class="p-2 rounded-xl border border-slate-200 text-center text-[11px] font-bold peer-checked:bg-slate-100 peer-checked:border-slate-400 peer-checked:text-slate-900 transition-all">
@@ -65,12 +71,14 @@
                             Tinggi
                         </div>
                     </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="urgency" value="critical" class="peer sr-only">
-                        <div class="p-2 rounded-xl border border-slate-200 text-center text-[11px] font-bold peer-checked:bg-rose-100 peer-checked:border-rose-500 peer-checked:text-rose-900 transition-all">
-                            SOS Darurat
-                        </div>
-                    </label>
+                    @if($sosEnabled)
+                        <label class="cursor-pointer">
+                            <input type="radio" name="urgency" value="critical" class="peer sr-only">
+                            <div class="p-2 rounded-xl border border-slate-200 text-center text-[11px] font-bold peer-checked:bg-rose-100 peer-checked:border-rose-500 peer-checked:text-rose-900 transition-all">
+                                SOS Darurat
+                            </div>
+                        </label>
+                    @endif
                 </div>
             </div>
 

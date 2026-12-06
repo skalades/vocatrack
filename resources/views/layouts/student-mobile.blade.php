@@ -80,7 +80,7 @@
         @endif
 
         <!-- Sticky Generic Header for Secondary Pages (Profile, Announcements, Incidents) -->
-        @if(!request()->routeIs(['student.home', 'student.attendance', 'student.journals']))
+        @if(!request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']))
             <header class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-[#0B2B25] text-white shadow-sm">
                 <div class="flex items-center space-x-3">
                     <a href="{{ route('student.home') }}" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
@@ -152,7 +152,7 @@
         @endif
 
         <!-- Main Content Area -->
-        <main class="flex-1 {{ request()->routeIs(['student.home', 'student.attendance', 'student.journals']) ? '' : 'px-4 pt-4 pb-6' }}">
+        <main class="flex-1 {{ request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']) ? '' : 'px-4 pt-4 pb-6' }}">
             @yield('content')
         </main>
 
@@ -167,8 +167,10 @@
             <x-student.nav-dock />
         @endif
 
-        <!-- Screen 6: Bantuan Darurat SOS Modal -->
-        <x-student.sos-modal />
+        <!-- Screen 6: Bantuan Darurat SOS Modal (Dinonaktifkan sementara bila sos_enabled=false) -->
+        @if(auth()->user()?->school?->isSosEnabled())
+            <x-student.sos-modal />
+        @endif
 
         <!-- Screen 5: Peringatan Fake GPS Modal -->
         <x-student.fake-gps-modal :spkl="$spkl ?? null" />
