@@ -45,7 +45,7 @@
     </div>
 
     <!-- Info Penugasan & DU/DI -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white rounded-3xl border border-slate-200/80 p-5 text-xs">
+    <div class="teacher-stack-grid grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3.5 sm:p-5 text-xs">
         <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tahap &amp; Periode</div>
             <div class="font-black text-slate-900 mt-1">{{ $assignment->stage_label }}</div>
@@ -72,8 +72,8 @@
                 $jList = $recentJournals->get($spkl->id, collect());
                 $incList = $incidents->get($spkl->id, collect());
             @endphp
-            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-                <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="p-3.5 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                     <div>
                         <h3 class="text-sm sm:text-base font-black text-slate-900">{{ $spkl->student->user->name ?? '-' }}</h3>
                         <p class="text-xs text-slate-500 mt-0.5">
@@ -93,7 +93,7 @@
                     </div>
                 </div>
 
-                <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                <div class="teacher-stack-grid p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 text-xs">
                     <!-- Presensi Terbaru -->
                     <div class="bg-slate-50/70 border border-slate-100 rounded-2xl p-3.5 space-y-2">
                         <div class="font-extrabold text-slate-700">7 Presensi Terakhir</div>

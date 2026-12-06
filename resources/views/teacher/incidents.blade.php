@@ -23,7 +23,7 @@
     </x-page-header>
 
     <!-- KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Laporan Masuk" 
             :value="$stats['total']" 
@@ -69,12 +69,36 @@
         </x-stat-card>
     </div>
 
+    <!-- Mobile Quick Triage Pills -->
+    <div class="teacher-mobile-flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <a href="{{ route('guru.incidents') }}"
+           class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ !request()->filled('urgency') && !request()->filled('status') ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-white text-slate-600 border-slate-200' }}">
+            Semua ({{ $stats['total'] }})
+        </a>
+        <a href="{{ route('guru.incidents', ['urgency' => 'critical']) }}"
+           class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ request('urgency') === 'critical' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200' }}">
+            SOS / Critical ({{ $stats['critical'] }})
+        </a>
+        <a href="{{ route('guru.incidents', ['status' => 'submitted']) }}"
+           class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ request('status') === 'submitted' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200' }}">
+            Baru Masuk
+        </a>
+        <a href="{{ route('guru.incidents', ['status' => 'in_progress']) }}"
+           class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ request('status') === 'in_progress' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200' }}">
+            Diproses
+        </a>
+        <a href="{{ route('guru.incidents', ['status' => 'resolved']) }}"
+           class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ request('status') === 'resolved' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200' }}">
+            Selesai ({{ $stats['resolved'] }})
+        </a>
+    </div>
+
     <!-- Filter Bar -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <form method="GET" action="{{ route('guru.incidents') }}" class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-            <div class="flex items-center space-x-2">
-                <label for="urgency" class="text-xs font-bold text-slate-700">Urgensi:</label>
-                <select name="urgency" id="urgency" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <form method="GET" action="{{ route('guru.incidents') }}" class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div>
+                <label for="urgency" class="sr-only sm:not-sr-only sm:inline text-xs font-bold text-slate-700 mr-1">Urgensi:</label>
+                <select name="urgency" id="urgency" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     <option value="">Semua Urgensi</option>
                     <option value="critical" {{ request('urgency') === 'critical' ? 'selected' : '' }}>Critical (SOS Darurat)</option>
                     <option value="high" {{ request('urgency') === 'high' ? 'selected' : '' }}>High (Tinggi)</option>
@@ -83,9 +107,9 @@
                 </select>
             </div>
 
-            <div class="flex items-center space-x-2">
-                <label for="status" class="text-xs font-bold text-slate-700">Status:</label>
-                <select name="status" id="status" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+            <div>
+                <label for="status" class="sr-only sm:not-sr-only sm:inline text-xs font-bold text-slate-700 mr-1">Status:</label>
+                <select name="status" id="status" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     <option value="">Semua Status</option>
                     <option value="submitted" {{ request('status') === 'submitted' ? 'selected' : '' }}>Submitted (Baru)</option>
                     <option value="in_progress" {{ request('status') === 'in_progress' ? 'selected' : '' }}>In Progress</option>
@@ -123,33 +147,34 @@
                     'dismissed' => ['color' => 'bg-slate-100 text-slate-600 border-slate-200', 'label' => 'Ditutup'],
                 };
             @endphp
-            <div class="bg-white rounded-2xl border {{ $inc->urgency === 'critical' ? 'border-rose-400 ring-2 ring-rose-200/50' : 'border-slate-200/80' }} p-5 shadow-sm space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="bg-white rounded-2xl border {{ $inc->urgency === 'critical' ? 'border-l-4 border-l-rose-600 border-rose-300 ring-2 ring-rose-200/50' : ($inc->urgency === 'high' ? 'border-l-4 border-l-orange-500 border-slate-200/80' : 'border-slate-200/80') }} p-3.5 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
                     <div class="flex items-start space-x-3 min-w-0">
-                        <div class="w-10 h-10 rounded-2xl {{ $inc->urgency === 'critical' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700' }} font-black text-sm flex items-center justify-center shrink-0">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl {{ $inc->urgency === 'critical' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700' }} font-space font-black text-sm flex items-center justify-center shrink-0">
                             {{ substr($inc->studentPkl->student->user->name ?? 'S', 0, 1) }}
                         </div>
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h4 class="text-sm font-extrabold text-slate-900 truncate">{{ $inc->studentPkl->student->user->name }}</h4>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $urgencyBadge['color'] }}">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">{{ $inc->studentPkl->student->user->name }}</h4>
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold border {{ $urgencyBadge['color'] }}">
                                     {{ $urgencyBadge['label'] }}
                                 </span>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $statusBadge['color'] }}">
+                                <span class="px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold border {{ $statusBadge['color'] }}">
                                     {{ $statusBadge['label'] }}
                                 </span>
                             </div>
-                            <p class="text-xs text-slate-500 font-medium mt-0.5">
-                                Mitra: <strong>{{ $inc->studentPkl->company->name }}</strong> &bull; Kategori: <span class="capitalize">{{ str_replace('_', ' ', $inc->category) }}</span>
-                            </p>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px] sm:text-xs text-slate-500 font-medium">
+                                <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-semibold truncate max-w-[200px]">{{ $inc->studentPkl->company->name }}</span>
+                                <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 capitalize">{{ str_replace('_', ' ', $inc->category) }}</span>
+                            </div>
                         </div>
                     </div>
-                    <span class="text-[11px] text-slate-400 font-mono shrink-0">
+                    <span class="text-[10.5px] sm:text-[11px] text-slate-400 font-mono shrink-0">
                         {{ $inc->created_at->format('d M Y, H:i') }} ({{ $inc->created_at->diffForHumans() }})
                     </span>
                 </div>
 
-                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/60 space-y-2 text-xs">
+                <div class="p-3 sm:p-4 rounded-xl bg-slate-50 border border-slate-200/60 space-y-1.5 sm:space-y-2 text-xs">
                     <h5 class="font-bold text-slate-900 text-xs sm:text-sm">{{ $inc->subject }}</h5>
                     <p class="text-slate-700 leading-relaxed whitespace-pre-line">{{ $inc->description }}</p>
                     @if($inc->attachment_path)
@@ -181,11 +206,11 @@
                 @endif
 
                 <!-- Action Button to Open Followup Form -->
-                <div class="pt-2 flex items-center justify-end">
+                <div class="pt-1 flex items-center justify-end">
                     <button type="button" onclick="document.getElementById('modal-followup-{{ $inc->id }}').classList.remove('hidden')" 
-                            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
+                            class="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] font-extrabold text-xs shadow-sm transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer">
                         <svg class="w-3.5 h-3.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        <span>+ Catat Tindak Lanjut / Update Status</span>
+                        <span>+ Catat Tindak Lanjut</span>
                     </button>
                 </div>
             </div>

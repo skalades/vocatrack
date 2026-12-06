@@ -27,6 +27,9 @@ class TeacherMobileLayoutTest extends TestCase
         $response = $this->actingAs($user)->get(route('guru.dashboard', ['view' => 'mobile']));
         $response->assertStatus(200);
         $response->assertSee('data-teacher-shell', false);
+        $response->assertSee('id="teacher-menu-sheet"', false);
+        $response->assertSee('id="teacher-menu-sheet-search"', false);
+        $response->assertSee('teacher-mobile-dock', false);
         $response->assertSee('aria-label="Navigasi Cepat Guru"', false);
         $response->assertSee('title="Beralih ke Tampilan Laptop/Desktop"', false);
         $response->assertSee('Portal Guru Pembimbing', false);
@@ -64,6 +67,25 @@ class TeacherMobileLayoutTest extends TestCase
         $requestsMobile->assertSee('Izin & Sakit Siswa', false);
         $requestsMobile->assertSee('Menunggu Keputusan', false);
         $requestsMobile->assertSee('id="mobile-requests-container"', false);
+
+        // Verify all remaining teacher pages render cleanly inside revamped mobile app shell
+        foreach ([
+            'guru.students',
+            'guru.assessments',
+            'guru.supervisions',
+            'guru.reports',
+            'guru.incidents',
+            'guru.announcements',
+            'guru.parent-links',
+            'guru.map',
+        ] as $routeName) {
+            $pageRes = $this->actingAs($user)->get(route($routeName));
+            $pageRes->assertOk();
+            $pageRes->assertSee('data-teacher-shell', false);
+            $pageRes->assertSee('id="teacher-menu-sheet"', false);
+            $pageRes->assertSee('teacher-mobile-dock', false);
+            $pageRes->assertSee('title="Kembali ke Dashboard"', false);
+        }
 
         // 3. Explicit ?view=desktop switch
         $desktopRes = $this->actingAs($user)->get(route('guru.dashboard', ['view' => 'desktop']));
@@ -105,6 +127,9 @@ class TeacherMobileLayoutTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('data-teacher-shell', false);
+        $response->assertSee('id="teacher-menu-sheet"', false);
+        $response->assertSee('id="teacher-menu-sheet-search"', false);
+        $response->assertSee('teacher-mobile-dock', false);
         $response->assertSee('aria-label="Navigasi Cepat Guru"', false);
     }
 

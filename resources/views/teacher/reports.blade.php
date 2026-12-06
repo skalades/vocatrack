@@ -28,7 +28,7 @@
     @endphp
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Binaan" 
             :value="$studentPkls->count() . ' Siswa'" 
@@ -87,7 +87,7 @@
         </div>
 
         <!-- Opsi Ekspor Laporan: Include Foto Lapangan -->
-        <div class="p-4 sm:p-5 bg-slate-50/90 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="p-3.5 sm:p-5 bg-slate-50/90 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
             <div class="flex items-start sm:items-center space-x-3.5">
                 <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5 sm:mt-0">
                     <input type="checkbox" id="toggle-include-photos" class="sr-only peer" onchange="togglePhotoOption(this.checked)">
@@ -120,30 +120,30 @@
         @else
             <div class="divide-y divide-slate-100">
                 @foreach($studentPkls as $sp)
-                    <div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/60 transition-colors">
+                    <div class="p-3.5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/60 transition-colors">
                         <div class="space-y-2 min-w-0">
-                            <div class="flex items-center space-x-3.5">
-                                <div class="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-700 font-space font-black text-xs flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/10">
                                     {{ substr($sp->student->user->name, 0, 1) }}
                                 </div>
                                 <div class="min-w-0">
-                                    <span class="font-extrabold text-sm text-slate-900 block truncate">{{ $sp->student->user->name }}</span>
-                                    <span class="text-xs text-slate-500 font-medium block truncate mt-0.5">
-                                        {{ $sp->student->class->name }} &bull; NISN: {{ $sp->student->nisn }} &bull; DU/DI: {{ $sp->company->name }}
+                                    <span class="font-extrabold text-xs sm:text-sm text-slate-900 block truncate">{{ $sp->student->user->name }}</span>
+                                    <span class="text-[11px] sm:text-xs text-slate-500 font-medium block truncate mt-0.5">
+                                        {{ $sp->student->class->name }} &bull; {{ $sp->company->name }}
                                     </span>
                                 </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2 pt-0.5 pl-13">
+                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5 sm:pl-13">
                                 <x-badge variant="success" size="xs">
                                     {{ $sp->attendances_count }} Hari Presensi
                                 </x-badge>
                                 <x-badge variant="info" size="xs">
-                                    {{ $sp->approved_journals_count }} Jurnal Disetujui
+                                    {{ $sp->approved_journals_count }} Jurnal
                                 </x-badge>
                                 @if($sp->assessment && $sp->assessment->final_score)
                                     <x-badge variant="warning" size="xs">
-                                        Nilai Akhir: {{ number_format($sp->assessment->final_score, 1) }}
+                                        Nilai: {{ number_format($sp->assessment->final_score, 1) }}
                                     </x-badge>
                                 @else
                                     <x-badge variant="neutral" size="xs">
@@ -153,38 +153,33 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        <div class="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
                             <!-- Tombol Unduh Utama (Menyesuaikan Switch Opsi) -->
                             <a id="btn-download-{{ $sp->id }}" 
                                href="{{ route('guru.reports.download', $sp->id) }}" 
                                data-base-url="{{ route('guru.reports.download', $sp->id) }}"
-                               class="download-report-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs shadow-indigo-600/20 transition-all cursor-pointer">
-                                <svg class="w-4 h-4 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span class="download-btn-text">Unduh Laporan PDF</span>
+                               class="download-report-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] font-extrabold text-xs shadow-xs transition-all cursor-pointer active:scale-95">
+                                <svg class="w-4 h-4 stroke-[2] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="download-btn-text truncate">Unduh Laporan PDF</span>
                             </a>
 
-                            <!-- Menu Pilihan Format Cepat -->
-                            <div class="relative inline-block text-left">
-                                <button type="button" 
-                                        onclick="toggleRowDropdown('dropdown-{{ $sp->id }}', event)" 
-                                        class="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                                        title="Pilihan Opsi Unduh">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <div id="dropdown-{{ $sp->id }}" class="row-dropdown-menu hidden absolute right-0 mt-2 w-56 rounded-2xl bg-white shadow-2xl border border-slate-100 py-1.5 z-30 text-xs text-slate-700 animate-in fade-in zoom-in-95 duration-100">
-                                    <div class="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                                        Pilih Format PDF
-                                    </div>
-                                    <a href="{{ route('guru.reports.download', $sp->id) }}" class="flex items-center gap-2.5 px-3.5 py-2 hover:bg-slate-50 text-slate-700 font-semibold transition-colors">
-                                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>Format Standar (Tanpa Foto)</span>
+                            <!-- Menu Pilihan Format Cepat (⋮) -->
+                            <x-admin.card-action-menu label="Opsi Format PDF">
+                                <a href="{{ route('guru.reports.download', $sp->id) }}" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    <span>PDF Standar (Tanpa Foto)</span>
+                                </a>
+                                <a href="{{ route('guru.reports.download', ['spkl' => $sp->id, 'include_photos' => 1]) }}" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50 flex items-center gap-2">
+                                    <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    <span>PDF Lengkap (+ Foto)</span>
+                                </a>
+                                @if($sp->student)
+                                    <a href="{{ route('guru.students.show', $sp->student) }}" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2">
+                                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                        <span>Lihat Profil 360°</span>
                                     </a>
-                                    <a href="{{ route('guru.reports.download', ['spkl' => $sp->id, 'include_photos' => 1]) }}" class="flex items-center gap-2.5 px-3.5 py-2 hover:bg-indigo-50 text-indigo-700 font-semibold transition-colors">
-                                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                        <span>Lengkap (+ Foto Lapangan)</span>
-                                    </a>
-                                </div>
-                            </div>
+                                @endif
+                            </x-admin.card-action-menu>
                         </div>
                     </div>
                 @endforeach

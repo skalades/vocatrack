@@ -33,7 +33,7 @@
     @endphp
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         <x-stat-card 
             title="Total Siswa Binaan" 
             :value="$studentPkls->count() . ' Siswa'" 
@@ -79,8 +79,30 @@
         </x-stat-card>
     </div>
 
-    <!-- Formula Transparency & Rubric Guide Bar -->
-    <div class="bg-gradient-to-r from-indigo-900/5 via-indigo-600/5 to-slate-900/5 rounded-2xl border border-indigo-100 p-4 sm:p-4.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+    <!-- Formula Transparency & Rubric Guide Bar (Collapsible in Teacher Mobile Shell) -->
+    <details class="teacher-mobile-only group bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <summary class="px-3.5 py-2.5 cursor-pointer list-none flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg bg-[#0B2B25] text-[#C6F26B] flex items-center justify-center shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                </span>
+                <span class="font-extrabold text-slate-800 truncate">Formula: {{ $wDudi }}% DU/DI + {{ $wGuru }}% Sekolah</span>
+            </div>
+            <span class="text-[10.5px] font-bold text-[#0B2B25] bg-[#EEF6DF] px-2 py-0.5 rounded-full shrink-0 group-open:hidden">Rubrik</span>
+            <span class="text-[10.5px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0 hidden group-open:inline">Tutup</span>
+        </summary>
+        <div class="px-3.5 pb-3 pt-1.5 border-t border-slate-100 space-y-2 text-[11px] text-slate-600">
+            <p>Skor Industri = rata-rata (Disiplin + Teknis + Inisiatif). Skor Sekolah = evaluasi laporan akhir &amp; seminar bimbingan.</p>
+            <div class="flex flex-wrap gap-1.5">
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[10px]">A: &ge; 90</span>
+                <span class="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px]">B: 80–89.9</span>
+                <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]">C: 70–79.9</span>
+                <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-bold text-[10px]">D: &lt; 70</span>
+            </div>
+        </div>
+    </details>
+
+    <div class="teacher-desktop-only bg-gradient-to-r from-indigo-900/5 via-indigo-600/5 to-slate-900/5 rounded-2xl border border-indigo-100 p-4 sm:p-4.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
         <div class="flex items-start sm:items-center gap-3">
             <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs shadow-indigo-600/30">
                 <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
@@ -121,8 +143,8 @@
                 </button>
             </div>
 
-            <!-- View Switcher -->
-            <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 self-start sm:self-auto">
+            <!-- View Switcher (Desktop only; mobile always uses clean Card view) -->
+            <div class="teacher-desktop-only flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 self-start sm:self-auto">
                 <button type="button" id="btn-view-cards" onclick="switchAssessmentView('cards')" 
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-700 shadow-2xs">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
@@ -137,18 +159,18 @@
         </div>
 
         <!-- Filter Status Pills -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-1 text-xs">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pt-1 text-xs">
             <span class="text-slate-400 font-semibold text-[11px] mr-1 hidden sm:inline">Filter:</span>
-            <button type="button" onclick="filterByStatus('all')" class="status-filter-btn px-3 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white" data-filter="all">
+            <button type="button" onclick="filterByStatus('all')" class="status-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full sm:rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-[#0B2B25] text-[#C6F26B] cursor-pointer" data-filter="all">
                 Semua ({{ $studentPkls->count() }})
             </button>
-            <button type="button" onclick="filterByStatus('pending_teacher')" class="status-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200" data-filter="pending_teacher">
+            <button type="button" onclick="filterByStatus('pending_teacher')" class="status-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full sm:rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="pending_teacher">
                 Perlu Nilai Guru ({{ $pendingTeacher }})
             </button>
-            <button type="button" onclick="filterByStatus('pending_dudi')" class="status-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200" data-filter="pending_dudi">
+            <button type="button" onclick="filterByStatus('pending_dudi')" class="status-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full sm:rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="pending_dudi">
                 Menunggu DU/DI ({{ $pendingDudi }})
             </button>
-            <button type="button" onclick="filterByStatus('complete')" class="status-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200" data-filter="complete">
+            <button type="button" onclick="filterByStatus('complete')" class="status-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full sm:rounded-lg text-[11px] sm:text-xs font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="complete">
                 Lengkap ({{ $completeBoth }})
             </button>
         </div>
@@ -219,7 +241,7 @@
                     }
                 @endphp
 
-                <div class="assessment-card bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:border-slate-300 hover:shadow-sm transition-all duration-200 overflow-hidden"
+                <div class="assessment-card bg-white rounded-2xl border border-l-4 {{ $isComplete ? 'border-l-emerald-500' : (!$hasTeacherScore ? 'border-l-amber-400' : 'border-l-sky-400') }} border-slate-200/90 shadow-xs hover:border-slate-300 hover:shadow-sm transition-all duration-200 overflow-hidden"
                      id="student-card-{{ $sp->id }}"
                      data-name="{{ strtolower($sp->student->user->name) }}"
                      data-nisn="{{ $sp->student->nisn }}"
@@ -227,7 +249,7 @@
                      data-status="{{ $statusTag }}">
 
                     <!-- Card Header: Student Profile & Composite Score -->
-                    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-50/70 via-white to-slate-50/40">
+                    <div class="p-3.5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 bg-gradient-to-r from-slate-50/70 via-white to-slate-50/40">
                         
                         <!-- Left: Student Details -->
                         <div class="flex items-start sm:items-center space-x-3.5 min-w-0">
@@ -287,10 +309,10 @@
                     </div>
 
                     <!-- Card Body: Two Symmetrical Balanced Columns -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 bg-slate-50/30">
+                    <div class="teacher-stack-grid grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 bg-slate-50/30">
                         
                         <!-- Left Column: Skor Pembimbing DU/DI (Industri) -->
-                        <div class="p-5 sm:p-6 space-y-4 flex flex-col justify-between">
+                        <div class="p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 flex flex-col justify-between">
                             <div class="space-y-4">
                                 <!-- Subheader -->
                                 <div class="flex items-center justify-between">

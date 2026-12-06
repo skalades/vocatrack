@@ -25,20 +25,6 @@
     <style>
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
         .font-space { font-family: 'Space Grotesk', system-ui, sans-serif; }
-        /* Animated decorative background rings (consistent with student mobile header) */
-        .hdr-rings { opacity: .7; }
-        .hdr-ring-group { transform-box: view-box; }
-        .hdr-ring-group--a { animation: hdr-spin 40s linear infinite; }
-        .hdr-ring-group--b { animation: hdr-spin 55s linear infinite reverse; }
-        .hdr-ring-group circle:not(.hdr-ring-wave) { animation: hdr-breathe 6s ease-in-out infinite; }
-        .hdr-ring-wave { transform-box: fill-box; transform-origin: center; opacity: 0; animation: hdr-wave 5s ease-out infinite; }
-        .hdr-ring-wave--late { animation-delay: 2.5s; }
-        @keyframes hdr-spin    { to { transform: rotate(360deg); } }
-        @keyframes hdr-breathe { 0%, 100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
-        @keyframes hdr-wave    { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(2.4); opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) {
-            .hdr-ring-group, .hdr-ring-group circle, .hdr-ring-wave { animation: none !important; }
-        }
     </style>
     @stack('styles')
 </head>
@@ -51,10 +37,10 @@
       data-push-unsubscribe-url="{{ route('push-subscriptions.destroy') }}"
       data-push-test-url="{{ route('push-subscriptions.test') }}"
       data-app-timezone="{{ config('app.timezone') }}"
-      class="min-h-screen bg-slate-200/90 antialiased selection:bg-[#C6F26B] selection:text-[#0B2B25] flex justify-center">
+      class="min-h-screen bg-[#dce3de] antialiased selection:bg-[#C6F26B] selection:text-[#0B2B25] flex justify-center">
 
     <!-- Mobile App Container (Centered on desktop, full-width on mobile) -->
-    <div data-teacher-shell class="w-full max-w-[440px] min-h-screen flex flex-col bg-[#F8FAF9] text-[#10211D] relative shadow-2xl overflow-x-hidden pb-28">
+    <div data-teacher-shell class="w-full max-w-[440px] min-h-screen flex flex-col bg-[#F1F4EC] text-[#10211D] relative shadow-[0_25px_60px_-12px_rgba(7,30,26,0.28)] border-x border-[#0B2B25]/8 overflow-x-hidden pb-28">
 
         <!-- Impersonation Warning Header for Mobile -->
         @if(app(\App\Services\ImpersonationService::class)->isImpersonating())
@@ -146,49 +132,8 @@
 
     </div>
 
-    <!-- Mobile Slide-Over Menu Drawer (Dipicu tombol Menu di Nav Dock) -->
-    @php
-        $activeClass = 'bg-[#C6F26B] text-[#0B2B25] font-extrabold shadow-md shadow-black/20';
-        $inactiveClass = 'text-[#A9C2B9] hover:text-white hover:bg-white/10 transition-all duration-150 group font-semibold';
-    @endphp
-    <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs hidden opacity-0 transition-opacity duration-300"></div>
-    <aside id="sidebar-menu" class="fixed inset-y-0 left-0 z-50 w-72 bg-[#0B2B25] text-slate-300 flex flex-col border-r border-white/10 -translate-x-full transition-transform duration-300 ease-out shadow-2xl">
-        <div class="h-16 flex items-center justify-between px-5 bg-slate-950/40 border-b border-white/10 shrink-0">
-            <div class="flex items-center space-x-3 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shrink-0">
-                    <img src="{{ $systemLogo ?? asset('images/logo.png') }}" alt="{{ $systemName ?? 'VokaTrack' }} Logo" class="w-full h-full object-contain">
-                </div>
-                <div class="min-w-0">
-                    <span class="text-white font-extrabold text-sm tracking-tight leading-none block truncate">{{ $systemName ?? 'VokaTrack' }}</span>
-                    <span class="text-[10px] text-[#C6F26B] font-bold tracking-wider uppercase block mt-1 truncate">
-                        {{ request()->is('wali-kelas*') ? 'Portal Wali Kelas' : (request()->is('kajur*') ? 'Portal Kajur' : 'Portal Guru') }}
-                    </span>
-                </div>
-            </div>
-            <button type="button" onclick="toggleMobileSidebar()" class="p-1.5 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer" aria-label="Tutup Menu">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </div>
-
-        <nav class="flex-1 px-3.5 py-4 space-y-1 overflow-y-auto">
-            @include('layouts.navigation.guru')
-        </nav>
-
-        <div class="p-3.5 border-t border-white/10 bg-slate-950/40 shrink-0">
-            <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                    <p class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</p>
-                    <p class="text-[10px] text-[#A9C2B9] truncate">{{ auth()->user()->school->name ?? 'SMK' }}</p>
-                </div>
-                <form action="{{ route('logout') }}" method="POST" data-confirm="Keluar dari akun?" data-confirm-ok="Ya, keluar">
-                    @csrf
-                    <button type="submit" title="Keluar" class="p-2 text-white/75 hover:text-rose-400 rounded-xl hover:bg-white/10 transition-colors cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                    </button>
-                </form>
-            </div>
-        </div>
-    </aside>
+    <!-- Interactive Bottom Sheet App Launcher (Dipicu tombol Menu di Nav Dock / Header) -->
+    <x-teacher.mobile-menu-sheet />
 
     <!-- Modals -->
     <x-image-lightbox />
@@ -199,24 +144,8 @@
 
     <script>
         function toggleMobileSidebar() {
-            const sidebar = document.getElementById('sidebar-menu');
-            const backdrop = document.getElementById('mobile-sidebar-backdrop');
-            if (!sidebar || !backdrop) return;
-
-            if (sidebar.classList.contains('-translate-x-full')) {
-                backdrop.classList.remove('hidden');
-                requestAnimationFrame(() => {
-                    backdrop.classList.remove('opacity-0');
-                    backdrop.classList.add('opacity-100');
-                    sidebar.classList.remove('-translate-x-full');
-                });
-                document.body.classList.add('overflow-hidden');
-            } else {
-                sidebar.classList.add('-translate-x-full');
-                backdrop.classList.remove('opacity-100');
-                backdrop.classList.add('opacity-0');
-                setTimeout(() => backdrop.classList.add('hidden'), 300);
-                document.body.classList.remove('overflow-hidden');
+            if (typeof toggleTeacherMenuSheet === 'function') {
+                toggleTeacherMenuSheet();
             }
         }
 
@@ -224,11 +153,7 @@
             if (e.key === 'Escape') {
                 document.querySelectorAll('[id^="modal-"]:not(#modal-change-password), #image-lightbox-modal, #whatsapp-contact-modal').forEach(m => m.classList.add('hidden'));
                 if (window.closeChangePasswordModal) closeChangePasswordModal();
-                const sidebar = document.getElementById('sidebar-menu');
-                const backdrop = document.getElementById('mobile-sidebar-backdrop');
-                if (sidebar && backdrop && !sidebar.classList.contains('-translate-x-full')) {
-                    toggleMobileSidebar();
-                }
+                if (typeof closeTeacherMenuSheet === 'function') closeTeacherMenuSheet();
                 document.body.style.overflow = '';
             }
         });

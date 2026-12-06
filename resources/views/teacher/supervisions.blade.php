@@ -31,8 +31,20 @@
 
     <!-- TUGAS MONITORING LAPANGAN YANG DITUGASKAN -->
     @if($pendingAssignedTargets->isNotEmpty())
-        <div class="bg-white rounded-3xl border border-indigo-200/80 shadow-xs overflow-hidden">
-            <div class="p-5 border-b border-indigo-100 bg-indigo-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <!-- Mobile Switcher: Tugas Aktif vs Riwayat -->
+        <div class="teacher-mobile-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/70 border border-slate-200">
+            <button type="button" data-gsup-tab="tasks" onclick="switchGuruSupTab('tasks')"
+                    class="gsup-m-tab flex-1 py-2 px-3 rounded-xl text-[11px] font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer">
+                Tugas Aktif ({{ $pendingAssignedTargets->count() }})
+            </button>
+            <button type="button" data-gsup-tab="history" onclick="switchGuruSupTab('history')"
+                    class="gsup-m-tab flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+                Riwayat ({{ $stats['total'] }})
+            </button>
+        </div>
+
+        <div id="gsup-sec-tasks" class="bg-white rounded-2xl sm:rounded-3xl border border-indigo-200/80 shadow-xs overflow-hidden">
+            <div class="p-3.5 sm:p-5 border-b border-indigo-100 bg-indigo-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
@@ -51,7 +63,7 @@
                         $comp = $target['company'];
                         $period = $target['pkl_period'];
                     @endphp
-                    <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/60 transition-colors">
+                    <div class="p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/60 transition-colors">
                         <div class="space-y-2 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border {{ $target['stage_badge_class'] }}">
@@ -88,15 +100,15 @@
 
                         <div class="shrink-0 flex flex-wrap items-center gap-2">
                             <a href="{{ route('guru.supervisions.briefing', [$assign->id, $comp->id]) }}"
-                               class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors">
-                                <svg class="w-4 h-4 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                <span>Briefing Siswa (Read-Only)</span>
+                               class="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors">
+                                <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                <span>Briefing Siswa</span>
                             </a>
                             <button type="button"
                                     onclick="openCreateVisitModal({{ $comp->id }}, {{ $period->id }}, '{{ $target['stage'] }}', {{ $assign->id }})"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span>Catat Laporan &amp; Selesaikan</span>
+                                    class="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold shadow-xs transition-colors cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>Catat Laporan</span>
                             </button>
                         </div>
                     </div>
@@ -106,7 +118,7 @@
     @endif
 
     <!-- STATS CARDS -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         <x-stat-card
             title="Tugas Menunggu"
             :value="$stats['pending_tasks']"
@@ -153,15 +165,15 @@
     </div>
 
     <!-- FILTER & RIWAYAT KUNJUNGAN -->
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div id="gsup-sec-history" @if($pendingAssignedTargets->isNotEmpty()) data-teacher-tab-hidden="1" @endif class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="p-3.5 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
             <div class="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <svg class="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-5 h-5 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
-                <span>Riwayat Supervisi & Berita Acara</span>
+                <span>Riwayat Supervisi &amp; Berita Acara</span>
             </div>
-            <form method="GET" action="{{ route('guru.supervisions') }}" class="flex flex-wrap items-center gap-3">
+            <form method="GET" action="{{ route('guru.supervisions') }}" class="teacher-stack-grid grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
                 <select name="role_scope" onchange="this.form.submit()" class="text-xs font-semibold rounded-xl border-slate-200 bg-white shadow-2xs focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="">Semua Peran</option>
                     <option value="visitor" {{ request('role_scope') === 'visitor' ? 'selected' : '' }}>Sebagai Petugas Lapangan</option>
@@ -196,6 +208,24 @@
         />
     </div>
 </div>
+
+<script>
+    function switchGuruSupTab(key) {
+        ['tasks', 'history'].forEach(function (sec) {
+            const panel = document.getElementById('gsup-sec-' + sec);
+            if (!panel) return;
+            if (sec === key) {
+                panel.removeAttribute('data-teacher-tab-hidden');
+            } else {
+                panel.setAttribute('data-teacher-tab-hidden', '1');
+            }
+        });
+        document.querySelectorAll('.gsup-m-tab').forEach(function (btn) {
+            const active = btn.dataset.gsupTab === key;
+            btn.className = 'gsup-m-tab flex-1 py-2 px-3 rounded-xl text-[11px] cursor-pointer ' + (active ? 'font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs' : 'font-bold text-slate-600');
+        });
+    }
+</script>
 
 <!-- MODAL CATAT KUNJUNGAN LAPANGAN -->
 <div id="modal-create-visit" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto hidden">

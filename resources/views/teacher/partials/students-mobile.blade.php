@@ -61,9 +61,15 @@
                     'withdrawn', 'canceled' => 'Dibatalkan',
                     default => 'Belum Mulai',
                 };
+                $cardBorderAccent = match ($computedStatus) {
+                    'active' => 'border-l-emerald-500',
+                    'completed' => 'border-l-indigo-500',
+                    'withdrawn', 'canceled' => 'border-l-rose-500',
+                    default => 'border-l-amber-400',
+                };
                 $hasPendingReset = $student && $pendingResetStudentIds->has($student->id);
             @endphp
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs space-y-2">
+            <div class="bg-white rounded-2xl border border-l-4 {{ $cardBorderAccent }} border-slate-200/80 p-3.5 shadow-2xs space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-9 h-9 rounded-xl bg-[#0B2B25]/5 border border-[#0B2B25]/10 text-[#0B2B25] font-space font-bold text-xs flex items-center justify-center shrink-0">
@@ -99,14 +105,14 @@
                     </div>
                     @if($student)
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <a href="{{ route('guru.students.show', $student) }}" class="px-2.5 py-1.5 rounded-xl bg-[#0B2B25] text-[#C6F26B] font-extrabold text-[10.5px]">
-                                Detail
+                            <a href="{{ route('guru.students.show', $student) }}" class="px-3 py-1.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] font-extrabold text-[11px] active:scale-95 transition-all">
+                                Detail 360°
                             </a>
                             <form method="POST" action="{{ route('guru.students.reset-password', $student) }}" class="shrink-0"
                                   onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa {{ addslashes($sName) }} sekarang? Siswa wajib menggantinya saat login berikutnya.');">
                                 @csrf
                                 <input type="hidden" name="new_password" value="">
-                                <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer">
+                                <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[11px] cursor-pointer active:scale-95 transition-all">
                                     Reset Password
                                 </button>
                             </form>

@@ -28,7 +28,7 @@
     @endphp
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="teacher-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siaran Pengumuman" 
             :value="$annTotal" 
@@ -75,51 +75,67 @@
     </div>
 
     <!-- Filters & Search -->
+    @php
+        $guruAnnFilterCount = (($filters['category'] ?? 'all') !== 'all' ? 1 : 0) + (($filters['major_id'] ?? 'all') !== 'all' ? 1 : 0);
+    @endphp
     <x-card noPadding>
-        <div class="p-4 bg-slate-50/60 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <form method="GET" action="{{ route('guru.announcements') }}" class="flex flex-wrap items-center gap-2.5 flex-1">
-                
-                <div class="min-w-[160px]">
-                    <select name="category" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                        <option value="all" {{ ($filters['category'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Kategori</option>
-                        <option value="kegiatan" {{ ($filters['category'] ?? '') === 'kegiatan' ? 'selected' : '' }}>Kegiatan PKL</option>
-                        <option value="penting" {{ ($filters['category'] ?? '') === 'penting' ? 'selected' : '' }}>Penting / Urgent</option>
-                        <option value="akademik" {{ ($filters['category'] ?? '') === 'akademik' ? 'selected' : '' }}>Akademik</option>
-                        <option value="libur" {{ ($filters['category'] ?? '') === 'libur' ? 'selected' : '' }}>Hari Libur & Jadwal</option>
-                        <option value="umum" {{ ($filters['category'] ?? '') === 'umum' ? 'selected' : '' }}>Informasi Umum</option>
-                    </select>
+        <div class="p-3 sm:p-4 bg-slate-50/60 border-b border-slate-100">
+            <form method="GET" action="{{ route('guru.announcements') }}" class="space-y-2.5">
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1 min-w-0">
+                        <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Cari judul pengumuman..."
+                               class="w-full text-xs font-medium pl-9 pr-8 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        @if(!empty($filters['search']))
+                            <a href="{{ route('guru.announcements') }}" class="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600 text-xs font-bold flex items-center justify-center">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </a>
+                        @endif
+                    </div>
+
+                    <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-xs font-extrabold transition-colors shrink-0 cursor-pointer">
+                        Cari
+                    </button>
+
+                    <button type="button"
+                            onclick="document.getElementById('guru-ann-filter-panel').classList.toggle('is-open')"
+                            class="teacher-mobile-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $guruAnnFilterCount > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-white text-slate-700 border-slate-200' }}"
+                            title="Filter Kategori & Jurusan">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                        @if($guruAnnFilterCount > 0)
+                            <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $guruAnnFilterCount }}</span>
+                        @endif
+                    </button>
                 </div>
 
-                <div class="min-w-[170px]">
-                    <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                        <option value="all" {{ ($filters['major_id'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan</option>
-                        @foreach($majors as $m)
-                            <option value="{{ $m->id }}" {{ ($filters['major_id'] ?? '') == $m->id ? 'selected' : '' }}>
-                                Jurusan: {{ $m->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                <div id="guru-ann-filter-panel" class="teacher-filter-panel grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+                    <div class="min-w-[160px]">
+                        <select name="category" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="all" {{ ($filters['category'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Kategori</option>
+                            <option value="kegiatan" {{ ($filters['category'] ?? '') === 'kegiatan' ? 'selected' : '' }}>Kegiatan PKL</option>
+                            <option value="penting" {{ ($filters['category'] ?? '') === 'penting' ? 'selected' : '' }}>Penting / Urgent</option>
+                            <option value="akademik" {{ ($filters['category'] ?? '') === 'akademik' ? 'selected' : '' }}>Akademik</option>
+                            <option value="libur" {{ ($filters['category'] ?? '') === 'libur' ? 'selected' : '' }}>Hari Libur & Jadwal</option>
+                            <option value="umum" {{ ($filters['category'] ?? '') === 'umum' ? 'selected' : '' }}>Informasi Umum</option>
+                        </select>
+                    </div>
 
-                <div class="relative flex-1 min-w-[200px]">
-                    <input type="text" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Cari judul pengumuman..."
-                           class="w-full text-xs font-medium pl-9 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    @if(!empty($filters['search']))
-                        <a href="{{ route('guru.announcements') }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs font-bold flex items-center justify-center">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </a>
-                    @endif
+                    <div class="min-w-[170px]">
+                        <select name="major_id" onchange="this.form.submit()" class="w-full text-xs font-semibold py-2 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="all" {{ ($filters['major_id'] ?? 'all') === 'all' ? 'selected' : '' }}>Semua Jurusan</option>
+                            @foreach($majors as $m)
+                                <option value="{{ $m->id }}" {{ ($filters['major_id'] ?? '') == $m->id ? 'selected' : '' }}>
+                                    Jurusan: {{ $m->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
-
-                <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
-                    Filter
-                </button>
             </form>
         </div>
 
         <!-- Grid of Announcements -->
-        <div class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="teacher-stack-grid p-3 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             @forelse($announcements as $ann)
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group">
                     
@@ -222,20 +238,24 @@
                             ];
                         @endphp
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick='openAnnouncementDetailModal(@json($annPayload))' class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[10px] font-bold transition-colors cursor-pointer">
+                            <button type="button" onclick='openAnnouncementDetailModal(@json($annPayload))' class="px-3 py-1.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-extrabold transition-colors cursor-pointer active:scale-95">
                                 Baca
                             </button>
                             @if($ann->author_id === auth()->id())
-                                <button type="button" onclick="openGuruEditModal({{ json_encode($ann) }})" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                                </button>
-                                <form action="{{ route('guru.announcements.destroy', $ann) }}" method="POST" onsubmit="return confirm('Hapus pengumuman ini?')" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" title="Hapus" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                <x-admin.card-action-menu label="Opsi Pengumuman">
+                                    <button type="button" onclick="closeAllAdminCardMenus(null); openGuruEditModal({{ json_encode($ann) }})" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                        <span>Edit Pengumuman</span>
                                     </button>
-                                </form>
+                                    <form action="{{ route('guru.announcements.destroy', $ann) }}" method="POST" onsubmit="return confirm('Hapus pengumuman ini?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Hapus Pengumuman</span>
+                                        </button>
+                                    </form>
+                                </x-admin.card-action-menu>
                             @else
                                 <span class="text-[9px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
                                     Siaran Sekolah

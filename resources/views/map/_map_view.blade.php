@@ -120,7 +120,14 @@
                 </div>
             @endif
             @if($roleType === 'guru')
-                <div class="flex items-center gap-4 p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700">
+                <div class="teacher-mobile-flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">Tanggal: {{ \Carbon\Carbon::parse($currentDate)->format('d/m/Y') }}</span>
+                    <button type="button" onclick="document.getElementById('map-filter-panel').classList.toggle('is-open')"
+                            class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                        Filter Peta
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[11px]">Cakupan Guru:</span>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
                         <input type="radio" name="scope" value="bimbingan" {{ $currentScope === 'bimbingan' ? 'checked' : '' }} onchange="this.form.submit()" class="text-indigo-600 focus:ring-indigo-500">
@@ -133,7 +140,7 @@
                 </div>
             @endif
 
-            <div id="map-filter-panel" class="{{ $roleType === 'admin' ? 'admin-filter-panel' : 'grid' }} grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div id="map-filter-panel" class="{{ $roleType === 'admin' ? 'admin-filter-panel' : ($roleType === 'guru' ? 'teacher-filter-panel grid' : 'grid') }} grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <!-- Tanggal -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Monitoring</label>
