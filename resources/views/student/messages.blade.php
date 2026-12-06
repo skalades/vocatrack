@@ -11,7 +11,7 @@
         ->implode('') ?: 'GP';
 @endphp
 
-<div class="flex flex-col min-h-[calc(100vh-88px)]">
+<div class="flex flex-col">
     <!-- Sticky Header Percakapan -->
     <header class="sticky top-0 z-30 bg-[#0B2B25] text-white px-4 pt-3.5 pb-3.5 shadow-sm">
         <div class="flex items-center justify-between gap-2.5">
@@ -39,7 +39,7 @@
         </div>
     </header>
 
-    <div class="flex-1 flex flex-col px-4 pt-3.5 pb-4 gap-3.5">
+    <div class="flex flex-col px-4 pt-3.5 pb-6 gap-3.5">
         <!-- Banner Informasi Privasi & Monitoring Sekolah -->
         <div class="p-3 rounded-2xl bg-[#DDF3EC]/80 border border-[#B5E3D4] text-[#0B4A3E] text-[11px] leading-relaxed flex items-start gap-2.5">
             <svg class="w-4 h-4 text-[#0F7A66] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -51,7 +51,7 @@
         </div>
 
         @if(!$spkl)
-            <div class="bg-white rounded-[24px] p-6 border border-[#E3ECE8] text-center space-y-2.5 my-auto">
+            <div class="bg-white rounded-[24px] p-6 border border-[#E3ECE8] text-center space-y-2.5">
                 <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 mx-auto flex items-center justify-center">
                     <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
@@ -64,20 +64,22 @@
             </div>
         @else
             <!-- Area Riwayat Chat 2-Arah -->
-            <div id="student-chat-thread" class="flex-1 space-y-3 overflow-y-auto max-h-[48vh] min-h-[200px] pr-0.5">
-                @if($messages->isEmpty())
-                    <div class="bg-white rounded-[24px] p-6 border border-[#E3ECE8] text-center space-y-2.5">
-                        <div class="w-12 h-12 rounded-2xl bg-[#DDF3EC] text-[#0B5E4E] mx-auto flex items-center justify-center">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                            </svg>
-                        </div>
-                        <h2 class="text-[13.5px] font-extrabold text-[#10211D]">Mulai Percakapan</h2>
-                        <p class="text-xs text-[#5A6B65] leading-relaxed max-w-[270px] mx-auto">
-                            Ada kendala di tempat kerja, aplikasi, atau jadwal? Pilih template di bawah lalu tulis pesan Anda dengan sopan dan jelas.
+            @if($messages->isEmpty())
+                <div id="student-chat-thread" class="bg-white rounded-[24px] p-4 border border-[#E3ECE8] flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-[#DDF3EC] text-[#0B5E4E] shrink-0 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-[13px] font-extrabold text-[#10211D]">Mulai Percakapan</h2>
+                        <p class="text-[11.5px] text-[#5A6B65] leading-snug mt-0.5">
+                            Pilih template di bawah lalu tulis pesan Anda dengan sopan dan jelas.
                         </p>
                     </div>
-                @else
+                </div>
+            @else
+                <div id="student-chat-thread" class="space-y-3 overflow-y-auto max-h-[46vh] pr-0.5">
                     @php $lastDate = null; @endphp
                     @foreach($messages as $msg)
                         @php
@@ -158,8 +160,8 @@
                             </div>
                         @endif
                     @endforeach
-                @endif
-            </div>
+                </div>
+            @endif
 
             <!-- Composer Form + Template Khusus -->
             <form action="{{ route('student.messages.store') }}" method="POST" enctype="multipart/form-data"
