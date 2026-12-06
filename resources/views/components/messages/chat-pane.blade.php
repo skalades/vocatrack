@@ -3,6 +3,7 @@
     'messages' => collect(),
     'replyRoute' => null,
     'markReadRoute' => null,
+    'backUrl' => null,
     'viewerRole' => 'guru-pembimbing',
 ])
 
@@ -34,26 +35,33 @@
             ->implode('') ?: 'SW';
     @endphp
 
-    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
+    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
-        <div class="px-5 py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-3 shrink-0">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-sm flex items-center justify-center shrink-0">
+        <div class="px-3.5 py-3 sm:px-5 sm:py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                @if($backUrl)
+                    <a href="{{ $backUrl }}"
+                       title="Kembali ke daftar percakapan"
+                       class="msg-mobile-back-btn w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white items-center justify-center shrink-0 transition-colors">
+                        <svg class="w-4 h-4 stroke-[2.4]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                    </a>
+                @endif
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0">
                     {{ $initials }}
                 </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h3 class="text-sm font-extrabold text-white truncate">{{ $studentName }}</h3>
-                        <span class="px-2 py-0.5 rounded-full bg-white/10 text-[#C6F26B] text-[10px] font-bold">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <h3 class="text-[13px] sm:text-sm font-extrabold text-white truncate">{{ $studentName }}</h3>
+                        <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/10 text-[#C6F26B] text-[9.5px] sm:text-[10px] font-bold shrink-0">
                             {{ $studentClass }}
                         </span>
                     </div>
-                    <p class="text-[11px] text-[#A9C2B9] truncate mt-0.5">
-                        NIS: {{ $studentNis }} · DU/DI: {{ $companyName }} · Pembimbing: {{ $teacherName }}
+                    <p class="text-[10.5px] sm:text-[11px] text-[#A9C2B9] truncate mt-0.5">
+                        {{ $companyName }} · {{ $teacherName }}
                     </p>
                 </div>
             </div>
-            <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+            <span class="msg-desktop-only hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 <span>Privat · Non-DU/DI</span>
             </span>
@@ -215,7 +223,7 @@
         @if($replyRoute)
             <form action="{{ $replyRoute }}" method="POST" enctype="multipart/form-data"
                   data-reverb-form data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}"
-                  class="p-4 bg-white border-t border-slate-200/80 space-y-2.5 shrink-0">
+                  class="p-3 sm:p-4 bg-white border-t border-slate-200/80 space-y-2 shrink-0">
                 @csrf
                 <p data-chat-error class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
                 <div>
@@ -225,26 +233,26 @@
                               rows="2"
                               maxlength="2000"
                               required
-                              placeholder="{{ $viewerRole === 'admin-sekolah' ? 'Tulis balasan Admin Sekolah untuk siswa...' : 'Tulis balasan untuk siswa bimbingan Anda...' }}"
-                              class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0F7A66] focus:ring-2 focus:ring-[#0F7A66]/15 resize-none">{{ old('body') }}</textarea>
+                              placeholder="{{ $viewerRole === 'admin-sekolah' ? 'Tulis balasan Admin Sekolah...' : 'Tulis balasan untuk siswa...' }}"
+                              class="msg-composer-input w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0F7A66] focus:ring-2 focus:ring-[#0F7A66]/15 resize-none">{{ old('body') }}</textarea>
                 </div>
 
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors">
-                        <svg class="w-4 h-4 text-[#0F7A66]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="flex items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[11px] font-bold cursor-pointer transition-colors max-w-[52%] truncate">
+                        <svg class="w-4 h-4 text-[#0F7A66] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
-                        <span id="staff-reply-file-label">Lampirkan Foto</span>
+                        <span id="staff-reply-file-label" class="truncate">Lampirkan Foto</span>
                         <input type="file" name="attachment" accept="image/*" class="hidden"
                                onchange="document.getElementById('staff-reply-file-label').textContent = this.files[0] ? this.files[0].name : 'Lampirkan Foto'">
                     </label>
 
                     <button type="submit"
-                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#124037] text-white text-xs font-extrabold shadow-xs active:scale-95 transition-all cursor-pointer">
+                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#124037] text-white text-xs font-extrabold shadow-xs active:scale-95 transition-all cursor-pointer shrink-0">
                         <svg class="w-4 h-4 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
                         </svg>
-                        <span>Kirim Balasan</span>
+                        <span>Kirim</span>
                     </button>
                 </div>
             </form>

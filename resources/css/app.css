@@ -1092,3 +1092,128 @@ body[data-admin-view="mobile"] #attendance-detail-modal .adm-modal-actions,
 [data-teacher-shell] #attendance-detail-modal .adm-modal-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
+
+/* ==========================================================================
+   NATIVE MOBILE MESSAGING SHELL (.msg-*) — WhatsApp-Style Master/Detail UX
+   Works seamlessly on phones (<1024px), Admin 440px preview & Teacher shell
+   ========================================================================== */
+.msg-mobile-only { display: none; }
+.msg-mobile-flex { display: none; }
+.msg-mobile-back-btn { display: none; }
+.msg-advanced-filters { display: grid; }
+
+@media (max-width: 1023.98px) {
+    .msg-mobile-only { display: block !important; }
+    .msg-mobile-flex { display: flex !important; }
+    .msg-desktop-only { display: none !important; }
+    .msg-mobile-back-btn { display: inline-flex !important; }
+    .msg-tabs {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        width: 100% !important;
+    }
+    .msg-split-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 0.75rem !important;
+    }
+    .msg-list-col,
+    .msg-chat-col {
+        grid-column: span 1 / span 1 !important;
+    }
+    .msg-list-scroll {
+        max-height: none !important;
+        overflow-y: visible !important;
+    }
+    .msg-advanced-filters:not(.is-open) {
+        display: none !important;
+    }
+    .msg-advanced-filters.is-open {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    [data-msg-shell][data-mobile-has-chat="1"] .msg-hide-when-chat-open {
+        display: none !important;
+    }
+    [data-msg-shell][data-mobile-has-chat="0"] .msg-chat-col {
+        display: none !important;
+    }
+    .msg-chat-card {
+        height: calc(100dvh - 13.25rem) !important;
+        min-height: 410px !important;
+        max-height: calc(100dvh - 12rem) !important;
+        border-radius: 1.5rem !important;
+    }
+    .msg-composer-input {
+        font-size: 16px !important;
+        line-height: 1.4 !important;
+    }
+}
+
+/* Force identical native mobile messaging UX inside 440px preview & teacher shell */
+body[data-admin-view="mobile"] .msg-mobile-only,
+[data-teacher-shell] .msg-mobile-only {
+    display: block !important;
+}
+body[data-admin-view="mobile"] .msg-mobile-flex,
+[data-teacher-shell] .msg-mobile-flex {
+    display: flex !important;
+}
+body[data-admin-view="mobile"] .msg-desktop-only,
+[data-teacher-shell] .msg-desktop-only {
+    display: none !important;
+}
+body[data-admin-view="mobile"] .msg-mobile-back-btn,
+[data-teacher-shell] .msg-mobile-back-btn {
+    display: inline-flex !important;
+}
+body[data-admin-view="mobile"] .msg-tabs,
+[data-teacher-shell] .msg-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+}
+body[data-admin-view="mobile"] .msg-split-grid,
+[data-teacher-shell] .msg-split-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.75rem !important;
+}
+body[data-admin-view="mobile"] .msg-list-col,
+body[data-admin-view="mobile"] .msg-chat-col,
+[data-teacher-shell] .msg-list-col,
+[data-teacher-shell] .msg-chat-col {
+    grid-column: span 1 / span 1 !important;
+}
+body[data-admin-view="mobile"] .msg-list-scroll,
+[data-teacher-shell] .msg-list-scroll {
+    max-height: none !important;
+    overflow-y: visible !important;
+}
+body[data-admin-view="mobile"] .msg-advanced-filters:not(.is-open),
+[data-teacher-shell] .msg-advanced-filters:not(.is-open) {
+    display: none !important;
+}
+body[data-admin-view="mobile"] .msg-advanced-filters.is-open,
+[data-teacher-shell] .msg-advanced-filters.is-open {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+body[data-admin-view="mobile"] [data-msg-shell][data-mobile-has-chat="1"] .msg-hide-when-chat-open,
+[data-teacher-shell] [data-msg-shell][data-mobile-has-chat="1"] .msg-hide-when-chat-open {
+    display: none !important;
+}
+body[data-admin-view="mobile"] [data-msg-shell][data-mobile-has-chat="0"] .msg-chat-col,
+[data-teacher-shell] [data-msg-shell][data-mobile-has-chat="0"] .msg-chat-col {
+    display: none !important;
+}
+body[data-admin-view="mobile"] .msg-chat-card,
+[data-teacher-shell] .msg-chat-card {
+    height: min(560px, calc(100dvh - 13.5rem)) !important;
+    min-height: 410px !important;
+    max-height: calc(100dvh - 12.5rem) !important;
+    border-radius: 1.5rem !important;
+}
+body[data-admin-view="mobile"] .msg-composer-input,
+[data-teacher-shell] .msg-composer-input {
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+}

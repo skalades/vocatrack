@@ -28,9 +28,9 @@
             'back' => route('adminsekolah.dashboard'),
         ],
         str_starts_with($currentRoute, 'adminsekolah.messages') => [
-            'eyebrow' => 'Komunikasi Bimbingan',
-            'title' => 'Pusat Pesan Siswa',
-            'subtitle' => 'Pantau & balas percakapan siswa PKL',
+            'eyebrow' => 'Komunikasi Sekolah',
+            'title' => 'Pusat Pesan',
+            'subtitle' => 'Pesan siswa & chat privat guru pembimbing',
             'back' => route('adminsekolah.dashboard'),
         ],
         str_starts_with($currentRoute, 'adminsekolah.incidents') => [
