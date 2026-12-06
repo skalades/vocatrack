@@ -4,6 +4,9 @@
     $teacherFirstName = $nameParts[0];
     $initials = strtoupper(substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
     $verifTotal = $pendingRequests + $pendingJournals;
+    $unreadMessagesCount = auth()->user()?->teacher
+        ? app(\App\Services\StudentMessageService::class)->countUnreadForTeacher(auth()->user()->teacher)
+        : 0;
     $attendancePct = $attendancePct ?? ($expectedToday > 0 ? (int) round($todayPresentCount / $expectedToday * 100) : 0);
     $stateMeta = [
         'hadir'       => ['label' => 'Hadir',            'pill' => 'bg-emerald-50 text-emerald-700 border-emerald-200', 'dot' => 'bg-emerald-500'],
@@ -45,11 +48,16 @@
                 <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Verifikasi</span>
             </a>
 
-            <a href="{{ route('guru.supervisions') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
-                    <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <a href="{{ route('guru.messages') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all relative">
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-800 flex items-center justify-center relative">
+                    <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                    @if($unreadMessagesCount > 0)
+                        <span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                            {{ $unreadMessagesCount > 99 ? '99+' : $unreadMessagesCount }}
+                        </span>
+                    @endif
                 </div>
-                <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Supervisi</span>
+                <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Pesan</span>
             </a>
 
             <a href="{{ route('guru.assessments') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">

@@ -40,6 +40,7 @@
     $isReports = request()->routeIs('guru.reports*');
     $isIncidents = request()->routeIs('guru.incidents*');
     $isAnnouncements = request()->routeIs('guru.announcements*');
+    $isMessages = request()->routeIs('guru.messages*');
     $isParentLinks = request()->routeIs('guru.parent-links*');
     $isMap = request()->routeIs('guru.map*');
     $isWaliKelasRoute = request()->routeIs('walikelas.*');
@@ -505,6 +506,16 @@
                     </span>
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
                         Aduan Privat &amp; Tindak Lanjut Pembimbing
+                    </span>
+                @elseif($isMessages)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Komunikasi Bimbingan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Pesan Siswa
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        Percakapan 2-Arah Privat Siswa Bimbingan
                     </span>
                 @elseif($isAnnouncements)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
