@@ -33,7 +33,7 @@
             ->implode('') ?: 'SW';
     @endphp
 
-    <div id="chat-pane-anchor" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
+    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
         <div class="px-5 py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-3 min-w-0">
@@ -61,7 +61,7 @@
         <!-- Timeline Pesan -->
         <div id="staff-chat-thread" class="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#F6F9F7] space-y-3">
             @if($messages->isEmpty())
-                <div class="h-full flex flex-col items-center justify-center text-center py-10 space-y-2">
+                <div data-chat-empty class="h-full flex flex-col items-center justify-center text-center py-10 space-y-2">
                     <span class="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
@@ -94,7 +94,7 @@
 
                     @if($isOwnMessage)
                         <!-- Pesan Saya (Kanan) -->
-                        <div class="flex justify-end">
+                        <div data-msg-id="{{ $msg->id }}" class="flex justify-end">
                             <div class="max-w-[82%] bg-[#0B2B25] text-white rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5">
                                 <div class="flex items-center justify-between gap-2 text-[10px]">
                                     <span class="font-extrabold text-[#C6F26B]">
@@ -119,7 +119,7 @@
                         </div>
                     @elseif($isStudentMsg)
                         <!-- Pesan Siswa (Kiri) -->
-                        <div class="flex justify-start">
+                        <div data-msg-id="{{ $msg->id }}" class="flex justify-start">
                             <div class="max-w-[84%] bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-bl-sm px-4 py-3 shadow-xs space-y-1.5">
                                 <div class="flex items-center justify-between gap-2 flex-wrap">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -146,7 +146,7 @@
                         </div>
                     @else
                         <!-- Balasan Staf Lain (Admin di view Guru, atau Guru di view Admin) -->
-                        <div class="flex justify-end">
+                        <div data-msg-id="{{ $msg->id }}" class="flex justify-end">
                             <div class="max-w-[82%] rounded-2xl rounded-br-sm px-4 py-3 shadow-xs space-y-1.5 {{ $isAdminMsg ? 'bg-amber-50 border border-amber-200/90 text-slate-900' : 'bg-[#DDF3EC] border border-[#A3DFC8] text-slate-900' }}">
                                 <div class="flex items-center justify-between gap-2 flex-wrap text-[10px]">
                                     <div class="flex items-center gap-1.5">
@@ -178,9 +178,10 @@
         <!-- Form Balasan 2-Arah -->
         @if($replyRoute)
             <form action="{{ $replyRoute }}" method="POST" enctype="multipart/form-data"
-                  onsubmit="const b=this.querySelector('button[type=submit]'); if(b){ if(b.dataset.submitting==='1'){ return false; } b.dataset.submitting='1'; b.disabled=true; b.classList.add('opacity-70','cursor-wait'); const s=b.querySelector('span'); if(s) s.textContent='Mengirim...'; }"
+                  data-reverb-form data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}"
                   class="p-4 bg-white border-t border-slate-200/80 space-y-2.5 shrink-0">
                 @csrf
+                <p data-chat-error class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
                 <div>
                     <label for="staff-reply-body" class="sr-only">Tulis balasan</label>
                     <textarea id="staff-reply-body"

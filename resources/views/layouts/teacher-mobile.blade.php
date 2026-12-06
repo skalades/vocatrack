@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <x-reverb-meta />
     <title>@yield('title', (View::hasSection('page_title') ? View::yieldContent('page_title') . ' — ' . ($systemName ?? 'VokaTrack') : 'Guru Pembimbing — ' . ($systemName ?? 'VokaTrack')))</title>
     <link rel="icon" type="image/png" href="{{ $systemLogo ?? asset('images/logo.png') }}">
 

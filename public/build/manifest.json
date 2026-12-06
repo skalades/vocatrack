@@ -1,8 +1,11 @@
 {
-  "_heic2any-DQxJzxPi.js": {
-    "file": "assets/heic2any-DQxJzxPi.js",
+  "_heic2any-BqTuntkn.js": {
+    "file": "assets/heic2any-BqTuntkn.js",
     "name": "heic2any",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.js"
+    ]
   },
   "_pwa-core-D1i0F0s0.js": {
     "file": "assets/pwa-core-D1i0F0s0.js",
@@ -18,12 +21,12 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-Dvd5sGc3.js",
+    "file": "assets/app-CuGahG6f.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
-      "_heic2any-DQxJzxPi.js"
+      "_heic2any-BqTuntkn.js"
     ]
   },
   "resources/js/student-pwa.js": {

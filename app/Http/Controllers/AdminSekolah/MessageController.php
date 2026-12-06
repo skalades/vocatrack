@@ -97,13 +97,21 @@ class MessageController extends BaseAdminSekolahController
             'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
-        $this->messageService->sendMessage(
+        $message = $this->messageService->sendMessage(
             $studentPkl,
             Auth::user(),
             $validated['body'],
             null,
             $request->file('attachment')
         );
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'notice' => 'Balasan Admin Sekolah berhasil dikirim ke siswa.',
+                'message' => (new \App\Events\StudentMessageSent($message))->broadcastWith(),
+            ], 201);
+        }
 
         return redirect()
             ->route('adminsekolah.messages', ['spkl' => $studentPkl->id])

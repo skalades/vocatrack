@@ -12,6 +12,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <x-reverb-meta />
     <title>@yield('title', (View::hasSection('page_title') ? View::yieldContent('page_title') . ' — ' . ($systemName ?? 'VokaTrack') : ($title ?? ($systemName ?? 'VokaTrack') . ' — Platform PKL SMK Terpadu')))</title>
     <link rel="icon" type="image/png" href="{{ $systemLogo ?? asset('images/logo.png') }}">
     @if($currentRole === 'guru-pembimbing')

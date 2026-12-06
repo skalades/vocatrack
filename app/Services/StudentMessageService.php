@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\StudentMessageSent;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
@@ -84,6 +85,16 @@ class StudentMessageService
             $this->notifyRecipients($message, $spkl, $sender);
         } catch (\Throwable $e) {
             Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage(), [
+                'student_message_id' => $message->id,
+                'student_pkl_id' => $spkl->id,
+            ]);
+        }
+
+        // Broadcast real-time via Laravel Reverb (gagal koneksi Reverb tidak pernah menggagalkan simpan pesan)
+        try {
+            broadcast(new StudentMessageSent($message));
+        } catch (\Throwable $e) {
+            Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage(), [
                 'student_message_id' => $message->id,
                 'student_pkl_id' => $spkl->id,
             ]);

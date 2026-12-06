@@ -291,6 +291,8 @@
             }, 9000);
         }
 
+        window.vtShowLiveNotifToast = showIncomingNotificationToast;
+
         function pollNotifications() {
             if (document.hidden) return;
             fetch('/notifications', {
