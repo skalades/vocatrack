@@ -147,7 +147,7 @@
     </div>
 
     <!-- KPI Cards (Clean typographic cards without decorative icon boxes) -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card
             title="Kelas Paling Patuh"
             :value="$summary['top_class'] ? $summary['top_class']['class_name'] : 'Belum Ada'"
@@ -179,10 +179,10 @@
 
     <!-- Panduan & Metodologi Perhitungan -->
     <details class="group bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <summary class="px-5 py-3.5 cursor-pointer list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
-            <div>
-                <span class="text-xs font-extrabold text-slate-900">Panduan &amp; Rumus Penilaian Analitik</span>
-                <span class="text-xs text-slate-500 ml-2">Klik untuk melihat cara sistem menghitung jadwal mulai efektif perusahaan, skor kelas, dan kategori guru patuh/pasif.</span>
+        <summary class="px-3.5 sm:px-5 py-3 sm:py-3.5 cursor-pointer list-none flex items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/70 transition-colors">
+            <div class="min-w-0">
+                <span class="text-xs font-extrabold text-slate-900 block sm:inline">Panduan &amp; Rumus Penilaian Analitik</span>
+                <span class="text-[11px] sm:text-xs text-slate-500 sm:ml-2 block sm:inline line-clamp-1 sm:line-clamp-none">Klik untuk melihat cara sistem menghitung jadwal mulai efektif perusahaan, skor kelas, dan kategori guru patuh/pasif.</span>
             </div>
             <span class="text-[11px] font-bold text-[#0B2B25] bg-[#EEF6DF] border border-[#CDE4A3] px-2.5 py-1 rounded-lg shrink-0 group-open:hidden">
                 Lihat Penjelasan

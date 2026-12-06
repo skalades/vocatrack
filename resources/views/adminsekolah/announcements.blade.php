@@ -21,7 +21,7 @@
     </x-page-header>
 
     <!-- Stat Cards Overview -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Pengumuman" 
             :value="$stats['total']" 
@@ -152,23 +152,27 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                        <form action="{{ route('adminsekolah.announcements.toggle-pin', $ann) }}" method="POST" class="inline">
-                            @csrf
-                            <button type="submit" class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold border {{ $ann->is_pinned ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200' }} cursor-pointer">
-                                {{ $ann->is_pinned ? 'Lepas Pin' : 'Pin' }}
-                            </button>
-                        </form>
-                        <button type="button" onclick="openEditModal({{ json_encode($ann) }})" class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer">
-                            Edit
+                    <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                        <button type="button" onclick="openEditModal({{ json_encode($ann) }})" class="flex-1 py-2 px-3 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-extrabold cursor-pointer text-center active:scale-95 transition-all">
+                            Edit Pengumuman
                         </button>
-                        <form action="{{ route('adminsekolah.announcements.destroy', $ann) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus pengumuman ini?')" class="inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">
-                                Hapus
-                            </button>
-                        </form>
+                        <x-admin.card-action-menu>
+                            <form action="{{ route('adminsekolah.announcements.toggle-pin', $ann) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-50 flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+                                    <span>{{ $ann->is_pinned ? 'Lepas Sematan' : 'Sematkan (Pin)' }}</span>
+                                </button>
+                            </form>
+                            <form action="{{ route('adminsekolah.announcements.destroy', $ann) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus pengumuman ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    <span>Hapus Pengumuman</span>
+                                </button>
+                            </form>
+                        </x-admin.card-action-menu>
                     </div>
                 </div>
             @empty

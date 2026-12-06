@@ -578,7 +578,24 @@ nav[aria-label="Navigasi Siswa"] a:active svg { transform: scale(0.82) translate
 }
 
 /* ==========================================================================
-   ADMIN SEKOLAH ADAPTIVE MOBILE & MULTI-SCREEN SYSTEM
+   SHARED DECORATIVE FOREST HEADER RINGS (Student, Teacher & Admin Mobile)
+   ========================================================================== */
+.hdr-rings { opacity: .7; }
+.hdr-ring-group { transform-box: view-box; }
+.hdr-ring-group--a { animation: hdr-spin 40s linear infinite; }
+.hdr-ring-group--b { animation: hdr-spin 55s linear infinite reverse; }
+.hdr-ring-group circle:not(.hdr-ring-wave) { animation: hdr-breathe 6s ease-in-out infinite; }
+.hdr-ring-wave { transform-box: fill-box; transform-origin: center; opacity: 0; animation: hdr-wave 5s ease-out infinite; }
+.hdr-ring-wave--late { animation-delay: 2.5s; }
+@keyframes hdr-spin    { to { transform: rotate(360deg); } }
+@keyframes hdr-breathe { 0%, 100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
+@keyframes hdr-wave    { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .hdr-ring-group, .hdr-ring-group circle, .hdr-ring-wave { animation: none !important; }
+}
+
+/* ==========================================================================
+   ADMIN SEKOLAH NATIVE MOBILE APP SHELL & MULTI-SCREEN SYSTEM
    ========================================================================== */
 html, body {
     overflow-x: clip;
@@ -597,12 +614,63 @@ html, body {
 .admin-mobile-grid { display: grid; }
 .admin-mobile-flex { display: flex; }
 .admin-desktop-only { display: none; }
+.admin-desktop-flex { display: none; }
 
 @media (min-width: 1024px) {
     .admin-mobile-only,
     .admin-mobile-grid,
     .admin-mobile-flex { display: none; }
     .admin-desktop-only { display: block; }
+    .admin-desktop-flex { display: flex; }
+}
+
+/* Native Mobile Surface & Action Bar for Admin Sekolah (< 1024px) */
+@media (max-width: 1023.98px) {
+    body[data-app="school"]:not([data-admin-view="desktop"]) {
+        background-color: #F1F4EC;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) main {
+        padding: 0.75rem 0.875rem 6.5rem 0.875rem;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-hero-chrome {
+        display: none !important;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-shell {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin-bottom: 0.25rem !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-shell.admin-page-header-empty {
+        display: none !important;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        gap: 0.5rem !important;
+        padding: 0.125rem 0.125rem 0.375rem !important;
+        margin-inline: -0.125rem !important;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions::-webkit-scrollbar {
+        display: none;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions > * {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions .bg-indigo-600 {
+        background-color: #0B2B25 !important;
+        color: #C6F26B !important;
+    }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions .bg-indigo-600 svg {
+        color: #C6F26B !important;
+    }
 }
 
 /* Explicit Mobile Preview Mode (?view=mobile) across any viewport */
@@ -610,12 +678,50 @@ body[data-admin-view="mobile"] .admin-mobile-only { display: block !important; }
 body[data-admin-view="mobile"] .admin-mobile-grid { display: grid !important; }
 body[data-admin-view="mobile"] .admin-mobile-flex { display: flex !important; }
 body[data-admin-view="mobile"] .admin-desktop-only { display: none !important; }
+body[data-admin-view="mobile"] .admin-desktop-flex { display: none !important; }
 body[data-admin-view="mobile"] nav[aria-label="Navigasi Cepat Admin"] { display: flex !important; }
-body[data-admin-view="mobile"] .admin-dock-spacer { padding-bottom: 6rem !important; }
+body[data-admin-view="mobile"] .admin-dock-spacer { padding: 0.75rem 0.875rem 6.5rem 0.875rem !important; }
 
+body[data-admin-view="mobile"] .admin-page-hero-chrome { display: none !important; }
+body[data-admin-view="mobile"] .admin-page-header-shell {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-bottom: 0.25rem !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+}
+body[data-admin-view="mobile"] .admin-page-header-shell.admin-page-header-empty {
+    display: none !important;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 0.5rem !important;
+    padding: 0.125rem 0.125rem 0.375rem !important;
+    scrollbar-width: none;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions::-webkit-scrollbar {
+    display: none;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions > * {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions .bg-indigo-600 {
+    background-color: #0B2B25 !important;
+    color: #C6F26B !important;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions .bg-indigo-600 svg {
+    color: #C6F26B !important;
+}
+
+/* Authentic 440px Phone Shell Preview on Desktop Screens (?view=mobile) */
 @media (min-width: 1024px) {
     body[data-admin-view="mobile"] {
-        background-color: #e2e8f0;
+        background-color: #dce3de;
     }
     body[data-admin-view="mobile"] #app-shell-root {
         display: block;
@@ -632,20 +738,27 @@ body[data-admin-view="mobile"] .admin-dock-spacer { padding-bottom: 6rem !import
     body[data-admin-view="mobile"] #mobile-sidebar-backdrop.admin-backdrop-open {
         display: block !important;
     }
-    body[data-admin-view="mobile"] #sidebar-close-btn,
-    body[data-admin-view="mobile"] #mobile-drawer-toggle-btn,
-    body[data-admin-view="mobile"] #mobile-topbar-brand {
-        display: inline-flex !important;
-    }
-    body[data-admin-view="mobile"] #desktop-topbar-school {
-        display: none !important;
-    }
     body[data-admin-view="mobile"] #app-workspace {
-        max-width: 520px;
+        max-width: 440px;
         margin-inline: auto;
         min-height: 100vh;
-        background-color: #F8FAF9;
-        box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        background-color: #F1F4EC;
+        box-shadow: 0 25px 60px -12px rgba(7, 30, 26, 0.28);
+        border-inline: 1px solid rgba(11, 43, 37, 0.08);
+    }
+    /* Force realistic mobile grid densities inside 440px preview */
+    body[data-admin-view="mobile"] .admin-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.625rem !important;
+    }
+    body[data-admin-view="mobile"] .admin-mobile-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    body[data-admin-view="mobile"] .admin-preview-stack {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    body[data-admin-view="mobile"] .admin-stat-card {
+        padding: 0.75rem !important;
     }
 }
 
@@ -654,6 +767,7 @@ body[data-admin-view="desktop"] .admin-mobile-only,
 body[data-admin-view="desktop"] .admin-mobile-grid,
 body[data-admin-view="desktop"] .admin-mobile-flex { display: none !important; }
 body[data-admin-view="desktop"] .admin-desktop-only { display: block !important; }
+body[data-admin-view="desktop"] .admin-desktop-flex { display: flex !important; }
 body[data-admin-view="desktop"] nav[aria-label="Navigasi Cepat Admin"] { display: none !important; }
 body[data-admin-view="desktop"] .admin-dock-spacer { padding-bottom: 2rem !important; }
 
@@ -664,7 +778,7 @@ body[data-admin-view="desktop"] .admin-dock-spacer { padding-bottom: 2rem !impor
     .admin-filter-panel { display: grid; }
 }
 body[data-admin-view="mobile"] .admin-filter-panel:not(.is-open) { display: none !important; }
-body[data-admin-view="mobile"] .admin-filter-panel.is-open { display: grid !important; }
+body[data-admin-view="mobile"] .admin-filter-panel.is-open { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
 body[data-admin-view="desktop"] .admin-filter-panel { display: grid !important; }
 
 /* Mobile-only tab panel hiding (always visible on desktop >= 1024px unless forced mobile) */
@@ -675,7 +789,7 @@ body[data-admin-view="mobile"] [data-mobile-tab-hidden="1"] { display: none !imp
 
 /* Mobile-safe modals across small screens (320px+) & mobile preview */
 body[data-app="school"] [id^="modal-"] {
-    z-index: 70 !important;
+    z-index: 75 !important;
 }
 @media (max-width: 639.98px) {
     body[data-app="school"] [id^="modal-"] {
@@ -699,7 +813,7 @@ body[data-admin-view="mobile"] [id^="modal-"] {
     justify-content: center !important;
 }
 body[data-admin-view="mobile"] [id^="modal-"] > div {
-    max-width: 480px !important;
+    max-width: 420px !important;
     max-height: 90dvh !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
@@ -712,5 +826,7 @@ body[data-admin-view="mobile"] [id^="modal-"] > div:not(.flex-col) {
 /* Admin Dock active animation */
 @keyframes vtAdminDockIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
 .vt-motion nav[aria-label="Navigasi Cepat Admin"] { animation: vtAdminDockIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
-nav[aria-label="Navigasi Cepat Admin"] a svg { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
-nav[aria-label="Navigasi Cepat Admin"] a:active svg { transform: scale(0.85); }
+nav[aria-label="Navigasi Cepat Admin"] a svg,
+nav[aria-label="Navigasi Cepat Admin"] button svg { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+nav[aria-label="Navigasi Cepat Admin"] a:active svg,
+nav[aria-label="Navigasi Cepat Admin"] button:active svg { transform: scale(0.85); }

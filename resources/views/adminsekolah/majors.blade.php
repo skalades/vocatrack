@@ -33,7 +33,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Program Keahlian (Jurusan)" 
             :value="$majors->count()" 
@@ -92,7 +92,7 @@
     </div>
 
     <!-- Dual Master Grid: Jurusan & Kelas -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
+    <div class="admin-preview-stack grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
 
         <!-- Jurusan (Majors) Card -->
         <div id="majors-panel-major">

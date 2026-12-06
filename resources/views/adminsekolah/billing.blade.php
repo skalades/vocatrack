@@ -18,7 +18,7 @@
     </x-page-header>
 
     <!-- Top Status & Quota KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
         
         <!-- 1. Paket Aktif -->
         <x-stat-card 
@@ -98,7 +98,7 @@
                 @endif
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="admin-preview-stack grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
                 @php
                     $featuresList = [
                         ['key' => 'attendance', 'label' => 'Presensi Selfie & GPS Geofencing', 'desc' => 'Validasi radius dan foto swafoto harian'],

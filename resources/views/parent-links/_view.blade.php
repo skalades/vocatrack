@@ -177,7 +177,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Terdata" 
             :value="$stats['total']" 
@@ -396,25 +396,29 @@
                     </div>
 
                     @if($hasToken)
-                        <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                            <button type="button" onclick="copyInputText('input-token-{{ $st->id }}', this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer">
+                        <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="copyInputText('input-token-{{ $st->id }}', this)" class="flex-1 py-2 px-2.5 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-extrabold cursor-pointer active:scale-95 transition-all">
                                 <span class="copy-label">Salin Link</span>
                             </button>
-                            <button type="button" onclick="copyTextToClipboard({{ json_encode($waMessage) }}, this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold cursor-pointer">
+                            <button type="button" onclick="copyTextToClipboard({{ json_encode($waMessage) }}, this)" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer active:scale-95 transition-all">
                                 Pesan WA
                             </button>
-                            <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST" class="inline" onsubmit="return confirm('Buat ulang tautan untuk {{ $st->user->name }}?')">
-                                @csrf
-                                <button type="submit" class="p-1.5 rounded-xl bg-slate-50 text-slate-600 border border-slate-200 cursor-pointer" title="Perbarui Token">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                </button>
-                            </form>
-                            <form action="{{ route($routePrefix . '.toggle', $st) }}" method="POST" class="inline">
-                                @csrf
-                                <button type="submit" class="p-1.5 rounded-xl border cursor-pointer {{ $st->is_parent_portal_active ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-emerald-50 text-emerald-600 border-emerald-200' }}" title="{{ $st->is_parent_portal_active ? 'Nonaktifkan' : 'Aktifkan' }}">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $st->is_parent_portal_active ? 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636' : 'M5 13l4 4L19 7' }}"/></svg>
-                                </button>
-                            </form>
+                            <x-admin.card-action-menu>
+                                <form action="{{ route($routePrefix . '.regenerate', $st) }}" method="POST" onsubmit="return confirm('Buat ulang tautan untuk {{ $st->user->name }}?')">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                        <span>Perbarui Token Link</span>
+                                    </button>
+                                </form>
+                                <form action="{{ route($routePrefix . '.toggle', $st) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold {{ $st->is_parent_portal_active ? 'text-rose-700 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50' }} flex items-center gap-2 cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $st->is_parent_portal_active ? 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636' : 'M5 13l4 4L19 7' }}"/></svg>
+                                        <span>{{ $st->is_parent_portal_active ? 'Nonaktifkan Portal' : 'Aktifkan Portal' }}</span>
+                                    </button>
+                                </form>
+                            </x-admin.card-action-menu>
                         </div>
                     @else
                         <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between">

@@ -11,7 +11,7 @@
             $completedItems = $assignment->items->whereNotNull('completed_at')->count();
             $hasPending = $completedItems < $totalItems;
         @endphp
-        <div class="p-5 hover:bg-slate-50/60 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+        <div class="p-3.5 sm:p-5 hover:bg-slate-50/60 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-3 sm:gap-4">
             <div class="space-y-2.5 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border {{ $assignment->stage_badge_class }}">

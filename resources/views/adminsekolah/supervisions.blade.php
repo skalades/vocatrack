@@ -29,7 +29,7 @@
     @endif
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card title="Surat Tugas Monitoring" :value="$stats['total_assignments']" subtitle="Penugasan khusus dibuat" color="indigo">
             <x-slot:icon>
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/></svg>
@@ -53,8 +53,23 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
-        <form method="GET" action="{{ route('adminsekolah.supervisions') }}" class="grid grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 sm:gap-3">
+    @php
+        $supActiveFilters = (request()->filled('stage') ? 1 : 0) + (request()->filled('teacher_id') ? 1 : 0) + (request()->filled('company_id') ? 1 : 0);
+    @endphp
+    <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-2.5">
+        <div class="admin-mobile-flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 truncate">Filter Supervisi &amp; Periode</span>
+            <button type="button"
+                    onclick="document.getElementById('sup-filter-panel').classList.toggle('is-open')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $supActiveFilters > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                <span>Filter</span>
+                @if($supActiveFilters > 0)
+                    <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $supActiveFilters }}</span>
+                @endif
+            </button>
+        </div>
+        <form id="sup-filter-panel" method="GET" action="{{ route('adminsekolah.supervisions') }}" class="admin-filter-panel grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 sm:gap-3">
             <select name="pkl_period_id" onchange="this.form.submit()" class="w-full lg:w-auto text-xs font-semibold rounded-xl border-slate-200 bg-slate-50 focus:border-indigo-500 focus:ring-indigo-500">
                 @foreach($periods as $p)
                     <option value="{{ $p->id }}" {{ (int) $selectedPeriodId === (int) $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
@@ -88,12 +103,31 @@
         </form>
     </div>
 
+    <!-- Mobile Section Switcher (Penugasan / Tracker / Berita Acara) -->
+    <div class="admin-mobile-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/70 border border-slate-200">
+        <button type="button" data-sup-tab="assignments" onclick="switchSupMobileTab('assignments')"
+                class="sup-m-tab flex-1 py-2 px-2.5 rounded-xl text-[11px] font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer">
+            Penugasan
+        </button>
+        <button type="button" data-sup-tab="tracker" onclick="switchSupMobileTab('tracker')"
+                class="sup-m-tab flex-1 py-2 px-2.5 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Tracker DU/DI
+        </button>
+        <button type="button" data-sup-tab="visits" onclick="switchSupMobileTab('visits')"
+                class="sup-m-tab flex-1 py-2 px-2.5 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Berita Acara
+        </button>
+    </div>
+
     <!-- Daftar Penugasan Monitoring -->
+    <div id="sup-sec-assignments">
     <x-card title="Daftar Penugasan Monitoring Lapangan" noPadding>
         <x-supervision.assignments-list :assignments="$assignments" destroyRouteName="adminsekolah.supervisions.assignments.destroy" />
     </x-card>
+    </div>
 
     <!-- Tracker 2x Monitoring per DU/DI -->
+    <div id="sup-sec-tracker" data-mobile-tab-hidden="1">
     <x-card title="Tracker Ketercapaian 2x Monitoring per DU/DI" noPadding>
         <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
             @forelse($matrix as $row)
@@ -169,13 +203,34 @@
             </table>
         </div>
     </x-card>
+    </div>
 
     <!-- Riwayat Kunjungan & Berita Acara -->
+    <div id="sup-sec-visits" data-mobile-tab-hidden="1">
     <x-card title="Riwayat Kunjungan & Berita Acara Sekolah" noPadding>
         <x-supervision.visits-list :visits="$visits" pdfRouteName="adminsekolah.supervisions.pdf" />
     </x-card>
+    </div>
 
 </div>
+
+<script>
+    function switchSupMobileTab(key) {
+        ['assignments', 'tracker', 'visits'].forEach(function (sec) {
+            const panel = document.getElementById('sup-sec-' + sec);
+            if (!panel) return;
+            if (sec === key) {
+                panel.removeAttribute('data-mobile-tab-hidden');
+            } else {
+                panel.setAttribute('data-mobile-tab-hidden', '1');
+            }
+        });
+        document.querySelectorAll('.sup-m-tab').forEach(function (btn) {
+            const active = btn.dataset.supTab === key;
+            btn.className = 'sup-m-tab flex-1 py-2 px-2.5 rounded-xl text-[11px] cursor-pointer ' + (active ? 'font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs' : 'font-bold text-slate-600');
+        });
+    }
+</script>
 
 <x-supervision.assignment-modal
     modalId="modal-admin-assignment"

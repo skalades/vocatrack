@@ -8,8 +8,8 @@
 
     <h1 class="sr-only">Dashboard Admin Sekolah</h1>
 
-    <!-- Hero Welcome Banner -->
-    <div data-reveal data-spotlight class="vt-hero relative overflow-hidden bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20">
+    <!-- Hero Welcome Banner (Desktop only; Mobile uses unified Forest Mobile Header) -->
+    <div data-reveal data-spotlight class="admin-desktop-only vt-hero relative overflow-hidden bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20">
         <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07] pointer-events-none"></div>
         <div class="absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07] pointer-events-none"></div>
         <div class="absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl pointer-events-none"></div>
@@ -65,36 +65,54 @@
         </div>
     </div>
 
+    <!-- Mobile Urgent SOS Alert Banner (Only when critical incidents exist) -->
+    @if(($criticalIncidentsCount ?? 0) > 0)
+        <section class="admin-mobile-flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-[#B42318] to-rose-700 text-white shadow-md">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                    <svg class="w-4.5 h-4.5 text-white animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-xs font-extrabold leading-tight">Laporan Darurat SOS</h4>
+                    <p class="text-[10.5px] text-white/85 truncate mt-0.5">{{ $criticalIncidentsCount }} laporan kritis butuh tindak lanjut</p>
+                </div>
+            </div>
+            <a href="{{ route('adminsekolah.incidents', ['urgency' => 'critical']) }}" class="px-3 py-1.5 rounded-xl bg-white text-[#B42318] font-extrabold text-[11px] shrink-0 shadow-xs active:scale-95 transition-transform">
+                Tangani
+            </a>
+        </section>
+    @endif
+
     <!-- Mobile Quick Actions 4-Tile Strip (Consistent with Guru & Kajur Mobile) -->
     <section class="admin-mobile-grid grid-cols-4 gap-2">
         <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
-                <svg class="w-4.5 h-4.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+                <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Absensi</span>
         </a>
-        <a href="{{ route('adminsekolah.students') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                <svg class="w-4.5 h-4.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            </div>
-            <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Siswa</span>
-        </a>
         <a href="{{ route('adminsekolah.companies') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                <svg class="w-4.5 h-4.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </div>
-            <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Mitra DU/DI</span>
+            <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">DU/DI</span>
+        </a>
+        <a href="{{ route('adminsekolah.compliance-analytics') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
+            </div>
+            <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Analitik</span>
         </a>
         <a href="{{ route('adminsekolah.settings') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center">
-                <svg class="w-4.5 h-4.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center">
+                <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Aturan</span>
         </a>
     </section>
 
     <!-- Primary Stat Metric Cards (2-col compact on mobile, 4-col on desktop) -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         
         <x-stat-card 
             title="Siswa Terdaftar" 
@@ -161,7 +179,43 @@
                 <svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </a>
         </x-slot:headerActions>
-        <div class="grid grid-cols-5 sm:grid-cols-5 gap-1.5 sm:gap-3.5">
+        <!-- Mobile 2-Row Legible Attendance Breakdown -->
+        <div class="admin-mobile-only space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'complete']) }}" class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200/70 flex items-center justify-between gap-2 active:scale-[0.98] transition-transform">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider block">Hadir</span>
+                        <span class="text-[10px] text-emerald-600 font-medium">Tepat Waktu</span>
+                    </div>
+                    <span class="font-space text-2xl font-black text-emerald-700 tabular-nums">{{ $attendanceStats['hadir'] }}</span>
+                </a>
+                <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center justify-between gap-2 active:scale-[0.98] transition-transform">
+                    <div>
+                        <span class="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider block">Terlambat</span>
+                        <span class="text-[10px] text-amber-600 font-medium">Lewat Batas</span>
+                    </div>
+                    <span class="font-space text-2xl font-black text-amber-700 tabular-nums">{{ $attendanceStats['terlambat'] }}</span>
+                </a>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="py-2.5 px-2 rounded-xl bg-sky-50/80 border border-sky-200/70 active:scale-95 transition-transform">
+                    <span class="font-space text-lg font-black text-sky-700 block leading-none tabular-nums">{{ $attendanceStats['izin'] }}</span>
+                    <span class="text-[9.5px] font-bold text-sky-800 uppercase tracking-wider mt-1 block">Izin</span>
+                </a>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="py-2.5 px-2 rounded-xl bg-purple-50/80 border border-purple-200/70 active:scale-95 transition-transform">
+                    <span class="font-space text-lg font-black text-purple-700 block leading-none tabular-nums">{{ $attendanceStats['sakit'] }}</span>
+                    <span class="text-[9.5px] font-bold text-purple-800 uppercase tracking-wider mt-1 block">Sakit</span>
+                </a>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'missing_checkin']) }}" class="py-2.5 px-2 rounded-xl bg-rose-50/80 border border-rose-200/70 active:scale-95 transition-transform">
+                    <span class="font-space text-lg font-black text-rose-700 block leading-none tabular-nums">{{ $attendanceStats['alfa'] }}</span>
+                    <span class="text-[9.5px] font-bold text-rose-800 uppercase tracking-wider mt-1 block">Alfa</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Desktop 5-Column Attendance Matrix -->
+        <div class="admin-desktop-only">
+        <div class="grid grid-cols-5 gap-3.5">
             
             <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-emerald-50">
                 <span class="text-[9px] sm:text-xs font-bold text-emerald-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Hadir</span>
@@ -194,6 +248,7 @@
             </div>
 
         </div>
+        </div>
     </x-card>
 
     <!-- Papan Pengumuman Aktif -->
@@ -209,7 +264,7 @@
         </x-slot:headerActions>
 
         @if(isset($recentAnnouncements) && $recentAnnouncements->count() > 0)
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div class="admin-preview-stack grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 @foreach($recentAnnouncements as $ann)
                     <div class="rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 bg-slate-50/50 hover:bg-white hover:shadow-xs transition-all flex flex-col justify-between">
                         <div>
@@ -245,8 +300,8 @@
         @endif
     </x-card>
 
-    <!-- Quick Navigation Shortcuts (2-col compact on mobile, 3-col on desktop) -->
-    <div>
+    <!-- Quick Navigation Shortcuts (Desktop only; Mobile uses Top 4-Tile Strip + Floating Dock + App Sheet) -->
+    <div class="admin-desktop-only">
         <h3 class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5 sm:mb-3 px-1">Navigasi Operasional Cepat</h3>
         <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
             

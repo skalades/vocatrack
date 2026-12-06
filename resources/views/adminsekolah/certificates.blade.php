@@ -41,7 +41,7 @@
     @endif
 
     <!-- KPI STATS -->
-    <div class="grid grid-cols-3 gap-2 sm:gap-5">
+    <div class="admin-kpi-grid grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-5">
         <x-stat-card 
             title="Total Sertifikat Terbit" 
             :value="$stats['total_issued']" 
@@ -69,6 +69,7 @@
             :value="$stats['sangat_baik']" 
             subtitle="Siswa berpredikat unggul (A)"
             color="indigo"
+            class="col-span-2 sm:col-span-1"
         >
             <x-slot:icon>
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
@@ -149,12 +150,12 @@
                             <span class="shrink-0">{{ $cert->issued_date ? $cert->issued_date->translatedFormat('d M Y') : '-' }}</span>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
-                        <a href="{{ $cert->verification_url }}" target="_blank" class="py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold text-center">
-                            QR Publik
-                        </a>
-                        <a href="{{ route('adminsekolah.certificates.download', $cert->id) }}" class="flex-1 py-1.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold text-center">
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <a href="{{ route('adminsekolah.certificates.download', $cert->id) }}" class="flex-1 py-2 px-3 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-extrabold text-center active:scale-95 transition-all">
                             Unduh PDF
+                        </a>
+                        <a href="{{ $cert->verification_url }}" target="_blank" class="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold text-center active:scale-95 transition-all">
+                            QR Publik
                         </a>
                     </div>
                 </div>

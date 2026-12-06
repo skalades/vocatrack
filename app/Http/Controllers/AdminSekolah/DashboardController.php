@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AdminSekolah;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\Company;
+use App\Models\IncidentReport;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
@@ -19,6 +20,15 @@ class DashboardController extends BaseAdminSekolahController
         $totalTeachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();
         $totalCompanies = Company::where('school_id', $schoolId)->count();
         $activePkl = StudentPkl::where('school_id', $schoolId)->where('status', 'active')->count();
+        $unplottedStudents = max(0, $totalStudents - $activePkl);
+
+        $openIncidentsCount = IncidentReport::where('school_id', $schoolId)
+            ->whereIn('status', ['submitted', 'in_progress'])
+            ->count();
+        $criticalIncidentsCount = IncidentReport::where('school_id', $schoolId)
+            ->where('urgency', 'critical')
+            ->whereIn('status', ['submitted', 'in_progress'])
+            ->count();
 
         $today = Carbon::today()->toDateString();
         $countsByStatus = Attendance::where('school_id', $schoolId)
@@ -46,6 +56,9 @@ class DashboardController extends BaseAdminSekolahController
             'totalTeachers',
             'totalCompanies',
             'activePkl',
+            'unplottedStudents',
+            'openIncidentsCount',
+            'criticalIncidentsCount',
             'attendanceStats',
             'recentAnnouncements'
         ));

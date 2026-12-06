@@ -84,7 +84,7 @@
     @endif
 
     <!-- KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card
             title="Wajib Hadir ({{ \Carbon\Carbon::parse($date)->format('d/m') }})"
             :value="$stats['expected']"
@@ -149,14 +149,17 @@
                 <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa / DU/DI..."
                        class="flex-1 min-w-0 text-xs font-medium px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500">
                 <button type="button"
-                        onclick="document.getElementById('att-filter-advanced').classList.toggle('hidden')"
-                        class="px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $attActiveFilters > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
+                        onclick="document.getElementById('att-filter-advanced').classList.toggle('is-open')"
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 cursor-pointer {{ $attActiveFilters > 0 ? 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]' : 'bg-slate-50 text-slate-700 border-slate-200' }}"
                         title="Filter Jurusan, Perusahaan, Pembimbing">
                     <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    @if($attActiveFilters > 0)
+                        <span class="px-1.5 rounded-full text-[10px] font-black bg-[#C6F26B] text-[#0B2B25]">{{ $attActiveFilters }}</span>
+                    @endif
                 </button>
             </div>
 
-            <div id="att-filter-advanced" class="hidden lg:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3 items-end pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+            <div id="att-filter-advanced" class="admin-filter-panel grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3 items-end pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                 <div class="admin-desktop-only">
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Pantau</label>
                     <input type="date" value="{{ $date }}" onchange="this.closest('form').querySelector('input[name=date]').value=this.value; this.closest('form').submit()"
@@ -307,11 +310,25 @@
             {{-- Adaptive Mobile & Tablet Card Grid --}}
             <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
                 @foreach($rows as $row)
-                    <div class="rounded-2xl border {{ $row['needs_attention'] ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/80 bg-white' }} p-3.5 space-y-2.5 shadow-2xs">
+                    @php
+                        $cardBorderAccent = $row['is_exempt']
+                            ? 'border-l-4 border-l-slate-300 border-slate-200/80 bg-white'
+                            : ($row['missing_checkin']
+                                ? 'border-l-4 border-l-rose-500 border-rose-200/80 bg-rose-50/15'
+                                : ($row['needs_attention']
+                                    ? 'border-l-4 border-l-amber-400 border-amber-200/80 bg-amber-50/10'
+                                    : 'border-l-4 border-l-emerald-500 border-slate-200/80 bg-white'));
+                    @endphp
+                    <div class="rounded-2xl border {{ $cardBorderAccent }} p-3.5 space-y-2.5 shadow-2xs">
                         <div class="flex items-start justify-between gap-2">
-                            <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="text-left min-w-0 flex-1 cursor-pointer">
-                                <h4 class="text-xs font-extrabold text-slate-900 truncate">{{ $row['student_name'] }}</h4>
-                                <p class="text-[10.5px] text-slate-500 truncate">{{ $row['class_name'] }} &bull; {{ $row['major_name'] }}</p>
+                            <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="text-left min-w-0 flex-1 cursor-pointer flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-xl {{ $row['missing_checkin'] ? 'bg-rose-100 text-rose-700' : ($row['needs_attention'] ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700') }} font-space font-extrabold text-xs flex items-center justify-center shrink-0">
+                                    {{ strtoupper(substr($row['student_name'] ?? 'S', 0, 1)) }}
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-xs font-extrabold text-slate-900 truncate">{{ $row['student_name'] }}</h4>
+                                    <p class="text-[10.5px] text-slate-500 truncate">{{ $row['class_name'] }} &bull; {{ $row['major_name'] }}</p>
+                                </div>
                             </button>
                             @if($row['latest_escalation'])
                                 <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
@@ -320,25 +337,25 @@
                             @endif
                         </div>
 
-                        <div class="text-[11px] text-slate-600 bg-slate-50 rounded-xl px-2.5 py-2 space-y-0.5 border border-slate-100">
+                        <div class="text-[11px] text-slate-600 bg-slate-50/90 rounded-xl px-2.5 py-2 space-y-0.5 border border-slate-100">
                             <p class="font-bold text-slate-800 truncate">{{ $row['company_name'] }}</p>
                             <p class="text-[10px] text-slate-500 truncate">Pembimbing: {{ $row['teacher_name'] }}</p>
                         </div>
 
                         <div class="grid grid-cols-3 gap-1.5 text-center">
-                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
                                 <span class="text-[9px] text-slate-400 font-bold uppercase block">Masuk</span>
                                 <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-500' : ($row['missing_checkin'] ? 'text-rose-600' : ($row['attendance_status'] === 'terlambat' ? 'text-amber-600' : 'text-emerald-700')) }} truncate block">
                                     {{ $row['checkin_status_label'] }}
                                 </span>
                             </div>
-                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
                                 <span class="text-[9px] text-slate-400 font-bold uppercase block">Pulang</span>
                                 <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-400' : ($row['missing_checkout'] ? 'text-amber-600' : ($row['checkout_time'] ? 'text-emerald-700' : 'text-slate-500')) }} truncate block">
                                     {{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}
                                 </span>
                             </div>
-                            <div class="rounded-lg bg-slate-50 border border-slate-100 p-1.5">
+                            <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
                                 <span class="text-[9px] text-slate-400 font-bold uppercase block">Jurnal</span>
                                 <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-400' : ($row['missing_journal'] ? 'text-amber-600' : 'text-emerald-700') }} truncate block">
                                     {{ $row['is_exempt'] ? '-' : $row['journal_status_label'] }}
@@ -346,18 +363,24 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 pt-1">
+                        <div class="flex items-center gap-1.5 pt-1 border-t border-slate-100">
                             <button type="button"
                                     onclick='openDetailEscalationModal(@json($row), false)'
-                                    class="flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                                    class="flex-1 py-2 px-2.5 rounded-xl text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
                                 Detail &amp; Bukti
                             </button>
                             @if(!$row['is_exempt'] && $row['needs_attention'])
                                 <button type="button"
                                         onclick='openDetailEscalationModal(@json($row), true)'
-                                        class="flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-200 transition-colors cursor-pointer">
-                                    Eskalasi Guru
+                                        class="flex-1 py-2 px-2.5 rounded-xl text-[11px] font-extrabold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-200 transition-colors cursor-pointer">
+                                    Eskalasi
                                 </button>
+                            @endif
+                            @if(!empty($row['student_detail_url']))
+                                <a href="{{ $row['student_detail_url'] }}"
+                                   class="py-2 px-3 rounded-xl text-[11px] font-extrabold text-[#C6F26B] bg-[#0B2B25] hover:bg-[#071E1A] transition-colors shrink-0">
+                                    Profil
+                                </a>
                             @endif
                         </div>
                     </div>

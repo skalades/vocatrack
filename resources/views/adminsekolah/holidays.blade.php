@@ -28,7 +28,7 @@
     </x-page-header>
 
     <!-- Top KPI Metrics -->
-    <div class="grid grid-cols-3 gap-2 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Libur ({{ $selectedYear }})" 
             :value="$stats['total']" 
@@ -56,6 +56,7 @@
             :value="$stats['custom']" 
             subtitle="Libur semester, jeda tengah, atau kegiatan lokal"
             color="blue"
+            class="col-span-2 sm:col-span-1"
         >
             <x-slot:icon>
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
@@ -64,20 +65,20 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <form method="GET" action="{{ route('adminsekolah.holidays') }}" class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-            <div class="flex items-center space-x-2">
-                <label for="year" class="text-xs font-bold text-slate-700">Tahun:</label>
-                <select name="year" id="year" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <form method="GET" action="{{ route('adminsekolah.holidays') }}" class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <label for="year" class="text-[11px] sm:text-xs font-bold text-slate-700 shrink-0">Tahun:</label>
+                <select name="year" id="year" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     @for($y = Carbon\Carbon::now()->year - 1; $y <= Carbon\Carbon::now()->year + 2; $y++)
                         <option value="{{ $y }}" {{ $selectedYear == $y ? 'selected' : '' }}>{{ $y }}</option>
                     @endfor
                 </select>
             </div>
 
-            <div class="flex items-center space-x-2">
-                <label for="month" class="text-xs font-bold text-slate-700">Bulan:</label>
-                <select name="month" id="month" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <label for="month" class="text-[11px] sm:text-xs font-bold text-slate-700 shrink-0">Bulan:</label>
+                <select name="month" id="month" onchange="this.form.submit()" class="w-full sm:w-auto px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500">
                     <option value="">Semua Bulan</option>
                     @foreach([
                         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 

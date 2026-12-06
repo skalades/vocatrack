@@ -30,10 +30,15 @@
 
     // Varian forest (hijau tua + lime) — senada portal siswa & dashboard guru
     $isForest = in_array($user?->role, ['guru-pembimbing', 'super-admin', 'pembimbing-dudi', 'admin-sekolah', 'kepala-sekolah'], true);
+    $isAdminSchool = $user?->role === 'admin-sekolah';
+    $hasActionSlot = trim($slot) !== '';
 
     $wrapperClass = $isForest
         ? 'vt-hero relative overflow-hidden bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20 mb-4 sm:mb-6'
         : 'relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-slate-950/20 border border-slate-800 mb-4 sm:mb-6';
+    if ($isAdminSchool) {
+        $wrapperClass .= ' admin-page-header-shell' . ($hasActionSlot ? '' : ' admin-page-header-empty');
+    }
     $badgeClass = $isForest
         ? 'bg-[#C6F26B] text-[#0B2B25]'
         : 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
@@ -43,9 +48,9 @@
 
 <div {{ $attributes->merge(['class' => $wrapperClass]) }} @if($isForest) data-reveal data-spotlight @endif>
     @if($isForest)
-        <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07] pointer-events-none"></div>
-        <div class="absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07] pointer-events-none"></div>
-        <div class="absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl pointer-events-none"></div>
+        <div class="{{ $isAdminSchool ? 'admin-page-hero-chrome ' : '' }}absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07] pointer-events-none"></div>
+        <div class="{{ $isAdminSchool ? 'admin-page-hero-chrome ' : '' }}absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07] pointer-events-none"></div>
+        <div class="{{ $isAdminSchool ? 'admin-page-hero-chrome ' : '' }}absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl pointer-events-none"></div>
     @else
         <!-- Radial Glow Light Orb -->
         <div class="absolute -right-10 -bottom-10 w-64 h-64 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
@@ -53,7 +58,7 @@
 
     <div class="relative space-y-2.5 sm:space-y-4">
         <!-- Top Meta Bar: Role / Module Badge + Context / School / Company + Synchronized Live Clock & Date -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-white/10">
+        <div class="{{ $isAdminSchool ? 'admin-page-hero-chrome ' : '' }}flex flex-wrap items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-white/10">
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
                 <span class="inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wider {{ $badgeClass }}">
                     {{ $displayBadge }}
@@ -80,7 +85,7 @@
 
         <!-- Main Title & Action Buttons -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5">
-            <div class="space-y-1 sm:space-y-1.5 min-w-0">
+            <div class="{{ $isAdminSchool ? 'admin-page-hero-chrome ' : '' }}space-y-1 sm:space-y-1.5 min-w-0">
                 <h1 class="{{ $isForest ? 'font-display text-lg sm:text-2xl lg:text-[26px] font-bold' : 'text-lg sm:text-2xl font-black' }} tracking-tight text-white flex items-center gap-2">
                     @if($icon)
                         <span class="shrink-0">{!! $icon !!}</span>
@@ -94,9 +99,9 @@
                 @endif
             </div>
 
-            @if(trim($slot))
+            @if($hasActionSlot)
                 <!-- Header Quick Actions Slot -->
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="{{ $isAdminSchool ? 'admin-page-header-actions ' : '' }}flex flex-wrap items-center gap-2 shrink-0">
                     {{ $slot }}
                 </div>
             @endif

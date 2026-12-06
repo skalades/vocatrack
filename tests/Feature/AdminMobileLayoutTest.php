@@ -32,10 +32,13 @@ class AdminMobileLayoutTest extends TestCase
     {
         $user = $this->adminUser();
 
-        // 1. Default adaptive mode renders dock & mobile quick strip
+        // 1. Default adaptive mode renders native mobile header, bottom sheet menu, dock & mobile quick strip
         $autoRes = $this->actingAs($user)->get(route('adminsekolah.dashboard'));
         $autoRes->assertOk();
         $autoRes->assertSee('data-admin-view="auto"', false);
+        $autoRes->assertSee('id="admin-mobile-header"', false);
+        $autoRes->assertSee('id="admin-menu-sheet"', false);
+        $autoRes->assertSee('id="admin-menu-sheet-search"', false);
         $autoRes->assertSee('aria-label="Navigasi Cepat Admin"', false);
         $autoRes->assertSee('id="admin-nav-quick-filter"', false);
         $autoRes->assertSee('Mode Mobile', false);
@@ -44,6 +47,7 @@ class AdminMobileLayoutTest extends TestCase
         $mobileRes = $this->actingAs($user)->get(route('adminsekolah.dashboard', ['view' => 'mobile']));
         $mobileRes->assertOk();
         $mobileRes->assertSee('data-admin-view="mobile"', false);
+        $mobileRes->assertSee('id="admin-mobile-header"', false);
         $mobileRes->assertSee('Mode Desktop', false);
 
         $followUp = $this->actingAs($user)->get(route('adminsekolah.students'));
@@ -51,6 +55,8 @@ class AdminMobileLayoutTest extends TestCase
         $followUp->assertSee('data-admin-view="mobile"', false);
         $followUp->assertSee('admin-mobile-grid', false);
         $followUp->assertSee('admin-desktop-only', false);
+        $followUp->assertSee('admin-page-header-shell', false);
+        $followUp->assertSee('data-admin-action-menu', false);
         $followUp->assertDontSee('<main class="flex-1 flex flex-col p-3 sm:p-6 lg:p-8 overflow-y-auto animate-fade-in', false);
 
         // 3. Switch back to auto/desktop mode
@@ -88,6 +94,8 @@ class AdminMobileLayoutTest extends TestCase
         foreach ($routes as $routeName) {
             $res = $this->actingAs($user)->get(route($routeName, ['view' => 'mobile']));
             $res->assertOk();
+            $res->assertSee('id="admin-mobile-header"', false);
+            $res->assertSee('id="admin-menu-sheet"', false);
             $res->assertSee('aria-label="Navigasi Cepat Admin"', false);
         }
 

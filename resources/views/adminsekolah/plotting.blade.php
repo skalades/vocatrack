@@ -23,7 +23,7 @@
     </x-page-header>
 
     <!-- KPI Summary Metrics -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Total Siswa Terdaftar" 
             :value="$totalStudents" 
@@ -170,8 +170,8 @@
             </div>
 
             <!-- Filter Controls & Reset Indicator -->
-            <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
-                <div class="flex items-center gap-2 text-slate-500 font-medium text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5 text-slate-500 font-medium text-[11px]">
                     <span>Filter aktif:</span>
                     @if(request('major_id') && request('major_id') !== 'all')
                         @php $activeMajor = $majors->firstWhere('id', request('major_id')); @endphp
@@ -226,7 +226,15 @@
                     $studentPhone = $stUser?->formatted_wa_number ?: ($stUser?->profile?->phone ?? null);
                     $hasPhone = !empty($studentPhone) && \App\Services\WhatsAppGatewayService::isValidIndonesianNumber($studentPhone);
                 @endphp
-                <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
+                @php
+                    $plotBorderAccent = match ($sp->computed_status) {
+                        'active' => 'border-l-emerald-500',
+                        'completed' => 'border-l-blue-500',
+                        'withdrawn' => 'border-l-rose-500',
+                        default => 'border-l-amber-400',
+                    };
+                @endphp
+                <div class="rounded-2xl border border-l-4 {{ $plotBorderAccent }} border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
                     <div class="space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex items-center gap-2.5 min-w-0">
@@ -261,55 +269,59 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
-                        <form action="{{ route('adminsekolah.plotting.send-parent-link', $sp) }}" method="POST" class="inline"
-                              onsubmit="return confirm('Kirim otomatis link portal pemantauan orang tua untuk {{ addslashes($stUser->name ?? 'Siswa') }} ke nomor WhatsApp siswa ({{ $studentPhone ?: 'Belum Terdaftar' }})?')">
-                            @csrf
-                            <button type="submit" class="py-1.5 px-2.5 rounded-lg {{ $hasPhone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-500 border-slate-200' }} border text-[11px] font-bold cursor-pointer">
-                                Link Ortu
+                    <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                        <button type="button"
+                                onclick="openEditPlottingModal({{ json_encode([
+                                    'id' => $sp->id,
+                                    'student_name' => $sp->student->user->name ?? 'Siswa',
+                                    'company_name' => $sp->company->name ?? 'DU/DI',
+                                    'teacher_id' => $sp->teacher_id,
+                                    'supervisor_id' => $sp->supervisor_id,
+                                    'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                    'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
+                                    'update_url' => route('adminsekolah.plotting.reassign', $sp),
+                                    'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
+                                ]) }})"
+                                class="flex-1 py-2 px-3 rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] text-[#C6F26B] text-[11px] font-extrabold cursor-pointer text-center active:scale-95 transition-all">
+                            Edit Jadwal
+                        </button>
+                        @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
+                            <button type="button"
+                                    onclick="openTransferPlottingModal({{ json_encode([
+                                        'student_name' => $sp->student->user->name ?? 'Siswa',
+                                        'nisn' => $sp->student->nisn ?? '-',
+                                        'class_name' => $sp->student->class->name ?? '-',
+                                        'major_id' => $sp->student->class->major_id ?? null,
+                                        'major_code' => $sp->student->class->major->code ?? '-',
+                                        'company_id' => $sp->company_id,
+                                        'company_name' => $sp->company->name ?? 'DU/DI',
+                                        'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
+                                        'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
+                                        'teacher_id' => $sp->teacher_id,
+                                        'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
+                                    ]) }})"
+                                    class="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 cursor-pointer text-center shrink-0 active:scale-95 transition-all">
+                                Pindah DU/DI
                             </button>
-                        </form>
-                                <button type="button"
-                                        onclick="openEditPlottingModal({{ json_encode([
-                                            'id' => $sp->id,
-                                            'student_name' => $sp->student->user->name ?? 'Siswa',
-                                            'company_name' => $sp->company->name ?? 'DU/DI',
-                                            'teacher_id' => $sp->teacher_id,
-                                            'supervisor_id' => $sp->supervisor_id,
-                                            'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
-                                            'end_date' => $sp->end_date ? $sp->end_date->format('Y-m-d') : ($sp->effective_end_date ? $sp->effective_end_date->format('Y-m-d') : ''),
-                                            'update_url' => route('adminsekolah.plotting.reassign', $sp),
-                                            'supervisors' => $sp->company->supervisors->map(fn($s) => ['id' => $s->id, 'name' => $s->user->name]),
-                                        ]) }})"
-                                        class="flex-1 py-1.5 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 cursor-pointer text-center">
-                                    Edit Jadwal
+                        @endif
+                        <x-admin.card-action-menu>
+                            <form action="{{ route('adminsekolah.plotting.send-parent-link', $sp) }}" method="POST"
+                                  onsubmit="return confirm('Kirim otomatis link portal pemantauan orang tua untuk {{ addslashes($stUser->name ?? 'Siswa') }} ke nomor WhatsApp siswa ({{ $studentPhone ?: 'Belum Terdaftar' }})?')">
+                                @csrf
+                                <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold {{ $hasPhone ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                    <span>Kirim Link Ortu (WA)</span>
                                 </button>
-                                @if(!in_array($sp->status, ['withdrawn', 'canceled'], true) && $sp->assessment === null)
-                                    <button type="button"
-                                            onclick="openTransferPlottingModal({{ json_encode([
-                                                'student_name' => $sp->student->user->name ?? 'Siswa',
-                                                'nisn' => $sp->student->nisn ?? '-',
-                                                'class_name' => $sp->student->class->name ?? '-',
-                                                'major_id' => $sp->student->class->major_id ?? null,
-                                                'major_code' => $sp->student->class->major->code ?? '-',
-                                                'company_id' => $sp->company_id,
-                                                'company_name' => $sp->company->name ?? 'DU/DI',
-                                                'date_range_label' => ($sp->effective_start_date ? $sp->effective_start_date->format('d M Y') : '-') . ' – ' . ($sp->effective_end_date ? $sp->effective_end_date->format('d M Y') : '-'),
-                                                'start_date' => $sp->start_date ? $sp->start_date->format('Y-m-d') : ($sp->effective_start_date ? $sp->effective_start_date->format('Y-m-d') : ''),
-                                                'teacher_id' => $sp->teacher_id,
-                                                'transfer_url' => route('adminsekolah.plotting.transfer', $sp),
-                                            ]) }})"
-                                            class="py-1.5 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200 cursor-pointer text-center">
-                                        Pindah DU/DI
-                                    </button>
-                                @endif
-                        <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200 cursor-pointer">
-                                Unplot
-                            </button>
-                        </form>
+                            </form>
+                            <form action="{{ route('adminsekolah.plotting.destroy', $sp) }}" method="POST" onsubmit="return confirm('Batalkan penugasan PKL siswa {{ $sp->student->user->name }} di {{ $sp->company->name }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    <span>Batalkan / Unplot</span>
+                                </button>
+                            </form>
+                        </x-admin.card-action-menu>
                     </div>
                 </div>
             @empty

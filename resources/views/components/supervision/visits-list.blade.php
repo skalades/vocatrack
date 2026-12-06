@@ -14,7 +14,7 @@
             $isVisitorSelf = $currentTeacherId && (int) $visit->teacher_id === (int) $currentTeacherId;
             $hasDifferentAdvisor = $coveredStudents->contains(fn ($spkl) => (int) $spkl->teacher_id !== (int) $visit->teacher_id);
         @endphp
-        <div class="p-5 sm:p-6 hover:bg-slate-50/60 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+        <div class="p-3.5 sm:p-6 hover:bg-slate-50/60 transition-colors flex flex-col lg:flex-row lg:items-start justify-between gap-3.5 sm:gap-5">
             <div class="space-y-3 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border {{ $visit->stage_badge_class }}">

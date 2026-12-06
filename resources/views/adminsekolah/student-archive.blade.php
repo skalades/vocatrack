@@ -65,7 +65,7 @@
         </button>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="admin-preview-stack grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
 
         {{-- CARD 1: EXPORT ZIP --}}
         <div id="archive-sec-export">

@@ -23,7 +23,7 @@
     </x-page-header>
 
     <!-- Top KPI Rule Summary -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+    <div class="admin-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <x-stat-card 
             title="Jam Masuk & Toleransi" 
             :value="substr($settings['checkin_start'] ?? '06:00', 0, 5) . ' – ' . substr($settings['checkin_late'] ?? '08:00', 0, 5)" 
@@ -93,7 +93,7 @@
     <form id="form-settings" action="{{ route('adminsekolah.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="admin-preview-stack grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
 
             <!-- Left Column: School Identity & Official Letterhead (Kop) -->
             <div id="settings-sec-kop" class="lg:col-span-7 space-y-6">
