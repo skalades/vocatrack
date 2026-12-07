@@ -124,6 +124,7 @@ class AdminAttendanceMonitoringService
                 'needs_attention' => $majorAllRows->where('needs_attention', true)->count(),
                 'complete' => $majorAllRows->where('is_complete', true)->count(),
                 'exempt' => $majorAllRows->where('is_exempt', true)->count(),
+                'overridden_staff' => $majorAllRows->where('is_staff_overridden', true)->count(),
                 'exported_count' => $majorFilteredRows->count(),
             ];
 
@@ -209,6 +210,7 @@ class AdminAttendanceMonitoringService
             ? collect()
             : Attendance::whereIn('student_pkl_id', $spklIds)
                 ->whereDate('date', $dateString)
+                ->with(['checkinOverriddenBy', 'checkoutOverriddenBy'])
                 ->get()
                 ->keyBy('student_pkl_id');
 
@@ -273,6 +275,7 @@ class AdminAttendanceMonitoringService
             'needs_attention' => $evaluatedRows->where('needs_attention', true)->count(),
             'complete' => $evaluatedRows->where('is_complete', true)->count(),
             'exempt' => $evaluatedRows->where('is_exempt', true)->count(),
+            'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true)->count(),
         ];
 
         return [
@@ -297,6 +300,7 @@ class AdminAttendanceMonitoringService
             'needs_attention' => $evaluatedRows->where('needs_attention', true),
             'complete' => $evaluatedRows->where('is_complete', true),
             'exempt' => $evaluatedRows->where('is_exempt', true),
+            'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true),
             default => $evaluatedRows,
         };
 
@@ -507,6 +511,7 @@ class AdminAttendanceMonitoringService
         };
 
         $latestEscalation = $escalations->first();
+        $staffOverrideInfo = $this->resolveStaffOverrideInfo($attendance);
 
         return [
             'spkl_id' => $spkl->id,
@@ -543,6 +548,11 @@ class AdminAttendanceMonitoringService
             'missing_types' => $missingTypes,
             'needs_attention' => $needsAttention,
             'is_complete' => $isComplete,
+            'is_staff_overridden' => $staffOverrideInfo['is_staff_overridden'],
+            'override_actor_role' => $staffOverrideInfo['actor_role'],
+            'override_actor_name' => $staffOverrideInfo['actor_name'],
+            'override_scope_label' => $staffOverrideInfo['scope_label'],
+            'override_notes' => $staffOverrideInfo['notes'],
             'attention_score' => $attentionScore,
             'checkin_status_label' => $checkinStatusLabel,
             'checkout_status_label' => $checkoutStatusLabel,
@@ -581,6 +591,128 @@ class AdminAttendanceMonitoringService
                 'note' => $esc->note,
                 'sent_whatsapp' => $esc->sent_whatsapp,
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Deteksi apakah presensi di-override oleh Kajur atau Guru Pembimbing (bukan override massal Admin Sekolah),
+     * beserta ringkasan pelaku, peran, cakupan (Masuk/Pulang), dan catatan alasannya.
+     *
+     * @return array{
+     *     is_staff_overridden: bool,
+     *     actor_role: ?string,
+     *     actor_name: ?string,
+     *     scope_label: ?string,
+     *     notes: ?string
+     * }
+     */
+    protected function resolveStaffOverrideInfo(?Attendance $attendance): array
+    {
+        if (!$attendance) {
+            return [
+                'is_staff_overridden' => false,
+                'actor_role' => null,
+                'actor_name' => null,
+                'scope_label' => null,
+                'notes' => null,
+            ];
+        }
+
+        $rawNotes = is_string($attendance->checkout_notes) ? trim($attendance->checkout_notes) : '';
+        $staffSegments = [];
+        $hasKajurTag = false;
+        $hasGuruTag = false;
+        $parsedActorNames = [];
+        $scopes = [];
+
+        if ($rawNotes !== '') {
+            $segments = array_values(array_filter(array_map('trim', explode('|', $rawNotes))));
+            foreach ($segments as $segment) {
+                $isKajurSeg = str_starts_with($segment, '[OVERRIDE KAJUR');
+                $isGuruSeg = str_starts_with($segment, '[OVERRIDE GURU');
+                if (!$isKajurSeg && !$isGuruSeg) {
+                    continue;
+                }
+
+                $staffSegments[] = $segment;
+                if ($isKajurSeg) {
+                    $hasKajurTag = true;
+                }
+                if ($isGuruSeg) {
+                    $hasGuruTag = true;
+                }
+
+                if (preg_match('/^\[OVERRIDE (?:KAJUR|GURU)(?:\s*-\s*(MASUK|PULANG))?:\s*([^\]]+)\]/i', $segment, $m)) {
+                    if (!empty($m[1])) {
+                        $scopes[] = strtoupper($m[1]) === 'PULANG' ? 'Pulang' : 'Masuk';
+                    }
+                    $parsedName = trim($m[2]);
+                    if ($parsedName !== '') {
+                        $parsedActorNames[] = $parsedName;
+                    }
+                }
+            }
+        }
+
+        $checkinActor = $attendance->checkinOverriddenBy;
+        $checkoutActor = $attendance->checkoutOverriddenBy;
+        $checkinByStaff = $attendance->checkin_overridden_at !== null
+            && $checkinActor !== null
+            && $checkinActor->role === 'guru-pembimbing';
+        $checkoutByStaff = $attendance->checkout_overridden_at !== null
+            && $checkoutActor !== null
+            && $checkoutActor->role === 'guru-pembimbing';
+
+        if ($checkinByStaff) {
+            $scopes[] = 'Masuk';
+            if ($checkinActor->name) {
+                $parsedActorNames[] = $checkinActor->name;
+            }
+        }
+        if ($checkoutByStaff) {
+            $scopes[] = 'Pulang';
+            if ($checkoutActor->name) {
+                $parsedActorNames[] = $checkoutActor->name;
+            }
+        }
+
+        $isStaffOverridden = $hasKajurTag || $hasGuruTag || $checkinByStaff || $checkoutByStaff;
+        if (!$isStaffOverridden) {
+            return [
+                'is_staff_overridden' => false,
+                'actor_role' => null,
+                'actor_name' => null,
+                'scope_label' => null,
+                'notes' => null,
+            ];
+        }
+
+        if ($hasKajurTag && $hasGuruTag) {
+            $actorRole = 'Kajur & Guru Pembimbing';
+        } elseif ($hasKajurTag) {
+            $actorRole = 'Kajur';
+        } else {
+            $actorRole = 'Guru Pembimbing';
+        }
+
+        $uniqueNames = array_values(array_unique(array_filter($parsedActorNames)));
+        $actorName = !empty($uniqueNames) ? implode(', ', $uniqueNames) : $actorRole;
+
+        $uniqueScopes = array_values(array_unique($scopes));
+        if (in_array('Masuk', $uniqueScopes, true) && in_array('Pulang', $uniqueScopes, true)) {
+            $scopeLabel = 'Masuk & Pulang';
+        } elseif (in_array('Pulang', $uniqueScopes, true)) {
+            $scopeLabel = 'Pulang';
+        } else {
+            $scopeLabel = 'Masuk / Status';
+        }
+
+        return [
+            'is_staff_overridden' => true,
+            'actor_role' => $actorRole,
+            'actor_name' => $actorName,
+            'scope_label' => $scopeLabel,
+            'notes' => !empty($staffSegments) ? implode(' | ', $staffSegments) : null,
         ];
     }
 }

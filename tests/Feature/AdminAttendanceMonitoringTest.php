@@ -480,4 +480,110 @@ class AdminAttendanceMonitoringTest extends TestCase
         $this->assertStringNotContainsString('Absen Masuk</th>', $journalHtml);
         $this->assertStringNotContainsString('Absen Pulang</th>', $journalHtml);
     }
+
+    public function test_admin_can_filter_and_export_attendances_overridden_by_kajur_or_teacher(): void
+    {
+        $date = '2026-11-26';
+
+        // Buat user Kajur RPL
+        $kajurUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Pak Kajur RPL',
+            'email' => 'kajur@monitortest.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'guru-pembimbing',
+            'is_active' => true,
+        ]);
+        Profile::create(['user_id' => $kajurUser->id, 'gender' => 'L']);
+        $kajurTeacher = Teacher::create(['user_id' => $kajurUser->id, 'nip' => '19800101']);
+        $this->majorRpl->update(['head_teacher_id' => $kajurTeacher->id]);
+
+        $attendanceService = app(\App\Services\AttendanceService::class);
+
+        // 1. Kajur melakukan override presensi masuk untuk Siswa Belum Masuk (RPL)
+        $attendanceService->overrideAttendanceByKajur($this->spklMissingAll, $kajurUser, [
+            'date' => $date,
+            'override_scope' => 'checkin',
+            'status' => 'hadir',
+            'checkin_time' => '07:50',
+            'reason' => 'HP siswa tertinggal di rumah saat berangkat PKL.',
+        ]);
+
+        // 2. Guru pembimbing melakukan override absen pulang untuk Siswa Belum Pulang (TKJ)
+        $attendanceService->overrideAttendanceByTeacher($this->spklMissingCheckout, $this->teacher, [
+            'date' => $date,
+            'override_scope' => 'checkout',
+            'checkout_time' => '16:30',
+            'reason' => 'Baterai HP siswa habis sebelum absen pulang.',
+        ]);
+
+        // 3. Siswa Lengkap diberi override massal Admin Sekolah -> TIDAK boleh masuk filter Override Kajur / Guru
+        Attendance::where('student_pkl_id', $this->spklComplete->id)
+            ->whereDate('date', $date)
+            ->update([
+                'checkin_overridden_at' => now(),
+                'checkin_overridden_by' => $this->adminUser->id,
+                'checkout_notes' => '[OVERRIDE ADMIN MASSAL - MASUK: Admin Monitoring] Gangguan jaringan sekolah',
+            ]);
+
+        $this->actingAs($this->adminUser);
+
+        // Verifikasi halaman monitoring dengan tab compliance=overridden_staff
+        $res = $this->get(route('adminsekolah.attendance-monitoring', [
+            'date' => $date,
+            'compliance' => 'overridden_staff',
+        ]));
+
+        $res->assertOk()
+            ->assertSee('Override Kajur / Guru')
+            ->assertSee('Siswa Belum Masuk')
+            ->assertSee('Siswa Belum Pulang')
+            ->assertSee('Pak Kajur RPL')
+            ->assertSee('Bu Pembimbing')
+            ->assertSee('Override Kajur')
+            ->assertSee('Override Guru Pembimbing')
+            ->assertDontSee('Siswa Lengkap');
+
+        // Verifikasi data service & statistik overridden_staff = 2 (Kajur + Guru, mengecualikan Admin massal)
+        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+        $pdfData = $service->getDailyMonitoringPdfData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'overridden_staff',
+        ]);
+
+        $this->assertEquals(2, $pdfData['stats']['overridden_staff']);
+        $this->assertEquals(2, $pdfData['total_exported']);
+
+        // Verifikasi download PDF & isi HTML khusus Override Kajur / Guru
+        $pdfRes = $this->get(route('adminsekolah.attendance-monitoring.pdf', [
+            'date' => $date,
+            'compliance' => 'overridden_staff',
+        ]));
+        $pdfRes->assertOk();
+        $this->assertStringContainsString(
+            'Laporan_Override_Kajur_Guru_Per_Jurusan_2026-11-26.pdf',
+            (string) $pdfRes->headers->get('content-disposition')
+        );
+
+        $overrideHtml = view('reports.attendance_monitoring_pdf', [
+            'school' => $this->school,
+            'monitoring' => $pdfData,
+            'majorLabel' => 'Semua Jurusan (Dipisah Per Jurusan)',
+            'companyLabel' => 'Semua Perusahaan (DU/DI)',
+            'teacherLabel' => 'Semua Guru Pembimbing',
+            'complianceLabel' => 'Override Kajur / Guru Pembimbing',
+            'searchQuery' => '',
+            'logoPath' => null,
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+        ])->render();
+
+        $this->assertStringContainsString('Daftar Presensi Di-Override Kajur / Guru Pembimbing', $overrideHtml);
+        $this->assertStringContainsString('Detail Override (Kajur / Guru)', $overrideHtml);
+        $this->assertStringContainsString('Pak Kajur RPL', $overrideHtml);
+        $this->assertStringContainsString('Bu Pembimbing', $overrideHtml);
+        $this->assertStringContainsString('HP siswa tertinggal di rumah', $overrideHtml);
+        $this->assertStringContainsString('Baterai HP siswa habis', $overrideHtml);
+        $this->assertStringNotContainsString('Siswa Lengkap', $overrideHtml);
+    }
 }

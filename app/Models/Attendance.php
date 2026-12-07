@@ -152,6 +152,16 @@ class Attendance extends Model
         return $this->belongsTo(StudentPkl::class);
     }
 
+    public function checkinOverriddenBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'checkin_overridden_by');
+    }
+
+    public function checkoutOverriddenBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'checkout_overridden_by');
+    }
+
     public function student(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
     {
         return $this->hasOneThrough(

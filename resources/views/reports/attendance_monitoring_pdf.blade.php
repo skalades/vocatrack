@@ -124,6 +124,10 @@
             background-color: #f0fdf4;
             border-color: #bbf7d0;
         }
+        .kpi-cell-violet {
+            background-color: #f5f3ff;
+            border-color: #ddd6fe;
+        }
         .kpi-num {
             font-size: 13pt;
             font-weight: bold;
@@ -138,6 +142,9 @@
         }
         .kpi-cell-success .kpi-num {
             color: #166534;
+        }
+        .kpi-cell-violet .kpi-num {
+            color: #5b21b6;
         }
         .kpi-lbl {
             font-size: 6.8pt;
@@ -260,6 +267,10 @@
             background-color: #e2e8f0;
             color: #334155;
         }
+        .badge-violet {
+            background-color: #ede9fe;
+            color: #5b21b6;
+        }
         .empty-box {
             background-color: #f0fdf4;
             border: 1px solid #bbf7d0;
@@ -307,12 +318,14 @@
     $isCheckinOnly = $compliance === 'missing_checkin';
     $isCheckoutOnly = $compliance === 'missing_checkout';
     $isJournalOnly = $compliance === 'missing_journal';
-    $isSingleFocus = $isCheckinOnly || $isCheckoutOnly || $isJournalOnly;
+    $isStaffOverriddenOnly = $compliance === 'overridden_staff';
+    $isSingleFocus = $isCheckinOnly || $isCheckoutOnly || $isJournalOnly || $isStaffOverriddenOnly;
 
     $reportTitle = match ($compliance) {
         'missing_checkin' => 'Daftar Siswa Belum Absen Masuk PKL',
         'missing_checkout' => 'Daftar Siswa Belum Absen Pulang PKL',
         'missing_journal' => 'Daftar Siswa Belum Isi Jurnal Harian PKL',
+        'overridden_staff' => 'Daftar Presensi Di-Override Kajur / Guru Pembimbing',
         'needs_attention' => 'Daftar Siswa Belum Absen & Belum Isi Jurnal PKL',
         'complete' => 'Daftar Siswa Lengkap Absensi & Jurnal Harian PKL',
         'exempt' => 'Daftar Siswa Izin / Libur / Off Shift PKL',
@@ -323,6 +336,7 @@
         'missing_checkin' => 'Ringkasan Belum Absen Masuk Per Jurusan',
         'missing_checkout' => 'Ringkasan Belum Absen Pulang Per Jurusan',
         'missing_journal' => 'Ringkasan Belum Isi Jurnal Harian Per Jurusan',
+        'overridden_staff' => 'Ringkasan Override Kajur / Guru Pembimbing Per Jurusan',
         default => 'Ringkasan Kepatuhan Per Jurusan',
     };
 
@@ -330,6 +344,7 @@
         'missing_checkin' => 'Seluruh siswa wajib hadir telah melakukan absen masuk pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'missing_checkout' => 'Seluruh siswa yang hadir telah melakukan absen pulang pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'missing_journal' => 'Seluruh siswa wajib hadir telah mengisi jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        'overridden_staff' => 'Tidak ada presensi yang di-override oleh Kajur maupun Guru Pembimbing pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         default => 'Seluruh siswa wajib hadir telah melakukan absensi dan pengisian jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
     };
 
@@ -454,6 +469,23 @@
                 <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
                 <div class="kpi-lbl">Total Data Diekspor</div>
             </td>
+        @elseif($isStaffOverriddenOnly)
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['total'] }}</div>
+                <div class="kpi-lbl">Total Siswa Aktif</div>
+            </td>
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['expected'] }}</div>
+                <div class="kpi-lbl">Wajib Hadir</div>
+            </td>
+            <td class="kpi-cell {{ ($stats['overridden_staff'] ?? 0) > 0 ? 'kpi-cell-violet' : '' }}" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['overridden_staff'] ?? 0 }}</div>
+                <div class="kpi-lbl">Override Kajur / Guru</div>
+            </td>
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
+                <div class="kpi-lbl">Total Data Diekspor</div>
+            </td>
         @else
             <td class="kpi-cell">
                 <div class="kpi-num">{{ $stats['expected'] }}</div>
@@ -503,6 +535,11 @@
                     <th style="width: 13%;" class="text-right">Wajib Hadir</th>
                     <th style="width: 13%;" class="text-right">Sudah Jurnal</th>
                     <th style="width: 13%;" class="text-right">Belum Jurnal</th>
+                @elseif($isStaffOverriddenOnly)
+                    <th style="width: 52%;">Jurusan</th>
+                    <th style="width: 13%;" class="text-right">Siswa Aktif</th>
+                    <th style="width: 13%;" class="text-right">Wajib Hadir</th>
+                    <th style="width: 17%;" class="text-right">Override Kajur / Guru</th>
                 @else
                     <th style="width: 31%;">Jurusan</th>
                     <th style="width: 10%;" class="text-right">Siswa Aktif</th>
@@ -536,6 +573,8 @@
                     @elseif($isJournalOnly)
                         <td class="text-right" style="color: #166534;">{{ $msJournalFilled }}</td>
                         <td class="text-right font-bold" style="{{ $ms['missing_journal'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_journal'] }}</td>
+                    @elseif($isStaffOverriddenOnly)
+                        <td class="text-right font-bold" style="{{ ($ms['overridden_staff'] ?? 0) > 0 ? 'color: #5b21b6;' : '' }}">{{ $ms['overridden_staff'] ?? 0 }}</td>
                     @else
                         <td class="text-right font-bold" style="{{ $ms['missing_checkin'] > 0 ? 'color: #991b1b;' : '' }}">{{ $ms['missing_checkin'] }}</td>
                         <td class="text-right font-bold" style="{{ $ms['missing_checkout'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_checkout'] }}</td>
@@ -592,6 +631,10 @@
                     Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
                     Sudah Isi Jurnal: <strong>{{ $gsJournalFilled }}</strong> &bull;
                     Belum Isi Jurnal: <strong>{{ $gs['missing_journal'] }} siswa</strong>
+                @elseif($isStaffOverriddenOnly)
+                    Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
+                    Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
+                    Di-Override Kajur / Guru Pembimbing: <strong>{{ $gs['overridden_staff'] ?? 0 }} siswa</strong>
                 @else
                     Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
                     Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
@@ -628,6 +671,12 @@
                             <th style="width: 28%;">Perusahaan (DU/DI)</th>
                             <th style="width: 24%;">Guru Pembimbing</th>
                             <th style="width: 18%;">Status Jurnal Harian</th>
+                        @elseif($isStaffOverriddenOnly)
+                            <th style="width: 20%;">Siswa &amp; Kelas</th>
+                            <th style="width: 20%;">Perusahaan (DU/DI)</th>
+                            <th style="width: 16%;">Guru Pembimbing</th>
+                            <th style="width: 15%;">Status Presensi</th>
+                            <th style="width: 25%;">Detail Override (Kajur / Guru)</th>
                         @else
                             <th style="width: 20%;">Siswa &amp; Kelas</th>
                             <th style="width: 20%;">Perusahaan (DU/DI)</th>
@@ -704,9 +753,31 @@
                                         <div class="journal-snippet">"{{ $row['journal_summary'] }}"</div>
                                     @endif
                                 </td>
+                            @elseif($isStaffOverriddenOnly)
+                                <td>
+                                    <div><span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span></div>
+                                    @if(!$row['is_exempt'] && !empty($row['checkout_time']))
+                                        <div style="margin-top: 3px;"><span class="badge {{ $checkoutBadge }}">{{ $row['checkout_status_label'] }}</span></div>
+                                    @endif
+                                </td>
+                                <td>
+                                    <div>
+                                        <span class="badge badge-violet">Override {{ $row['override_actor_role'] ?? 'Guru' }}</span>
+                                        @if(!empty($row['override_scope_label']))
+                                            <span class="muted">({{ $row['override_scope_label'] }})</span>
+                                        @endif
+                                    </div>
+                                    <div class="font-bold" style="margin-top: 2px;">{{ $row['override_actor_name'] ?? '-' }}</div>
+                                    @if(!empty($row['override_notes']))
+                                        <div class="journal-snippet">{{ $row['override_notes'] }}</div>
+                                    @endif
+                                </td>
                             @else
                                 <td>
                                     <span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span>
+                                    @if(!empty($row['is_staff_overridden']))
+                                        <div class="muted" style="color: #5b21b6; margin-top: 2px;">Override {{ $row['override_actor_role'] }}</div>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="badge {{ $checkoutBadge }}">{{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}</span>

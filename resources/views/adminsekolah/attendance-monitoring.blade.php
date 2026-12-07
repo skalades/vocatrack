@@ -232,6 +232,7 @@
                 'missing_journal' => ['label' => 'Belum Jurnal', 'count' => $stats['missing_journal'], 'color' => 'amber'],
                 'complete' => ['label' => 'Lengkap', 'count' => $stats['complete'], 'color' => 'emerald'],
                 'exempt' => ['label' => 'Izin / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
+                'overridden_staff' => ['label' => 'Override Kajur / Guru', 'count' => $stats['overridden_staff'] ?? 0, 'color' => 'violet'],
             ];
         @endphp
 
@@ -244,6 +245,7 @@
                             'rose' => 'bg-rose-600 text-white border-rose-600',
                             'amber' => 'bg-amber-500 text-white border-amber-500',
                             'emerald' => 'bg-emerald-600 text-white border-emerald-600',
+                            'violet' => 'bg-violet-600 text-white border-violet-600',
                             'slate' => 'bg-slate-700 text-white border-slate-700',
                             default => 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]',
                         };
@@ -285,6 +287,10 @@
                     <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'missing_journal'])) }}"
                        class="block px-3.5 py-2 text-xs font-semibold hover:bg-slate-50">
                         Belum Isi Jurnal ({{ $stats['missing_journal'] }})
+                    </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'overridden_staff'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50/70">
+                        Override Kajur / Guru ({{ $stats['overridden_staff'] ?? 0 }})
                     </a>
                     <div class="my-1 border-t border-slate-100"></div>
                     <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'all'])) }}"
@@ -341,6 +347,17 @@
                             <p class="font-bold text-slate-800 truncate">{{ $row['company_name'] }}</p>
                             <p class="text-[10px] text-slate-500 truncate">Pembimbing: {{ $row['teacher_name'] }}</p>
                         </div>
+
+                        @if(!empty($row['is_staff_overridden']))
+                            <div class="text-[10.5px] rounded-xl px-2.5 py-1.5 bg-violet-50 border border-violet-200/80 text-violet-900 space-y-0.5">
+                                <p class="font-extrabold truncate">
+                                    Override {{ $row['override_actor_role'] }} ({{ $row['override_scope_label'] }}) &bull; {{ $row['override_actor_name'] }}
+                                </p>
+                                @if(!empty($row['override_notes']))
+                                    <p class="text-[10px] text-violet-700 line-clamp-2">{{ $row['override_notes'] }}</p>
+                                @endif
+                            </div>
+                        @endif
 
                         <div class="grid grid-cols-3 gap-1.5 text-center">
                             <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
@@ -411,6 +428,12 @@
                                             {{ $row['class_name'] }} &bull; <strong class="text-slate-700">{{ $row['major_name'] }}</strong>
                                         </span>
                                         <span class="text-[10px] text-slate-400 font-mono">NISN: {{ $row['student_nisn'] }}</span>
+                                        @if(!empty($row['is_staff_overridden']))
+                                            <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200"
+                                                  title="{{ $row['override_notes'] ?? ('Di-override oleh ' . $row['override_actor_name']) }}">
+                                                Override {{ $row['override_actor_role'] }} &bull; {{ $row['override_actor_name'] }}
+                                            </span>
+                                        @endif
                                     </button>
                                 </td>
                                 <td class="py-3.5 px-4">
@@ -563,6 +586,14 @@
                 </div>
             </div>
             <p id="detail-journal-summary" class="hidden text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 italic"></p>
+            <div id="detail-staff-override-box" class="hidden p-3 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">Override Presensi oleh Kajur / Guru Pembimbing</span>
+                    <span id="detail-staff-override-scope" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-200">-</span>
+                </div>
+                <p id="detail-staff-override-actor" class="text-xs font-bold text-violet-950">-</p>
+                <p id="detail-staff-override-notes" class="text-[11px] text-violet-800 leading-relaxed">-</p>
+            </div>
         </div>
 
         <!-- Bukti Swafoto & Peta Lokasi Absen -->
@@ -865,6 +896,24 @@
             journalSummaryEl.classList.remove('hidden');
         } else {
             journalSummaryEl.classList.add('hidden');
+        }
+
+        const overrideBox = document.getElementById('detail-staff-override-box');
+        if (overrideBox) {
+            if (row.is_staff_overridden) {
+                document.getElementById('detail-staff-override-scope').textContent = row.override_scope_label || 'Masuk / Status';
+                document.getElementById('detail-staff-override-actor').textContent = (row.override_actor_role || 'Guru Pembimbing') + ': ' + (row.override_actor_name || '-');
+                const notesEl = document.getElementById('detail-staff-override-notes');
+                if (row.override_notes) {
+                    notesEl.textContent = row.override_notes;
+                    notesEl.classList.remove('hidden');
+                } else {
+                    notesEl.classList.add('hidden');
+                }
+                overrideBox.classList.remove('hidden');
+            } else {
+                overrideBox.classList.add('hidden');
+            }
         }
 
         const historyBox = document.getElementById('detail-escalation-history-box');

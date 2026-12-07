@@ -126,6 +126,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'missing_journal' => 'Belum Isi Jurnal Harian',
             'complete' => 'Sudah Lengkap (Absen & Jurnal)',
             'exempt' => 'Izin / Libur / Off Shift',
+            'overridden_staff' => 'Override Kajur / Guru Pembimbing',
             default => 'Semua Siswa Aktif',
         };
 
@@ -138,6 +139,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'missing_checkin' => 'Laporan_Belum_Absen_Masuk',
             'missing_checkout' => 'Laporan_Belum_Absen_Pulang',
             'missing_journal' => 'Laporan_Belum_Isi_Jurnal',
+            'overridden_staff' => 'Laporan_Override_Kajur_Guru',
             default => 'Laporan_Monitoring_Absensi_Jurnal',
         };
         $filename = "{$filenamePrefix}_{$majorSlug}_{$monitoring['date']}.pdf";
