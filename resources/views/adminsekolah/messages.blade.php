@@ -14,7 +14,7 @@
     $backToListUrl = route('adminsekolah.messages', array_merge(array_filter($filters), ['tab' => $activeTab]));
 @endphp
 
-<div data-msg-shell data-mobile-has-chat="{{ $hasSelectedChat ? '1' : '0' }}" class="w-full space-y-3.5 lg:space-y-6">
+<div data-msg-shell data-no-reveal data-mobile-has-chat="{{ $hasSelectedChat ? '1' : '0' }}" class="w-full space-y-3.5 lg:space-y-6">
 
     <!-- Enterprise Hero Header (Desktop; tersembunyi di mobile saat sedang buka chat) -->
     <div class="msg-hide-when-chat-open">

@@ -11,7 +11,7 @@
         ->implode('') ?: 'GP';
 @endphp
 
-<div class="flex flex-col">
+<div data-no-reveal class="flex flex-col">
     <!-- Sticky Header Percakapan -->
     <header class="sticky top-0 z-30 bg-[#0B2B25] text-white px-4 pt-3.5 pb-3.5 shadow-sm">
         <div class="flex items-center justify-between gap-2.5">

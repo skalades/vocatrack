@@ -13,7 +13,7 @@
     $backToStudentListUrl = route('guru.messages', array_merge(array_filter($filters), ['tab' => 'siswa']));
 @endphp
 
-<div data-msg-shell data-mobile-has-chat="{{ $hasSelectedStudentChat ? '1' : '0' }}" class="w-full space-y-3.5 lg:space-y-6">
+<div data-msg-shell data-no-reveal data-mobile-has-chat="{{ $hasSelectedStudentChat ? '1' : '0' }}" class="w-full space-y-3.5 lg:space-y-6">
 
     <!-- Hero Header -->
     <div class="msg-hide-when-chat-open">

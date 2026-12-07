@@ -16,12 +16,57 @@
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const isMobileContext = () => (
+    window.matchMedia('(max-width: 1023.98px)').matches
+    || document.body?.dataset?.adminView === 'mobile'
+    || Boolean(document.querySelector('[data-teacher-shell], [data-student-shell]'))
+);
+
+function isElementVisibleInLayout(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.offsetParent === null) {
+        const cs = getComputedStyle(el);
+        if (cs.position !== 'fixed' || cs.display === 'none') return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+}
+
+function isNearViewport(el, marginPx = 80) {
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    return rect.height > 0 && rect.top <= vh + marginPx && rect.bottom >= -marginPx;
+}
 
 function onVisible(elements, callback, options = {}) {
+    const list = [...elements];
+    if (!list.length) return;
+
     if (!('IntersectionObserver' in window)) {
-        elements.forEach((el) => callback(el));
+        list.forEach((el) => callback(el));
         return;
     }
+
+    const immediate = [];
+    const deferred = [];
+    list.forEach((el) => {
+        if (isNearViewport(el, 80)) {
+            immediate.push(el);
+        } else {
+            deferred.push(el);
+        }
+    });
+
+    if (immediate.length) {
+        requestAnimationFrame(() => {
+            immediate.forEach((el) => callback(el));
+        });
+    }
+
+    if (!deferred.length) return;
+
+    // threshold: 0 memastikan elemen setinggi apa pun (mis. daftar panjang di mobile/desktop)
+    // tetap terpicu begitu 1px masuk area pantau, tidak pernah macet di opacity: 0.
     const io = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
             if (entry.isIntersecting) {
@@ -29,8 +74,8 @@ function onVisible(elements, callback, options = {}) {
                 io.unobserve(entry.target);
             }
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px', ...options });
-    elements.forEach((el) => io.observe(el));
+    }, { threshold: 0, rootMargin: '0px 0px 80px 0px', ...options });
+    deferred.forEach((el) => io.observe(el));
 }
 
 // -----------------------------------------------------------------------------
@@ -43,50 +88,75 @@ function collectAutoCards(app) {
         ? '[class*="rounded-[2"], [class*="rounded-[3"], .rounded-3xl, .rounded-2xl'
         : '.rounded-3xl, .rounded-2xl, [class*="rounded-[2"]';
     const skip = '.fixed, nav, header, [id*="modal"], [id*="drawer"], [data-reveal], [data-reveal-stagger], [data-no-reveal]';
+    const maxAutoRevealHeight = Math.max((window.innerHeight || 720) * 0.85, 520);
     const candidates = [...main.querySelectorAll(selector)].filter((el) => {
         if (el.closest(skip)) return false;
         const cs = getComputedStyle(el);
         if (cs.position === 'absolute' || cs.position === 'fixed' || cs.display === 'none') return false;
-        return el.offsetHeight > 40;
+        // Jangan sembunyikan kontainer daftar/tabel tinggi dengan opacity: 0
+        if (el.offsetHeight <= 40 || el.offsetHeight > maxAutoRevealHeight) return false;
+        return isElementVisibleInLayout(el);
     });
     // ambil kartu terluar saja
     return candidates.filter((el) => !candidates.some((other) => other !== el && other.contains(el)));
 }
 
 export function initReveal(app) {
+    // Pada tampilan mobile & 440px preview shell, tampilkan seluruh konten seketika
+    // tanpa menunggu gestur scroll agar tidak muncul area kosong atau daftar panjang tersembunyi.
+    if (isMobileContext()) return;
+
     const groups = [...document.querySelectorAll('[data-reveal-stagger]')];
     const singles = [...document.querySelectorAll('[data-reveal]')];
     const autos = collectAutoCards(app);
 
+    const maxRevealHeight = Math.max((window.innerHeight || 720) * 0.9, 640);
+    const seen = new Set();
     const targets = [];
+    const addTarget = (el, delayMs = null) => {
+        if (!el || seen.has(el)) return;
+        if (el.closest('[data-no-reveal]')) return;
+        if (!isElementVisibleInLayout(el)) return;
+        if (el.offsetHeight > maxRevealHeight) return;
+        seen.add(el);
+        if (delayMs !== null) {
+            el.style.setProperty('--vt-delay', `${delayMs}ms`);
+        }
+        targets.push(el);
+    };
+
     groups.forEach((group) => {
+        if (group.closest('[data-no-reveal]')) return;
         [...group.children].forEach((child, i) => {
             if (child.matches('script, template, style')) return;
-            child.style.setProperty('--vt-delay', `${Math.min(i, 8) * 70}ms`);
-            targets.push(child);
+            addTarget(child, Math.min(i, 8) * 70);
         });
     });
-    singles.forEach((el) => targets.push(el));
+    singles.forEach((el) => addTarget(el));
 
     // kartu otomatis: beri jeda berdasarkan urutan baris layar
-    autos.forEach((el, i) => {
-        el.style.setProperty('--vt-delay', `${Math.min(i, 6) * 60}ms`);
-        targets.push(el);
-    });
+    autos.forEach((el, i) => addTarget(el, Math.min(i, 6) * 60));
+
+    if (!targets.length) return;
 
     targets.forEach((el) => el.classList.add('vt-reveal'));
     // paksa reflow agar transisi berjalan
     void document.body.offsetHeight;
     onVisible(targets, (el) => {
         el.classList.add('vt-in');
-        // lepas kelas setelah selesai agar tidak bentrok dengan hover/tilt
-        const done = (ev) => {
-            if (ev.target !== el || ev.propertyName !== 'transform') return;
+        const cleanup = () => {
             el.classList.remove('vt-reveal', 'vt-in');
             el.style.removeProperty('--vt-delay');
             el.removeEventListener('transitionend', done);
         };
+        // lepas kelas setelah selesai agar tidak bentrok dengan hover/tilt
+        const done = (ev) => {
+            if (ev.target !== el || ev.propertyName !== 'transform') return;
+            cleanup();
+        };
         el.addEventListener('transitionend', done);
+        // fallback bila transitionend tidak terpanggil (mis. tab background)
+        setTimeout(cleanup, 1400);
     });
 }
 
