@@ -214,20 +214,18 @@
                         </button>
                     </div>
 
-                    <!-- Face Oval Mask Overlay SVG -->
-                    <svg width="100%" height="100%" viewBox="0 0 350 480" role="img" aria-label="Bingkai verifikasi wajah" class="absolute inset-0 pointer-events-none">
-                        <defs>
-                            <mask id="face-viewfinder-mask">
-                                <rect width="350" height="480" fill="#fff"/>
-                                <ellipse cx="175" cy="220" rx="95" ry="128" fill="#000"/>
-                            </mask>
-                        </defs>
-                        <!-- Darkened vignette around face -->
-                        <rect width="350" height="480" fill="rgba(11,43,37,0.58)" mask="url(#face-viewfinder-mask)"/>
+                    <!-- Face Oval Mask Overlay SVG (extends beyond viewBox so backdrop covers full viewfinder at any aspect ratio) -->
+                    <svg viewBox="0 0 350 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bingkai verifikasi wajah" class="absolute inset-0 w-full h-full pointer-events-none">
+                        <!-- Full-bleed darkened vignette with crisp oval cutout -->
+                        <path fill-rule="evenodd" fill="rgba(11,43,37,0.62)"
+                              d="M -1000 -1000 H 1350 V 1480 H -1000 Z M 175 110 A 102 130 0 1 0 175 370 A 102 130 0 1 0 175 110 Z"/>
+                        <!-- Soft outer halo ring -->
+                        <ellipse cx="175" cy="240" rx="106" ry="134" fill="none" stroke="rgba(198,242,107,0.2)" stroke-width="4"/>
                         <!-- Glowing Dashed Face Guide Oval -->
-                        <ellipse cx="175" cy="220" rx="95" ry="128" fill="none" stroke="#C6F26B" stroke-width="2.8" stroke-dasharray="8 6"/>
-                        <!-- Horizontal alignment marker -->
-                        <line x1="110" y1="220" x2="240" y2="220" stroke="#C6F26B" stroke-width="1.8" opacity="0.6"/>
+                        <ellipse cx="175" cy="240" rx="102" ry="130" fill="none" stroke="#C6F26B" stroke-width="2.6" stroke-dasharray="10 7" stroke-linecap="round"/>
+                        <!-- Subtle side alignment ticks (keeps face center unobstructed) -->
+                        <line x1="78" y1="234" x2="94" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+                        <line x1="256" y1="234" x2="272" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
                     </svg>
 
                     <!-- Top Prompt Pill -->
