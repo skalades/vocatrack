@@ -130,7 +130,8 @@ class FieldDutyAndLeavePolicyTest extends TestCase
 
     public function test_approved_dinas_luar_allows_student_checkin_and_checkout_from_anywhere(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-07 09:00:00'));
+        // Check-in tepat waktu (sebelum batas keterlambatan 08:00 WIB)
+        Carbon::setTestNow(Carbon::parse('2026-12-07 07:30:00'));
 
         $req = AttendanceRequest::create([
             'school_id' => $this->school->id,
@@ -151,7 +152,7 @@ class FieldDutyAndLeavePolicyTest extends TestCase
         $page->assertSee('Dinas Luar / WFH disetujui', false);
         $page->assertSee('bebas radius aktif', false);
 
-        // Check in from Bandung (~120km away) without any outside-radius reason
+        // Check in on time from Bandung (~120km away) without any outside-radius reason
         $checkinRes = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
             'latitude' => -6.917464,
             'longitude' => 107.619123,
@@ -159,6 +160,7 @@ class FieldDutyAndLeavePolicyTest extends TestCase
             'is_within_radius' => false,
         ]);
         $checkinRes->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertStringContainsString('Dinas Luar (Tepat Waktu)', (string) $checkinRes->json('message'));
 
         $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', '2026-12-07')->first();
         $this->assertNotNull($attendance);
@@ -180,6 +182,96 @@ class FieldDutyAndLeavePolicyTest extends TestCase
         $attendance->refresh();
         $this->assertNotNull($attendance->checkout_time);
         $this->assertTrue((bool) $attendance->is_checkout_within_radius);
+    }
+
+    public function test_approved_dinas_luar_checkin_after_late_cutoff_marks_terlambat_while_keeping_free_radius(): void
+    {
+        // Check-in melewati batas keterlambatan (08:00 WIB) -> tetap wajib tercatat 'terlambat'
+        Carbon::setTestNow(Carbon::parse('2026-12-07 09:15:00'));
+
+        $req = AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-07',
+            'end_date' => '2026-12-07',
+            'reason' => 'Kunjungan instalasi server klien',
+            'destination_location' => 'Kantor Klien Bandung',
+            'status' => 'pending',
+        ]);
+
+        app(AttendanceService::class)->processRequest($req, 'approve', 'Disetujui', $this->dudiUser);
+
+        $checkinRes = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -6.917464,
+            'longitude' => 107.619123,
+            'accuracy' => 12,
+            'is_within_radius' => false,
+        ]);
+        $checkinRes->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertStringContainsString('Terlambat', (string) $checkinRes->json('message'));
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', '2026-12-07')->first();
+        $this->assertNotNull($attendance);
+        $this->assertSame('terlambat', $attendance->status);
+        $this->assertSame('09:15:00', $attendance->checkin_time);
+        $this->assertTrue((bool) $attendance->is_within_radius);
+        $this->assertStringContainsString('Kunjungan instalasi server klien', (string) $attendance->checkout_notes);
+
+        // Tiket presensi menampilkan status Terlambat sekaligus keterangan Bebas Radius (Tugas Luar)
+        $ticket = $this->actingAs($this->studentUser)->get(route('student.attendance'));
+        $ticket->assertStatus(200);
+        $ticket->assertSee('Terlambat');
+        $ticket->assertSee('Bebas Radius (Tugas Luar)');
+
+        // Check-out di jam pulang tetap bebas radius meskipun pagi tadi tercatat terlambat
+        Carbon::setTestNow(Carbon::parse('2026-12-07 17:00:00'));
+        $checkoutRes = $this->actingAs($this->studentUser)->postJson(route('student.checkout'), [
+            'latitude' => -6.917464,
+            'longitude' => 107.619123,
+            'accuracy' => 15,
+            'is_within_radius' => false,
+        ]);
+        $checkoutRes->assertStatus(200)->assertJson(['success' => true]);
+
+        $attendance->refresh();
+        $this->assertSame('terlambat', $attendance->status);
+        $this->assertNotNull($attendance->checkout_time);
+        $this->assertTrue((bool) $attendance->is_checkout_within_radius);
+    }
+
+    public function test_approving_dinas_luar_retroactively_preserves_existing_late_status(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 08:45:00'));
+
+        // Siswa sudah check-in terlambat di lokasi kantor terlebih dahulu
+        $checkinRes = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -6.200000,
+            'longitude' => 106.816666,
+            'accuracy' => 10,
+            'is_within_radius' => true,
+        ]);
+        $checkinRes->assertStatus(200);
+
+        // Pengajuan dinas luar baru disetujui mentor setelah siswa terlanjur check-in terlambat
+        $req = AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-07',
+            'end_date' => '2026-12-07',
+            'reason' => 'Ditugaskan ke lokasi klien siang ini',
+            'destination_location' => 'Kantor Klien',
+            'status' => 'pending',
+        ]);
+
+        app(AttendanceService::class)->processRequest($req, 'approve', 'Disetujui', $this->dudiUser);
+
+        $attendance = Attendance::where('student_pkl_id', $this->spkl->id)->whereDate('date', '2026-12-07')->first();
+        $this->assertNotNull($attendance);
+        $this->assertSame('terlambat', $attendance->status, 'Approval dinas luar retroaktif tidak boleh menghapus status terlambat.');
+        $this->assertTrue((bool) $attendance->is_within_radius);
+        $this->assertStringContainsString('Ditugaskan ke lokasi klien siang ini', (string) $attendance->checkout_notes);
     }
 
     public function test_teacher_override_sakit_clears_times_and_exempts_student_from_attendance_and_journal(): void

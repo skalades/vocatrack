@@ -297,7 +297,13 @@ class StudentController extends Controller
                 'reason' => $request->reason,
             ]);
 
-            $statusText = $attendance->status === 'hadir' ? 'Tepat Waktu' : 'Terlambat';
+            $statusText = match ($attendance->status) {
+                'hadir' => 'Tepat Waktu',
+                'terlambat' => 'Terlambat',
+                'dinas_luar' => 'Dinas Luar (Tepat Waktu)',
+                'luar_kantor' => 'Luar Kantor / WFH (Tepat Waktu)',
+                default => ucfirst((string) $attendance->status),
+            };
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,

@@ -369,7 +369,7 @@
                                 <div class="flex flex-col text-left">
                                     <span class="font-bold text-sm text-[#C6F26B]">Presensi Pulang (Dibuka)</span>
                                     <span class="text-xs text-white/80 font-medium">
-                                        {{ $todayAttendance->isFieldDuty() ? 'Bebas radius · Ambil swafoto kepulangan' : 'Ambil swafoto & verifikasi GPS kepulangan' }}
+                                        {{ ($todayAttendance->isFieldDuty() || !empty($hasApprovedFieldDuty)) ? 'Bebas radius · Ambil swafoto kepulangan' : 'Ambil swafoto & verifikasi GPS kepulangan' }}
                                     </span>
                                 </div>
                                 <span class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">

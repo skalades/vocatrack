@@ -65,9 +65,7 @@ class AttendanceService
             throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul ' . substr($workHours['checkin_start'], 0, 5) . ' WIB.']);
         }
 
-        $status = $approvedFieldDuty
-            ? $approvedFieldDuty->type
-            : ($now->lessThanOrEqualTo($shiftWindow['late']) ? 'hadir' : 'terlambat');
+        $status = $this->resolveCheckInStatus($now, $shiftWindow, $approvedFieldDuty, $existingToday);
 
         $checkoutNotes = null;
         if ($isTestStudent) {
@@ -85,7 +83,7 @@ class AttendanceService
         }
 
         // 3. Atomic check and insert with transaction & duplicate constraint protection
-        return DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes) {
+        return DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes, $approvedFieldDuty) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
                 ->lockForUpdate()
@@ -94,11 +92,15 @@ class AttendanceService
             if ($existing) {
                 if ($existing->isFieldDuty() && empty($existing->checkin_time)) {
                     $mergedNotes = $existing->checkout_notes;
+                    if (empty($mergedNotes) && $approvedFieldDuty) {
+                        $mergedNotes = 'Dinas/Tugas Luar Disetujui: ' . $approvedFieldDuty->reason;
+                    }
                     if ($isMockDetected && (!is_string($mergedNotes) || !str_contains($mergedNotes, '[FLAG]'))) {
                         $mergedNotes = ($mergedNotes ? $mergedNotes . ' | ' : '') . '[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
                     }
 
                     $existing->update([
+                        'status' => $status,
                         'checkin_time' => $now->toTimeString(),
                         'checkin_photo_path' => $data['photo_path'] ?? null,
                         'checkin_lat' => $data['latitude'] ?? null,
@@ -258,6 +260,85 @@ class AttendanceService
         });
     }
 
+    /**
+     * Tentukan status check-in berdasarkan batas jam keterlambatan shift.
+     * Jam keterlambatan berlaku seragam baik untuk presensi di kantor maupun Dinas Luar / Luar Kantor.
+     */
+    protected function resolveCheckInStatus(
+        Carbon $now,
+        array $shiftWindow,
+        ?AttendanceRequest $approvedFieldDuty,
+        ?Attendance $existingToday
+    ): string {
+        if ($now->greaterThan($shiftWindow['late'])) {
+            return 'terlambat';
+        }
+
+        if ($approvedFieldDuty !== null) {
+            return $approvedFieldDuty->type;
+        }
+
+        if ($existingToday && $existingToday->isFieldDuty()) {
+            return $existingToday->status;
+        }
+
+        return 'hadir';
+    }
+
+    /**
+     * Sinkronkan catatan presensi harian ketika pengajuan izin/sakit/dinas luar disetujui.
+     * Jika siswa sudah check-in terlambat pada tanggal dinas luar, status 'terlambat' tetap dipertahankan.
+     */
+    protected function syncApprovedRequestAttendances(AttendanceRequest $locked, bool $isGuru): void
+    {
+        $currentDate = Carbon::parse($locked->start_date);
+        $endDate = Carbon::parse($locked->end_date);
+        $notePrefix = $isGuru ? 'Pengajuan disetujui Guru: ' : 'Disetujui Mentor DU/DI: ';
+        $approvalNote = $notePrefix . $locked->reason;
+        $isFieldDutyRequest = in_array($locked->type, AttendanceRequest::FIELD_DUTY_TYPES, true);
+
+        while ($currentDate->lessThanOrEqualTo($endDate)) {
+            $dateStr = $currentDate->toDateString();
+            $existing = Attendance::where('student_pkl_id', $locked->student_pkl_id)
+                ->forDate($dateStr)
+                ->lockForUpdate()
+                ->first();
+
+            $resolvedStatus = $locked->type;
+            $resolvedNotes = $approvalNote;
+
+            if ($existing && $isFieldDutyRequest && !empty($existing->checkin_time)) {
+                // Pertahankan status terlambat bila siswa sudah terlanjur check-in melewati batas jam masuk
+                if ($existing->status === 'terlambat') {
+                    $resolvedStatus = 'terlambat';
+                }
+                if (!empty($existing->checkout_notes) && !str_contains($existing->checkout_notes, $approvalNote)) {
+                    $resolvedNotes = $existing->checkout_notes . ' | ' . $approvalNote;
+                }
+            }
+
+            $attendanceData = [
+                'school_id' => $locked->school_id,
+                'status' => $resolvedStatus,
+                'checkout_notes' => $resolvedNotes,
+            ];
+            if (!$isGuru || $isFieldDutyRequest) {
+                $attendanceData['is_within_radius'] = true;
+            }
+
+            if ($existing) {
+                $existing->update($attendanceData);
+            } else {
+                Attendance::create(array_merge([
+                    'student_pkl_id' => $locked->student_pkl_id,
+                    'date' => $dateStr,
+                ], $attendanceData));
+            }
+
+            $currentDate->addDay();
+        }
+    }
+
     public function calculateHaversineDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
         $earthRadius = 6371000; // Earth's radius in meters
@@ -415,29 +496,7 @@ class AttendanceService
             ]);
 
             if ($status === 'approved') {
-                $currentDate = Carbon::parse($locked->start_date);
-                $endDate = Carbon::parse($locked->end_date);
-                $notePrefix = $isGuru ? 'Pengajuan disetujui Guru: ' : 'Disetujui Mentor DU/DI: ';
-
-                while ($currentDate->lessThanOrEqualTo($endDate)) {
-                    $attendanceData = [
-                        'school_id' => $locked->school_id,
-                        'status' => $locked->type,
-                        'checkout_notes' => $notePrefix . $locked->reason,
-                    ];
-                    if (!$isGuru || in_array($locked->type, ['dinas_luar', 'luar_kantor'], true)) {
-                        $attendanceData['is_within_radius'] = true;
-                    }
-
-                    Attendance::updateOrCreate(
-                        [
-                            'student_pkl_id' => $locked->student_pkl_id,
-                            'date' => $currentDate->toDateString(),
-                        ],
-                        $attendanceData
-                    );
-                    $currentDate->addDay();
-                }
+                $this->syncApprovedRequestAttendances($locked, $isGuru);
             }
 
             // Notify student
@@ -508,29 +567,7 @@ class AttendanceService
                 ]);
 
                 if ($status === 'approved') {
-                    $currentDate = Carbon::parse($locked->start_date);
-                    $endDate = Carbon::parse($locked->end_date);
-                    $notePrefix = $isGuru ? 'Pengajuan disetujui Guru: ' : 'Disetujui Mentor DU/DI: ';
-
-                    while ($currentDate->lessThanOrEqualTo($endDate)) {
-                        $attendanceData = [
-                            'school_id' => $locked->school_id,
-                            'status' => $locked->type,
-                            'checkout_notes' => $notePrefix . $locked->reason,
-                        ];
-                        if (!$isGuru || in_array($locked->type, ['dinas_luar', 'luar_kantor'], true)) {
-                            $attendanceData['is_within_radius'] = true;
-                        }
-
-                        Attendance::updateOrCreate(
-                            [
-                                'student_pkl_id' => $locked->student_pkl_id,
-                                'date' => $currentDate->toDateString(),
-                            ],
-                            $attendanceData
-                        );
-                        $currentDate->addDay();
-                    }
+                    $this->syncApprovedRequestAttendances($locked, $isGuru);
                 }
 
                 // Notify student

@@ -84,6 +84,7 @@
             :student="$student" 
             :dayNumber="$dayNumber ?? 27" 
             :todayJournal="$todayJournal ?? null"
+            :hasApprovedFieldDuty="$hasApprovedFieldDuty ?? false"
         />
 
         <!-- Secondary Section: Presensi Pulang & Permohonan Khusus -->

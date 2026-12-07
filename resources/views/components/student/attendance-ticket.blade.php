@@ -1,4 +1,4 @@
-@props(['attendance', 'spkl', 'student', 'dayNumber' => 27, 'todayJournal' => null])
+@props(['attendance', 'spkl', 'student', 'dayNumber' => 27, 'todayJournal' => null, 'hasApprovedFieldDuty' => false])
 
 @php
     $studentName = auth()->user()->name ?? 'Siswa';
@@ -7,7 +7,7 @@
     $hasCheckinTime = $attendance && !empty($attendance->checkin_time);
     $timeStr = $hasCheckinTime ? \Carbon\Carbon::parse($attendance->checkin_time)->format('H.i') : '-';
     $isNonWorking = $attendance && $attendance->isNonWorkingStatus();
-    $isFieldDuty = $attendance && $attendance->isFieldDuty();
+    $isFieldDuty = ($attendance && $attendance->isFieldDuty()) || (bool) $hasApprovedFieldDuty;
     $presensiId = 'PKL-' . $dateObj->format('Ymd') . '-' . str_pad($attendance->id ?? 147, 4, '0', STR_PAD_LEFT);
     $companyName = $spkl->company->name ?? 'Kantor PKL';
     $distanceText = $attendance && $attendance->is_within_radius !== false ? '38 m' : 'Luar Radius';
