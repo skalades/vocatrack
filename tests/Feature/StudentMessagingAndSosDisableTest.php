@@ -279,6 +279,8 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $guruPage->assertOk();
         $guruPage->assertSee('shift kerja saya di minggu ini');
         $guruPage->assertSee('Kendala Jadwal');
+        $guruPage->assertSee('Lihat Profil');
+        $guruPage->assertSee(route('guru.students.show', $this->spkl->student), false);
         $this->assertNotNull($studentMsg->fresh()->read_by_teacher_at);
 
         // 3. Guru lain yang tidak membimbing siswa ini ditolak (403)
@@ -303,6 +305,8 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $adminPage->assertOk();
         $adminPage->assertSee('shift kerja saya di minggu ini');
         $adminPage->assertSee('kirim foto jadwal shift terbaru');
+        $adminPage->assertSee('Lihat Profil');
+        $adminPage->assertSee(route('adminsekolah.students.show', $this->spkl->student), false);
         $this->assertNotNull($studentMsg->fresh()->read_by_admin_at);
 
         $this->actingAs($this->adminUser)->post(route('adminsekolah.messages.reply', $this->spkl), [

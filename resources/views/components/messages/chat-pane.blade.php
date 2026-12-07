@@ -4,6 +4,7 @@
     'replyRoute' => null,
     'markReadRoute' => null,
     'backUrl' => null,
+    'studentProfileUrl' => null,
     'viewerRole' => 'guru-pembimbing',
 ])
 
@@ -36,6 +37,11 @@
         $syncUrl = $viewerRole === 'admin-sekolah'
             ? route('adminsekolah.messages', ['spkl' => $selectedSpkl->id], false)
             : route('guru.messages', ['spkl' => $selectedSpkl->id], false);
+        $resolvedProfileUrl = $studentProfileUrl ?: ($selectedSpkl->student
+            ? ($viewerRole === 'admin-sekolah'
+                ? route('adminsekolah.students.show', $selectedSpkl->student)
+                : route('guru.students.show', $selectedSpkl->student))
+            : null);
         $deleteUrlTemplate = $viewerRole === 'admin-sekolah'
             ? str_replace('999999999', '__ID__', route('adminsekolah.messages.destroy', ['studentMessage' => 999999999], false))
             : '';
@@ -52,12 +58,26 @@
                         <svg class="w-4 h-4 stroke-[2.4]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                     </a>
                 @endif
-                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0">
-                    {{ $initials }}
-                </div>
+                @if($resolvedProfileUrl)
+                    <a href="{{ $resolvedProfileUrl }}" title="Lihat profil lengkap {{ $studentName }}"
+                       class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity">
+                        {{ $initials }}
+                    </a>
+                @else
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] font-display font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0">
+                        {{ $initials }}
+                    </div>
+                @endif
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        <h3 class="text-[13px] sm:text-sm font-extrabold text-white truncate">{{ $studentName }}</h3>
+                        @if($resolvedProfileUrl)
+                            <a href="{{ $resolvedProfileUrl }}" title="Lihat profil lengkap {{ $studentName }}"
+                               class="text-[13px] sm:text-sm font-extrabold text-white hover:text-[#C6F26B] hover:underline truncate transition-colors">
+                                {{ $studentName }}
+                            </a>
+                        @else
+                            <h3 class="text-[13px] sm:text-sm font-extrabold text-white truncate">{{ $studentName }}</h3>
+                        @endif
                         <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/10 text-[#C6F26B] text-[9.5px] sm:text-[10px] font-bold shrink-0">
                             {{ $studentClass }}
                         </span>
@@ -67,10 +87,21 @@
                     </p>
                 </div>
             </div>
-            <span class="msg-desktop-only hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                <span>Privat · Non-DU/DI</span>
-            </span>
+            <div class="flex items-center gap-2 shrink-0">
+                @if($resolvedProfileUrl)
+                    <a href="{{ $resolvedProfileUrl }}"
+                       title="Lihat Profil 360° {{ $studentName }}"
+                       class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#C6F26B] hover:bg-[#b8e85c] text-[#0B2B25] text-[10.5px] sm:text-[11px] font-extrabold transition-colors shrink-0 shadow-2xs">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        <span class="hidden sm:inline">Lihat Profil</span>
+                        <span class="sm:hidden">Profil</span>
+                    </a>
+                @endif
+                <span class="msg-desktop-only hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Privat · Non-DU/DI</span>
+                </span>
+            </div>
         </div>
 
         <!-- Timeline Pesan -->
