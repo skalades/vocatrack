@@ -105,17 +105,22 @@ class PushSubscriptionController extends Controller
                 'file' => $e->getFile() . ':' . $e->getLine(),
             ]);
 
-            $errMsg = $e->getMessage();
-            $friendlyMessage = str_contains($errMsg, '[VAPID]')
-                ? 'Konfigurasi kunci VAPID Web Push di server tidak valid. Hubungi admin untuk memeriksa VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY.'
-                : (str_contains(strtolower($errMsg), 'openssl') || str_contains(strtolower($errMsg), 'local key')
-                    ? 'Server gagal mengenkripsi pesan Web Push (OpenSSL). Periksa ekstensi OpenSSL pada PHP server.'
-                    : 'Gagal mengirim notifikasi uji coba dari server. Silakan cek log server atau aktifkan ulang notifikasi.');
+            [$errorCode, $friendlyMessage] = $this->classifyWebPushException($e);
 
-            return response()->json([
+            $payload = [
                 'ok' => false,
+                'error_code' => $errorCode,
                 'message' => $friendlyMessage,
-            ], 503);
+            ];
+
+            if (in_array($user->role, ['super-admin', 'admin-sekolah'], true) || config('app.debug')) {
+                $shortClass = class_basename($e);
+                $safeDetail = mb_substr(preg_replace('/\s+/', ' ', trim($e->getMessage())) ?: $shortClass, 0, 180);
+                $payload['diagnostic'] = "{$shortClass}: {$safeDetail}";
+                $payload['message'] = "{$friendlyMessage} [{$errorCode}: {$shortClass}]";
+            }
+
+            return response()->json($payload, 503);
         }
 
         $sentCount = 0;
@@ -161,5 +166,49 @@ class PushSubscriptionController extends Controller
             'ok' => false,
             'message' => 'Layanan push menolak pengiriman notifikasi. Coba matikan lalu aktifkan ulang notifikasi di perangkat ini.',
         ], 502);
+    }
+
+    /**
+     * Petakan exception WebPush menjadi kode error & pesan ramah pengguna agar akar masalah cepat terdeteksi.
+     *
+     * @return array{0: string, 1: string}
+     */
+    protected function classifyWebPushException(\Throwable $e): array
+    {
+        $raw = $e->getMessage();
+        $lower = strtolower($raw);
+
+        if (str_contains($raw, '[VAPID]') || str_contains($lower, 'should start with a sequence') || str_contains($lower, 'fromasn1')) {
+            return [
+                'VAPID_INVALID',
+                'Konfigurasi pasangan kunci VAPID Web Push di server tidak valid atau tidak cocok. Periksa VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY di .env lalu jalankan php artisan optimize.',
+            ];
+        }
+
+        if (str_contains($lower, 'openssl') || str_contains($lower, 'local key') || str_contains($lower, 'agreement key')) {
+            return [
+                'OPENSSL_ERROR',
+                'Server gagal mengenkripsi pesan Web Push (OpenSSL EC P-256). Periksa ekstensi OpenSSL & OPENSSL_CONF pada PHP server.',
+            ];
+        }
+
+        if (str_contains($lower, 'uncompressed keys') || str_contains($lower, 'content encoding') || str_contains($lower, 'backing value')) {
+            return [
+                'SUBSCRIPTION_CORRUPT',
+                'Data langganan perangkat tidak valid atau format lama. Silakan ketuk Matikan lalu Aktifkan Notifikasi ulang.',
+            ];
+        }
+
+        if (str_contains($lower, 'unknown named parameter')) {
+            return [
+                'VENDOR_OUTDATED',
+                'Versi pustaka minishlink/web-push di server belum sinkron dengan composer.lock. Jalankan composer install --no-dev di server.',
+            ];
+        }
+
+        return [
+            'WEBPUSH_EXCEPTION',
+            'Gagal mengirim notifikasi uji coba dari server. Silakan cek log server atau aktifkan ulang notifikasi.',
+        ];
     }
 }

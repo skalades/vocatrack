@@ -176,7 +176,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Password / App Password</label>
-                        <input type="password" name="mail_password" placeholder="••••••••••••"
+                        <input type="password" name="mail_password" autocomplete="new-password" placeholder="••••••••••••"
                                class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 font-mono text-slate-900">
                         <span class="text-[10px] text-slate-400 mt-1 block">
                             {{ !empty($smtpSettings['mail_password_set']) ? 'Tersimpan terenkripsi.' : 'Belum diatur.' }}

@@ -117,18 +117,40 @@ class AppServiceProvider extends ServiceProvider
 
                     $clientOptions = (array) ($webpush['client_options'] ?? []);
                     $httpFactory = new HttpFactory;
+                    $ctorParams = array_map(
+                        static fn (\ReflectionParameter $p): string => $p->getName(),
+                        (new \ReflectionMethod(WebPush::class, '__construct'))->getParameters()
+                    );
 
-                    return (new WebPush(
-                        auth: $auth,
-                        defaultOptions: [],
-                        client: new Client(['connect_timeout' => 3, 'timeout' => 8, ...$clientOptions]),
-                        requestFactory: $httpFactory,
-                        streamFactory: $httpFactory,
-                        asyncClient: null,
-                        logger: Log::getLogger(),
-                    ))
+                    if (in_array('logger', $ctorParams, true)) {
+                        $instance = new WebPush(
+                            auth: $auth,
+                            defaultOptions: [],
+                            client: new Client(['connect_timeout' => 3, 'timeout' => 8, ...$clientOptions]),
+                            requestFactory: $httpFactory,
+                            streamFactory: $httpFactory,
+                            asyncClient: null,
+                            logger: Log::getLogger(),
+                        );
+                    } else {
+                        $instance = new WebPush(
+                            $auth,
+                            [],
+                            (int) ($clientOptions['timeout'] ?? 8),
+                            ['connect_timeout' => 3, 'timeout' => 8, ...$clientOptions]
+                        );
+                    }
+
+                    $automaticPadding = $webpush['automatic_padding'] ?? true;
+                    if (is_string($automaticPadding)) {
+                        $automaticPadding = is_numeric($automaticPadding)
+                            ? (int) $automaticPadding
+                            : filter_var($automaticPadding, FILTER_VALIDATE_BOOLEAN);
+                    }
+
+                    return $instance
                         ->setReuseVAPIDHeaders(true)
-                        ->setAutomaticPadding($webpush['automatic_padding'] ?? true);
+                        ->setAutomaticPadding($automaticPadding);
                 });
         });
 

@@ -275,6 +275,7 @@ class PushNotificationAndReverbHardeningTest extends TestCase
 
     public function test_sends_webpush_uses_preloaded_exists_attribute_without_extra_query(): void
     {
+        config()->set('app.debug', false);
         config()->set('webpush.vapid.public_key', 'BTestKey');
         config()->set('webpush.vapid.private_key', 'TestPriv');
 
@@ -392,5 +393,52 @@ class PushNotificationAndReverbHardeningTest extends TestCase
         $deployRelease = (string) file_get_contents(base_path('scripts/deploy-release.sh'));
         $this->assertStringContainsString('artisan reverb:restart', $deployRelease);
         $this->assertStringContainsString('artisan vokatrack:sync-pwa', $deployRelease);
+    }
+
+    public function test_change_password_modal_has_autocomplete_and_webpush_test_classifies_errors_for_admin(): void
+    {
+        $modal = (string) file_get_contents(resource_path('views/components/change-password-modal.blade.php'));
+        $this->assertStringContainsString('id="cp_current_password" autocomplete="current-password"', $modal);
+        $this->assertStringContainsString('id="cp_new_password" autocomplete="new-password"', $modal);
+        $this->assertStringContainsString('id="cp_confirm_password" autocomplete="new-password"', $modal);
+
+        config()->set('app.debug', false);
+        config()->set('webpush.vapid.public_key', 'BTestKey');
+        config()->set('webpush.vapid.private_key', 'TestPriv');
+
+        $this->adminUser->updatePushSubscription(
+            'https://fcm.googleapis.com/fcm/send/admin-diag-endpoint',
+            'p256dh',
+            'auth',
+            'aes128gcm'
+        );
+        $this->studentUser->updatePushSubscription(
+            'https://fcm.googleapis.com/fcm/send/student-diag-endpoint',
+            'p256dh',
+            'auth',
+            'aes128gcm'
+        );
+
+        $mockChannel = \Mockery::mock(WebPushChannel::class);
+        $mockChannel->shouldReceive('send')
+            ->twice()
+            ->andThrow(new \RuntimeException('Unable to compute the agreement key.'));
+        $this->app->instance(WebPushChannel::class, $mockChannel);
+
+        // Admin mendapat error_code & diagnostic ringkas untuk mempercepat investigasi live server
+        $this->actingAs($this->adminUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(503)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error_code', 'OPENSSL_ERROR')
+            ->assertJsonStructure(['ok', 'error_code', 'message', 'diagnostic']);
+
+        // Siswa tidak menerima field diagnostic internal
+        $studentRes = $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(503)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error_code', 'OPENSSL_ERROR');
+        $this->assertArrayNotHasKey('diagnostic', $studentRes->json());
     }
 }

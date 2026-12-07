@@ -1194,7 +1194,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Reset Kata Sandi (Opsional)</label>
-                <input type="password" id="edit-sup-password" name="password" placeholder="Kosongkan jika tidak diubah (min. 6 karakter)"
+                <input type="password" id="edit-sup-password" name="password" autocomplete="new-password" placeholder="Kosongkan jika tidak diubah (min. 6 karakter)"
                        class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 font-medium text-slate-800">
             </div>
 

@@ -41,7 +41,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Kata Sandi Saat Ini</label>
                 <div class="relative">
-                    <input type="password" name="current_password" id="cp_current_password" required placeholder="Masukkan kata sandi lama Anda"
+                    <input type="password" name="current_password" id="cp_current_password" autocomplete="current-password" required placeholder="Masukkan kata sandi lama Anda"
                            class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 pr-10">
                     <button type="button" onclick="togglePasswordVisibility('cp_current_password')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 p-0.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -53,7 +53,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Kata Sandi Baru</label>
                 <div class="relative">
-                    <input type="password" name="password" id="cp_new_password" required minlength="8" placeholder="Minimal 8 karakter"
+                    <input type="password" name="password" id="cp_new_password" autocomplete="new-password" required minlength="8" placeholder="Minimal 8 karakter"
                            class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 pr-10">
                     <button type="button" onclick="togglePasswordVisibility('cp_new_password')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 p-0.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -65,7 +65,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Ulangi Kata Sandi Baru</label>
                 <div class="relative">
-                    <input type="password" name="password_confirmation" id="cp_confirm_password" required minlength="8" placeholder="Ketik ulang kata sandi baru"
+                    <input type="password" name="password_confirmation" id="cp_confirm_password" autocomplete="new-password" required minlength="8" placeholder="Ketik ulang kata sandi baru"
                            class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 pr-10">
                     <button type="button" onclick="togglePasswordVisibility('cp_confirm_password')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 p-0.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
