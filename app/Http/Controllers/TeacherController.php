@@ -637,26 +637,6 @@ class TeacherController extends Controller
         return back()->with('success', "Permohonan presensi siswa berhasil {$actionText}.");
     }
 
-    public function bulkProcessRequests(Request $request, AttendanceService $attendanceService)
-    {
-        $request->validate([
-            'request_ids' => ['required', 'array', 'min:1'],
-            'request_ids.*' => ['integer', 'exists:attendance_requests,id'],
-            'action' => ['required', 'in:approve,reject'],
-            'notes' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        $result = $attendanceService->bulkProcessRequests(
-            $request->request_ids,
-            $request->action,
-            $request->notes,
-            Auth::user()
-        );
-
-        $actionText = ($request->action === 'approve') ? 'disetujui' : 'ditolak';
-        return back()->with('success', "Berhasil memproses massal: {$result['processed']} permohonan telah {$actionText} (Dilewati: {$result['skipped']}).");
-    }
-
     public function journals(Request $request)
     {
         $teacher = $this->getTeacher();
@@ -747,37 +727,6 @@ class TeacherController extends Controller
                 $journalService->requestRevision($journal, Auth::user(), $request->notes);
                 return back()->with('success', 'Catatan revisi berhasil dikirimkan ke siswa.')->with('active_tab', $activeTab);
             }
-        } catch (\Exception $e) {
-            return back()->withErrors(['status' => $e->getMessage()])->with('active_tab', $activeTab);
-        }
-    }
-
-    public function bulkProcessJournals(Request $request, JournalService $journalService)
-    {
-        $request->validate([
-            'journal_ids' => ['required', 'array', 'min:1'],
-            'journal_ids.*' => ['integer', 'exists:journals,id'],
-            'action' => ['required', 'in:approve,revision'],
-            'notes' => ['nullable', 'string', 'max:500'],
-            'tab' => ['nullable', 'string', 'in:students,pending,table'],
-        ]);
-
-        $activeTab = $request->input('tab', 'pending');
-
-        if ($request->action === 'revision' && empty($request->notes)) {
-            return back()->withErrors(['notes' => 'Catatan revisi wajib diisi untuk revisi massal.'])->with('active_tab', $activeTab);
-        }
-
-        try {
-            $result = $journalService->bulkProcess(
-                $request->journal_ids,
-                $request->action,
-                $request->notes,
-                Auth::user()
-            );
-
-            $actionText = ($request->action === 'approve') ? 'disetujui' : 'diminta revisi';
-            return back()->with('success', "Berhasil memproses massal: {$result['processed']} jurnal telah {$actionText} (Dilewati: {$result['skipped']}).")->with('active_tab', $activeTab);
         } catch (\Exception $e) {
             return back()->withErrors(['status' => $e->getMessage()])->with('active_tab', $activeTab);
         }

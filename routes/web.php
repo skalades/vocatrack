@@ -388,11 +388,9 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     Route::post('/monitoring/override-attendance', [TeacherController::class, 'overrideAttendance'])->name('guru.attendance.override');
     Route::post('/students/{student}/reset-password', [TeacherController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('guru.students.reset-password');
     Route::get('/requests', [TeacherController::class, 'requests'])->name('guru.requests');
-    Route::post('/requests/bulk', [TeacherController::class, 'bulkProcessRequests'])->name('guru.requests.bulk');
     Route::post('/requests/{attRequest}/process', [TeacherController::class, 'processRequest'])->name('guru.requests.process');
 
     Route::get('/journals', [TeacherController::class, 'journals'])->name('guru.journals');
-    Route::post('/journals/bulk', [TeacherController::class, 'bulkProcessJournals'])->name('guru.journals.bulk');
     Route::post('/journals/{journal}/process', [TeacherController::class, 'processJournal'])->name('guru.journals.process');
 
     // Laporan Kendala & SOS Siswa Bimbingan

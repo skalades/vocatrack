@@ -164,10 +164,20 @@ class BulkApprovalWorkflowTest extends TestCase
 
         $this->assertEquals('revision', $j3->fresh()->status);
 
-        // Guru bulk approves j1 and j2 (final approved) with tab preservation
+        // Guru bulk journal endpoint must be disabled (404) so each journal is reviewed individually
         $this->actingAs($this->teacherUser)
-            ->post(route('guru.journals.bulk'), [
+            ->post('/guru/journals/bulk', [
                 'journal_ids' => [$j1->id, $j2->id],
+                'action' => 'approve',
+            ])
+            ->assertNotFound();
+
+        $this->assertEquals('review_guru', $j1->fresh()->status);
+        $this->assertEquals('review_guru', $j2->fresh()->status);
+
+        // Guru verifies journals individually via single-item endpoint with tab preservation
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.journals.process', $j1), [
                 'action' => 'approve',
                 'tab' => 'pending',
             ])
@@ -175,11 +185,19 @@ class BulkApprovalWorkflowTest extends TestCase
             ->assertSessionHas('active_tab', 'pending');
 
         $this->assertEquals('approved', $j1->fresh()->status);
-        $this->assertEquals('approved', $j2->fresh()->status);
+        $this->assertEquals('review_guru', $j2->fresh()->status);
     }
 
-    public function test_guru_and_dudi_can_bulk_process_attendance_requests(): void
+    public function test_guru_bulk_actions_are_removed_from_views_and_requests_require_individual_review(): void
     {
+        $j1 = Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => '2026-08-05',
+            'activity_description' => 'Membuat komponen autentikasi API',
+            'status' => 'review_guru',
+        ]);
+
         $req1 = AttendanceRequest::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $this->spkl->id,
@@ -200,25 +218,58 @@ class BulkApprovalWorkflowTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // Guru bulk approves req1 and req2
+        // Guru bulk requests endpoint must be disabled (404)
         $this->actingAs($this->teacherUser)
-            ->post(route('guru.requests.bulk'), [
+            ->post('/guru/requests/bulk', [
                 'request_ids' => [$req1->id, $req2->id],
                 'action' => 'approve',
             ])
+            ->assertNotFound();
+
+        $this->assertEquals('pending', $req1->fresh()->status);
+        $this->assertEquals('pending', $req2->fresh()->status);
+
+        // Teacher journal & request pages (desktop & mobile) must not render bulk controls
+        foreach ([route('guru.journals'), route('guru.journals', ['view' => 'mobile']), route('guru.requests')] as $url) {
+            $html = $this->actingAs($this->teacherUser)->get($url)->assertOk()->getContent();
+            $this->assertStringNotContainsString('Pilih Semua Antrean', $html);
+            $this->assertStringNotContainsString('Setujui Semua Antrean', $html);
+            $this->assertStringNotContainsString('bulk-checkbox-teacher-', $html);
+            $this->assertStringNotContainsString('master-checkbox-teacher-', $html);
+            $this->assertStringNotContainsString('selectAllPendingAndApprove', $html);
+        }
+
+        // Guru approves requests one by one
+        $this->actingAs($this->teacherUser)
+            ->post(route('guru.requests.process', $req1), ['action' => 'approve'])
             ->assertRedirect();
 
         $this->assertEquals('approved', $req1->fresh()->status);
-        $this->assertEquals('approved', $req2->fresh()->status);
-
-        // Verify that attendance records were created for dates
+        $this->assertEquals('pending', $req2->fresh()->status);
         $this->assertDatabaseHas('attendances', [
             'student_pkl_id' => $this->spkl->id,
             'status' => 'izin',
         ]);
-        $this->assertDatabaseHas('attendances', [
+
+        // DU/DI bulk approval for dinas_luar remains functional
+        $dinasReq = AttendanceRequest::create([
+            'school_id' => $this->school->id,
             'student_pkl_id' => $this->spkl->id,
-            'status' => 'sakit',
+            'type' => 'dinas_luar',
+            'start_date' => '2026-08-14',
+            'end_date' => '2026-08-14',
+            'reason' => 'Instalasi di lokasi klien',
+            'status' => 'pending',
         ]);
+
+        $this->actingAs($this->dudiUser)
+            ->post(route('dudi.requests.bulk'), [
+                'request_ids' => [$dinasReq->id],
+                'action' => 'approve',
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals('approved', $dinasReq->fresh()->status);
+        $this->assertNotNull($j1->fresh());
     }
 }

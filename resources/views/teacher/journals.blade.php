@@ -199,9 +199,6 @@
                         @endphp
                         <div class="bg-white p-4 rounded-xl border border-slate-200/70 shadow-2xs flex flex-col md:flex-row md:items-start justify-between gap-4 hover:border-slate-300 transition-colors">
                             <div class="flex items-start gap-3 flex-1 min-w-0">
-                                @if($isPendingItem)
-                                    <input type="checkbox" value="{{ $sj->id }}" class="bulk-checkbox-teacher-journals mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer shrink-0" title="Pilih jurnal ini untuk diproses massal">
-                                @endif
                                 <div class="space-y-2 flex-1 min-w-0">
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <span class="inline-flex items-center gap-1 text-xs font-bold text-slate-900 font-mono">
@@ -281,22 +278,15 @@
                 </p>
             </x-card>
         @else
-            <!-- Bulk Action Queue Toolbar -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-50/90 border border-slate-200/80 rounded-2xl shadow-2xs">
-                <div class="flex items-center space-x-3">
-                    <input type="checkbox" id="master-checkbox-pending" data-master-for="teacher-journals" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer">
-                    <label for="master-checkbox-pending" class="text-xs font-bold text-slate-800 cursor-pointer select-none">
-                        Pilih Semua Antrean ({{ $allPendingJournals->count() }})
-                    </label>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+            <!-- Queue Info Bar (Verifikasi Satu per Satu) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 bg-slate-50/90 border border-slate-200/80 rounded-2xl shadow-2xs">
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
                         {{ $allPendingJournals->count() }} Menunggu Verifikasi
                     </span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="selectAllPendingAndApprove()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
-                        <svg class="w-3.5 h-3.5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                        <span>Setujui Semua Antrean</span>
-                    </button>
+                    <span class="text-xs font-medium text-slate-600">
+                        Periksa dan verifikasi setiap jurnal siswa secara teliti satu per satu.
+                    </span>
                 </div>
             </div>
 
@@ -306,7 +296,6 @@
                         <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                             <div class="space-y-3 flex-1 min-w-0">
                                 <div class="flex items-start space-x-3">
-                                    <input type="checkbox" value="{{ $pj->id }}" class="bulk-checkbox-teacher-journals mt-2.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer shrink-0" title="Pilih jurnal ini untuk diproses massal">
                                     <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center shrink-0">
                                         {{ substr($pj->studentPkl->student->user->name, 0, 1) }}
                                     </div>
@@ -421,29 +410,16 @@
                 <table class="w-full text-left text-xs border-collapse">
                     <thead class="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 font-extrabold uppercase text-[10px] tracking-wider">
                         <tr>
-                            <th class="py-3 px-3 w-9 text-center">
-                                <input type="checkbox" id="master-checkbox-teacher-journals" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                            </th>
-                            <th class="py-3 px-3">Siswa &amp; Penempatan</th>
-                            <th class="py-3 px-3">Tanggal Jurnal</th>
-                            <th class="py-3 px-3">Ringkasan Aktivitas</th>
-                            <th class="py-3 px-3 text-center">Status</th>
+                            <th class="py-3 px-4">Siswa &amp; Penempatan</th>
+                            <th class="py-3 px-4">Tanggal Jurnal</th>
+                            <th class="py-3 px-4">Ringkasan Aktivitas</th>
+                            <th class="py-3 px-4 text-center">Status</th>
                             <th class="py-3 px-3 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                         @forelse($journals as $j)
                             <tr class="hover:bg-slate-50/70 transition-colors group">
-                                <td class="py-3 px-3 text-center">
-                                    @php
-                    $canReviewModal = ($j->status === 'review_guru') || ($j->status === 'submitted' && !($j->studentPkl->company->requires_industry_approval ?? true));
-                @endphp
-                @if($canReviewModal)
-                                        <input type="checkbox" value="{{ $j->id }}" class="bulk-checkbox-teacher-journals rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    @else
-                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-300 inline-block" title="Hanya jurnal berstatus butuh review yang dapat dipilih"></span>
-                                    @endif
-                                </td>
                                 <!-- Student Column -->
                                 <td class="py-3 px-4">
                                     <div class="flex items-center space-x-2.5">
@@ -510,7 +486,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-12">
+                                <td colspan="5" class="py-12">
                                     <x-empty-state 
                                         title="Tidak Ada Jurnal" 
                                         description="Tidak ada data jurnal yang ditemukan."
@@ -529,16 +505,6 @@
             @endif
         </x-card>
     </div>
-
-    <!-- Bulk Action Bar -->
-    <x-bulk-action-bar 
-        barId="teacher-journals"
-        :formAction="route('guru.journals.bulk')"
-        idParam="journal_ids[]"
-        itemLabel="jurnal"
-        rejectActionLabel="Minta Revisi"
-        rejectActionValue="revision"
-    />
 
 </div>
 @endif
@@ -763,18 +729,6 @@
     function closeJournalModal(id) {
         const modal = document.getElementById('modal-journal-' + id);
         if (modal) modal.classList.add('hidden');
-    }
-
-    function selectAllPendingAndApprove() {
-        const checkboxes = document.querySelectorAll('#view-pending input.bulk-checkbox-teacher-journals');
-        if (checkboxes.length === 0) return;
-        checkboxes.forEach(cb => cb.checked = true);
-        if (typeof window['teacher-journalsUpdateState'] === 'function') {
-            window['teacher-journalsUpdateState']();
-        }
-        if (typeof window['teacher-journalsSubmitApprove'] === 'function') {
-            window['teacher-journalsSubmitApprove']();
-        }
     }
 
     document.addEventListener('keydown', function(e) {
