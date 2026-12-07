@@ -13,14 +13,24 @@ class TestWebPushNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return $this->isWebPushAvailableFor($notifiable) ? [WebPushChannel::class] : [];
+        if (blank(config('webpush.vapid.public_key')) || blank(config('webpush.vapid.private_key'))) {
+            return [];
+        }
+
+        if (! method_exists($notifiable, 'pushSubscriptions') || ! $notifiable->pushSubscriptions()->exists()) {
+            return [];
+        }
+
+        return [WebPushChannel::class];
     }
 
     public function toWebPush(object $notifiable, object $notification): WebPushMessage
     {
-        $url = ($notifiable->role ?? null) === 'guru-pembimbing'
-            ? '/guru/dashboard'
-            : '/siswa/beranda';
+        $url = match ($notifiable->role ?? null) {
+            'guru-pembimbing' => '/guru/dashboard',
+            'admin-sekolah' => '/admin-sekolah/dashboard',
+            default => '/siswa/beranda',
+        };
 
         return $this->buildWebPushMessage(
             title: 'Notifikasi VokaTrack Aktif',

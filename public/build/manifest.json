@@ -7,8 +7,8 @@
       "resources/js/app.js"
     ]
   },
-  "_pwa-core-D1i0F0s0.js": {
-    "file": "assets/pwa-core-D1i0F0s0.js",
+  "_pwa-core-C3HaEN3q.js": {
+    "file": "assets/pwa-core-C3HaEN3q.js",
     "name": "pwa-core"
   },
   "resources/css/app.css": {
@@ -30,21 +30,21 @@
     ]
   },
   "resources/js/student-pwa.js": {
-    "file": "assets/student-pwa-CjNoI8gl.js",
+    "file": "assets/student-pwa-Br7Aol1_.js",
     "name": "student-pwa",
     "src": "resources/js/student-pwa.js",
     "isEntry": true,
     "imports": [
-      "_pwa-core-D1i0F0s0.js"
+      "_pwa-core-C3HaEN3q.js"
     ]
   },
   "resources/js/teacher-pwa.js": {
-    "file": "assets/teacher-pwa-tqkym72N.js",
+    "file": "assets/teacher-pwa-lF8mbuBs.js",
     "name": "teacher-pwa",
     "src": "resources/js/teacher-pwa.js",
     "isEntry": true,
     "imports": [
-      "_pwa-core-D1i0F0s0.js"
+      "_pwa-core-C3HaEN3q.js"
     ]
   }
 }

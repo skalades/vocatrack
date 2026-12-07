@@ -83,6 +83,16 @@ class User extends Authenticatable
         return $this->wantsChannel('mail', $type);
     }
 
+    /**
+     * Ambil langganan WebPush tanpa memicu LazyLoadingViolationException saat preventLazyLoading aktif.
+     */
+    public function routeNotificationForWebPush(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->relationLoaded('pushSubscriptions')
+            ? $this->pushSubscriptions
+            : $this->pushSubscriptions()->get();
+    }
+
     public function isKajur(?int $majorId = null): bool
     {
         return (bool) $this->teacher?->isMajorHead($majorId);

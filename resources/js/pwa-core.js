@@ -549,6 +549,13 @@ export function initPwaCore(options = {}) {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
+                if (data.resubscribe) {
+                    const reg = await navigator.serviceWorker?.getRegistration('/').catch(() => null);
+                    const sub = await reg?.pushManager?.getSubscription().catch(() => null);
+                    await sub?.unsubscribe().catch(() => {});
+                    safeStorage(() => localStorage.removeItem('vt-push-synced-user'));
+                    await syncPushUiState();
+                }
                 showToast(data.message || 'Gagal mengirim tes notifikasi.', 'error');
                 return false;
             }

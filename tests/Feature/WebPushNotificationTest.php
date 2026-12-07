@@ -299,4 +299,77 @@ class WebPushNotificationTest extends TestCase
         $this->assertStringContainsString('data-vapid-public-key="BTestVapidPublicKeyForBlade"', $html);
         $this->assertStringContainsString('id="pwa-push-section"', $html);
     }
+
+    public function test_webpush_channel_receives_psr3_logger_and_send_test_handles_all_states_gracefully(): void
+    {
+        // Pastikan WebPushChannel menerima PSR-3 logger agar peringatan lingkungan PHP
+        // (seperti tanpa gmp/bcmath) tidak memicu trigger_error() -> HTTP 500 di Laravel.
+        $channel = app(WebPushChannel::class);
+        $channelRef = new \ReflectionProperty($channel, 'webPush');
+        $webPush = $channelRef->getValue($channel);
+        $loggerRef = new \ReflectionProperty($webPush, 'logger');
+        $this->assertNotNull($loggerRef->getValue($webPush));
+
+        // 1. Tanpa VAPID -> 503 JSON
+        config()->set('webpush.vapid.public_key', null);
+        config()->set('webpush.vapid.private_key', null);
+        $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(503)
+            ->assertJson(['ok' => false]);
+
+        // 2. VAPID ada tapi belum subscribe -> 422 JSON
+        config()->set('webpush.vapid.public_key', 'invalid-short-key');
+        config()->set('webpush.vapid.private_key', 'invalid-short-priv');
+        $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(422)
+            ->assertJson(['ok' => false]);
+
+        // 3. VAPID tidak valid saat subscribe ada -> ditangkap bersih (503 JSON, bukan 500 mentah)
+        $this->studentUser->updatePushSubscription(
+            'https://fcm.googleapis.com/fcm/send/sample-test-endpoint',
+            'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+            'tBHItJI5svbpez7KI4CCXg',
+            'aes128gcm'
+        );
+
+        $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(503)
+            ->assertJson([
+                'ok' => false,
+            ]);
+
+        // 4. Pengiriman sukses melalui WebPushChannel mock -> 200 OK
+        $successReport = new \Minishlink\WebPush\MessageSentReport(
+            new \GuzzleHttp\Psr7\Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
+            new \GuzzleHttp\Psr7\Response(201),
+            true
+        );
+        $mockChannel = \Mockery::mock(WebPushChannel::class);
+        $mockChannel->shouldReceive('send')->once()->andReturn([$successReport]);
+        $this->app->instance(WebPushChannel::class, $mockChannel);
+
+        $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        // 5. Subscription kedaluwarsa (410 Gone) -> 410 JSON + resubscribe=true
+        $expiredReport = new \Minishlink\WebPush\MessageSentReport(
+            new \GuzzleHttp\Psr7\Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
+            new \GuzzleHttp\Psr7\Response(410),
+            false,
+            'Gone'
+        );
+        $mockExpiredChannel = \Mockery::mock(WebPushChannel::class);
+        $mockExpiredChannel->shouldReceive('send')->once()->andReturn([$expiredReport]);
+        $this->app->instance(WebPushChannel::class, $mockExpiredChannel);
+
+        $this->actingAs($this->studentUser)
+            ->postJson(route('push-subscriptions.test'))
+            ->assertStatus(410)
+            ->assertJson(['ok' => false, 'resubscribe' => true]);
+    }
 }

@@ -3,9 +3,15 @@
 namespace App\Providers;
 
 use App\Models\PlatformSetting;
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+use Minishlink\WebPush\WebPush;
+use NotificationChannels\WebPush\WebPushChannel;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         $this->applyPlatformMailSettings();
+        $this->configureWebPush();
 
         // Share system branding globally across all views
         View::composer('*', function ($view) {
@@ -67,6 +74,61 @@ class AppServiceProvider extends ServiceProvider
             'mail.from.address' => PlatformSetting::get('mail_from_address') ?: config('mail.from.address'),
             'mail.from.name' => PlatformSetting::get('mail_from_name') ?: config('mail.from.name'),
         ]);
+    }
+
+    /**
+     * Pasang PSR-3 logger ke Minishlink\WebPush agar peringatan lingkungan PHP (mis. tanpa
+     * ekstensi gmp/bcmath di aaPanel) dicatat ke log Laravel, bukan memicu trigger_error()
+     * E_USER_NOTICE yang dikonversi Laravel menjadi ErrorException 500.
+     */
+    protected function configureWebPush(): void
+    {
+        $this->app->booted(function (): void {
+            $this->app->when(WebPushChannel::class)
+                ->needs(WebPush::class)
+                ->give(function (): WebPush {
+                    $webpush = (array) config('webpush', []);
+                    $vapid = (array) ($webpush['vapid'] ?? []);
+                    $publicKey = trim((string) ($vapid['public_key'] ?? ''));
+                    $privateKey = trim((string) ($vapid['private_key'] ?? ''));
+
+                    $auth = [];
+                    if ($publicKey !== '' && $privateKey !== '') {
+                        $subject = trim((string) ($vapid['subject'] ?? ''));
+                        if ($subject === '') {
+                            $subject = url('/');
+                        }
+
+                        $auth['VAPID'] = [
+                            'subject' => $subject,
+                            'publicKey' => $publicKey,
+                            'privateKey' => $privateKey,
+                        ];
+
+                        $pemFile = trim((string) ($vapid['pem_file'] ?? ''));
+                        if ($pemFile !== '') {
+                            $auth['VAPID']['pemFile'] = Str::startsWith($pemFile, 'storage')
+                                ? base_path($pemFile)
+                                : $pemFile;
+                        }
+                    }
+
+                    $clientOptions = (array) ($webpush['client_options'] ?? []);
+                    $httpFactory = new HttpFactory;
+
+                    return (new WebPush(
+                        auth: $auth,
+                        defaultOptions: [],
+                        client: new Client(['timeout' => 30, ...$clientOptions]),
+                        requestFactory: $httpFactory,
+                        streamFactory: $httpFactory,
+                        asyncClient: null,
+                        logger: Log::getLogger(),
+                    ))
+                        ->setReuseVAPIDHeaders(true)
+                        ->setAutomaticPadding($webpush['automatic_padding'] ?? true);
+                });
+        });
     }
 }
 

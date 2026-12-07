@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Notifications\TestWebPushNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Minishlink\WebPush\MessageSentReport;
+use NotificationChannels\WebPush\WebPushChannel;
 
 class PushSubscriptionController extends Controller
 {
@@ -63,11 +66,76 @@ class PushSubscriptionController extends Controller
             ], 422);
         }
 
-        $user->notifyNow(new TestWebPushNotification());
+        try {
+            $user->loadMissing('pushSubscriptions');
+
+            /** @var WebPushChannel $channel */
+            $channel = app(WebPushChannel::class);
+            $reports = $channel->send($user, new TestWebPushNotification());
+        } catch (\Throwable $e) {
+            Log::error('[WEBPUSH TEST] Gagal mengirim notifikasi uji coba', [
+                'user_id' => $user->id,
+                'role' => $user->role,
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'file' => $e->getFile() . ':' . $e->getLine(),
+            ]);
+
+            $errMsg = $e->getMessage();
+            $friendlyMessage = str_contains($errMsg, '[VAPID]')
+                ? 'Konfigurasi kunci VAPID Web Push di server tidak valid. Hubungi admin untuk memeriksa VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY.'
+                : (str_contains(strtolower($errMsg), 'openssl') || str_contains(strtolower($errMsg), 'local key')
+                    ? 'Server gagal mengenkripsi pesan Web Push (OpenSSL). Periksa ekstensi OpenSSL pada PHP server.'
+                    : 'Gagal mengirim notifikasi uji coba dari server. Silakan cek log server atau aktifkan ulang notifikasi.');
+
+            return response()->json([
+                'ok' => false,
+                'message' => $friendlyMessage,
+            ], 503);
+        }
+
+        $sentCount = 0;
+        $expiredCount = 0;
+        $reasons = [];
+
+        foreach ($reports as $report) {
+            if (! $report instanceof MessageSentReport) {
+                continue;
+            }
+
+            if ($report->isSuccess()) {
+                $sentCount++;
+            } else {
+                if ($report->isSubscriptionExpired()) {
+                    $expiredCount++;
+                }
+                $reasons[] = $report->getReason();
+            }
+        }
+
+        if ($sentCount > 0) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Notifikasi uji coba telah dikirim ke perangkat Anda.',
+            ]);
+        }
+
+        if ($expiredCount > 0 && $expiredCount === count($reports)) {
+            return response()->json([
+                'ok' => false,
+                'resubscribe' => true,
+                'message' => 'Langganan notifikasi perangkat ini sudah kedaluwarsa. Silakan ketuk Aktifkan Notifikasi ulang.',
+            ], 410);
+        }
+
+        Log::warning('[WEBPUSH TEST] Layanan push menolak pengiriman uji coba', [
+            'user_id' => $user->id,
+            'reasons' => $reasons,
+        ]);
 
         return response()->json([
-            'ok' => true,
-            'message' => 'Notifikasi uji coba telah dikirim ke perangkat Anda.',
-        ]);
+            'ok' => false,
+            'message' => 'Layanan push menolak pengiriman notifikasi. Coba matikan lalu aktifkan ulang notifikasi di perangkat ini.',
+        ], 502);
     }
 }
