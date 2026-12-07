@@ -384,4 +384,100 @@ class AdminAttendanceMonitoringTest extends TestCase
             (string) $singleMajorResponse->headers->get('content-disposition')
         );
     }
+
+    public function test_pdf_export_adapts_columns_and_summary_to_selected_compliance_scope(): void
+    {
+        $this->actingAs($this->adminUser);
+        $date = '2026-11-26';
+        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+
+        // 1. Export Belum Absen Masuk -> hanya fokus absen masuk, tidak mencampur pulang & jurnal
+        $checkinPdfRes = $this->get(route('adminsekolah.attendance-monitoring.pdf', [
+            'date' => $date,
+            'compliance' => 'missing_checkin',
+        ]));
+        $checkinPdfRes->assertOk();
+        $this->assertStringContainsString(
+            'Laporan_Belum_Absen_Masuk_Per_Jurusan_2026-11-26.pdf',
+            (string) $checkinPdfRes->headers->get('content-disposition')
+        );
+
+        $checkinData = $service->getDailyMonitoringPdfData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'missing_checkin',
+        ]);
+        $checkinHtml = view('reports.attendance_monitoring_pdf', [
+            'school' => $this->school,
+            'monitoring' => $checkinData,
+            'majorLabel' => 'Semua Jurusan (Dipisah Per Jurusan)',
+            'companyLabel' => 'Semua Perusahaan (DU/DI)',
+            'teacherLabel' => 'Semua Guru Pembimbing',
+            'complianceLabel' => 'Belum Absen Masuk',
+            'searchQuery' => '',
+            'logoPath' => null,
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+        ])->render();
+
+        $this->assertStringContainsString('Daftar Siswa Belum Absen Masuk PKL', $checkinHtml);
+        $this->assertStringContainsString('Status Absen Masuk', $checkinHtml);
+        $this->assertStringContainsString('Sudah Absen Masuk', $checkinHtml);
+        $this->assertStringContainsString('Siswa Belum Masuk', $checkinHtml);
+        $this->assertStringNotContainsString('Siswa Belum Pulang', $checkinHtml);
+        $this->assertStringNotContainsString('Belum Absen Pulang', $checkinHtml);
+        $this->assertStringNotContainsString('Menunggu Masuk', $checkinHtml);
+        $this->assertStringNotContainsString('Belum Isi Jurnal', $checkinHtml);
+        $this->assertStringNotContainsString('Jurnal Harian</th>', $checkinHtml);
+
+        // 2. Export Belum Absen Pulang -> hanya fokus absen masuk & pulang, tanpa jurnal
+        $checkoutData = $service->getDailyMonitoringPdfData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'missing_checkout',
+        ]);
+        $checkoutHtml = view('reports.attendance_monitoring_pdf', [
+            'school' => $this->school,
+            'monitoring' => $checkoutData,
+            'majorLabel' => 'Semua Jurusan (Dipisah Per Jurusan)',
+            'companyLabel' => 'Semua Perusahaan (DU/DI)',
+            'teacherLabel' => 'Semua Guru Pembimbing',
+            'complianceLabel' => 'Belum Absen Pulang',
+            'searchQuery' => '',
+            'logoPath' => null,
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+        ])->render();
+
+        $this->assertStringContainsString('Daftar Siswa Belum Absen Pulang PKL', $checkoutHtml);
+        $this->assertStringContainsString('Sudah Absen Pulang', $checkoutHtml);
+        $this->assertStringContainsString('Siswa Belum Pulang', $checkoutHtml);
+        $this->assertStringNotContainsString('Siswa Belum Masuk', $checkoutHtml);
+        $this->assertStringNotContainsString('Belum Isi Jurnal', $checkoutHtml);
+        $this->assertStringNotContainsString('Jurnal Harian</th>', $checkoutHtml);
+
+        // 3. Export Belum Isi Jurnal -> hanya fokus jurnal harian, tanpa kolom absen masuk/pulang
+        $journalData = $service->getDailyMonitoringPdfData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'missing_journal',
+        ]);
+        $journalHtml = view('reports.attendance_monitoring_pdf', [
+            'school' => $this->school,
+            'monitoring' => $journalData,
+            'majorLabel' => 'Semua Jurusan (Dipisah Per Jurusan)',
+            'companyLabel' => 'Semua Perusahaan (DU/DI)',
+            'teacherLabel' => 'Semua Guru Pembimbing',
+            'complianceLabel' => 'Belum Isi Jurnal Harian',
+            'searchQuery' => '',
+            'logoPath' => null,
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+        ])->render();
+
+        $this->assertStringContainsString('Daftar Siswa Belum Isi Jurnal Harian PKL', $journalHtml);
+        $this->assertStringContainsString('Status Jurnal Harian', $journalHtml);
+        $this->assertStringContainsString('Sudah Isi Jurnal', $journalHtml);
+        $this->assertStringNotContainsString('Belum Absen Masuk', $journalHtml);
+        $this->assertStringNotContainsString('Belum Absen Pulang', $journalHtml);
+        $this->assertStringNotContainsString('Absen Masuk</th>', $journalHtml);
+        $this->assertStringNotContainsString('Absen Pulang</th>', $journalHtml);
+    }
 }

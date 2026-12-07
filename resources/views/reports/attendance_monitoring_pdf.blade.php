@@ -120,6 +120,10 @@
             background-color: #fffbeb;
             border-color: #fde68a;
         }
+        .kpi-cell-success {
+            background-color: #f0fdf4;
+            border-color: #bbf7d0;
+        }
         .kpi-num {
             font-size: 13pt;
             font-weight: bold;
@@ -131,6 +135,9 @@
         }
         .kpi-cell-warn .kpi-num {
             color: #92400e;
+        }
+        .kpi-cell-success .kpi-num {
+            color: #166534;
         }
         .kpi-lbl {
             font-size: 6.8pt;
@@ -293,8 +300,42 @@
     $dateCarbon = $monitoring['date_carbon'];
     $majorSummary = $monitoring['major_summary'];
     $majorGroups = $monitoring['major_groups'];
+    $compliance = $monitoring['compliance'] ?? 'needs_attention';
     $showSummaryPage = $majorSummary->count() > 1;
     $resolvedLogoUri = $logoUri ?? ($logoPath ?? null);
+
+    $isCheckinOnly = $compliance === 'missing_checkin';
+    $isCheckoutOnly = $compliance === 'missing_checkout';
+    $isJournalOnly = $compliance === 'missing_journal';
+    $isSingleFocus = $isCheckinOnly || $isCheckoutOnly || $isJournalOnly;
+
+    $reportTitle = match ($compliance) {
+        'missing_checkin' => 'Daftar Siswa Belum Absen Masuk PKL',
+        'missing_checkout' => 'Daftar Siswa Belum Absen Pulang PKL',
+        'missing_journal' => 'Daftar Siswa Belum Isi Jurnal Harian PKL',
+        'needs_attention' => 'Daftar Siswa Belum Absen & Belum Isi Jurnal PKL',
+        'complete' => 'Daftar Siswa Lengkap Absensi & Jurnal Harian PKL',
+        'exempt' => 'Daftar Siswa Izin / Libur / Off Shift PKL',
+        default => 'Daftar Kepatuhan Absensi & Jurnal Harian Siswa PKL',
+    };
+
+    $summaryHeading = match ($compliance) {
+        'missing_checkin' => 'Ringkasan Belum Absen Masuk Per Jurusan',
+        'missing_checkout' => 'Ringkasan Belum Absen Pulang Per Jurusan',
+        'missing_journal' => 'Ringkasan Belum Isi Jurnal Harian Per Jurusan',
+        default => 'Ringkasan Kepatuhan Per Jurusan',
+    };
+
+    $emptyGlobalMessage = match ($compliance) {
+        'missing_checkin' => 'Seluruh siswa wajib hadir telah melakukan absen masuk pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        'missing_checkout' => 'Seluruh siswa yang hadir telah melakukan absen pulang pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        'missing_journal' => 'Seluruh siswa wajib hadir telah mengisi jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        default => 'Seluruh siswa wajib hadir telah melakukan absensi dan pengisian jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+    };
+
+    $checkedInTotal = max(0, (int) $stats['expected'] - (int) $stats['missing_checkin']);
+    $checkedOutTotal = max(0, $checkedInTotal - (int) $stats['missing_checkout']);
+    $journalFilledTotal = max(0, (int) $stats['expected'] - (int) $stats['missing_journal']);
 @endphp
 
 <!-- ==================== HEADER & RINGKASAN ==================== -->
@@ -314,7 +355,7 @@
             @endif
             <td style="vertical-align: middle;">
                 <span class="header-badge">Laporan Monitoring Harian PKL &bull; Per Jurusan</span>
-                <h1 class="header-title">Daftar Kepatuhan Absensi &amp; Jurnal Harian Siswa PKL</h1>
+                <h1 class="header-title">{{ $reportTitle }}</h1>
                 <p class="header-school">
                     <strong>{{ $school->name ?? 'SMK Terpadu' }}</strong>
                     @if($school?->npsn) &bull; NPSN: {{ $school->npsn }} @endif
@@ -362,56 +403,145 @@
 
 <table class="kpi-table">
     <tr>
-        <td class="kpi-cell">
-            <div class="kpi-num">{{ $stats['expected'] }}</div>
-            <div class="kpi-lbl">Wajib Hadir (Dari {{ $stats['total'] }})</div>
-        </td>
-        <td class="kpi-cell {{ $stats['missing_checkin'] > 0 ? 'kpi-cell-danger' : '' }}">
-            <div class="kpi-num">{{ $stats['missing_checkin'] }}</div>
-            <div class="kpi-lbl">Belum Absen Masuk</div>
-        </td>
-        <td class="kpi-cell {{ $stats['missing_checkout'] > 0 ? 'kpi-cell-warn' : '' }}">
-            <div class="kpi-num">{{ $stats['missing_checkout'] }}</div>
-            <div class="kpi-lbl">Belum Absen Pulang</div>
-        </td>
-        <td class="kpi-cell {{ $stats['missing_journal'] > 0 ? 'kpi-cell-warn' : '' }}">
-            <div class="kpi-num">{{ $stats['missing_journal'] }}</div>
-            <div class="kpi-lbl">Belum Isi Jurnal</div>
-        </td>
-        <td class="kpi-cell">
-            <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
-            <div class="kpi-lbl">Total Data Diekspor</div>
-        </td>
+        @if($isCheckinOnly)
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['expected'] }}</div>
+                <div class="kpi-lbl">Wajib Hadir (Dari {{ $stats['total'] }})</div>
+            </td>
+            <td class="kpi-cell kpi-cell-success" style="width: 25%;">
+                <div class="kpi-num">{{ $checkedInTotal }}</div>
+                <div class="kpi-lbl">Sudah Absen Masuk</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_checkin'] > 0 ? 'kpi-cell-danger' : '' }}" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['missing_checkin'] }}</div>
+                <div class="kpi-lbl">Belum Absen Masuk</div>
+            </td>
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
+                <div class="kpi-lbl">Total Data Diekspor</div>
+            </td>
+        @elseif($isCheckoutOnly)
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['expected'] }}</div>
+                <div class="kpi-lbl">Wajib Hadir (Dari {{ $stats['total'] }})</div>
+            </td>
+            <td class="kpi-cell kpi-cell-success" style="width: 25%;">
+                <div class="kpi-num">{{ $checkedOutTotal }}</div>
+                <div class="kpi-lbl">Sudah Absen Pulang</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_checkout'] > 0 ? 'kpi-cell-warn' : '' }}" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['missing_checkout'] }}</div>
+                <div class="kpi-lbl">Belum Absen Pulang</div>
+            </td>
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
+                <div class="kpi-lbl">Total Data Diekspor</div>
+            </td>
+        @elseif($isJournalOnly)
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['expected'] }}</div>
+                <div class="kpi-lbl">Wajib Hadir (Dari {{ $stats['total'] }})</div>
+            </td>
+            <td class="kpi-cell kpi-cell-success" style="width: 25%;">
+                <div class="kpi-num">{{ $journalFilledTotal }}</div>
+                <div class="kpi-lbl">Sudah Isi Jurnal</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_journal'] > 0 ? 'kpi-cell-warn' : '' }}" style="width: 25%;">
+                <div class="kpi-num">{{ $stats['missing_journal'] }}</div>
+                <div class="kpi-lbl">Belum Isi Jurnal</div>
+            </td>
+            <td class="kpi-cell" style="width: 25%;">
+                <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
+                <div class="kpi-lbl">Total Data Diekspor</div>
+            </td>
+        @else
+            <td class="kpi-cell">
+                <div class="kpi-num">{{ $stats['expected'] }}</div>
+                <div class="kpi-lbl">Wajib Hadir (Dari {{ $stats['total'] }})</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_checkin'] > 0 ? 'kpi-cell-danger' : '' }}">
+                <div class="kpi-num">{{ $stats['missing_checkin'] }}</div>
+                <div class="kpi-lbl">Belum Absen Masuk</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_checkout'] > 0 ? 'kpi-cell-warn' : '' }}">
+                <div class="kpi-num">{{ $stats['missing_checkout'] }}</div>
+                <div class="kpi-lbl">Belum Absen Pulang</div>
+            </td>
+            <td class="kpi-cell {{ $stats['missing_journal'] > 0 ? 'kpi-cell-warn' : '' }}">
+                <div class="kpi-num">{{ $stats['missing_journal'] }}</div>
+                <div class="kpi-lbl">Belum Isi Jurnal</div>
+            </td>
+            <td class="kpi-cell">
+                <div class="kpi-num">{{ $monitoring['total_exported'] }}</div>
+                <div class="kpi-lbl">Total Data Diekspor</div>
+            </td>
+        @endif
     </tr>
 </table>
 
 @if($showSummaryPage)
-    <div class="section-heading">Ringkasan Kepatuhan Per Jurusan ({{ $dateCarbon->isoFormat('D MMMM Y') }})</div>
+    <div class="section-heading">{{ $summaryHeading }} ({{ $dateCarbon->isoFormat('D MMMM Y') }})</div>
     <table class="data-table">
         <thead>
             <tr>
                 <th style="width: 5%;" class="text-center">No</th>
-                <th style="width: 31%;">Jurusan</th>
-                <th style="width: 10%;" class="text-right">Siswa Aktif</th>
-                <th style="width: 10%;" class="text-right">Wajib Hadir</th>
-                <th style="width: 11%;" class="text-right">Belum Masuk</th>
-                <th style="width: 11%;" class="text-right">Belum Pulang</th>
-                <th style="width: 11%;" class="text-right">Belum Jurnal</th>
-                <th style="width: 11%;" class="text-right">Data Lampiran</th>
+                @if($isCheckinOnly)
+                    <th style="width: 43%;">Jurusan</th>
+                    <th style="width: 13%;" class="text-right">Siswa Aktif</th>
+                    <th style="width: 13%;" class="text-right">Wajib Hadir</th>
+                    <th style="width: 13%;" class="text-right">Sudah Masuk</th>
+                    <th style="width: 13%;" class="text-right">Belum Masuk</th>
+                @elseif($isCheckoutOnly)
+                    <th style="width: 43%;">Jurusan</th>
+                    <th style="width: 13%;" class="text-right">Siswa Aktif</th>
+                    <th style="width: 13%;" class="text-right">Wajib Hadir</th>
+                    <th style="width: 13%;" class="text-right">Sudah Pulang</th>
+                    <th style="width: 13%;" class="text-right">Belum Pulang</th>
+                @elseif($isJournalOnly)
+                    <th style="width: 43%;">Jurusan</th>
+                    <th style="width: 13%;" class="text-right">Siswa Aktif</th>
+                    <th style="width: 13%;" class="text-right">Wajib Hadir</th>
+                    <th style="width: 13%;" class="text-right">Sudah Jurnal</th>
+                    <th style="width: 13%;" class="text-right">Belum Jurnal</th>
+                @else
+                    <th style="width: 31%;">Jurusan</th>
+                    <th style="width: 10%;" class="text-right">Siswa Aktif</th>
+                    <th style="width: 10%;" class="text-right">Wajib Hadir</th>
+                    <th style="width: 11%;" class="text-right">Belum Masuk</th>
+                    <th style="width: 11%;" class="text-right">Belum Pulang</th>
+                    <th style="width: 11%;" class="text-right">Belum Jurnal</th>
+                    <th style="width: 11%;" class="text-right">Data Lampiran</th>
+                @endif
             </tr>
         </thead>
         <tbody>
             @foreach($majorSummary as $index => $summaryGroup)
-                @php $ms = $summaryGroup['stats']; @endphp
+                @php
+                    $ms = $summaryGroup['stats'];
+                    $msCheckedIn = max(0, (int) $ms['expected'] - (int) $ms['missing_checkin']);
+                    $msCheckedOut = max(0, $msCheckedIn - (int) $ms['missing_checkout']);
+                    $msJournalFilled = max(0, (int) $ms['expected'] - (int) $ms['missing_journal']);
+                @endphp
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td class="font-bold">{{ $summaryGroup['major_label'] }}</td>
                     <td class="text-right">{{ $ms['total'] }}</td>
                     <td class="text-right">{{ $ms['expected'] }}</td>
-                    <td class="text-right font-bold" style="{{ $ms['missing_checkin'] > 0 ? 'color: #991b1b;' : '' }}">{{ $ms['missing_checkin'] }}</td>
-                    <td class="text-right font-bold" style="{{ $ms['missing_checkout'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_checkout'] }}</td>
-                    <td class="text-right font-bold" style="{{ $ms['missing_journal'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_journal'] }}</td>
-                    <td class="text-right font-bold">{{ $ms['exported_count'] }}</td>
+                    @if($isCheckinOnly)
+                        <td class="text-right" style="color: #166534;">{{ $msCheckedIn }}</td>
+                        <td class="text-right font-bold" style="{{ $ms['missing_checkin'] > 0 ? 'color: #991b1b;' : '' }}">{{ $ms['missing_checkin'] }}</td>
+                    @elseif($isCheckoutOnly)
+                        <td class="text-right" style="color: #166534;">{{ $msCheckedOut }}</td>
+                        <td class="text-right font-bold" style="{{ $ms['missing_checkout'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_checkout'] }}</td>
+                    @elseif($isJournalOnly)
+                        <td class="text-right" style="color: #166534;">{{ $msJournalFilled }}</td>
+                        <td class="text-right font-bold" style="{{ $ms['missing_journal'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_journal'] }}</td>
+                    @else
+                        <td class="text-right font-bold" style="{{ $ms['missing_checkin'] > 0 ? 'color: #991b1b;' : '' }}">{{ $ms['missing_checkin'] }}</td>
+                        <td class="text-right font-bold" style="{{ $ms['missing_checkout'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_checkout'] }}</td>
+                        <td class="text-right font-bold" style="{{ $ms['missing_journal'] > 0 ? 'color: #92400e;' : '' }}">{{ $ms['missing_journal'] }}</td>
+                        <td class="text-right font-bold">{{ $ms['exported_count'] }}</td>
+                    @endif
                 </tr>
             @endforeach
         </tbody>
@@ -421,11 +551,16 @@
 <!-- ==================== RINCIAN TERPISAH PER JURUSAN ==================== -->
 @if($majorGroups->isEmpty())
     <div class="empty-box">
-        <strong>Tidak Ada Siswa Bermasalah pada Filter Ini:</strong> Seluruh siswa wajib hadir telah melakukan absensi dan pengisian jurnal harian pada tanggal {{ $dateCarbon->isoFormat('D MMMM Y') }}.
+        <strong>Tidak Ada Data pada Filter Ini:</strong> {{ $emptyGlobalMessage }}
     </div>
 @else
     @foreach($majorGroups as $group)
-        @php $gs = $group['stats']; @endphp
+        @php
+            $gs = $group['stats'];
+            $gsCheckedIn = max(0, (int) $gs['expected'] - (int) $gs['missing_checkin']);
+            $gsCheckedOut = max(0, $gsCheckedIn - (int) $gs['missing_checkout']);
+            $gsJournalFilled = max(0, (int) $gs['expected'] - (int) $gs['missing_journal']);
+        @endphp
 
         @if($showSummaryPage)
             <div class="page-break"></div>
@@ -442,12 +577,29 @@
         <div class="major-banner">
             <p class="major-banner-title">JURUSAN: {{ $group['major_label'] }}</p>
             <p class="major-banner-stats">
-                Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
-                Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
-                Belum Absen Masuk: <strong>{{ $gs['missing_checkin'] }}</strong> &bull;
-                Belum Absen Pulang: <strong>{{ $gs['missing_checkout'] }}</strong> &bull;
-                Belum Isi Jurnal: <strong>{{ $gs['missing_journal'] }}</strong> &bull;
-                Ditampilkan pada Daftar: <strong>{{ $gs['exported_count'] }} siswa</strong>
+                @if($isCheckinOnly)
+                    Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
+                    Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
+                    Sudah Absen Masuk: <strong>{{ $gsCheckedIn }}</strong> &bull;
+                    Belum Absen Masuk: <strong>{{ $gs['missing_checkin'] }} siswa</strong>
+                @elseif($isCheckoutOnly)
+                    Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
+                    Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
+                    Sudah Absen Pulang: <strong>{{ $gsCheckedOut }}</strong> &bull;
+                    Belum Absen Pulang: <strong>{{ $gs['missing_checkout'] }} siswa</strong>
+                @elseif($isJournalOnly)
+                    Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
+                    Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
+                    Sudah Isi Jurnal: <strong>{{ $gsJournalFilled }}</strong> &bull;
+                    Belum Isi Jurnal: <strong>{{ $gs['missing_journal'] }} siswa</strong>
+                @else
+                    Siswa Aktif: <strong>{{ $gs['total'] }}</strong> &bull;
+                    Wajib Hadir: <strong>{{ $gs['expected'] }}</strong> &bull;
+                    Belum Absen Masuk: <strong>{{ $gs['missing_checkin'] }}</strong> &bull;
+                    Belum Absen Pulang: <strong>{{ $gs['missing_checkout'] }}</strong> &bull;
+                    Belum Isi Jurnal: <strong>{{ $gs['missing_journal'] }}</strong> &bull;
+                    Ditampilkan pada Daftar: <strong>{{ $gs['exported_count'] }} siswa</strong>
+                @endif
             </p>
         </div>
 
@@ -460,12 +612,30 @@
                 <thead>
                     <tr>
                         <th style="width: 4%;" class="text-center">No</th>
-                        <th style="width: 20%;">Siswa &amp; Kelas</th>
-                        <th style="width: 20%;">Perusahaan (DU/DI)</th>
-                        <th style="width: 17%;">Guru Pembimbing</th>
-                        <th style="width: 11%;">Absen Masuk</th>
-                        <th style="width: 11%;">Absen Pulang</th>
-                        <th style="width: 17%;">Jurnal Harian</th>
+                        @if($isCheckinOnly)
+                            <th style="width: 26%;">Siswa &amp; Kelas</th>
+                            <th style="width: 28%;">Perusahaan (DU/DI)</th>
+                            <th style="width: 24%;">Guru Pembimbing</th>
+                            <th style="width: 18%;">Status Absen Masuk</th>
+                        @elseif($isCheckoutOnly)
+                            <th style="width: 24%;">Siswa &amp; Kelas</th>
+                            <th style="width: 24%;">Perusahaan (DU/DI)</th>
+                            <th style="width: 20%;">Guru Pembimbing</th>
+                            <th style="width: 14%;">Absen Masuk</th>
+                            <th style="width: 14%;">Absen Pulang</th>
+                        @elseif($isJournalOnly)
+                            <th style="width: 26%;">Siswa &amp; Kelas</th>
+                            <th style="width: 28%;">Perusahaan (DU/DI)</th>
+                            <th style="width: 24%;">Guru Pembimbing</th>
+                            <th style="width: 18%;">Status Jurnal Harian</th>
+                        @else
+                            <th style="width: 20%;">Siswa &amp; Kelas</th>
+                            <th style="width: 20%;">Perusahaan (DU/DI)</th>
+                            <th style="width: 17%;">Guru Pembimbing</th>
+                            <th style="width: 11%;">Absen Masuk</th>
+                            <th style="width: 11%;">Absen Pulang</th>
+                            <th style="width: 17%;">Jurnal Harian</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -516,18 +686,38 @@
                                     <div class="muted">NIP: {{ $row['teacher_nip'] }}</div>
                                 @endif
                             </td>
-                            <td>
-                                <span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span>
-                            </td>
-                            <td>
-                                <span class="badge {{ $checkoutBadge }}">{{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}</span>
-                            </td>
-                            <td>
-                                <span class="badge {{ $journalBadge }}">{{ $row['is_exempt'] ? '-' : $row['journal_status_label'] }}</span>
-                                @if(!empty($row['journal_summary']))
-                                    <div class="journal-snippet">"{{ $row['journal_summary'] }}"</div>
-                                @endif
-                            </td>
+                            @if($isCheckinOnly)
+                                <td>
+                                    <span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span>
+                                </td>
+                            @elseif($isCheckoutOnly)
+                                <td>
+                                    <span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge {{ $checkoutBadge }}">{{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}</span>
+                                </td>
+                            @elseif($isJournalOnly)
+                                <td>
+                                    <span class="badge {{ $journalBadge }}">{{ $row['is_exempt'] ? '-' : $row['journal_status_label'] }}</span>
+                                    @if(!empty($row['journal_summary']))
+                                        <div class="journal-snippet">"{{ $row['journal_summary'] }}"</div>
+                                    @endif
+                                </td>
+                            @else
+                                <td>
+                                    <span class="badge {{ $checkinBadge }}">{{ $row['checkin_status_label'] }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge {{ $checkoutBadge }}">{{ $row['is_exempt'] ? '-' : $row['checkout_status_label'] }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge {{ $journalBadge }}">{{ $row['is_exempt'] ? '-' : $row['journal_status_label'] }}</span>
+                                    @if(!empty($row['journal_summary']))
+                                        <div class="journal-snippet">"{{ $row['journal_summary'] }}"</div>
+                                    @endif
+                                </td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

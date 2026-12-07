@@ -134,7 +134,13 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
         $majorSlug = $selectedMajorCode
             ? preg_replace('/[^A-Za-z0-9\-_]+/', '_', $selectedMajorCode)
             : 'Per_Jurusan';
-        $filename = "Laporan_Monitoring_Absensi_Jurnal_{$majorSlug}_{$monitoring['date']}.pdf";
+        $filenamePrefix = match ($monitoring['compliance']) {
+            'missing_checkin' => 'Laporan_Belum_Absen_Masuk',
+            'missing_checkout' => 'Laporan_Belum_Absen_Pulang',
+            'missing_journal' => 'Laporan_Belum_Isi_Jurnal',
+            default => 'Laporan_Monitoring_Absensi_Jurnal',
+        };
+        $filename = "{$filenamePrefix}_{$majorSlug}_{$monitoring['date']}.pdf";
 
         $pdf = Pdf::loadView('reports.attendance_monitoring_pdf', array_merge($pdfAssets, [
             'school' => $school,
