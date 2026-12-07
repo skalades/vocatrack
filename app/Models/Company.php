@@ -314,6 +314,89 @@ class Company extends Model
     }
 
     /**
+     * Periksa apakah perusahaan memiliki titik koordinat GPS valid (bukan null, bukan 0,0, dan dalam rentang WGS84).
+     */
+    public function hasValidCoordinates(): bool
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return false;
+        }
+
+        $lat = (float) $this->latitude;
+        $lng = (float) $this->longitude;
+
+        if ($lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
+            return false;
+        }
+
+        return !($lat === 0.0 && $lng === 0.0);
+    }
+
+    /**
+     * Normalisasi input koordinat (mendukung koma desimal Indonesia dan paste gabungan "lat, lng").
+     *
+     * @return array{latitude: mixed, longitude: mixed}
+     */
+    public static function normalizeCoordinateInputs(mixed $rawLat, mixed $rawLng): array
+    {
+        $latStr = is_scalar($rawLat) ? trim((string) $rawLat) : '';
+        $lngStr = is_scalar($rawLng) ? trim((string) $rawLng) : '';
+
+        // Jika admin menempel "lat, lng" sekaligus di kolom Latitude saat Longitude masih kosong
+        if ($latStr !== '' && $lngStr === '' && preg_match('/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/', $latStr, $m) === 1) {
+            $latStr = $m[1];
+            $lngStr = $m[2];
+        }
+
+        $normalizeSingle = static function (string $val): ?string {
+            $cleaned = trim(str_replace(["\xc2\xa0", "\xa0", ' '], '', $val), " '\"");
+            if ($cleaned === '') {
+                return null;
+            }
+            // Konversi koma desimal tunggal (mis. "-7,2188" -> "-7.2188")
+            if (substr_count($cleaned, ',') === 1 && !str_contains($cleaned, '.')) {
+                $cleaned = str_replace(',', '.', $cleaned);
+            }
+
+            return $cleaned;
+        };
+
+        return [
+            'latitude' => $normalizeSingle($latStr),
+            'longitude' => $normalizeSingle($lngStr),
+        ];
+    }
+
+    /**
+     * Aturan validasi bersama untuk koordinat & geofencing DU/DI.
+     */
+    public static function geolocationValidationRules(bool $gpsEnabled = false, mixed $latitude = null, mixed $longitude = null): array
+    {
+        return [
+            'gps_enabled' => ['nullable', 'boolean'],
+            'latitude' => [
+                $gpsEnabled ? 'required' : 'nullable',
+                'numeric',
+                'between:-90,90',
+                function (string $attribute, mixed $value, \Closure $fail) use ($gpsEnabled, $longitude): void {
+                    if (!$gpsEnabled || $value === null || $longitude === null || !is_numeric($value) || !is_numeric($longitude)) {
+                        return;
+                    }
+                    if ((float) $value === 0.0 && (float) $longitude === 0.0) {
+                        $fail('Koordinat (0, 0) tidak valid. Pilih titik lokasi DU/DI yang benar pada peta.');
+                    }
+                },
+            ],
+            'longitude' => [
+                $gpsEnabled ? 'required' : 'nullable',
+                'numeric',
+                'between:-180,180',
+            ],
+            'radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
+        ];
+    }
+
+    /**
      * Aturan validasi bersama untuk jadwal hari kerja & jam kerja khusus perusahaan (termasuk custom per hari).
      */
     public static function scheduleValidationRules(): array

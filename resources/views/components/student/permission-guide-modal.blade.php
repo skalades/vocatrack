@@ -96,20 +96,20 @@
                     <div class="flex-1 min-w-0">
                         <span class="text-[13px] font-bold block text-[#FFE2A4]">Wajib: Aktifkan "Lokasi Tepat" (Precise Location)</span>
                         <p class="text-[11.5px] text-[#F0DBC5] leading-snug mt-0.5">
-                            Jika opsi ini mati, iPhone hanya mengirim koordinat perkiraan radius 1–5 km sehingga geofence kantor gagal. Pastikan toggle <em>Precise Location</em> dalam posisi <strong>ON</strong>.
+                            Buka <strong>Pengaturan → Privasi &amp; Keamanan → Layanan Lokasi → Situs Web Safari</strong>, lalu pastikan <em>Lokasi Tepat (Precise Location)</em> <strong>ON</strong>. Jika mati, iPhone menggeser titik 1–5 km meski di Google Maps akurat.
                         </p>
                     </div>
                 </div>
 
-                <!-- Step 4: Refresh Page -->
+                <!-- Step 4: Matikan Private Relay/VPN & Refresh -->
                 <div class="bg-white/7 border border-white/12 rounded-[20px] p-3.5 flex items-start gap-3">
                     <span class="w-7 h-7 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
-                        3
+                        4
                     </span>
                     <div class="flex-1 min-w-0">
-                        <span class="text-[13px] font-bold block text-white">Muat Ulang / Refresh Halaman</span>
+                        <span class="text-[13px] font-bold block text-white">Buka Langsung di Safari &amp; Muat Ulang</span>
                         <p class="text-[11.5px] text-[#A9C2B9] leading-snug mt-0.5">
-                            Tutup menu pengaturan dan muat ulang halaman ini agar kamera & GPS aktif kembali.
+                            Hindari browser dalam WhatsApp/Instagram dan matikan VPN bila aktif, lalu muat ulang halaman ini.
                         </p>
                     </div>
                 </div>
@@ -117,41 +117,54 @@
 
             <!-- Content Panel: Android Chrome Guide -->
             <div id="panel-android-guide" class="hidden flex flex-col gap-2.5">
-                <!-- Step 1: Ikon Gembok / Setelan -->
+                <!-- Step 1: Izin Situs Chrome -->
                 <div class="bg-white/7 border border-white/12 rounded-[20px] p-3.5 flex items-start gap-3">
                     <span class="w-7 h-7 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
                         1
                     </span>
                     <div class="flex-1 min-w-0">
-                        <span class="text-[13px] font-bold block text-white">Ketuk ikon Gembok / Opsi Situs di Chrome</span>
+                        <span class="text-[13px] font-bold block text-white">Izinkan Kamera &amp; Lokasi di Chrome</span>
                         <p class="text-[11.5px] text-[#A9C2B9] leading-snug mt-0.5">
-                            Terletak di sebelah kiri kolom URL browser Chrome Anda.
+                            Ketuk ikon <strong class="text-white">Setelan/Gembok</strong> di kiri kolom alamat Chrome → <strong class="text-white">Izin</strong> → aktifkan <strong class="text-[#C6F26B]">Kamera</strong> dan <strong class="text-[#C6F26B]">Lokasi</strong>.
                         </p>
                     </div>
                 </div>
 
-                <!-- Step 2: Izin Situs -->
-                <div class="bg-white/7 border border-white/12 rounded-[20px] p-3.5 flex items-start gap-3">
-                    <span class="w-7 h-7 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
+                <!-- Step 2: Android 12+ Precise Location (Crucial!) -->
+                <div class="bg-[#FFF1D6]/10 border border-[#FFF1D6]/25 rounded-[20px] p-3.5 flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-xl bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
                         2
                     </span>
                     <div class="flex-1 min-w-0">
-                        <span class="text-[13px] font-bold block text-white">Pilih "Izin" (Permissions)</span>
-                        <p class="text-[11.5px] text-[#A9C2B9] leading-snug mt-0.5">
-                            Nyalakan izin untuk <strong class="text-[#C6F26B]">Kamera</strong> dan <strong class="text-[#C6F26B]">Lokasi</strong> menjadi Izinkan / Diizinkan.
+                        <span class="text-[13px] font-bold block text-[#FFE2A4]">Wajib Android 12+: Aktifkan "Gunakan Lokasi Tepat"</span>
+                        <p class="text-[11.5px] text-[#F0DBC5] leading-snug mt-0.5">
+                            Buka <strong>Pengaturan HP → Aplikasi → Chrome → Izin → Lokasi</strong> → pastikan toggle <strong>"Gunakan lokasi tepat" (Use precise location)</strong> <strong>AKTIF</strong>. Jika hanya "Perkiraan", lokasi digeser 500m–2km walau Google Maps akurat.
                         </p>
                     </div>
                 </div>
 
-                <!-- Step 3: Akurasi Tinggi GPS -->
+                <!-- Step 3: Akurasi Lokasi Google & Hemat Baterai -->
                 <div class="bg-white/7 border border-white/12 rounded-[20px] p-3.5 flex items-start gap-3">
                     <span class="w-7 h-7 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
                         3
                     </span>
                     <div class="flex-1 min-w-0">
-                        <span class="text-[13px] font-bold block text-white">Aktifkan GPS Akurasi Tinggi (Google Location Accuracy)</span>
+                        <span class="text-[13px] font-bold block text-white">Aktifkan Akurasi Lokasi Google &amp; Matikan Hemat Baterai</span>
                         <p class="text-[11.5px] text-[#A9C2B9] leading-snug mt-0.5">
-                            Tarik notifikasi bar Android, pastikan tombol Lokasi aktif dan gunakan mode akurasi tinggi.
+                            Di <strong>Pengaturan HP → Lokasi → Layanan Lokasi</strong>, nyalakan <strong>Akurasi Lokasi Google</strong>. Nonaktifkan <strong>Penghemat Baterai</strong> (Xiaomi/Vivo/Oppo/Realme/Samsung) agar GPS Chrome tidak dibatasi.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 4: Jangan pakai In-App Browser / VPN -->
+                <div class="bg-white/7 border border-white/12 rounded-[20px] p-3.5 flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-extrabold text-xs shrink-0 mt-0.5">
+                        4
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <span class="text-[13px] font-bold block text-white">Buka Langsung di Chrome (Bukan Browser WhatsApp/VPN)</span>
+                        <p class="text-[11.5px] text-[#A9C2B9] leading-snug mt-0.5">
+                            Jangan buka link dari browser dalam WhatsApp/IG atau Opera Mini/UC Browser, dan matikan VPN agar lokasi tidak meleset ke BTS operator.
                         </p>
                     </div>
                 </div>
@@ -202,8 +215,8 @@
                 if (iconLoc) iconLoc.classList.remove('hidden');
                 if (titleEl) titleEl.textContent = topic === 'location-accuracy' ? 'Akurasi GPS Belum Tepat' : 'Izin Lokasi Dibutuhkan';
                 if (subtitleEl) subtitleEl.textContent = topic === 'location-accuracy' 
-                    ? 'Akurasi GPS melebihi batas 80m. Pastikan opsi "Lokasi Tepat (Precise Location)" aktif di iPhone Anda.' 
-                    : 'Safari/Browser membutuhkan izin lokasi untuk memeriksa radius penugasan PKL Anda.';
+                    ? 'Akurasi GPS melebihi batas 80m. Pastikan opsi "Lokasi Tepat (Precise Location)" aktif di Android 12+/iPhone dan buka langsung melalui Chrome/Safari.' 
+                    : 'Chrome/Safari membutuhkan izin lokasi tepat untuk memeriksa radius penugasan PKL Anda.';
                 if (badgeEl) badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#7A4B00]"></span> GPS MEMBUTUHKAN IZIN';
             }
 

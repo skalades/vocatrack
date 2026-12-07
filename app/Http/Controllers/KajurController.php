@@ -167,6 +167,8 @@ class KajurController extends Controller
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
+        $request->merge(Company::normalizeCoordinateInputs($request->input('latitude'), $request->input('longitude')));
+
         $request->validate(array_merge([
             'name' => ['required', 'string', 'max:150'],
             'address' => ['required', 'string'],
@@ -176,16 +178,16 @@ class KajurController extends Controller
             'default_end_date' => ['nullable', 'date', 'after_or_equal:default_start_date'],
             'requires_industry_approval' => ['nullable', 'boolean'],
             'is_pkl_started' => ['nullable', 'boolean'],
-            'gps_enabled' => ['nullable', 'boolean'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
-            'radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
             // Akun pembimbing DU/DI opsional
             'supervisor_name' => ['nullable', 'string', 'max:100'],
             'supervisor_email' => ['nullable', 'email', 'unique:users,email'],
             'supervisor_phone' => ['nullable', 'string', 'max:20'],
             'supervisor_position' => ['nullable', 'string', 'max:100'],
-        ], Company::scheduleValidationRules()));
+        ], Company::geolocationValidationRules(
+            $request->boolean('gps_enabled'),
+            $request->input('latitude'),
+            $request->input('longitude')
+        ), Company::scheduleValidationRules()));
 
         DB::transaction(function () use ($request, $schoolId, $major) {
             $schedule = Company::extractSchedulePayload($request);
@@ -249,6 +251,8 @@ class KajurController extends Controller
         abort_if($company->school_id !== $schoolId, 403);
         abort_if(!$company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
 
+        $request->merge(Company::normalizeCoordinateInputs($request->input('latitude'), $request->input('longitude')));
+
         $request->validate(array_merge([
             'name' => ['required', 'string', 'max:150'],
             'address' => ['required', 'string'],
@@ -258,11 +262,11 @@ class KajurController extends Controller
             'default_end_date' => ['nullable', 'date', 'after_or_equal:default_start_date'],
             'requires_industry_approval' => ['nullable', 'boolean'],
             'is_pkl_started' => ['nullable', 'boolean'],
-            'gps_enabled' => ['nullable', 'boolean'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
-            'radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
-        ], Company::scheduleValidationRules()));
+        ], Company::geolocationValidationRules(
+            $request->boolean('gps_enabled'),
+            $request->input('latitude'),
+            $request->input('longitude')
+        ), Company::scheduleValidationRules()));
 
         DB::transaction(function () use ($request, $company) {
             $oldDefaultStart = $company->default_start_date?->toDateString();

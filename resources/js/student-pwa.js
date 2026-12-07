@@ -13,6 +13,10 @@
  */
 
 import { alertDialog, csrfToken, initPwaCore, safeStorage, showToast } from './pwa-core';
+import { VokaGeo } from './student-geolocation';
+
+// Ekspos modul geolokasi ke halaman siswa (Beranda & Presensi) sebelum DOMContentLoaded
+window.VokaGeo = VokaGeo;
 
 const body = document.body;
 const USER_ID = body.dataset.userId || '';

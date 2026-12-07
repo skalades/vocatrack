@@ -13,6 +13,12 @@ class UpdateCompanyRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $coords = Company::normalizeCoordinateInputs($this->input('latitude'), $this->input('longitude'));
+        $this->merge($coords);
+    }
+
     public function rules(): array
     {
         $schoolId = $this->user()->school_id;
@@ -26,12 +32,12 @@ class UpdateCompanyRequest extends FormRequest
             'default_end_date' => ['nullable', 'date', 'after_or_equal:default_start_date'],
             'requires_industry_approval' => ['nullable', 'boolean'],
             'is_pkl_started' => ['nullable', 'boolean'],
-            'gps_enabled' => ['nullable', 'boolean'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
-            'radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
             'major_ids' => ['nullable', 'array'],
             'major_ids.*' => [Rule::exists('majors', 'id')->where('school_id', $schoolId)],
-        ], Company::scheduleValidationRules());
+        ], Company::geolocationValidationRules(
+            $this->boolean('gps_enabled'),
+            $this->input('latitude'),
+            $this->input('longitude')
+        ), Company::scheduleValidationRules());
     }
 }

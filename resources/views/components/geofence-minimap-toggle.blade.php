@@ -12,15 +12,55 @@
         window.VokaGeofenceMinimap = window.VokaGeofenceMinimap || (function () {
             const instances = {};
 
+            function parseCoordValue(raw) {
+                let s = String(raw || '').trim().replace(/['"\s]/g, '');
+                if (s.includes(',') && !s.includes('.') && s.split(',').length === 2) {
+                    s = s.replace(',', '.');
+                }
+                return parseFloat(s);
+            }
+
             function getValues(cfg) {
                 const latEl = document.getElementById(cfg.latInputId);
                 const lngEl = document.getElementById(cfg.lngInputId);
                 const radEl = document.getElementById(cfg.radiusInputId);
-                const lat = latEl ? parseFloat(String(latEl.value).trim()) : NaN;
-                const lng = lngEl ? parseFloat(String(lngEl.value).trim()) : NaN;
+                const lat = latEl ? parseCoordValue(latEl.value) : NaN;
+                const lng = lngEl ? parseCoordValue(lngEl.value) : NaN;
                 const radius = radEl ? (parseInt(radEl.value, 10) || 100) : 100;
-                const valid = !Number.isNaN(lat) && !Number.isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+                const valid = !Number.isNaN(lat) && !Number.isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0);
                 return { latEl, lngEl, radEl, lat, lng, radius, valid };
+            }
+
+            function applyLayer(inst) {
+                if (!inst.map) return;
+                if (inst.tileLayer) {
+                    inst.map.removeLayer(inst.tileLayer);
+                }
+                const modeBtn = document.getElementById('geofence-layer-label-' + inst.cfg.uid);
+                if (inst.layerMode === 'satellite') {
+                    inst.tileLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                        subdomains: '0123',
+                        maxZoom: 20,
+                    });
+                    inst.tileLayer.on('tileerror', function () {
+                        if (inst.tileLayer && inst.tileLayer._fallbackTried) return;
+                        inst.tileLayer._fallbackTried = true;
+                        inst.layerMode = 'street';
+                        applyLayer(inst);
+                    });
+                    if (modeBtn) modeBtn.textContent = 'Peta Jalan';
+                } else {
+                    inst.tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+                    if (modeBtn) modeBtn.textContent = 'Satelit';
+                }
+                inst.tileLayer.addTo(inst.map);
+            }
+
+            function toggleLayer(uid) {
+                const inst = instances[uid];
+                if (!inst) return;
+                inst.layerMode = inst.layerMode === 'satellite' ? 'street' : 'satellite';
+                applyLayer(inst);
             }
 
             function sync(uid) {
@@ -63,9 +103,9 @@
                         zoomControl: true,
                         attributionControl: false,
                         scrollWheelZoom: false
-                    }).setView([vals.lat, vals.lng], 16);
+                    }).setView([vals.lat, vals.lng], 17);
 
-                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(inst.map);
+                    applyLayer(inst);
 
                     inst.marker = L.marker([vals.lat, vals.lng], { draggable: true }).addTo(inst.map);
                     inst.circle = L.circle([vals.lat, vals.lng], {
@@ -106,7 +146,22 @@
 
             function register(cfg) {
                 if (instances[cfg.uid]) return;
-                instances[cfg.uid] = { cfg, map: null, marker: null, circle: null };
+                instances[cfg.uid] = { cfg, map: null, marker: null, circle: null, tileLayer: null, layerMode: 'satellite' };
+
+                const latEl = document.getElementById(cfg.latInputId);
+                const lngEl = document.getElementById(cfg.lngInputId);
+                if (latEl && lngEl) {
+                    latEl.addEventListener('paste', (e) => {
+                        const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+                        const match = text.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+                        if (match) {
+                            e.preventDefault();
+                            latEl.value = match[1];
+                            lngEl.value = match[2];
+                            sync(cfg.uid);
+                        }
+                    });
+                }
 
                 [cfg.latInputId, cfg.lngInputId, cfg.radiusInputId].forEach((id) => {
                     const el = document.getElementById(id);
@@ -139,7 +194,7 @@
                 if (label) label.textContent = 'Tampilkan Peta Verifikasi';
             }
 
-            return { register, toggle, sync, hide };
+            return { register, toggle, sync, hide, toggleLayer };
         })();
     </script>
 @endonce
@@ -164,12 +219,19 @@
     </div>
 
     <div id="geofence-map-wrap-{{ $uid }}" class="hidden space-y-1.5">
-        <div id="geofence-map-{{ $uid }}" class="w-full h-48 rounded-2xl border border-slate-200 bg-slate-100 z-0"></div>
+        <div class="relative">
+            <div id="geofence-map-{{ $uid }}" class="w-full h-48 rounded-2xl border border-slate-200 bg-slate-100 z-0"></div>
+            <button type="button"
+                    onclick="window.VokaGeofenceMinimap.toggleLayer('{{ $uid }}')"
+                    class="absolute right-2.5 bottom-2.5 z-[400] px-2.5 py-1 rounded-lg bg-white/95 hover:bg-white text-slate-700 font-bold text-[10px] border border-slate-200 shadow-xs cursor-pointer">
+                <span id="geofence-layer-label-{{ $uid }}">Peta Jalan</span>
+            </button>
+        </div>
         <div id="geofence-map-empty-{{ $uid }}" class="hidden w-full h-32 rounded-2xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-slate-400 font-medium p-4 text-center">
             Masukkan Latitude &amp; Longitude yang valid untuk menampilkan peta verifikasi.
         </div>
         <p class="text-[10px] text-slate-500">
-            Klik pada peta atau geser pin untuk menyesuaikan titik koordinat kantor secara langsung.
+            Klik pada peta satelit atau geser pin untuk menyesuaikan titik tepat di gedung DU/DI. Anda juga bisa menempel langsung koordinat gabungan <code>lat, lng</code> dari Google Maps ke kolom Latitude.
         </p>
     </div>
 </div>

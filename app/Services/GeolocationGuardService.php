@@ -14,6 +14,40 @@ class GeolocationGuardService
     public const MAX_ACCURACY_THRESHOLD_METERS = 80;
 
     /**
+     * Maximum extra radius allowance (in meters) granted to absorb legitimate indoor GPS accuracy drift.
+     * Effective radius = company.radius_meters + min(device_accuracy, MAX_RADIUS_ACCURACY_BUFFER_METERS).
+     */
+    public const MAX_RADIUS_ACCURACY_BUFFER_METERS = 25;
+
+    /**
+     * Validate whether a lat/lng pair represents a real, non-zero WGS84 coordinate.
+     */
+    public function hasValidCoordinates(?float $lat, ?float $lng): bool
+    {
+        if ($lat === null || $lng === null) {
+            return false;
+        }
+
+        if ($lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
+            return false;
+        }
+
+        return !($lat === 0.0 && $lng === 0.0);
+    }
+
+    /**
+     * Compute effective geofence radius including a bounded GPS uncertainty buffer.
+     */
+    public function calculateEffectiveRadius(float $radiusMeters, ?int $accuracyMeters = null): float
+    {
+        $buffer = ($accuracyMeters !== null && $accuracyMeters > 0)
+            ? min((float) $accuracyMeters, (float) self::MAX_RADIUS_ACCURACY_BUFFER_METERS)
+            : 0.0;
+
+        return $radiusMeters + $buffer;
+    }
+
+    /**
      * Calculate Haversine distance in meters between two lat/lng coordinates.
      */
     public function calculateDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
@@ -136,11 +170,31 @@ class GeolocationGuardService
 
         $isGpsEnforced = $overrideGpsEnabled !== null ? $overrideGpsEnabled : (bool) $company->gps_enabled;
 
+        $effectiveRadius = (float) ($company->radius_meters ?? 100);
+        $accuracyBuffer = 0.0;
+
         // Guard against weak GPS signal if GPS enforcement is enabled
         if ($isGpsEnforced) {
-            if (!isset($data['latitude']) || !isset($data['longitude'])) {
+            $companyLat = $company->latitude !== null ? (float) $company->latitude : null;
+            $companyLng = $company->longitude !== null ? (float) $company->longitude : null;
+
+            if (!$this->hasValidCoordinates($companyLat, $companyLng)) {
+                throw ValidationException::withMessages([
+                    'location' => 'Titik koordinat GPS lokasi DU/DI belum dikonfigurasi dengan benar oleh sekolah. Hubungi admin sekolah atau guru pembimbing Anda.',
+                ]);
+            }
+
+            if (!isset($data['latitude']) || !isset($data['longitude']) || !is_numeric($data['latitude']) || !is_numeric($data['longitude'])) {
                 throw ValidationException::withMessages([
                     'location' => 'Data koordinat GPS perangkat diperlukan untuk presensi di DU/DI ini.',
+                ]);
+            }
+
+            $clientLat = (float) $data['latitude'];
+            $clientLng = (float) $data['longitude'];
+            if ($clientLat < -90.0 || $clientLat > 90.0 || $clientLng < -180.0 || $clientLng > 180.0) {
+                throw ValidationException::withMessages([
+                    'location' => 'Format koordinat GPS perangkat tidak valid. Muat ulang halaman lalu coba lagi.',
                 ]);
             }
 
@@ -154,13 +208,16 @@ class GeolocationGuardService
             }
 
             $distance = $this->calculateDistance(
-                (float) $data['latitude'],
-                (float) $data['longitude'],
-                (float) $company->latitude,
-                (float) $company->longitude
+                $clientLat,
+                $clientLng,
+                $companyLat,
+                $companyLng
             );
 
-            $isWithinRadius = ($distance <= (float) $company->radius_meters);
+            $baseRadius = (float) $company->radius_meters;
+            $effectiveRadius = $this->calculateEffectiveRadius($baseRadius, $accuracy);
+            $accuracyBuffer = max(0.0, $effectiveRadius - $baseRadius);
+            $isWithinRadius = ($distance <= $effectiveRadius);
         } else {
             $distance = 0.0;
             $isWithinRadius = true;
@@ -169,6 +226,8 @@ class GeolocationGuardService
         return [
             'is_within_radius' => $isWithinRadius,
             'distance_meters' => $distance,
+            'effective_radius_meters' => $effectiveRadius,
+            'accuracy_buffer_meters' => $accuracyBuffer,
             'accuracy_meters' => $accuracy,
             'is_mock_detected' => $isMock,
         ];

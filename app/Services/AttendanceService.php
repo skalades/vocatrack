@@ -47,8 +47,11 @@ class AttendanceService
 
         // Enforce reason when outside radius (or guide to Dinas Luar request)
         if ($effectiveGps && !$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+            $distFormatted = number_format((int) round($geoEval['distance_meters'] ?? 0), 0, ',', '.');
+            $radiusFormatted = number_format((int) ($company?->radius_meters ?? 100), 0, ',', '.');
+
             throw ValidationException::withMessages([
-                'reason' => 'Anda terdeteksi berada di luar radius lokasi DU/DI. Presensi kamera selfie hanya berlaku di dalam area kantor penugasan. Silakan ajukan izin melalui menu "Dinas Luar" di Beranda jika sedang bertugas di luar.',
+                'reason' => "Anda terdeteksi berada di luar radius lokasi DU/DI ({$distFormatted} m dari kantor, batas radius {$radiusFormatted} m). Presensi kamera selfie hanya berlaku di dalam area kantor penugasan. Silakan ajukan izin melalui menu \"Dinas Luar\" di Beranda jika sedang bertugas di luar.",
             ]);
         }
 
@@ -213,8 +216,11 @@ class AttendanceService
 
                 // Enforce reason when outside radius
                 if (!$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+                    $distFormatted = number_format((int) round($geoEval['distance_meters'] ?? 0), 0, ',', '.');
+                    $radiusFormatted = number_format((int) ($company?->radius_meters ?? 100), 0, ',', '.');
+
                     throw ValidationException::withMessages([
-                        'reason' => 'Anda berada di luar radius lokasi DU/DI saat absen pulang. Silakan sertakan alasan penugasan luar radius.',
+                        'reason' => "Anda berada di luar radius lokasi DU/DI saat absen pulang ({$distFormatted} m dari kantor, batas radius {$radiusFormatted} m). Silakan sertakan alasan penugasan luar radius.",
                     ]);
                 }
             } else {

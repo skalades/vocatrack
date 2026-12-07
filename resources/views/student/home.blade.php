@@ -16,9 +16,20 @@
     $firstName = $nameParts[0];
     $className = $student->class->name ?? 'Kelas Siswa';
     $companyName = $spkl->company->name ?? 'PT Mitra Industri';
-    $companyLat = $spkl->company->latitude ?? -6.200000;
-    $companyLng = $spkl->company->longitude ?? 106.816666;
-    $companyRadius = $spkl->company->radius_meters ?? 100;
+
+    $school = $spkl?->school;
+    $isSchoolCheckinGeofence = $school ? $school->isFeatureEnabled('feature_checkin_geofence', true) : true;
+    $isTestStudent = (bool) ($spkl?->isTestStudent());
+    $isFieldDuty = (bool) ($hasApprovedFieldDuty ?? ($todayAttendance && $todayAttendance->isFieldDuty()));
+    $isGpsEnabled = $isSchoolCheckinGeofence && (bool) ($spkl?->company?->gps_enabled ?? false);
+    if ($isTestStudent || $isFieldDuty) {
+        $isGpsEnabled = false;
+    }
+
+    $hasCompanyCoords = (bool) ($spkl?->company?->hasValidCoordinates());
+    $companyLat = $hasCompanyCoords ? (float) $spkl->company->latitude : null;
+    $companyLng = $hasCompanyCoords ? (float) $spkl->company->longitude : null;
+    $companyRadius = (int) ($spkl?->company?->radius_meters ?? 100);
 @endphp
 
 @section('content')
@@ -185,13 +196,14 @@
 
                     <!-- Geofence Distance Live Badge -->
                     <div class="flex">
-                        <div id="geofence-status-pill" class="inline-flex items-center gap-2 h-8 rounded-full bg-[#C6F26B] text-[#0B2B25] px-3.5 text-[13px] font-bold shadow-xs">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <button type="button" id="geofence-status-pill" onclick="handleHomeGeofencePillClick()"
+                                class="inline-flex items-center gap-2 min-h-8 rounded-full bg-[#C6F26B] text-[#0B2B25] px-3.5 py-1 text-[13px] font-bold shadow-xs cursor-pointer active:scale-95 transition-transform text-left">
+                            <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
                                 <circle cx="12" cy="10" r="3"/>
                             </svg>
-                            <span id="geofence-text">Memeriksa radius area PKL...</span>
-                        </div>
+                            <span id="geofence-text">{{ $isGpsEnabled ? 'Mengunci sinyal GPS...' : 'Bebas Radius · Siap Presensi' }}</span>
+                        </button>
                     </div>
                 </div>
             </header>
@@ -618,29 +630,76 @@
     }
     setInterval(updateLiveClock, 1000);
 
-    // Geolocation & Interactive Map Calculation
-    const targetLat = {{ $companyLat ?? -6.200000 }};
-    const targetLng = {{ $companyLng ?? 106.816666 }};
-    const targetRadius = {{ $companyRadius ?? 100 }};
-    const companyName = "{{ addslashes($companyName ?? 'Kantor PKL') }}";
+    // Geolocation & Interactive Map Calculation (powered by modular window.VokaGeo)
+    const isHomeGpsEnabled = {{ $isGpsEnabled ? 'true' : 'false' }};
+    const isHomeFieldDuty = {{ $isFieldDuty ? 'true' : 'false' }};
+    const hasCompanyCoords = {{ $hasCompanyCoords ? 'true' : 'false' }};
+    const targetLat = {{ $hasCompanyCoords ? $companyLat : 'null' }};
+    const targetLng = {{ $hasCompanyCoords ? $companyLng : 'null' }};
+    const targetRadius = {{ $companyRadius }};
+    const companyName = @json($companyName ?? 'Kantor PKL');
+    const DEFAULT_MAP_CENTER = [-6.9175, 107.6191];
 
     let studentMap = null;
     let companyCircle = null;
     let companyMarker = null;
     let studentMarker = null;
+    let studentAccuracyCircle = null;
     let userCoords = null;
+    let homeGeoState = isHomeGpsEnabled ? 'searching' : 'free'; // 'searching' | 'locked' | 'weak_accuracy' | 'denied' | 'unavailable' | 'misconfigured' | 'free'
+    let homeGeoTracker = null;
     let currentMapMode = 'satellite'; // 'satellite' | 'street'
     let activeTileLayer = null;
 
+    function getGeoLib() {
+        return window.VokaGeo || null;
+    }
+
     function calculateDistance(lat1, lon1, lat2, lon2) {
+        const lib = getGeoLib();
+        if (lib) return lib.calculateDistanceM(lat1, lon1, lat2, lon2);
         const R = 6371000;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
                   Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon/2) * Math.sin(dLon/2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        return Math.round(R * c);
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return Math.round(R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
+    }
+
+    function setHomePill(tone, label) {
+        const pill = document.getElementById('geofence-status-pill');
+        const text = document.getElementById('geofence-text');
+        if (!pill || !text) return;
+
+        const base = 'inline-flex items-center gap-2 min-h-8 rounded-full px-3.5 py-1 text-[13px] font-bold shadow-xs cursor-pointer active:scale-95 transition-transform text-left ';
+        if (tone === 'ok') {
+            pill.className = base + 'bg-[#C6F26B] text-[#0B2B25]';
+        } else if (tone === 'danger') {
+            pill.className = base + 'bg-rose-500 text-white';
+        } else {
+            pill.className = base + 'bg-[#FFF1D6] text-[#7A4B00]';
+        }
+        text.textContent = label;
+    }
+
+    function setHomeStepper(isOk) {
+        const stepBadge = document.getElementById('step-lokasi-badge');
+        const stepText = document.getElementById('step-lokasi-text');
+        const stepLine = document.getElementById('step-line-1');
+        if (!stepBadge || !stepText || !stepLine) return;
+
+        if (isOk) {
+            stepBadge.className = 'w-6 h-6 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center transition-colors';
+            stepBadge.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+            stepText.className = 'text-[12.5px] text-[#0B2B25] transition-colors';
+            stepLine.className = 'flex-1 h-0.5 bg-[#C6F26B] mx-2 rounded-full transition-colors';
+        } else {
+            stepBadge.className = 'w-6 h-6 rounded-full bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center font-extrabold text-[11px] transition-colors';
+            stepBadge.textContent = '!';
+            stepText.className = 'text-[12.5px] text-[#7A4B00] transition-colors';
+            stepLine.className = 'flex-1 h-0.5 bg-[#CBD5CA] mx-2 rounded-full transition-colors';
+        }
     }
 
     function applyTileLayer(mode) {
@@ -702,9 +761,10 @@
         }
 
         try {
+            const initialCenter = hasCompanyCoords ? [targetLat, targetLng] : DEFAULT_MAP_CENTER;
             studentMap = L.map('student-live-map', {
-                center: [targetLat, targetLng],
-                zoom: 16,
+                center: initialCenter,
+                zoom: hasCompanyCoords ? 16 : 12,
                 zoomControl: false,
                 attributionControl: false,
                 scrollWheelZoom: false,
@@ -715,28 +775,31 @@
             // Set satellite layer as default
             applyTileLayer(currentMapMode);
 
-            // Geofence Circle: Vibrant lime highlight visible against satellite terrain
-            companyCircle = L.circle([targetLat, targetLng], {
-                radius: targetRadius,
-                color: '#C6F26B',
-                weight: 2.5,
-                dashArray: '5, 5',
-                fillColor: '#C6F26B',
-                fillOpacity: 0.22
-            }).addTo(studentMap);
+            if (hasCompanyCoords) {
+                // Geofence Circle: Vibrant lime highlight visible against satellite terrain
+                companyCircle = L.circle([targetLat, targetLng], {
+                    radius: targetRadius,
+                    color: '#C6F26B',
+                    weight: 2.5,
+                    dashArray: '5, 5',
+                    fillColor: '#C6F26B',
+                    fillOpacity: 0.22
+                }).addTo(studentMap);
 
-            // Company Location Pin: Pill with dark background, neon lime border & pulsing beacon
-            const companyIcon = L.divIcon({
-                className: 'custom-company-pin',
-                html: `
-                    <div style="display:flex;align-items:center;gap:6px;background:#0B2B25;padding:4px 9px;border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,0.5);border:1.5px solid #C6F26B;white-space:nowrap;">
-                        <span style="width:8px;height:8px;border-radius:50%;background:#C6F26B;box-shadow:0 0 8px #C6F26B;display:inline-block;flex-shrink:0;"></span>
-                        <span style="font-size:11px;font-weight:800;color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-0.2px;">${companyName}</span>
-                    </div>`,
-                iconSize: [130, 28],
-                iconAnchor: [12, 14]
-            });
-            companyMarker = L.marker([targetLat, targetLng], { icon: companyIcon }).addTo(studentMap);
+                // Company Location Pin: Pill with dark background, neon lime border & pulsing beacon
+                const safeCompanyName = String(companyName).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                const companyIcon = L.divIcon({
+                    className: 'custom-company-pin',
+                    html: `
+                        <div style="display:flex;align-items:center;gap:6px;background:#0B2B25;padding:4px 9px;border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,0.5);border:1.5px solid #C6F26B;white-space:nowrap;">
+                            <span style="width:8px;height:8px;border-radius:50%;background:#C6F26B;box-shadow:0 0 8px #C6F26B;display:inline-block;flex-shrink:0;"></span>
+                            <span style="font-size:11px;font-weight:800;color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-0.2px;">${safeCompanyName}</span>
+                        </div>`,
+                    iconSize: [130, 28],
+                    iconAnchor: [12, 14]
+                });
+                companyMarker = L.marker([targetLat, targetLng], { icon: companyIcon }).addTo(studentMap);
+            }
 
             setTimeout(() => {
                 if (studentMap) studentMap.invalidateSize();
@@ -746,125 +809,278 @@
         }
     }
 
-    function refreshStudentLocation() {
-        const pill = document.getElementById('geofence-status-pill');
-        const text = document.getElementById('geofence-text');
-        const accBadge = document.getElementById('accuracy-badge');
-        const stepBadge = document.getElementById('step-lokasi-badge');
-        const stepText = document.getElementById('step-lokasi-text');
-        const stepLine = document.getElementById('step-line-1');
+    function updateHomeMapStudentPin(lat, lng, acc, isInside) {
+        if (!studentMap) return;
 
-        if (!navigator.geolocation) {
-            if (text) text.textContent = 'GPS tidak didukung peramban';
-            return;
+        const studentIcon = L.divIcon({
+            className: 'custom-student-pin',
+            html: `
+                <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
+                    <div style="position:absolute;width:28px;height:28px;border-radius:50%;background:rgba(59,130,246,0.35);animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></div>
+                    <div style="width:13px;height:13px;border-radius:50%;background:#0066FF;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.55);"></div>
+                </div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+        });
+
+        if (studentMarker) {
+            studentMarker.setLatLng([lat, lng]);
+        } else {
+            studentMarker = L.marker([lat, lng], { icon: studentIcon }).addTo(studentMap);
         }
 
-        navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                const acc = Math.round(pos.coords.accuracy);
-                userCoords = { lat, lng, acc };
-
-                // Anti-Mock Check
-                if (pos.mocked || acc === 0) {
-                    if (window.openFakeGpsModal) window.openFakeGpsModal();
-                    return;
-                }
-
-                if (accBadge) {
-                    const accFormatted = acc >= 1000 ? `±${(acc / 1000).toFixed(0)} km` : `±${acc} m`;
-                    accBadge.textContent = `Akurasi ${accFormatted}`;
-                }
-
-                const dist = calculateDistance(lat, lng, targetLat, targetLng);
-                const isInside = dist <= targetRadius;
-
-                // Update Geofence Pill
-                if (pill && text) {
-                    if (isInside) {
-                        pill.className = 'inline-flex items-center gap-2 h-8 rounded-full bg-[#C6F26B] text-[#0B2B25] px-3.5 text-[13px] font-bold shadow-xs';
-                        text.textContent = `Di dalam area PKL · ${dist} m`;
-                    } else {
-                        pill.className = 'inline-flex items-center gap-2 h-8 rounded-full bg-[#FFF1D6] text-[#7A4B00] px-3.5 text-[13px] font-bold shadow-xs';
-                        text.textContent = `Di luar radius PKL · ${dist} m`;
-                    }
-                }
-
-                // Update Stepper
-                if (stepBadge && stepText && stepLine) {
-                    if (isInside) {
-                        stepBadge.className = 'w-6 h-6 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center';
-                        stepBadge.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
-                        stepText.className = 'text-[12.5px] text-[#0B2B25]';
-                        stepLine.className = 'flex-1 h-0.5 bg-[#C6F26B] mx-2 rounded-full';
-                    } else {
-                        stepBadge.className = 'w-6 h-6 rounded-full bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center font-extrabold text-[11px]';
-                        stepBadge.textContent = '!';
-                        stepText.className = 'text-[12.5px] text-[#7A4B00]';
-                        stepLine.className = 'flex-1 h-0.5 bg-[#CBD5CA] mx-2 rounded-full';
-                    }
-                }
-
-                // Update Leaflet Map Marker & View
-                if (studentMap) {
-                    const studentIcon = L.divIcon({
-                        className: 'custom-student-pin',
-                        html: `
-                            <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
-                                <div style="position:absolute;width:28px;height:28px;border-radius:50%;background:rgba(59,130,246,0.35);animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></div>
-                                <div style="width:13px;height:13px;border-radius:50%;background:#0066FF;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.55);"></div>
-                            </div>`,
-                        iconSize: [28, 28],
-                        iconAnchor: [14, 14]
-                    });
-
-                    if (studentMarker) {
-                        studentMarker.setLatLng([lat, lng]);
-                    } else {
-                        studentMarker = L.marker([lat, lng], { icon: studentIcon }).addTo(studentMap);
-                    }
-
-                    if (dist > targetRadius) {
-                        const bounds = L.latLngBounds([[lat, lng], [targetLat, targetLng]]);
-                        studentMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
-                    } else {
-                        studentMap.setView([targetLat, targetLng], 17);
-                    }
-                }
-            },
-            (err) => {
-                if (text) text.textContent = 'Izin lokasi dibutuhkan';
-            },
-            { enableHighAccuracy: true, timeout: 8000 }
-        );
-    }
-
-    function recenterStudentMap() {
-        if (!studentMap) {
-            refreshStudentLocation();
-            return;
+        // Visualisasi lingkaran ketidakpastian GPS saat akurasi > 25m agar siswa tahu kapan sinyal masih melebar
+        if (acc > 25 && acc <= 5000) {
+            if (studentAccuracyCircle) {
+                studentAccuracyCircle.setLatLng([lat, lng]).setRadius(acc);
+            } else {
+                studentAccuracyCircle = L.circle([lat, lng], {
+                    radius: acc,
+                    color: '#3B82F6',
+                    weight: 1.2,
+                    fillColor: '#3B82F6',
+                    fillOpacity: 0.12
+                }).addTo(studentMap);
+            }
+        } else if (studentAccuracyCircle) {
+            studentMap.removeLayer(studentAccuracyCircle);
+            studentAccuracyCircle = null;
         }
 
-        studentMap.invalidateSize();
-
-        if (userCoords) {
-            const dist = calculateDistance(userCoords.lat, userCoords.lng, targetLat, targetLng);
-            if (dist > targetRadius) {
-                const bounds = L.latLngBounds([[userCoords.lat, userCoords.lng], [targetLat, targetLng]]);
+        if (hasCompanyCoords) {
+            if (!isInside) {
+                const bounds = L.latLngBounds([[lat, lng], [targetLat, targetLng]]);
                 studentMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
             } else {
                 studentMap.setView([targetLat, targetLng], 17);
             }
         } else {
-            studentMap.setView([targetLat, targetLng], 16);
+            studentMap.setView([lat, lng], 16);
         }
-        refreshStudentLocation();
+    }
+
+    function applyHomeGeoFix(fix) {
+        const lib = getGeoLib();
+        const accBadge = document.getElementById('accuracy-badge');
+        const lat = fix.latitude;
+        const lng = fix.longitude;
+        const acc = fix.accuracy;
+
+        userCoords = { lat, lng, acc };
+
+        if (accBadge) {
+            accBadge.textContent = `Akurasi ${lib ? lib.formatAccuracy(acc) : `±${acc} m`}`;
+        }
+
+        if (!isHomeGpsEnabled) {
+            homeGeoState = 'free';
+            const freeLabel = isHomeFieldDuty ? 'Dinas Luar · Bebas Radius' : 'Bebas Radius';
+            if (hasCompanyCoords) {
+                const dist = calculateDistance(lat, lng, targetLat, targetLng);
+                const distText = lib ? lib.formatDistance(dist) : `${dist} m`;
+                setHomePill('ok', `${freeLabel} · ${distText}`);
+            } else {
+                setHomePill('ok', `${freeLabel} · Siap Presensi`);
+            }
+            setHomeStepper(true);
+            updateHomeMapStudentPin(lat, lng, acc, true);
+            return;
+        }
+
+        if (!hasCompanyCoords) {
+            homeGeoState = 'misconfigured';
+            setHomePill('warning', 'Koordinat DU/DI belum diatur');
+            setHomeStepper(false);
+            updateHomeMapStudentPin(lat, lng, acc, false);
+            return;
+        }
+
+        // Jangan langsung vonis "Di luar radius" ketika HP masih mengirim fix kasar BTS/Approximate (> 80m)
+        if (fix.isWeakAccuracy) {
+            homeGeoState = 'weak_accuracy';
+            const accText = lib ? lib.formatAccuracy(acc) : `±${acc} m`;
+            setHomePill('warning', `Akurasi lemah (${accText}) · Ketuk bantuan`);
+            setHomeStepper(false);
+            updateHomeMapStudentPin(lat, lng, acc, false);
+            return;
+        }
+
+        homeGeoState = 'locked';
+        const evalRes = lib
+            ? lib.evaluateRadius(lat, lng, targetLat, targetLng, targetRadius, acc)
+            : { distance: calculateDistance(lat, lng, targetLat, targetLng), isWithin: false, effectiveRadius: targetRadius };
+        const distText = lib ? lib.formatDistance(evalRes.distance) : `${evalRes.distance} m`;
+
+        if (evalRes.isWithin) {
+            setHomePill('ok', `Di dalam area PKL · ${distText}`);
+            setHomeStepper(true);
+        } else {
+            setHomePill('warning', `Di luar radius PKL · ${distText}`);
+            setHomeStepper(false);
+        }
+
+        updateHomeMapStudentPin(lat, lng, acc, evalRes.isWithin);
+    }
+
+    function handleHomeGeofencePillClick() {
+        const lib = getGeoLib();
+        const env = lib ? lib.detectEnvironment() : { warningHint: null };
+
+        if (homeGeoState === 'denied') {
+            if (window.showPermissionGuideModal) window.showPermissionGuideModal('location');
+            return;
+        }
+        if (homeGeoState === 'weak_accuracy') {
+            if (window.showPermissionGuideModal) window.showPermissionGuideModal('location-accuracy');
+            return;
+        }
+        if (homeGeoState === 'misconfigured') {
+            window.vtAlert({
+                tone: 'warning',
+                eyebrow: 'Konfigurasi lokasi',
+                title: 'Koordinat DU/DI belum diatur',
+                message: 'Titik lokasi GPS perusahaan belum diatur oleh sekolah. Hubungi admin sekolah atau guru pembimbing agar koordinat DU/DI dilengkapi.',
+            });
+            return;
+        }
+        if (!userCoords) {
+            recenterStudentMap();
+            return;
+        }
+
+        const details = [
+            ['Akurasi GPS', lib ? lib.formatAccuracy(userCoords.acc) : `±${userCoords.acc} m`],
+            ['Koordinat Anda', lib ? lib.formatCoords(userCoords.lat, userCoords.lng) : `${userCoords.lat.toFixed(6)}, ${userCoords.lng.toFixed(6)}`],
+        ];
+        let isInside = true;
+        if (hasCompanyCoords) {
+            const evalRes = lib
+                ? lib.evaluateRadius(userCoords.lat, userCoords.lng, targetLat, targetLng, targetRadius, userCoords.acc)
+                : { distance: calculateDistance(userCoords.lat, userCoords.lng, targetLat, targetLng), effectiveRadius: targetRadius, isWithin: false };
+            isInside = !isHomeGpsEnabled || evalRes.isWithin;
+            details.unshift(
+                ['Jarak ke DU/DI', lib ? lib.formatDistance(evalRes.distance) : `${evalRes.distance} m`],
+                ['Batas Radius', `${Number(targetRadius).toLocaleString('id-ID')} m`]
+            );
+        }
+
+        window.vtDialog({
+            tone: isInside ? 'location' : 'warning',
+            eyebrow: 'Diagnosa GPS',
+            title: !isHomeGpsEnabled ? 'Mode Bebas Radius Aktif' : (isInside ? 'Posisi di dalam radius DU/DI' : 'Posisi terdeteksi di luar radius'),
+            message: isInside
+                ? 'Sinyal GPS Anda terkunci dengan baik dan siap untuk presensi.'
+                : 'Jika Anda sudah berada di lokasi kerja namun jarak masih jauh, coba kalibrasi ulang GPS atau cek izin Lokasi Tepat pada browser.',
+            details,
+            hint: env.warningHint || (isInside ? null : 'Tips: nyalakan "Lokasi Tepat" di Chrome/Safari, matikan Hemat Baterai/VPN, atau melangkah sebentar ke dekat pintu/jendela.'),
+            actionText: 'Cek titik saya di Google Maps',
+            onAction: () => {
+                const url = lib ? lib.googleMapsUrl(userCoords.lat, userCoords.lng) : null;
+                if (url) window.open(url, '_blank', 'noopener,noreferrer');
+            },
+            confirmText: 'Kalibrasi Ulang GPS',
+            cancelText: 'Tutup',
+        }).then((shouldRecalibrate) => {
+            if (shouldRecalibrate) recenterStudentMap();
+        });
+    }
+
+    function startHomeLocationTracker() {
+        const lib = getGeoLib();
+        if (!isHomeGpsEnabled && !hasCompanyCoords) {
+            setHomePill('ok', isHomeFieldDuty ? 'Dinas Luar · Bebas Radius' : 'Bebas Radius · Siap Presensi');
+            setHomeStepper(true);
+        } else if (isHomeGpsEnabled && !hasCompanyCoords) {
+            homeGeoState = 'misconfigured';
+            setHomePill('warning', 'Koordinat DU/DI belum diatur');
+            setHomeStepper(false);
+        }
+
+        if (!lib) {
+            // Fallback bila modul Vite belum tersedia
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => applyHomeGeoFix({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        accuracy: Math.round(pos.coords.accuracy || 0),
+                        isWeakAccuracy: Math.round(pos.coords.accuracy || 0) > 80,
+                    }),
+                    () => { if (isHomeGpsEnabled) setHomePill('warning', 'Mengunci sinyal GPS...'); },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                );
+            }
+            return;
+        }
+
+        if (homeGeoTracker) {
+            homeGeoTracker.stop();
+        }
+
+        homeGeoTracker = lib.createLocationTracker({
+            enableAntiMock: true,
+            onCalibrating() {
+                if (!isHomeGpsEnabled) return;
+                if (!hasCompanyCoords) return;
+                homeGeoState = 'searching';
+                setHomePill('warning', 'Mengunci sinyal satelit GPS...');
+            },
+            onFix(fix) {
+                applyHomeGeoFix(fix);
+            },
+            onMock(evalResult) {
+                if (window.openFakeGpsModal) window.openFakeGpsModal(evalResult.reason);
+            },
+            onError(err) {
+                if (!isHomeGpsEnabled) return;
+                if (err.type === 'denied') {
+                    homeGeoState = 'denied';
+                    setHomePill('danger', 'Izin lokasi ditolak · Ketuk bantuan');
+                    setHomeStepper(false);
+                } else if (!err.hasExistingFix) {
+                    homeGeoState = err.type === 'unavailable' ? 'unavailable' : 'searching';
+                    setHomePill('warning', err.type === 'unavailable' ? 'GPS perangkat tidak aktif' : 'Mengunci sinyal satelit GPS...');
+                    setHomeStepper(false);
+                }
+            },
+        });
+
+        homeGeoTracker.start();
+    }
+
+    function recenterStudentMap() {
+        if (!studentMap) {
+            initStudentLiveMap();
+        }
+        if (studentMap) {
+            studentMap.invalidateSize();
+            if (userCoords && hasCompanyCoords) {
+                const dist = calculateDistance(userCoords.lat, userCoords.lng, targetLat, targetLng);
+                if (dist > targetRadius) {
+                    const bounds = L.latLngBounds([[userCoords.lat, userCoords.lng], [targetLat, targetLng]]);
+                    studentMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+                } else {
+                    studentMap.setView([targetLat, targetLng], 17);
+                }
+            } else if (hasCompanyCoords) {
+                studentMap.setView([targetLat, targetLng], 16);
+            }
+        }
+
+        if (homeGeoTracker) {
+            homeGeoTracker.recalibrate();
+        } else {
+            startHomeLocationTracker();
+        }
     }
 
     document.addEventListener('DOMContentLoaded', function() {
         initStudentLiveMap();
-        refreshStudentLocation();
+        startHomeLocationTracker();
+    });
+
+    window.addEventListener('pagehide', function() {
+        if (homeGeoTracker) homeGeoTracker.stop();
     });
 
     // Auto-popup unread announcements queue for student homepage

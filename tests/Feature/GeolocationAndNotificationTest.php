@@ -256,4 +256,177 @@ class GeolocationAndNotificationTest extends TestCase
 
         $this->assertEquals(0, $this->studentUser->unreadNotifications()->count());
     }
+
+    public function test_geolocation_guard_applies_bounded_accuracy_buffer_for_indoor_drift(): void
+    {
+        $service = new GeolocationGuardService();
+
+        // ~111m di utara company (-6.200000 -> -6.199000), radius dasar 100m
+        $withinBuffered = $service->evaluateCheckinLocation($this->company, [
+            'latitude' => -6.199000,
+            'longitude' => 106.816666,
+            'accuracy' => 30, // buffer = min(30, 25) = 25m -> radius efektif = 125m
+        ]);
+        $this->assertTrue($withinBuffered['is_within_radius']);
+        $this->assertEquals(125.0, $withinBuffered['effective_radius_meters']);
+        $this->assertEquals(25.0, $withinBuffered['accuracy_buffer_meters']);
+
+        // ~144m di utara (-6.198700), akurasi 60m -> buffer tetap dibatasi 25m (radius efektif 125m) -> harus tetap luar radius
+        $outsideBuffered = $service->evaluateCheckinLocation($this->company, [
+            'latitude' => -6.198700,
+            'longitude' => 106.816666,
+            'accuracy' => 60,
+        ]);
+        $this->assertFalse($outsideBuffered['is_within_radius']);
+        $this->assertEquals(125.0, $outsideBuffered['effective_radius_meters']);
+    }
+
+    public function test_geolocation_guard_rejects_unconfigured_company_coordinates_instead_of_null_island(): void
+    {
+        $this->company->update([
+            'gps_enabled' => true,
+            'latitude' => null,
+            'longitude' => null,
+        ]);
+
+        $service = new GeolocationGuardService();
+
+        $this->expectException(ValidationException::class);
+        try {
+            $service->evaluateCheckinLocation($this->company->fresh(), [
+                'latitude' => -7.2188,
+                'longitude' => 107.9045,
+                'accuracy' => 15,
+            ]);
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('location', $e->errors());
+            $this->assertStringContainsString('belum dikonfigurasi', $e->errors()['location'][0]);
+            throw $e;
+        }
+    }
+
+    public function test_company_validation_enforces_valid_coordinates_and_normalizes_pasted_inputs(): void
+    {
+        $admin = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Admin Sekolah Test',
+            'email' => 'admin.geo@smkn1test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'admin-sekolah',
+            'is_active' => true,
+        ]);
+
+        // 1. gps_enabled=1 tanpa koordinat harus ditolak
+        $this->actingAs($admin)
+            ->post(route('adminsekolah.companies.store'), [
+                'name' => 'PT Tanpa Koordinat',
+                'address' => 'Jl. Merdeka 1',
+                'contact_person' => 'PIC',
+                'phone' => '0812345',
+                'work_days' => '5_days',
+                'gps_enabled' => 1,
+                'latitude' => '',
+                'longitude' => '',
+            ])
+            ->assertSessionHasErrors(['latitude', 'longitude']);
+
+        // 2. Koordinat tertukar (lat=107.90 melebihi 90) harus ditolak
+        $this->actingAs($admin)
+            ->post(route('adminsekolah.companies.store'), [
+                'name' => 'PT Koordinat Tertukar',
+                'address' => 'Jl. Merdeka 2',
+                'contact_person' => 'PIC',
+                'phone' => '0812345',
+                'work_days' => '5_days',
+                'gps_enabled' => 1,
+                'latitude' => '107.9045',
+                'longitude' => '-7.2188',
+            ])
+            ->assertSessionHasErrors(['latitude']);
+
+        // 3. Koordinat (0, 0) saat gps_enabled=1 harus ditolak
+        $this->actingAs($admin)
+            ->post(route('adminsekolah.companies.store'), [
+                'name' => 'PT Null Island',
+                'address' => 'Jl. Merdeka 3',
+                'contact_person' => 'PIC',
+                'phone' => '0812345',
+                'work_days' => '5_days',
+                'gps_enabled' => 1,
+                'latitude' => '0',
+                'longitude' => '0',
+            ])
+            ->assertSessionHasErrors(['latitude']);
+
+        // 4. Paste gabungan "lat, lng" ke kolom latitude otomatis dipisahkan
+        $this->actingAs($admin)
+            ->post(route('adminsekolah.companies.store'), [
+                'name' => 'PT Paste Gabungan',
+                'address' => 'Jl. Merdeka 4',
+                'contact_person' => 'PIC',
+                'phone' => '0812345',
+                'work_days' => '5_days',
+                'gps_enabled' => 1,
+                'latitude' => '-7.218800, 107.904500',
+                'longitude' => '',
+                'radius_meters' => 120,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $pasted = Company::where('name', 'PT Paste Gabungan')->firstOrFail();
+        $this->assertEqualsWithDelta(-7.2188, $pasted->latitude, 0.00001);
+        $this->assertEqualsWithDelta(107.9045, $pasted->longitude, 0.00001);
+
+        // 5. Koma desimal Indonesia dinormalisasi otomatis
+        $this->actingAs($admin)
+            ->post(route('adminsekolah.companies.store'), [
+                'name' => 'PT Koma Indonesia',
+                'address' => 'Jl. Merdeka 5',
+                'contact_person' => 'PIC',
+                'phone' => '0812345',
+                'work_days' => '5_days',
+                'gps_enabled' => 1,
+                'latitude' => '-7,209255',
+                'longitude' => '107,888558',
+                'radius_meters' => 100,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $commaCompany = Company::where('name', 'PT Koma Indonesia')->firstOrFail();
+        $this->assertEqualsWithDelta(-7.209255, $commaCompany->latitude, 0.000001);
+        $this->assertEqualsWithDelta(107.888558, $commaCompany->longitude, 0.000001);
+    }
+
+    public function test_student_views_and_sw_use_hardened_geolocation_config(): void
+    {
+        // Company bebas radius tanpa koordinat tidak boleh fallback ke koordinat Jakarta
+        $this->company->update([
+            'gps_enabled' => false,
+            'latitude' => null,
+            'longitude' => null,
+        ]);
+
+        $homeHtml = $this->actingAs($this->studentUser)
+            ->get(route('student.home'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('const isHomeGpsEnabled = false;', $homeHtml);
+        $this->assertStringContainsString('const hasCompanyCoords = false;', $homeHtml);
+        $this->assertStringContainsString('const targetLat = null;', $homeHtml);
+        $this->assertStringNotContainsString('-6.200000', $homeHtml);
+
+        $attHtml = $this->actingAs($this->studentUser)
+            ->get(route('student.attendance'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('id="btn-recalibrate-gps"', $attHtml);
+        $this->assertStringContainsString('Gunakan Lokasi Tepat', $attHtml);
+
+        // Service Worker tidak boleh meng-cache halaman /siswa/absensi
+        $swContent = file_get_contents(public_path('sw.js'));
+        $this->assertIsString($swContent);
+        $this->assertStringNotContainsString('|absensi|', $swContent);
+    }
 }

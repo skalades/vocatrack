@@ -29,9 +29,11 @@
         $isGpsEnabled = false;
     }
 
-    $companyLat = $spkl->company->latitude ?? -6.200000;
-    $companyLng = $spkl->company->longitude ?? 106.816666;
-    $companyRadius = $spkl->company->radius_meters ?? 100;
+    $hasCompanyCoords = (bool) ($spkl?->company?->hasValidCoordinates());
+    $companyLat = $hasCompanyCoords ? (float) $spkl->company->latitude : null;
+    $companyLng = $hasCompanyCoords ? (float) $spkl->company->longitude : null;
+    $companyRadius = (int) ($spkl?->company?->radius_meters ?? 100);
+    $showCaptureScreen = $spkl && $isPklStarted && !($todayAttendance && !$isCheckoutMode && (!$todayAttendance->isFieldDuty() || $todayAttendance->checkin_time || ($mode ?? '') === 'ticket'));
 @endphp
 
 @section('content')
@@ -296,11 +298,21 @@
                     </div>
                 </div>
 
-                <div class="flex flex-col items-end shrink-0 pl-2">
-                    <span id="selfie-radius-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide {{ $isGpsEnabled ? 'bg-white/10 text-white' : 'bg-[#C6F26B] text-[#0B2B25]' }}">
-                        {{ $isGpsEnabled ? 'Memeriksa' : 'Bebas Radius' }}
-                    </span>
-                    <span id="selfie-accuracy-text" class="text-[10px] text-[#A9C2B9] mt-0.5">±-- m</span>
+                <div class="flex items-center gap-2 shrink-0 pl-2">
+                    <div class="flex flex-col items-end">
+                        <span id="selfie-radius-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide {{ $isGpsEnabled ? 'bg-white/10 text-white' : 'bg-[#C6F26B] text-[#0B2B25]' }}">
+                            {{ $isGpsEnabled ? 'Memeriksa' : 'Bebas Radius' }}
+                        </span>
+                        <span id="selfie-accuracy-text" class="text-[10px] text-[#A9C2B9] mt-0.5">±-- m</span>
+                    </div>
+                    <button type="button" id="btn-recalibrate-gps" onclick="event.stopPropagation(); window.triggerLocationCheck();"
+                            aria-label="Kalibrasi ulang GPS" title="Kalibrasi ulang GPS"
+                            class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[#C6F26B] flex items-center justify-center active:scale-90 transition-all cursor-pointer shrink-0">
+                        <svg id="icon-recalibrate-gps" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                            <polyline points="21 3 21 9 15 9"/>
+                        </svg>
+                    </button>
                 </div>
             </div>
 
@@ -383,25 +395,51 @@
     let currentFacingMode = 'user'; // front camera default
     let userCoords = { latitude: null, longitude: null, accuracy: null, isMocked: 0, mockReason: null };
     let cameraStatus = 'loading'; // 'loading', 'ready', 'denied'
-    let gpsStatus = 'searching';   // 'searching', 'locked', 'weak_accuracy', 'denied', 'unavailable', 'fake_gps'
-    
+    let gpsStatus = 'searching';   // 'searching', 'locked', 'weak_accuracy', 'denied', 'unavailable', 'fake_gps', 'misconfigured'
+    let attendanceGeoTracker = null;
+
     const isGpsEnabled = {{ $isGpsEnabled ? 'true' : 'false' }};
     const isSelfieEnabled = {{ $isSelfieEnabled ? 'true' : 'false' }};
     const isCheckoutMode = {{ $isCheckoutMode ? 'true' : 'false' }};
-    const targetLat = {{ $companyLat }};
-    const targetLng = {{ $companyLng }};
+    const hasCompanyCoords = {{ $hasCompanyCoords ? 'true' : 'false' }};
+    const targetLat = {{ $hasCompanyCoords ? $companyLat : 'null' }};
+    const targetLng = {{ $hasCompanyCoords ? $companyLng : 'null' }};
     const targetRadius = {{ $companyRadius }};
 
-    // Haversine Distance in meters (matches backend GeolocationGuardService)
+    function getGeoLib() {
+        return window.VokaGeo || null;
+    }
+
+    // Haversine Distance in meters (delegates to shared VokaGeo matching backend GeolocationGuardService)
     function calculateDistanceM(lat1, lon1, lat2, lon2) {
-        const R = 6371000; // Earth's radius in meters
+        const lib = getGeoLib();
+        if (lib) return lib.calculateDistanceM(lat1, lon1, lat2, lon2);
+        const R = 6371000;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
                   Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                   Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return Math.round(R * c);
+        return Math.round(R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))));
+    }
+
+    function evaluateCurrentRadius() {
+        if (!hasCompanyCoords || userCoords.latitude === null || userCoords.longitude === null) {
+            return { distance: null, baseRadius: targetRadius, effectiveRadius: targetRadius, accuracyBuffer: 0, isWithin: !isGpsEnabled };
+        }
+        const lib = getGeoLib();
+        if (lib) {
+            return lib.evaluateRadius(userCoords.latitude, userCoords.longitude, targetLat, targetLng, targetRadius, userCoords.accuracy);
+        }
+        const dist = calculateDistanceM(userCoords.latitude, userCoords.longitude, targetLat, targetLng);
+        const buf = userCoords.accuracy > 0 ? Math.min(userCoords.accuracy, 25) : 0;
+        return {
+            distance: dist,
+            baseRadius: targetRadius,
+            effectiveRadius: targetRadius + buf,
+            accuracyBuffer: buf,
+            isWithin: dist <= (targetRadius + buf),
+        };
     }
 
     // Update Shutter button visual feedback depending on Readiness, Distance, & Mock GPS
@@ -413,15 +451,14 @@
         const hasRealCoords = userCoords.latitude !== null && userCoords.longitude !== null;
         let isWithin = true;
         if (isGpsEnabled) {
-            if (hasRealCoords) {
-                const dist = calculateDistanceM(userCoords.latitude, userCoords.longitude, targetLat, targetLng);
-                isWithin = (dist <= targetRadius);
+            if (hasCompanyCoords && hasRealCoords) {
+                isWithin = evaluateCurrentRadius().isWithin;
             } else {
                 isWithin = false;
             }
         }
 
-        const isGpsReady = !isGpsEnabled || (gpsStatus === 'locked' && isWithin);
+        const isGpsReady = !isGpsEnabled || (hasCompanyCoords && gpsStatus === 'locked' && isWithin);
         const isReady = (cameraStatus === 'ready') && isGpsReady && !userCoords.isMocked;
 
         if (userCoords.isMocked || gpsStatus === 'fake_gps') {
@@ -477,11 +514,14 @@
             } else if (!isGpsEnabled) {
                 gpsDot.className = 'w-2 h-2 rounded-full bg-[#C6F26B]';
                 gpsText.textContent = userCoords.accuracy ? `GPS: Bebas Radius (±${userCoords.accuracy}m)` : 'GPS: Bebas Radius';
+            } else if (gpsStatus === 'misconfigured') {
+                gpsDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                gpsText.textContent = 'GPS: Titik DU/DI Kosong';
             } else if (gpsStatus === 'locked') {
                 gpsDot.className = 'w-2 h-2 rounded-full bg-[#C6F26B]';
                 gpsText.textContent = `GPS: Terkunci (±${userCoords.accuracy}m)`;
             } else if (gpsStatus === 'weak_accuracy') {
-                gpsDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                gpsDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
                 gpsText.textContent = `GPS: Lemah (±${userCoords.accuracy}m)`;
             } else if (gpsStatus === 'denied') {
                 gpsDot.className = 'w-2 h-2 rounded-full bg-rose-500';
@@ -491,46 +531,83 @@
                 gpsText.textContent = 'GPS: Tidak Aktif';
             } else {
                 gpsDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-                gpsText.textContent = 'GPS: Mencari...';
+                gpsText.textContent = 'GPS: Mengunci...';
             }
         }
     }
 
-    // Handle clicks on location status bar to guide users
+    // Handle clicks on location status bar to guide & diagnose GPS
     function handleLocationBarClick() {
+        const lib = getGeoLib();
+        const env = lib ? lib.detectEnvironment() : { warningHint: null };
+
         if (gpsStatus === 'fake_gps' || userCoords.isMocked) {
             if (window.openFakeGpsModal) {
                 window.openFakeGpsModal(userCoords.mockReason || 'Lokasi palsu terdeteksi pada perangkat');
             }
+        } else if (gpsStatus === 'misconfigured') {
+            window.vtAlert({
+                tone: 'danger',
+                title: 'Koordinat DU/DI belum diatur',
+                message: 'Titik lokasi kantor penugasan belum dikonfigurasi oleh admin sekolah. Hubungi guru pembimbing atau admin sekolah agar titik GPS DU/DI diperbaiki.',
+            });
         } else if (gpsStatus === 'denied') {
             window.showPermissionGuideModal('location');
         } else if (gpsStatus === 'weak_accuracy') {
             window.showPermissionGuideModal('location-accuracy');
         } else if (gpsStatus === 'searching') {
-            window.vtAlert({
+            window.vtDialog({
                 tone: 'warning',
-                title: 'Mencari sinyal GPS…',
-                message: 'Pastikan Anda berada di area dengan langit terbuka agar sinyal satelit cepat terkunci.',
+                title: 'Mengunci sinyal satelit GPS…',
+                message: 'Perangkat sedang mencari koordinat presisi. Melangkah sebentar ke dekat pintu/jendela dapat mempercepat penguncian satelit.',
+                hint: env.warningHint || 'Pastikan izin "Lokasi Tepat" aktif pada Chrome/Safari dan mode Hemat Baterai HP tidak membatasi GPS.',
+                confirmText: 'Kalibrasi Ulang GPS',
+                cancelText: 'Tunggu',
+            }).then((ok) => {
+                if (ok) window.triggerLocationCheck();
             });
         } else if (gpsStatus === 'unavailable') {
-            window.vtAlert({
+            window.vtDialog({
                 tone: 'danger',
-                title: 'GPS tidak aktif',
-                message: 'Sensor GPS perangkat tidak ditemukan. Buka Pengaturan iPhone/Android dan aktifkan Layanan Lokasi.',
+                title: 'GPS perangkat tidak aktif',
+                message: 'Sensor lokasi tidak merespons. Buka Pengaturan HP dan aktifkan Layanan Lokasi (Akurasi Tinggi), lalu coba kalibrasi ulang.',
+                confirmText: 'Kalibrasi Ulang GPS',
+                cancelText: 'Tutup',
+            }).then((ok) => {
+                if (ok) window.triggerLocationCheck();
             });
         } else if (gpsStatus === 'locked') {
-            const dist = calculateDistanceM(userCoords.latitude, userCoords.longitude, targetLat, targetLng);
-            const inside = dist <= targetRadius;
-            window.vtAlert({
+            const evalRes = evaluateCurrentRadius();
+            const inside = !isGpsEnabled || evalRes.isWithin;
+            const distLabel = evalRes.distance !== null ? (lib ? lib.formatDistance(evalRes.distance) : `${evalRes.distance} m`) : '-';
+            const radiusDetail = evalRes.accuracyBuffer > 0
+                ? `${Number(targetRadius).toLocaleString('id-ID')} m (+${evalRes.accuracyBuffer} m toleransi GPS)`
+                : `${Number(targetRadius).toLocaleString('id-ID')} m`;
+            const coordsLabel = lib ? lib.formatCoords(userCoords.latitude, userCoords.longitude) : `${userCoords.latitude?.toFixed(6)}, ${userCoords.longitude?.toFixed(6)}`;
+
+            window.vtDialog({
                 tone: inside ? 'location' : 'warning',
-                eyebrow: 'Informasi lokasi',
-                title: inside ? 'Di dalam radius kantor' : 'Di luar radius kantor',
+                eyebrow: 'Diagnosa Lokasi GPS',
+                title: !isGpsEnabled ? 'Mode Bebas Radius' : (inside ? 'Di dalam radius kantor' : 'Di luar radius kantor'),
+                message: inside
+                    ? 'Lokasi Anda valid untuk melakukan presensi.'
+                    : 'Jika Anda sudah berada di area kerja namun jarak terbaca jauh, tekan "Kalibrasi Ulang GPS" atau cek titik Anda di Google Maps.',
                 details: [
-                    ['Jarak ke DU/DI', `±${Number(dist).toLocaleString('id-ID')} m`],
-                    ['Toleransi', `${Number(targetRadius).toLocaleString('id-ID')} m`],
-                    ['Akurasi GPS', `±${Math.round(userCoords.accuracy)} m`],
-                    ['Status', inside ? 'Bisa presensi' : 'Belum bisa'],
+                    ['Jarak ke DU/DI', distLabel],
+                    ['Batas Radius', radiusDetail],
+                    ['Akurasi GPS', lib ? lib.formatAccuracy(userCoords.accuracy) : `±${Math.round(userCoords.accuracy)} m`],
+                    ['Koordinat Anda', coordsLabel],
                 ],
+                hint: env.warningHint || (inside ? null : 'Tips: pastikan izin "Lokasi Tepat (Precise Location)" aktif untuk browser dan matikan VPN/Penghemat Baterai.'),
+                actionText: 'Buka titik saya di Google Maps',
+                onAction: () => {
+                    const url = lib ? lib.googleMapsUrl(userCoords.latitude, userCoords.longitude) : null;
+                    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                },
+                confirmText: 'Kalibrasi Ulang GPS',
+                cancelText: 'Tutup',
+            }).then((ok) => {
+                if (ok) window.triggerLocationCheck();
             });
         }
     }
@@ -645,21 +722,34 @@
             }
         }
 
-        // 2. Guard: Geolocation Real Readings
+        // 2. Guard: Valid Company Coordinates & Device Geolocation Readings
+        if (isGpsEnabled && !hasCompanyCoords) {
+            window.vtAlert({
+                tone: 'danger',
+                title: 'Koordinat DU/DI belum diatur',
+                message: 'Titik lokasi kantor DU/DI belum dikonfigurasi oleh admin sekolah. Hubungi guru pembimbing atau admin sekolah Anda.',
+            });
+            return;
+        }
+
         if (isGpsEnabled && (userCoords.latitude === null || userCoords.longitude === null)) {
             if (gpsStatus === 'denied') {
                 window.showPermissionGuideModal('location');
             } else {
-                window.vtAlert({
+                window.vtDialog({
                     tone: 'warning',
                     title: 'Menunggu sinyal GPS',
-                    message: 'Koordinat perangkat belum terkunci. Pastikan izin lokasi aktif dan sinyal satelit terhubung, lalu coba lagi.',
+                    message: 'Koordinat perangkat belum terkunci. Pastikan izin Lokasi Tepat aktif dan sinyal satelit terhubung.',
+                    confirmText: 'Kalibrasi Ulang GPS',
+                    cancelText: 'Tunggu',
+                }).then((ok) => {
+                    if (ok) window.triggerLocationCheck();
                 });
             }
             return;
         }
 
-        // 3. Guard: GPS Accuracy Threshold (iOS Precise Location check)
+        // 3. Guard: GPS Accuracy Threshold (Android 12+ & iOS Precise Location check)
         if (isGpsEnabled && userCoords.accuracy > 80) {
             window.showPermissionGuideModal('location-accuracy');
             return;
@@ -673,10 +763,13 @@
             return;
         }
 
-        // 5. Guard: Outside Radius Check
+        // 5. Guard: Outside Radius Check (selaras dengan effective radius di backend)
         if (isGpsEnabled) {
-            const dist = calculateDistanceM(userCoords.latitude, userCoords.longitude, targetLat, targetLng);
-            if (dist > targetRadius) {
+            const lib = getGeoLib();
+            const env = lib ? lib.detectEnvironment() : { warningHint: null };
+            const evalRes = evaluateCurrentRadius();
+            const dist = evalRes.distance;
+            if (!evalRes.isWithin) {
                 if (isCheckoutMode) {
                     const reason = prompt(`Anda berada di luar radius lokasi kantor DU/DI (${Number(dist).toLocaleString('id-ID')} m). Tuliskan alasan kepulangan dari luar kantor (minimal 5 karakter):`);
                     if (!reason || reason.trim().length < 5) {
@@ -691,20 +784,32 @@
                     const radiusEl = document.getElementById('form-is-within-radius');
                     if (radiusEl) radiusEl.value = '0';
                 } else {
+                    const coordsLabel = lib ? lib.formatCoords(userCoords.latitude, userCoords.longitude) : `${userCoords.latitude?.toFixed(6)}, ${userCoords.longitude?.toFixed(6)}`;
                     window.vtDialog({
                         tone: 'danger',
                         eyebrow: 'Presensi ditolak',
                         title: 'Anda di luar radius DU/DI',
-                        message: 'Presensi selfie hanya berlaku jika Anda hadir langsung di lokasi penugasan.',
+                        message: 'Presensi selfie hanya berlaku jika Anda hadir langsung di lokasi penugasan. Jika Anda sudah di lokasi namun titik GPS bergeser, coba kalibrasi ulang GPS.',
                         details: [
-                            ['Jarak Anda', `${Number(dist).toLocaleString('id-ID')} m`],
+                            ['Jarak Anda', lib ? lib.formatDistance(dist) : `${Number(dist).toLocaleString('id-ID')} m`],
                             ['Batas toleransi', `${Number(targetRadius).toLocaleString('id-ID')} m`],
+                            ['Akurasi GPS', lib ? lib.formatAccuracy(userCoords.accuracy) : `±${userCoords.accuracy} m`],
+                            ['Koordinat Anda', coordsLabel],
                         ],
-                        hint: 'Sedang ditugaskan di luar kantor (Dinas Luar / WFH)? Ajukan lewat menu "Dinas Luar" di Beranda.',
-                        confirmText: 'Kembali ke Beranda',
-                        cancelText: 'Tetap di sini',
-                    }).then((ok) => {
-                        if (ok) window.location.href = "{{ route('student.home') }}";
+                        hint: env.warningHint || 'Sedang ditugaskan di luar kantor (Dinas Luar / WFH)? Ajukan lewat menu "Dinas Luar" di Beranda. Atau pastikan "Lokasi Tepat" aktif di browser.',
+                        actionText: 'Buka titik saya di Google Maps',
+                        onAction: () => {
+                            const url = lib ? lib.googleMapsUrl(userCoords.latitude, userCoords.longitude) : null;
+                            if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                        },
+                        confirmText: 'Kalibrasi Ulang GPS',
+                        cancelText: 'Kembali ke Beranda',
+                    }).then((recalibrate) => {
+                        if (recalibrate) {
+                            window.triggerLocationCheck();
+                        } else {
+                            window.location.href = "{{ route('student.home') }}";
+                        }
                     });
                     return;
                 }
@@ -794,131 +899,13 @@
         form.submit();
     }
 
-    // Anti-Fake GPS & Geolocation Spoofing Detector
-    const AntiFakeGpsGuard = {
-        sampleHistory: [],
-        storageKey: 'vt_last_geo_fix',
+    function setRecalibrateSpinning(spinning) {
+        const icon = document.getElementById('icon-recalibrate-gps');
+        if (!icon) return;
+        icon.classList.toggle('animate-spin', Boolean(spinning));
+    }
 
-        evaluate(pos) {
-            const now = Date.now();
-            const coords = (pos && pos.coords) ? pos.coords : {};
-            const lat = coords.latitude;
-            const lng = coords.longitude;
-            const accuracy = Math.round(coords.accuracy !== undefined ? coords.accuracy : 0);
-
-            // Vector 0: Manual / Test Query Parameter (?test_fake_gps=1 or ?mock=1)
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('test_fake_gps') === '1' || urlParams.get('mock') === '1') {
-                return {
-                    isMock: true,
-                    reason: 'Mode Simulasi Fake GPS aktif (?test_fake_gps=1)',
-                    code: 'SIMULATED_TEST'
-                };
-            }
-
-            // Vector 1: Native Mock Location / Android Mock Provider flags
-            const hasMockFlag = Boolean(
-                pos.mocked ||
-                pos.isMocked ||
-                coords.mocked ||
-                coords.isMock ||
-                coords.isFromMockProvider
-            );
-            if (hasMockFlag) {
-                return {
-                    isMock: true,
-                    reason: 'Penyedia lokasi tiruan (Mock Location Provider) terdeteksi aktif pada perangkat',
-                    code: 'MOCK_PROVIDER_FLAG'
-                };
-            }
-
-            // Vector 2: Zero or Negative Accuracy Sensor Anomaly
-            if (accuracy <= 0 && (lat !== 0 || lng !== 0)) {
-                return {
-                    isMock: true,
-                    reason: 'Akurasi sensor GPS tidak wajar (0 meter), terindikasi perangkat lunak tiruan',
-                    code: 'ZERO_ACCURACY'
-                };
-            }
-
-            // Vector 3: Automation / DevTools Webdriver Emulation
-            if (navigator.webdriver) {
-                return {
-                    isMock: true,
-                    reason: 'Otomatisasi peramban (Webdriver / DevTools sensor override) terdeteksi',
-                    code: 'WEBDRIVER_AUTOMATION'
-                };
-            }
-
-            // Vector 4: Null Island check (0,0)
-            if (lat === 0 && lng === 0) {
-                return {
-                    isMock: true,
-                    reason: 'Koordinat lokasi tidak valid (Null Island 0,0)',
-                    code: 'NULL_ISLAND'
-                };
-            }
-
-            // Vector 5: Teleportation / Impossible Speed Anomaly (Δd / Δt)
-            const prevSample = this.sampleHistory.length > 0
-                ? this.sampleHistory[this.sampleHistory.length - 1]
-                : this.getLastKnownFromStorage();
-
-            if (prevSample && prevSample.lat !== null && prevSample.lng !== null && prevSample.time) {
-                const dtSeconds = Math.max(1, (now - prevSample.time) / 1000);
-                // Only inspect if previous sample was within last 30 minutes (1800s)
-                if (dtSeconds < 1800) {
-                    const distJumpM = calculateDistanceM(prevSample.lat, prevSample.lng, lat, lng);
-                    const speedMps = distJumpM / dtSeconds;
-
-                    // If distance jump > 250m and speed > 45 m/s (~162 km/h), flag instant teleportation
-                    if (distJumpM > 250 && speedMps > 45) {
-                        const speedKmh = Math.round(speedMps * 3.6);
-                        return {
-                            isMock: true,
-                            reason: `Lompatan posisi tidak realistis terdeteksi (${distJumpM}m dalam ${Math.round(dtSeconds)} detik, kecepatan ${speedKmh} km/jam)`,
-                            code: 'TELEPORTATION'
-                        };
-                    }
-                }
-            }
-
-            // Record clean sample to history (keep last 10 samples)
-            this.sampleHistory.push({ lat, lng, accuracy, time: now });
-            if (this.sampleHistory.length > 10) {
-                this.sampleHistory.shift();
-            }
-
-            // Store clean sample in localStorage for cross-session teleportation guard
-            this.saveLastKnownToStorage(lat, lng, now);
-
-            return { isMock: false, reason: null, code: 'CLEAN' };
-        },
-
-        getLastKnownFromStorage() {
-            try {
-                const raw = localStorage.getItem(this.storageKey);
-                if (raw) return JSON.parse(raw);
-            } catch (e) {
-                // Ignore storage read errors
-            }
-            return null;
-        },
-
-        saveLastKnownToStorage(lat, lng, time) {
-            try {
-                localStorage.setItem(this.storageKey, JSON.stringify({ lat, lng, time }));
-            } catch (e) {
-                // Ignore storage write errors
-            }
-        },
-
-        reset() {
-            this.sampleHistory = [];
-        }
-    };
-
-    function handleLocationUpdate(pos) {
+    function applyMockDetection(evalResult, pos) {
         const distEl = document.getElementById('selfie-distance-text');
         const radiusBadge = document.getElementById('selfie-radius-badge');
         const accEl = document.getElementById('selfie-accuracy-text');
@@ -926,49 +913,72 @@
         const locIcon = document.getElementById('location-bar-icon');
         const formIsMocked = document.getElementById('form-is-mocked');
 
-        const evalResult = AntiFakeGpsGuard.evaluate(pos);
-        if (evalResult.isMock) {
-            userCoords.latitude = pos.coords ? pos.coords.latitude : null;
-            userCoords.longitude = pos.coords ? pos.coords.longitude : null;
-            userCoords.accuracy = Math.round((pos.coords && pos.coords.accuracy) ? pos.coords.accuracy : 0);
-            userCoords.isMocked = 1;
-            userCoords.mockReason = evalResult.reason;
+        userCoords.latitude = pos?.coords ? pos.coords.latitude : null;
+        userCoords.longitude = pos?.coords ? pos.coords.longitude : null;
+        userCoords.accuracy = Math.round(pos?.coords?.accuracy ? pos.coords.accuracy : 0);
+        userCoords.isMocked = 1;
+        userCoords.mockReason = evalResult.reason;
 
-            gpsStatus = 'fake_gps';
-            if (formIsMocked) formIsMocked.value = '1';
+        gpsStatus = 'fake_gps';
+        setRecalibrateSpinning(false);
+        if (formIsMocked) formIsMocked.value = '1';
 
-            if (distEl) distEl.textContent = 'Lokasi palsu terdeteksi · Presensi diblokir';
-            if (radiusBadge) {
-                radiusBadge.textContent = 'Fake GPS';
-                radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-rose-500 text-white shadow-xs';
-            }
-            if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-rose-950/40 px-4 py-2 border border-rose-500/40 my-1 transition-all cursor-pointer hover:bg-rose-950/50';
-            if (locIcon) locIcon.setAttribute('stroke', '#FF5A4D');
-            if (accEl) accEl.textContent = `±${userCoords.accuracy} m (Tiruan)`;
-
-            updateStatusBadges();
-            updateShutterVisuals();
-
-            if (window.openFakeGpsModal) {
-                window.openFakeGpsModal(evalResult.reason);
-            }
-            return;
+        if (distEl) distEl.textContent = 'Lokasi palsu terdeteksi · Presensi diblokir';
+        if (radiusBadge) {
+            radiusBadge.textContent = 'Fake GPS';
+            radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-rose-500 text-white shadow-xs';
         }
+        if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-rose-950/40 px-4 py-2 border border-rose-500/40 my-1 transition-all cursor-pointer hover:bg-rose-950/50';
+        if (locIcon) locIcon.setAttribute('stroke', '#FF5A4D');
+        if (accEl) accEl.textContent = `±${userCoords.accuracy} m (Tiruan)`;
 
-        // Clean real GPS fix
-        userCoords.latitude = pos.coords.latitude;
-        userCoords.longitude = pos.coords.longitude;
-        userCoords.accuracy = Math.round(pos.coords.accuracy);
+        updateStatusBadges();
+        updateShutterVisuals();
+
+        if (window.openFakeGpsModal) {
+            window.openFakeGpsModal(evalResult.reason);
+        }
+    }
+
+    function applyCleanLocationFix(fix) {
+        const lib = getGeoLib();
+        const distEl = document.getElementById('selfie-distance-text');
+        const radiusBadge = document.getElementById('selfie-radius-badge');
+        const accEl = document.getElementById('selfie-accuracy-text');
+        const locContainer = document.getElementById('location-bar-container');
+        const locIcon = document.getElementById('location-bar-icon');
+        const formIsMocked = document.getElementById('form-is-mocked');
+
+        userCoords.latitude = fix.latitude;
+        userCoords.longitude = fix.longitude;
+        userCoords.accuracy = fix.accuracy;
         userCoords.isMocked = 0;
         userCoords.mockReason = null;
         if (formIsMocked) formIsMocked.value = '0';
 
-        if (accEl) accEl.textContent = `±${userCoords.accuracy} m`;
+        if (accEl) accEl.textContent = lib ? lib.formatAccuracy(userCoords.accuracy) : `±${userCoords.accuracy} m`;
 
-        // Check iPhone / WebKit Precise Location Threshold (80m)
-        if (isGpsEnabled && userCoords.accuracy > 80) {
+        if (isGpsEnabled && !hasCompanyCoords) {
+            gpsStatus = 'misconfigured';
+            setRecalibrateSpinning(false);
+            if (distEl) distEl.textContent = 'Koordinat DU/DI belum diatur sekolah';
+            if (radiusBadge) {
+                radiusBadge.textContent = 'Titik Kosong';
+                radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-rose-500 text-white shadow-xs';
+            }
+            if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-rose-950/40 px-4 py-2 border border-rose-500/40 my-1 transition-all cursor-pointer hover:bg-rose-950/50';
+            if (locIcon) locIcon.setAttribute('stroke', '#FF5A4D');
+            updateStatusBadges();
+            updateShutterVisuals();
+            return;
+        }
+
+        // Check Android 12+ / iOS Precise Location Threshold (80m)
+        if (isGpsEnabled && fix.isWeakAccuracy) {
             gpsStatus = 'weak_accuracy';
-            if (distEl) distEl.textContent = `Akurasi Rendah (±${userCoords.accuracy}m) · Ketuk Bantuan`;
+            setRecalibrateSpinning(true);
+            const accText = lib ? lib.formatAccuracy(userCoords.accuracy) : `±${userCoords.accuracy}m`;
+            if (distEl) distEl.textContent = `Akurasi Rendah (${accText}) · Menunggu satelit / Ketuk Bantuan`;
             if (radiusBadge) {
                 radiusBadge.textContent = 'Akurasi Lemah';
                 radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#FFF1D6] text-[#7A4B00] shadow-xs';
@@ -977,18 +987,22 @@
             if (locIcon) locIcon.setAttribute('stroke', '#F59E0B');
         } else {
             gpsStatus = 'locked';
-            const dist = calculateDistanceM(userCoords.latitude, userCoords.longitude, targetLat, targetLng);
+            setRecalibrateSpinning(false);
+            const evalRes = evaluateCurrentRadius();
+            const distText = evalRes.distance !== null
+                ? (lib ? lib.formatDistance(evalRes.distance) : `${evalRes.distance} m`)
+                : '';
 
             if (!isGpsEnabled) {
-                if (distEl) distEl.textContent = `Bebas Radius (${dist} m dari kantor DU/DI)`;
+                if (distEl) distEl.textContent = distText ? `Bebas Radius (${distText} dari kantor DU/DI)` : 'Bebas Radius · Presensi Siap';
                 if (radiusBadge) {
                     radiusBadge.textContent = 'Bebas Radius';
                     radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#C6F26B] text-[#0B2B25] shadow-xs';
                 }
                 if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-white/[0.08] px-4 py-2 border border-white/10 my-1 transition-all cursor-pointer hover:bg-white/[0.12]';
                 if (locIcon) locIcon.setAttribute('stroke', '#C6F26B');
-            } else if (dist <= targetRadius) {
-                if (distEl) distEl.textContent = `${dist} m dari kantor (Batas: ${targetRadius} m)`;
+            } else if (evalRes.isWithin) {
+                if (distEl) distEl.textContent = `${distText} dari kantor (Batas: ${targetRadius} m)`;
                 if (radiusBadge) {
                     radiusBadge.textContent = 'Di Dalam Radius';
                     radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#C6F26B] text-[#0B2B25] shadow-xs';
@@ -996,9 +1010,9 @@
                 if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-white/[0.08] px-4 py-2 border border-white/10 my-1 transition-all cursor-pointer hover:bg-white/[0.12]';
                 if (locIcon) locIcon.setAttribute('stroke', '#C6F26B');
             } else {
-                if (distEl) distEl.textContent = `${dist} m dari kantor (Batas: ${targetRadius} m)`;
+                if (distEl) distEl.textContent = `${distText} dari kantor (Batas: ${targetRadius} m) · Ketuk Diagnosa`;
                 if (radiusBadge) {
-                    radiusBadge.textContent = `Luar Radius (${dist}m)`;
+                    radiusBadge.textContent = `Luar Radius (${distText})`;
                     radiusBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#FFF1D6] text-[#7A4B00] shadow-xs';
                 }
                 if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-[#FFF1D6]/15 px-4 py-2 border border-[#FFF1D6]/35 my-1 transition-all cursor-pointer hover:bg-[#FFF1D6]/20';
@@ -1010,17 +1024,15 @@
         updateShutterVisuals();
     }
 
-    function handleLocationError(err) {
+    function handleTrackerError(err) {
         const distEl = document.getElementById('selfie-distance-text');
         const radiusBadge = document.getElementById('selfie-radius-badge');
         const locContainer = document.getElementById('location-bar-container');
         const locIcon = document.getElementById('location-bar-icon');
 
-        userCoords.latitude = null;
-        userCoords.longitude = null;
-
         if (!isGpsEnabled) {
             gpsStatus = 'locked';
+            setRecalibrateSpinning(false);
             if (distEl) distEl.textContent = 'Bebas Radius · Presensi Siap';
             if (radiusBadge) {
                 radiusBadge.textContent = 'Bebas Radius';
@@ -1028,8 +1040,16 @@
             }
             if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-white/[0.08] px-4 py-2 border border-white/10 my-1 transition-all cursor-pointer hover:bg-white/[0.12]';
             if (locIcon) locIcon.setAttribute('stroke', '#C6F26B');
-        } else if (err.code === 1) { // PERMISSION_DENIED
+            updateStatusBadges();
+            updateShutterVisuals();
+            return;
+        }
+
+        if (err.type === 'denied') {
+            userCoords.latitude = null;
+            userCoords.longitude = null;
             gpsStatus = 'denied';
+            setRecalibrateSpinning(false);
             if (distEl) distEl.textContent = 'Izin Lokasi Ditolak · Ketuk Bantuan';
             if (radiusBadge) {
                 radiusBadge.textContent = 'Izin Ditolak';
@@ -1037,84 +1057,121 @@
             }
             if (locContainer) locContainer.className = 'flex items-center justify-between min-h-[52px] rounded-[22px] bg-rose-950/40 px-4 py-2 border border-rose-500/40 my-1 transition-all cursor-pointer hover:bg-rose-950/50';
             if (locIcon) locIcon.setAttribute('stroke', '#FF5A4D');
-        } else if (err.code === 2) { // POSITION_UNAVAILABLE
+        } else if (err.hasExistingFix) {
+            // Jangan hapus koordinat valid saat terjadi timeout transien — watcher otomatis retry di latar
+            return;
+        } else if (err.type === 'unavailable' || err.type === 'unsupported') {
             gpsStatus = 'unavailable';
-            if (distEl) distEl.textContent = 'Sinyal GPS Tidak Tersedia';
-        } else { // TIMEOUT
+            setRecalibrateSpinning(false);
+            if (distEl) distEl.textContent = 'Sinyal GPS Tidak Tersedia · Ketuk Bantuan';
+        } else {
             gpsStatus = 'searching';
-            if (distEl) distEl.textContent = 'Mencari sinyal satelit GPS...';
+            setRecalibrateSpinning(true);
+            if (distEl) distEl.textContent = 'Mengunci sinyal satelit GPS...';
         }
 
         updateStatusBadges();
         updateShutterVisuals();
     }
 
-    let locationWatchId = null;
-
-    // Geolocation watcher with realtime distance calculation & iPhone Precise Location detection
+    // Geolocation tracker dengan best-fix selection, auto-retry, & proteksi kalibrasi awal
     function watchStudentLocation() {
         const distEl = document.getElementById('selfie-distance-text');
+        const lib = getGeoLib();
 
-        if (!navigator.geolocation) {
-            if (!isGpsEnabled) {
-                gpsStatus = 'locked';
-                if (distEl) distEl.textContent = 'Bebas Radius · Presensi Siap';
-            } else {
-                gpsStatus = 'unavailable';
-                if (distEl) distEl.textContent = 'GPS tidak didukung peramban ini';
-            }
+        if (isGpsEnabled && !hasCompanyCoords) {
+            gpsStatus = 'misconfigured';
+            if (distEl) distEl.textContent = 'Koordinat DU/DI belum diatur sekolah';
             updateStatusBadges();
             updateShutterVisuals();
             return;
         }
 
-        if (locationWatchId !== null) {
-            navigator.geolocation.clearWatch(locationWatchId);
+        if (!lib) {
+            // Fallback bila modul Vite belum tersedia
+            if (!navigator.geolocation) {
+                handleTrackerError({ type: 'unsupported', hasExistingFix: false });
+                return;
+            }
+            navigator.geolocation.watchPosition(
+                (pos) => applyCleanLocationFix({
+                    latitude: pos.coords.latitude,
+                    longitude: pos.coords.longitude,
+                    accuracy: Math.round(pos.coords.accuracy || 0),
+                    isWeakAccuracy: Math.round(pos.coords.accuracy || 0) > 80,
+                }),
+                (err) => handleTrackerError({ type: err.code === 1 ? 'denied' : 'timeout', hasExistingFix: userCoords.latitude !== null }),
+                { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+            );
+            return;
         }
 
-        locationWatchId = navigator.geolocation.watchPosition(
-            (pos) => handleLocationUpdate(pos),
-            (err) => handleLocationError(err),
-            { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-        );
+        if (attendanceGeoTracker) {
+            attendanceGeoTracker.stop();
+        }
+
+        attendanceGeoTracker = lib.createLocationTracker({
+            enableAntiMock: true,
+            onCalibrating({ isRecalibration }) {
+                if (!isGpsEnabled) return;
+                gpsStatus = 'searching';
+                setRecalibrateSpinning(true);
+                if (distEl) {
+                    distEl.textContent = isRecalibration
+                        ? 'Mengalibrasi ulang sinyal satelit GPS...'
+                        : 'Mengunci sinyal satelit GPS...';
+                }
+                updateStatusBadges();
+                updateShutterVisuals();
+            },
+            onFix(fix) {
+                applyCleanLocationFix(fix);
+            },
+            onMock(evalResult, pos) {
+                applyMockDetection(evalResult, pos);
+            },
+            onError(err) {
+                handleTrackerError(err);
+            },
+        });
+
+        attendanceGeoTracker.start();
     }
 
-    // Exposed helpers for modal retry and tester simulation
+    // Exposed helpers for modal retry, recalibration button, and tester simulation
     window.triggerLocationCheck = function() {
-        AntiFakeGpsGuard.reset();
+        userCoords.latitude = null;
+        userCoords.longitude = null;
+        userCoords.accuracy = null;
         userCoords.isMocked = 0;
         userCoords.mockReason = null;
         gpsStatus = 'searching';
 
-        const distEl = document.getElementById('selfie-distance-text');
-        if (distEl) distEl.textContent = 'Mengalibrasi ulang sinyal GPS...';
-        updateStatusBadges();
-        updateShutterVisuals();
+        const accEl = document.getElementById('selfie-accuracy-text');
+        if (accEl) accEl.textContent = '±-- m';
 
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                (pos) => handleLocationUpdate(pos),
-                (err) => handleLocationError(err),
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-            );
+        if (attendanceGeoTracker) {
+            attendanceGeoTracker.recalibrate();
+        } else {
+            watchStudentLocation();
         }
     };
 
     window.simulateFakeGps = function(reason = 'Simulasi pengujian Fake GPS aktif') {
         const dummyPos = {
             coords: {
-                latitude: targetLat,
-                longitude: targetLng,
+                latitude: targetLat ?? -6.200000,
+                longitude: targetLng ?? 106.816666,
                 accuracy: 0,
                 mocked: true
             },
             mocked: true
         };
-        handleLocationUpdate(dummyPos);
+        applyMockDetection({ isMock: true, reason, code: 'SIMULATED_TEST' }, dummyPos);
     };
 
     document.addEventListener('DOMContentLoaded', function() {
-        @if(!$todayAttendance || $isCheckoutMode)
+        @if($showCaptureScreen)
             startLiveCamera();
             watchStudentLocation();
 
@@ -1126,6 +1183,10 @@
                 updateShutterVisuals();
             }
         @endif
+    });
+
+    window.addEventListener('pagehide', function() {
+        if (attendanceGeoTracker) attendanceGeoTracker.stop();
     });
 </script>
 @endpush

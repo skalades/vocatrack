@@ -13,7 +13,7 @@
  *
  * Naikkan VERSION setiap kali isi berkas ini atau daftar PRECACHE berubah.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const STATIC_CACHE = `vt-static-${VERSION}`;
 const PAGES_CACHE = `vt-pages-${VERSION}`;
 const FONTS_CACHE = `vt-fonts-${VERSION}`;
@@ -32,7 +32,8 @@ const PRECACHE = [
 ];
 
 // Halaman siswa yang aman disimpan untuk dibuka tanpa sinyal.
-const CACHEABLE_PAGE = /^\/siswa\/(beranda|absensi|jurnal|profil|pengumuman|kendala)\/?$/;
+// /siswa/absensi dikecualikan agar koordinat/radius DU/DI dan mode check-in/check-out selalu fresh dari server.
+const CACHEABLE_PAGE = /^\/siswa\/(beranda|jurnal|profil|pengumuman|kendala)\/?$/;
 
 self.addEventListener('install', (event) => {
     event.waitUntil(

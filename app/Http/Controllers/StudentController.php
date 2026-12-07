@@ -158,12 +158,13 @@ class StudentController extends Controller
         $completedJournalsCount = $spkl ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count() : 18;
         $targetJournalsCount = max($completedJournalsCount, 20);
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
+        $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
         $leaderboardTeaser = app(\App\Services\StudentLeaderboardService::class)->getHomeTeaser($spkl);
 
         return view('student.home', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'stats', 'announcements', 'unreadAnnouncements',
             'dayStatus', 'dayNumber', 'currentWeek', 'attendanceRate', 'completedJournalsCount', 'targetJournalsCount',
-            'isPklStarted', 'leaderboardTeaser'
+            'isPklStarted', 'hasApprovedFieldDuty', 'leaderboardTeaser'
         ));
     }
 
@@ -244,8 +245,8 @@ class StudentController extends Controller
         }
 
         $request->validate([
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'accuracy' => ['nullable', 'numeric'],
             'is_mocked' => ['nullable', 'boolean'],
             'photo' => ['nullable', 'string'], // base64 swafoto or empty in simulated test
@@ -338,8 +339,8 @@ class StudentController extends Controller
         }
 
         $request->validate([
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'accuracy' => ['nullable', 'numeric'],
             'is_mocked' => ['nullable', 'boolean'],
             'photo' => ['nullable', 'string'],
