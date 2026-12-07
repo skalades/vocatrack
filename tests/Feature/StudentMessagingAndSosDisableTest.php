@@ -281,6 +281,7 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $guruPage->assertSee('Kendala Jadwal');
         $guruPage->assertSee('Lihat Profil');
         $guruPage->assertSee(route('guru.students.show', $this->spkl->student), false);
+        $guruPage->assertDontSee('Edit DU/DI');
         $this->assertNotNull($studentMsg->fresh()->read_by_teacher_at);
 
         // 3. Guru lain yang tidak membimbing siswa ini ditolak (403)
@@ -307,7 +308,16 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $adminPage->assertSee('kirim foto jadwal shift terbaru');
         $adminPage->assertSee('Lihat Profil');
         $adminPage->assertSee(route('adminsekolah.students.show', $this->spkl->student), false);
+        $adminPage->assertSee('Edit DU/DI');
+        $editCompanyUrl = route('adminsekolah.companies', ['edit_company' => $this->spkl->company_id]);
+        $adminPage->assertSee($editCompanyUrl, false);
         $this->assertNotNull($studentMsg->fresh()->read_by_admin_at);
+
+        // Deep-link Edit DU/DI dari chat langsung memuat modal perusahaan terkait
+        $companyPage = $this->actingAs($this->adminUser)->get($editCompanyUrl);
+        $companyPage->assertOk();
+        $companyPage->assertSee('PT Teknologi Nusantara');
+        $companyPage->assertSee('const reopenCompanyId = "' . $this->spkl->company_id . '"', false);
 
         $this->actingAs($this->adminUser)->post(route('adminsekolah.messages.reply', $this->spkl), [
             'body' => 'Dari Admin Sekolah: jadwal shift sore sudah kami catat di sistem.',

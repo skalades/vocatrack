@@ -5,6 +5,7 @@
     'markReadRoute' => null,
     'backUrl' => null,
     'studentProfileUrl' => null,
+    'editCompanyUrl' => null,
     'viewerRole' => 'guru-pembimbing',
 ])
 
@@ -42,6 +43,11 @@
                 ? route('adminsekolah.students.show', $selectedSpkl->student)
                 : route('guru.students.show', $selectedSpkl->student))
             : null);
+        $resolvedEditCompanyUrl = $editCompanyUrl ?: (
+            $viewerRole === 'admin-sekolah' && $selectedSpkl->company
+                ? route('adminsekolah.companies', ['edit_company' => $selectedSpkl->company->id])
+                : null
+        );
         $deleteUrlTemplate = $viewerRole === 'admin-sekolah'
             ? str_replace('999999999', '__ID__', route('adminsekolah.messages.destroy', ['studentMessage' => 999999999], false))
             : '';
@@ -83,11 +89,25 @@
                         </span>
                     </div>
                     <p class="text-[10.5px] sm:text-[11px] text-[#A9C2B9] truncate mt-0.5">
-                        {{ $companyName }} · {{ $teacherName }}
+                        @if($resolvedEditCompanyUrl)
+                            <a href="{{ $resolvedEditCompanyUrl }}" title="Edit DU/DI {{ $companyName }}"
+                               class="hover:text-[#C6F26B] hover:underline transition-colors">{{ $companyName }}</a>
+                        @else
+                            {{ $companyName }}
+                        @endif
+                        · {{ $teacherName }}
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                @if($resolvedEditCompanyUrl)
+                    <a href="{{ $resolvedEditCompanyUrl }}"
+                       title="Edit DU/DI: {{ $companyName }}"
+                       class="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[10.5px] sm:text-[11px] font-extrabold transition-colors shrink-0">
+                        <svg class="w-3.5 h-3.5 shrink-0 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        <span class="hidden sm:inline">Edit DU/DI</span>
+                    </a>
+                @endif
                 @if($resolvedProfileUrl)
                     <a href="{{ $resolvedProfileUrl }}"
                        title="Lihat Profil 360° {{ $studentName }}"
@@ -97,7 +117,7 @@
                         <span class="sm:hidden">Profil</span>
                     </a>
                 @endif
-                <span class="msg-desktop-only hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+                <span class="msg-desktop-only hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                     <span>Privat · Non-DU/DI</span>
                 </span>

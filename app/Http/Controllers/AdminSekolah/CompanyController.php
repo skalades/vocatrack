@@ -62,7 +62,11 @@ class CompanyController extends BaseAdminSekolahController
         }
 
         $companies = $query->latest()->paginate(10)->withQueryString();
-        $reopenCompanyId = session('reopen_company_id') ?? $request->old('_reopen_company_id');
+        $reopenCompanyId = session('reopen_company_id') ?? $request->old('_reopen_company_id') ?? $request->query('edit_company');
+        $reopenCompanyTab = session('reopen_company_tab') ?? $request->old('_reopen_company_tab') ?? $request->query('tab', 'tab-profile');
+        if (!in_array($reopenCompanyTab, ['tab-profile', 'tab-students', 'tab-teachers', 'tab-mentors'], true)) {
+            $reopenCompanyTab = 'tab-profile';
+        }
         $reopenCompany = null;
         if ($reopenCompanyId && !$companies->contains('id', (int) $reopenCompanyId)) {
             $reopenCompany = Company::where('school_id', $schoolId)
@@ -82,7 +86,7 @@ class CompanyController extends BaseAdminSekolahController
             ->sortBy('user.name')
             ->values();
 
-        return view('adminsekolah.companies', compact('companies', 'reopenCompany', 'allCompanies', 'majors', 'selectedMajor', 'allTeachers'));
+        return view('adminsekolah.companies', compact('companies', 'reopenCompany', 'reopenCompanyId', 'reopenCompanyTab', 'allCompanies', 'majors', 'selectedMajor', 'allTeachers'));
     }
 
     public function storeCompany(StoreCompanyRequest $request)

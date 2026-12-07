@@ -2064,11 +2064,17 @@
         });
 
         const companyModalMap = @json($companyModalMap);
-        const reopenCompanyId = @json(session('reopen_company_id') ?? old('_reopen_company_id'));
-        const reopenCompanyTab = @json(session('reopen_company_tab') ?? old('_reopen_company_tab') ?? 'tab-profile');
+        const reopenCompanyId = @json($reopenCompanyId ?? session('reopen_company_id') ?? old('_reopen_company_id'));
+        const reopenCompanyTab = @json($reopenCompanyTab ?? session('reopen_company_tab') ?? old('_reopen_company_tab') ?? 'tab-profile');
 
         if (reopenCompanyId && companyModalMap[String(reopenCompanyId)]) {
             openEditCompanyModal(companyModalMap[String(reopenCompanyId)], reopenCompanyTab);
+            const currentUrl = new URL(window.location.href);
+            if (currentUrl.searchParams.has('edit_company') || currentUrl.searchParams.has('tab')) {
+                currentUrl.searchParams.delete('edit_company');
+                currentUrl.searchParams.delete('tab');
+                window.history.replaceState({}, '', currentUrl.toString());
+            }
         }
     });
 </script>
