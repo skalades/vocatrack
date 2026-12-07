@@ -103,6 +103,14 @@
         </div>
     </section>
 
+    {{-- 3B. SISWA JURUSAN BELUM ISI JURNAL HARI INI --}}
+    <x-missing-journal-today-card
+        :summary="$missingJournalToday"
+        role="kajur"
+        variant="mobile"
+        id="belum-isi-jurnal-mobile"
+    />
+
     {{-- 4. LAPORAN KENDALA & PINTASAN CP --}}
     <section class="bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2.5 shadow-2xs">
         <div class="flex items-center justify-between">

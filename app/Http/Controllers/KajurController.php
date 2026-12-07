@@ -48,7 +48,7 @@ class KajurController extends Controller
     /**
      * Dashboard analitik & ringkasan operasional jurusan.
      */
-    public function dashboard()
+    public function dashboard(JournalService $journalService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
@@ -111,6 +111,14 @@ class KajurController extends Controller
             ->take(5)
             ->get();
 
+        // Indikator siswa hadir hari ini yang belum mengisi jurnal
+        $missingJournalToday = $journalService->getTodayMissingJournalSummary(
+            $spklIds,
+            Carbon::today(),
+            $schoolId,
+            8
+        );
+
         return view('kajur.dashboard', compact(
             'major',
             'totalStudents',
@@ -127,7 +135,8 @@ class KajurController extends Controller
             'openIncidentsCount',
             'myMenteesCount',
             'myPendingJournalsCount',
-            'recentIncidents'
+            'recentIncidents',
+            'missingJournalToday'
         ));
     }
 

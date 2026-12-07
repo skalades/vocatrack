@@ -210,8 +210,9 @@
     @endif
 
     {{-- ===================== ALERTS ===================== --}}
-    @if($criticalIncidentsCount > 0 || $flaggedTodayCount > 0 || $todaySummary['belum_telat'] > 0)
-        <section data-reveal-stagger class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    @php $missingJournalCount = (int) ($missingJournalToday['missing_count'] ?? 0); @endphp
+    @if($criticalIncidentsCount > 0 || $flaggedTodayCount > 0 || $todaySummary['belum_telat'] > 0 || $missingJournalCount > 0)
+        <section data-reveal-stagger class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
             @if($criticalIncidentsCount > 0)
                 <a href="{{ route('guru.incidents', ['urgency' => 'critical']) }}" class="relative overflow-hidden flex items-center gap-3.5 p-4 rounded-2xl bg-[#B42318] text-white shadow-lg shadow-[#B42318]/25 hover:-translate-y-0.5 transition-transform">
                     <span class="relative w-11 h-11 rounded-full bg-white text-[#B42318] font-space font-extrabold text-xs flex items-center justify-center shrink-0">
@@ -242,6 +243,17 @@
                     <div class="min-w-0">
                         <p class="text-sm font-extrabold">{{ $todaySummary['belum_telat'] }} siswa belum presensi</p>
                         <p class="text-[11px] text-amber-800/80 font-medium">Sudah melewati batas jam masuk DU/DI.</p>
+                    </div>
+                </a>
+            @endif
+            @if($missingJournalCount > 0)
+                <a href="#belum-isi-jurnal" class="flex items-center gap-3.5 p-4 rounded-2xl bg-orange-50 border border-orange-200 text-orange-950 hover:-translate-y-0.5 transition-transform">
+                    <span class="w-11 h-11 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-extrabold">{{ $missingJournalCount }} siswa belum isi jurnal</p>
+                        <p class="text-[11px] text-orange-800/80 font-medium">Sudah hadir hari ini namun belum mengirim jurnal.</p>
                     </div>
                 </a>
             @endif
@@ -677,6 +689,14 @@
                     @endif
                 @endif
             </section>
+
+            {{-- Belum isi jurnal hari ini --}}
+            <x-missing-journal-today-card
+                :summary="$missingJournalToday"
+                role="guru"
+                variant="desktop"
+                id="belum-isi-jurnal"
+            />
 
             {{-- Kendala & SOS --}}
             <section class="bg-white rounded-3xl border {{ $criticalIncidentsCount ? 'border-rose-300' : 'border-slate-200/70' }} p-5 space-y-3">

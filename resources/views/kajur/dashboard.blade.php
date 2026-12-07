@@ -82,6 +82,27 @@
         </div>
     @endif
 
+    <!-- Alert Siswa Hadir Belum Isi Jurnal Hari Ini -->
+    @if(($missingJournalToday['missing_count'] ?? 0) > 0)
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center space-x-3.5">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-amber-950">{{ $missingJournalToday['missing_count'] }} Siswa Jurusan Belum Isi Jurnal Hari Ini</h4>
+                    <p class="text-xs text-amber-800">
+                        Dari <strong>{{ $missingJournalToday['present_count'] }} siswa</strong> yang tercatat hadir hari ini, baru <strong>{{ $missingJournalToday['filled_count'] }} siswa ({{ $missingJournalToday['completion_pct'] }}%)</strong> yang mengirimkan jurnal harian.
+                    </p>
+                </div>
+            </div>
+            <a href="#belum-isi-jurnal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-amber-900 bg-white hover:bg-amber-50 border border-amber-200 transition-colors shadow-2xs shrink-0">
+                <span>Lihat Daftar Siswa</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </a>
+        </div>
+    @endif
+
     <!-- Key Metrics Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card 
@@ -190,8 +211,15 @@
             </x-card>
         </div>
 
-        <!-- Laporan Insiden & Kendala Siswa -->
-        <div class="lg:col-span-2">
+        <!-- Monitoring Jurnal & Laporan Insiden Siswa -->
+        <div class="lg:col-span-2 space-y-6">
+            <x-missing-journal-today-card
+                :summary="$missingJournalToday"
+                role="kajur"
+                variant="desktop"
+                id="belum-isi-jurnal"
+            />
+
             <x-card title="Laporan Kendala / Insiden Siswa Jurusan" subtitle="Laporan darurat & kendala kerja industri">
                 @if($recentIncidents->isEmpty())
                     <x-empty-state 

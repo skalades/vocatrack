@@ -9,6 +9,7 @@ use App\Models\StudentPkl;
 use App\Models\User;
 use App\Notifications\JournalStatusUpdatedNotification;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -395,6 +396,156 @@ class JournalService
             'attendance' => $attendance,
             'reason_code' => null,
             'message' => null,
+        ];
+    }
+
+    /**
+     * Ringkasan siswa yang sudah tercatat hadir/bekerja pada tanggal tertentu namun belum mengirimkan jurnal harian.
+     * Digunakan secara seragam pada Dashboard Guru Pembimbing dan Kepala Jurusan (Desktop & Mobile).
+     *
+     * @param  Collection<int, int|string>|array<int, int|string>  $spklIds
+     * @return array{
+     *     date: string,
+     *     present_count: int,
+     *     filled_count: int,
+     *     missing_count: int,
+     *     draft_count: int,
+     *     completion_pct: int,
+     *     missing_students: Collection<int, array<string, mixed>>,
+     *     total_missing_listed: int,
+     *     has_more: bool
+     * }
+     */
+    public function getTodayMissingJournalSummary(
+        Collection|array $spklIds,
+        ?Carbon $date = null,
+        ?int $schoolId = null,
+        int $limit = 8
+    ): array {
+        $targetDate = ($date ?? Carbon::today())->toDateString();
+        $ids = collect($spklIds)
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [
+                'date' => $targetDate,
+                'present_count' => 0,
+                'filled_count' => 0,
+                'missing_count' => 0,
+                'draft_count' => 0,
+                'completion_pct' => 0,
+                'missing_students' => collect(),
+                'total_missing_listed' => 0,
+                'has_more' => false,
+            ];
+        }
+
+        $attendanceQuery = Attendance::query()
+            ->whereIn('student_pkl_id', $ids)
+            ->forDate($targetDate)
+            ->whereIn('status', Attendance::PRESENT_STATUSES)
+            ->with([
+                'studentPkl.student.user:id,name',
+                'studentPkl.student.class:id,name',
+                'studentPkl.company:id,name',
+                'studentPkl.teacher.user:id,name',
+            ]);
+
+        if ($schoolId !== null) {
+            $attendanceQuery->where('school_id', $schoolId);
+        }
+
+        $presentAttendances = $attendanceQuery
+            ->get()
+            ->filter(fn (Attendance $attendance) => $attendance->studentPkl !== null)
+            ->unique('student_pkl_id')
+            ->values();
+
+        if ($presentAttendances->isEmpty()) {
+            return [
+                'date' => $targetDate,
+                'present_count' => 0,
+                'filled_count' => 0,
+                'missing_count' => 0,
+                'draft_count' => 0,
+                'completion_pct' => 0,
+                'missing_students' => collect(),
+                'total_missing_listed' => 0,
+                'has_more' => false,
+            ];
+        }
+
+        $presentSpklIds = $presentAttendances->pluck('student_pkl_id')->values();
+
+        $journalQuery = Journal::query()
+            ->whereIn('student_pkl_id', $presentSpklIds)
+            ->forDate($targetDate)
+            ->select(['id', 'student_pkl_id', 'status']);
+
+        if ($schoolId !== null) {
+            $journalQuery->where('school_id', $schoolId);
+        }
+
+        $journalsBySpkl = $journalQuery->get()->groupBy('student_pkl_id');
+
+        $filledCount = 0;
+        $draftCount = 0;
+        $missingAll = collect();
+
+        foreach ($presentAttendances as $attendance) {
+            $spkl = $attendance->studentPkl;
+            $dayJournals = $journalsBySpkl->get($attendance->student_pkl_id, collect());
+            $hasSubmitted = $dayJournals->contains(fn (Journal $journal) => $journal->status !== 'draft');
+
+            if ($hasSubmitted) {
+                $filledCount++;
+                continue;
+            }
+
+            $hasDraft = $dayJournals->contains(fn (Journal $journal) => $journal->status === 'draft');
+            if ($hasDraft) {
+                $draftCount++;
+            }
+
+            $missingAll->push([
+                'student_pkl_id' => $spkl->id,
+                'student_id' => $spkl->student_id,
+                'student_name' => $spkl->student?->user?->name ?? 'Siswa',
+                'class_name' => $spkl->student?->class?->name ?? '-',
+                'company_name' => $spkl->company?->name ?? 'DU/DI',
+                'teacher_name' => $spkl->teacher?->user?->name ?? 'Belum ada pembimbing',
+                'attendance_status' => $attendance->status,
+                'checkin_time' => $attendance->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : null,
+                'checkout_time' => $attendance->checkout_time ? substr((string) $attendance->checkout_time, 0, 5) : null,
+                'has_checked_out' => !empty($attendance->checkout_time),
+                'has_draft' => $hasDraft,
+            ]);
+        }
+
+        // Prioritaskan siswa yang sudah absen pulang namun belum kirim jurnal, lalu berdasarkan jam masuk paling awal.
+        $sortedMissing = $missingAll->sortBy([
+            fn (array $a, array $b) => ($b['has_checked_out'] <=> $a['has_checked_out']),
+            fn (array $a, array $b) => ($a['checkin_time'] ?? '99:99') <=> ($b['checkin_time'] ?? '99:99'),
+            fn (array $a, array $b) => strcasecmp($a['student_name'], $b['student_name']),
+        ])->values();
+
+        $presentCount = $presentAttendances->count();
+        $missingCount = $sortedMissing->count();
+        $listed = $sortedMissing->take(max(1, $limit))->values();
+
+        return [
+            'date' => $targetDate,
+            'present_count' => $presentCount,
+            'filled_count' => $filledCount,
+            'missing_count' => $missingCount,
+            'draft_count' => $draftCount,
+            'completion_pct' => $presentCount > 0 ? (int) round(($filledCount / $presentCount) * 100) : 0,
+            'missing_students' => $listed,
+            'total_missing_listed' => $listed->count(),
+            'has_more' => $missingCount > $listed->count(),
         ];
     }
 }

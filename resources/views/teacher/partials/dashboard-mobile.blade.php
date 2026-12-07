@@ -137,6 +137,14 @@
             </div>
         </section>
 
+        <!-- 5B. SISWA BELUM ISI JURNAL HARI INI -->
+        <x-missing-journal-today-card
+            :summary="$missingJournalToday"
+            role="guru"
+            variant="mobile"
+            id="belum-isi-jurnal-mobile"
+        />
+
         <!-- 6. PERHATIAN HARI INI (MAKSIMAL 4 SISWA, BUKAN SELURUH TABEL) -->
         @php
             $priorityRows = $todayRows->take(4);

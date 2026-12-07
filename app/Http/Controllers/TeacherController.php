@@ -50,7 +50,8 @@ class TeacherController extends Controller
         AnnouncementService $announcementService,
         AttendanceService $attendanceService,
         HolidayService $holidayService,
-        SupervisionService $supervisionService
+        SupervisionService $supervisionService,
+        JournalService $journalService
     )
     {
         $teacher = $this->getTeacher();
@@ -379,6 +380,14 @@ class TeacherController extends Controller
             ->latest()
             ->get();
 
+        // ---------- Indikator siswa hadir hari ini yang belum mengisi jurnal ----------
+        $missingJournalToday = $journalService->getTodayMissingJournalSummary(
+            $spklIds,
+            $today,
+            $user->school_id ? (int) $user->school_id : null,
+            8
+        );
+
         return view('teacher.dashboard', compact(
             'teacher',
             'totalStudents',
@@ -417,7 +426,8 @@ class TeacherController extends Controller
             'studentPkls',
             'recentAnnouncements',
             'unreadAnnouncements',
-            'pendingResetRequests'
+            'pendingResetRequests',
+            'missingJournalToday'
         ));
     }
 
