@@ -22,10 +22,25 @@ class StudentMessageController extends Controller
     /**
      * Halaman Kirim Pesan & Riwayat Percakapan Siswa (Mobile-First).
      */
-    public function studentIndex()
+    public function studentIndex(Request $request)
     {
         $student = Auth::user()->student?->load('class.major');
         $spkl = $this->resolveStudentPklForCurrentStudent();
+
+        if (($request->wantsJson() || $request->ajax()) && $request->has('after_id')) {
+            if (!$spkl) {
+                return response()->json(['messages' => []]);
+            }
+
+            $afterId = max(0, $request->integer('after_id'));
+            $newer = $this->messageService->getMessagesForStudentPkl($spkl, 50)
+                ->filter(fn (StudentMessage $m) => (int) $m->id > $afterId)
+                ->values();
+
+            return response()->json([
+                'messages' => $newer->map(fn (StudentMessage $m) => (new StudentMessageSent($m))->broadcastWith())->all(),
+            ]);
+        }
 
         $messages = collect();
         if ($spkl) {
@@ -106,6 +121,37 @@ class StudentMessageController extends Controller
 
         $activeTab = $request->query('tab') === 'admin' ? 'admin' : 'siswa';
         $filters = $request->only(['search', 'template', 'status']);
+
+        if (($request->wantsJson() || $request->ajax()) && $request->has('after_id')) {
+            $afterId = max(0, $request->integer('after_id'));
+
+            if ($activeTab === 'admin') {
+                $newer = $this->staffMessageService->getMessagesForTeacher($teacher, 50)
+                    ->filter(fn ($m) => (int) $m->id > $afterId)
+                    ->values();
+
+                return response()->json([
+                    'messages' => $newer->map(fn ($m) => (new StaffMessageSent($m))->broadcastWith())->all(),
+                ]);
+            }
+
+            $spklId = $request->integer('spkl');
+            $spkl = $spklId > 0
+                ? StudentPkl::where('id', $spklId)->where('teacher_id', $teacher->id)->first()
+                : null;
+
+            if (!$spkl) {
+                return response()->json(['messages' => []]);
+            }
+
+            $newer = $this->messageService->getMessagesForStudentPkl($spkl, 50)
+                ->filter(fn (StudentMessage $m) => (int) $m->id > $afterId)
+                ->values();
+
+            return response()->json([
+                'messages' => $newer->map(fn (StudentMessage $m) => (new StudentMessageSent($m))->broadcastWith())->all(),
+            ]);
+        }
 
         $studentUnreadTotal = $this->messageService->countUnreadForTeacher($teacher);
         $adminUnreadTotal = $this->staffMessageService->countUnreadForTeacher($teacher);
@@ -288,10 +334,16 @@ class StudentMessageController extends Controller
 
         $marked = $this->staffMessageService->markReadByTeacher($teacher);
         $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $teacher);
+        $studentUnread = $this->messageService->countUnreadForTeacher($teacher);
+        $staffUnread = $this->staffMessageService->countUnreadForTeacher($teacher);
 
         return response()->json([
             'success' => true,
             'marked' => $marked,
+            'unread_total' => $studentUnread + $staffUnread,
+            'student_unread' => $studentUnread,
+            'staff_unread' => $staffUnread,
+            'bell_unread' => Auth::user()->unreadNotifications()->count(),
         ]);
     }
 
@@ -307,10 +359,13 @@ class StudentMessageController extends Controller
 
         $marked = $this->messageService->markReadByStudent($spkl);
         $this->messageService->markBellNotificationsReadForThread(Auth::user(), $spkl);
+        $unread = $this->messageService->countUnreadForStudent($spkl);
 
         return response()->json([
             'success' => true,
             'marked' => $marked,
+            'unread_total' => $unread,
+            'bell_unread' => Auth::user()->unreadNotifications()->count(),
         ]);
     }
 
@@ -328,10 +383,16 @@ class StudentMessageController extends Controller
 
         $marked = $this->messageService->markReadByTeacher($studentPkl);
         $this->messageService->markBellNotificationsReadForThread(Auth::user(), $studentPkl);
+        $studentUnread = $this->messageService->countUnreadForTeacher($teacher);
+        $staffUnread = $this->staffMessageService->countUnreadForTeacher($teacher);
 
         return response()->json([
             'success' => true,
             'marked' => $marked,
+            'unread_total' => $studentUnread + $staffUnread,
+            'student_unread' => $studentUnread,
+            'staff_unread' => $staffUnread,
+            'bell_unread' => Auth::user()->unreadNotifications()->count(),
         ]);
     }
 

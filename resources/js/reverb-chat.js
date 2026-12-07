@@ -6,14 +6,19 @@ function getMeta(name) {
 }
 
 function getReverbConfig() {
-    const enabledMeta = getMeta('reverb-enabled') === '1';
-    const key = getMeta('reverb-key') || import.meta.env.VITE_REVERB_APP_KEY || '';
-    const host = getMeta('reverb-host') || import.meta.env.VITE_REVERB_HOST || '';
-    const scheme = getMeta('reverb-scheme') || import.meta.env.VITE_REVERB_SCHEME || 'https';
-    const rawPort = getMeta('reverb-port') || import.meta.env.VITE_REVERB_PORT || (scheme === 'https' ? '443' : '80');
+    // Gunakan meta server sebagai satu-satunya saklar runtime agar BROADCAST_CONNECTION=null
+    // tidak tetap memaksa koneksi WebSocket dari variabel VITE_* hasil build lama.
+    if (getMeta('reverb-enabled') !== '1') {
+        return null;
+    }
+
+    const key = getMeta('reverb-key') || '';
+    const host = getMeta('reverb-host') || '';
+    const scheme = getMeta('reverb-scheme') || 'https';
+    const rawPort = getMeta('reverb-port') || (scheme === 'https' ? '443' : '80');
     const port = parseInt(rawPort, 10) || (scheme === 'https' ? 443 : 80);
 
-    if ((!enabledMeta && !import.meta.env.VITE_REVERB_APP_KEY) || !key || !host) {
+    if (!key || !host) {
         return null;
     }
 
@@ -104,6 +109,10 @@ function resetTabTitle() {
 }
 
 function showBrowserDesktopNotification({ title, message, url, tag }) {
+    // Jika perangkat sudah berlangganan Web Push (Service Worker), hindari notifikasi OS ganda
+    if (window.__vtWebPushSubscribed === true) {
+        return;
+    }
     if (!('Notification' in window) || Notification.permission !== 'granted') {
         return;
     }
@@ -221,11 +230,21 @@ function createBubbleForStudentView(msg) {
     return row;
 }
 
+function resolveDeleteUrlForAdmin(mode, msgId, viewerRole) {
+    if (viewerRole !== 'admin-sekolah' || !msgId) return '';
+    const selector = mode === 'direct-staff'
+        ? '[data-reverb-chat-teacher]'
+        : '[data-reverb-chat-spkl]';
+    const tpl = document.querySelector(selector)?.dataset?.deleteUrlTemplate || '';
+    return tpl ? tpl.replace('__ID__', String(msgId)) : '';
+}
+
 function createBubbleForStaffView(msg, currentUserId, viewerRole) {
     const isOwn = Number(msg.sender_id) === Number(currentUserId);
     const isStudent = msg.sender_role === 'siswa';
     const isAdmin = msg.sender_role === 'admin-sekolah';
-    const canDelete = viewerRole === 'admin-sekolah' && Boolean(msg.delete_url);
+    const deleteUrl = msg.delete_url || resolveDeleteUrlForAdmin('staff', msg.id, viewerRole);
+    const canDelete = viewerRole === 'admin-sekolah' && Boolean(deleteUrl);
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
@@ -249,7 +268,7 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
         tm.className = 'text-[#A9C2B9]';
         tm.textContent = msg.created_at_time || '';
         rightMeta.appendChild(tm);
-        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, true));
+        if (canDelete) rightMeta.appendChild(createDeleteButton(deleteUrl, msg.id, true));
 
         top.append(who, rightMeta);
         bubble.appendChild(top);
@@ -284,7 +303,7 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
         tm.className = 'text-[10px] text-slate-400';
         tm.textContent = msg.created_at_time || '';
         rightMeta.appendChild(tm);
-        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+        if (canDelete) rightMeta.appendChild(createDeleteButton(deleteUrl, msg.id, false));
 
         top.append(left, rightMeta);
         bubble.appendChild(top);
@@ -314,7 +333,7 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
         tm.className = 'text-slate-500';
         tm.textContent = msg.created_at_time || '';
         rightMeta.appendChild(tm);
-        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+        if (canDelete) rightMeta.appendChild(createDeleteButton(deleteUrl, msg.id, false));
 
         top.append(left, rightMeta);
         bubble.appendChild(top);
@@ -354,7 +373,8 @@ function createBubbleForDirectStaffView(msg, currentUserId, viewerRole) {
     const isOwn = Number(msg.sender_id) === Number(currentUserId);
     const isAdminMsg = msg.sender_role === 'admin-sekolah';
     const isAdminViewer = viewerRole === 'admin-sekolah';
-    const canDelete = isAdminViewer && Boolean(msg.delete_url);
+    const deleteUrl = msg.delete_url || resolveDeleteUrlForAdmin('direct-staff', msg.id, viewerRole);
+    const canDelete = isAdminViewer && Boolean(deleteUrl);
 
     const row = document.createElement('div');
     row.dataset.msgId = String(msg.id);
@@ -378,7 +398,7 @@ function createBubbleForDirectStaffView(msg, currentUserId, viewerRole) {
         tm.className = 'text-[#A9C2B9]';
         tm.textContent = msg.created_at_time || '';
         rightMeta.appendChild(tm);
-        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, true));
+        if (canDelete) rightMeta.appendChild(createDeleteButton(deleteUrl, msg.id, true));
 
         top.append(who, rightMeta);
         bubble.appendChild(top);
@@ -408,7 +428,7 @@ function createBubbleForDirectStaffView(msg, currentUserId, viewerRole) {
         tm.className = 'text-slate-400';
         tm.textContent = msg.created_at_time || '';
         rightMeta.appendChild(tm);
-        if (canDelete) rightMeta.appendChild(createDeleteButton(msg.delete_url, msg.id, false));
+        if (canDelete) rightMeta.appendChild(createDeleteButton(deleteUrl, msg.id, false));
 
         top.append(left, rightMeta);
         bubble.appendChild(top);
@@ -525,11 +545,24 @@ async function refreshCsrfToken() {
     }
 }
 
+function setBadgesBySelector(selector, value, maxCap = 9) {
+    if (typeof value !== 'number' || Number.isNaN(value)) return;
+    document.querySelectorAll(selector).forEach((badge) => {
+        if (value > 0) {
+            badge.textContent = value > maxCap ? `${maxCap}+` : String(value);
+            badge.classList.remove('hidden');
+        } else {
+            badge.textContent = '';
+            badge.classList.add('hidden');
+        }
+    });
+}
+
 async function sendMarkRead(url) {
     if (!url) return;
-    const csrf = getMeta('csrf-token');
-    try {
-        await fetch(url, {
+    const doPost = async (tokenOverride = null) => {
+        const csrf = tokenOverride || getMeta('csrf-token');
+        return fetch(url, {
             method: 'POST',
             headers: {
                 'Accept': 'application/json',
@@ -539,6 +572,31 @@ async function sendMarkRead(url) {
             credentials: 'same-origin',
             keepalive: true,
         });
+    };
+
+    try {
+        let res = await doPost();
+        if (res.status === 419) {
+            const fresh = await refreshCsrfToken();
+            if (fresh) res = await doPost(fresh);
+        }
+        if (res.ok) {
+            const data = await res.json().catch(() => null);
+            if (data) {
+                if (typeof data.bell_unread === 'number') {
+                    setBadgesBySelector('[data-notif-badge]', data.bell_unread, 9);
+                }
+                if (typeof data.unread_total === 'number') {
+                    setBadgesBySelector('[data-message-badge]', data.unread_total, 99);
+                }
+                if (typeof data.student_unread === 'number') {
+                    setBadgesBySelector('[data-tab-student-unread]', data.student_unread, 99);
+                }
+                if (typeof data.staff_unread === 'number') {
+                    setBadgesBySelector('[data-tab-staff-unread]', data.staff_unread, 99);
+                }
+            }
+        }
     } catch {
         // Non-blocking
     }
@@ -906,7 +964,50 @@ export function initReverbRealtime() {
     }
 
     window.Pusher = Pusher;
-    const csrf = getMeta('csrf-token');
+
+    // Custom authorizer membaca CSRF token terbaru secara dinamis & retry 1x pada HTTP 419
+    // agar reconnect setelah tab/PWA idle lama tidak gagal otorisasi channel privat.
+    const createDynamicAuthorizer = (channel) => ({
+        authorize: (socketId, callback) => {
+            const sendAuth = async (tokenOverride = null) => {
+                const token = tokenOverride || getMeta('csrf-token');
+                return fetch('/broadcasting/auth', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        ...(token ? { 'X-CSRF-TOKEN': token } : {}),
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        socket_id: socketId,
+                        channel_name: channel.name,
+                    }),
+                });
+            };
+
+            (async () => {
+                try {
+                    let res = await sendAuth();
+                    if (res.status === 419) {
+                        const fresh = await refreshCsrfToken();
+                        if (fresh) {
+                            res = await sendAuth(fresh);
+                        }
+                    }
+                    if (!res.ok) {
+                        callback(new Error(`Broadcast auth failed (${res.status})`), null);
+                        return;
+                    }
+                    const data = await res.json();
+                    callback(null, data);
+                } catch (err) {
+                    callback(err instanceof Error ? err : new Error('Broadcast auth error'), null);
+                }
+            })();
+        },
+    });
 
     window.Echo = new Echo({
         broadcaster: 'reverb',
@@ -916,16 +1017,95 @@ export function initReverbRealtime() {
         wssPort: cfg.port,
         forceTLS: cfg.scheme === 'https',
         enabledTransports: ['ws', 'wss'],
-        authEndpoint: '/broadcasting/auth',
-        auth: {
-            headers: csrf ? { 'X-CSRF-TOKEN': csrf } : {},
-        },
+        authorizer: createDynamicAuthorizer,
     });
 
+    // Pastikan koneksi WebSocket diputus bersih saat pengguna logout
+    if (!window.__vtReverbLogoutBound) {
+        window.__vtReverbLogoutBound = true;
+        document.addEventListener('submit', (e) => {
+            const action = e.target?.getAttribute?.('action') || '';
+            if (/\/(logout|impersonate\/leave)$/.test(action) && window.Echo && typeof window.Echo.disconnect === 'function') {
+                try { window.Echo.disconnect(); } catch {}
+            }
+        }, true);
+    }
+
+    const activeChatRoot = document.querySelector('[data-reverb-chat-spkl]');
+    const activeSpklId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbChatSpkl || '0', 10) : 0;
+    const markReadUrl = activeChatRoot?.dataset.markReadUrl || '';
+    const activeChatSyncUrl = activeChatRoot?.dataset.syncUrl || '';
+    let pendingMarkRead = false;
+
+    const activeStaffRoot = document.querySelector('[data-reverb-chat-teacher]');
+    const activeStaffTeacherId = activeStaffRoot ? parseInt(activeStaffRoot.dataset.reverbChatTeacher || '0', 10) : 0;
+    const staffMarkReadUrl = activeStaffRoot?.dataset.markReadUrl || '';
+    const activeStaffSyncUrl = activeStaffRoot?.dataset.syncUrl || '';
+    let pendingStaffMarkRead = false;
+
+    async function catchUpActiveThread() {
+        const trySync = async (syncUrl, threadEl, mode, viewerRole, readUrl, scopePrefix) => {
+            if (!syncUrl || !threadEl) return;
+            const rows = threadEl.querySelectorAll('[data-msg-id]');
+            let maxId = 0;
+            rows.forEach((r) => {
+                const n = parseInt(r.dataset.msgId || '0', 10) || 0;
+                if (n > maxId) maxId = n;
+            });
+
+            const sep = syncUrl.includes('?') ? '&' : '?';
+            try {
+                const res = await fetch(`${syncUrl}${sep}after_id=${maxId}`, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                });
+                if (!res.ok) return;
+                const data = await res.json().catch(() => null);
+                if (!Array.isArray(data?.messages) || data.messages.length === 0) return;
+
+                let addedIncoming = false;
+                data.messages.forEach((msg) => {
+                    const inserted = appendMessageToThread(threadEl, msg, mode, currentUserId, viewerRole);
+                    if (msg?.id) {
+                        window.__vtReverbShownMsgIds.add(`${scopePrefix}:${Number(msg.id)}`);
+                    }
+                    if (inserted && Number(msg.sender_id) !== currentUserId) {
+                        addedIncoming = true;
+                    }
+                });
+
+                if (addedIncoming && !document.hidden && readUrl) {
+                    sendMarkRead(readUrl);
+                }
+            } catch {
+                // Abaikan kegagalan catch-up sementara
+            }
+        };
+
+        if (activeChatRoot && activeSpklId > 0 && activeChatSyncUrl) {
+            const mode = activeChatRoot.dataset.chatMode || 'staff';
+            const viewerRole = activeChatRoot.dataset.viewerRole || currentRole;
+            const threadEl = document.getElementById(mode === 'student' ? 'student-chat-thread' : 'staff-chat-thread');
+            await trySync(activeChatSyncUrl, threadEl, mode, viewerRole, markReadUrl, 'student');
+        }
+
+        if (activeStaffRoot && activeStaffTeacherId > 0 && activeStaffSyncUrl) {
+            const viewerRole = activeStaffRoot.dataset.viewerRole || currentRole;
+            const staffThreadEl = document.getElementById('direct-staff-chat-thread');
+            await trySync(activeStaffSyncUrl, staffThreadEl, 'direct-staff', viewerRole, staffMarkReadUrl, 'staff');
+        }
+    }
+
+    let hasConnectedOnce = false;
     const pusherConn = window.Echo?.connector?.pusher?.connection;
     if (pusherConn && typeof pusherConn.bind === 'function') {
         pusherConn.bind('connected', () => {
             window.__vtReverbConnected = true;
+            if (hasConnectedOnce) {
+                // Tarik pesan yang terlewat selama koneksi WebSocket terputus
+                catchUpActiveThread();
+            }
+            hasConnectedOnce = true;
         });
         ['disconnected', 'unavailable', 'failed', 'error'].forEach((state) => {
             pusherConn.bind(state, () => {
@@ -935,10 +1115,6 @@ export function initReverbRealtime() {
     }
 
     // 1A. Subscribe pada thread chat siswa aktif (jika berada di halaman /pesan siswa)
-    const activeChatRoot = document.querySelector('[data-reverb-chat-spkl]');
-    const activeSpklId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbChatSpkl || '0', 10) : 0;
-    const markReadUrl = activeChatRoot?.dataset.markReadUrl || '';
-    let pendingMarkRead = false;
 
     if (markReadUrl) {
         document.addEventListener('visibilitychange', () => {
@@ -960,7 +1136,7 @@ export function initReverbRealtime() {
                 updateStaffThreadRow(event, true);
 
                 if (event?.id) {
-                    window.__vtReverbShownMsgIds.add(Number(event.id));
+                    window.__vtReverbShownMsgIds.add(`student:${Number(event.id)}`);
                 }
 
                 if (inserted && Number(event.sender_id) !== currentUserId) {
@@ -995,10 +1171,6 @@ export function initReverbRealtime() {
     }
 
     // 1B. Subscribe pada thread chat privat Admin <-> Guru aktif
-    const activeStaffRoot = document.querySelector('[data-reverb-chat-teacher]');
-    const activeStaffTeacherId = activeStaffRoot ? parseInt(activeStaffRoot.dataset.reverbChatTeacher || '0', 10) : 0;
-    const staffMarkReadUrl = activeStaffRoot?.dataset.markReadUrl || '';
-    let pendingStaffMarkRead = false;
 
     if (staffMarkReadUrl) {
         document.addEventListener('visibilitychange', () => {
@@ -1019,7 +1191,7 @@ export function initReverbRealtime() {
                 updateDirectStaffThreadRow(event, true);
 
                 if (event?.id) {
-                    window.__vtReverbShownMsgIds.add(Number(event.id));
+                    window.__vtReverbShownMsgIds.add(`staff:${Number(event.id)}`);
                 }
 
                 if (inserted && Number(event.sender_id) !== currentUserId) {
@@ -1071,7 +1243,7 @@ export function initReverbRealtime() {
         }
 
         if (event.id) {
-            window.__vtReverbShownMsgIds.add(Number(event.id));
+            window.__vtReverbShownMsgIds.add(`student:${Number(event.id)}`);
         }
 
         bumpBadgesBySelector('[data-notif-badge]', 9);
@@ -1134,7 +1306,7 @@ export function initReverbRealtime() {
         }
 
         if (event.id) {
-            window.__vtReverbShownMsgIds.add(Number(event.id));
+            window.__vtReverbShownMsgIds.add(`staff:${Number(event.id)}`);
         }
 
         bumpBadgesBySelector('[data-notif-badge]', 9);
@@ -1163,16 +1335,31 @@ export function initReverbRealtime() {
         }
     };
 
+    // 2C. Sinkronisasi hapus pesan di daftar thread sidebar bila pesan dihapus dari tab/sesi lain
+    const handleInboxMessageDeleted = (event) => {
+        if (!event?.message_id) return;
+        if (event.scope === 'student') {
+            const threadEl = document.getElementById('student-chat-thread') || document.getElementById('staff-chat-thread');
+            removeMessageFromThread(threadEl, event.message_id);
+        } else if (event.scope === 'staff') {
+            const staffThreadEl = document.getElementById('direct-staff-chat-thread');
+            removeMessageFromThread(staffThreadEl, event.message_id);
+        }
+    };
+
     if (currentRole === 'admin-sekolah' && schoolId > 0) {
         window.Echo.private(`school-inbox.${schoolId}`)
             .listen('.student.message.sent', handleStudentInboxEvent)
-            .listen('.staff.message.sent', handleStaffInboxEvent);
+            .listen('.staff.message.sent', handleStaffInboxEvent)
+            .listen('.message.deleted', handleInboxMessageDeleted);
     } else if (currentRole === 'guru-pembimbing' && teacherId > 0) {
         window.Echo.private(`teacher-inbox.${teacherId}`)
             .listen('.student.message.sent', handleStudentInboxEvent)
-            .listen('.staff.message.sent', handleStaffInboxEvent);
+            .listen('.staff.message.sent', handleStaffInboxEvent)
+            .listen('.message.deleted', handleInboxMessageDeleted);
     } else if (currentRole === 'siswa') {
         window.Echo.private(`student-inbox.${currentUserId}`)
-            .listen('.student.message.sent', handleStudentInboxEvent);
+            .listen('.student.message.sent', handleStudentInboxEvent)
+            .listen('.message.deleted', handleInboxMessageDeleted);
     }
 }

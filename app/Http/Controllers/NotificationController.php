@@ -17,17 +17,29 @@ class NotificationController extends Controller
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'unread_count' => $unreadCount,
-                'notifications' => $notifications->map(fn($n) => [
-                    'id' => $n->id,
-                    'type' => $n->data['type'] ?? 'general',
-                    'title' => $n->data['title'] ?? 'Pemberitahuan',
-                    'message' => $n->data['message'] ?? '',
-                    'url' => $n->data['url'] ?? '#',
-                    'color' => $n->data['color'] ?? 'indigo',
-                    'read_at' => $n->read_at ? $n->read_at->diffForHumans() : null,
-                    'is_read' => $n->read_at !== null,
-                    'created_at' => $n->created_at->diffForHumans(),
-                ]),
+                'notifications' => $notifications->map(function ($n) {
+                    $type = (string) ($n->data['type'] ?? 'general');
+                    $studentMsgId = isset($n->data['student_message_id']) ? (int) $n->data['student_message_id'] : null;
+                    $staffMsgId = isset($n->data['staff_message_id']) ? (int) $n->data['staff_message_id'] : null;
+                    $entityKey = $studentMsgId
+                        ? 'student:' . $studentMsgId
+                        : ($staffMsgId ? 'staff:' . $staffMsgId : null);
+
+                    return [
+                        'id' => $n->id,
+                        'type' => $type,
+                        'entity_key' => $entityKey,
+                        'student_message_id' => $studentMsgId,
+                        'staff_message_id' => $staffMsgId,
+                        'title' => $n->data['title'] ?? 'Pemberitahuan',
+                        'message' => $n->data['message'] ?? '',
+                        'url' => $n->data['url'] ?? '#',
+                        'color' => $n->data['color'] ?? 'indigo',
+                        'read_at' => $n->read_at ? $n->read_at->diffForHumans() : null,
+                        'is_read' => $n->read_at !== null,
+                        'created_at' => $n->created_at->diffForHumans(),
+                    ];
+                }),
             ]);
         }
 

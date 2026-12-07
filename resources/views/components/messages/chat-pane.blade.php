@@ -33,9 +33,15 @@
             ->take(2)
             ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))
             ->implode('') ?: 'SW';
+        $syncUrl = $viewerRole === 'admin-sekolah'
+            ? route('adminsekolah.messages', ['spkl' => $selectedSpkl->id], false)
+            : route('guru.messages', ['spkl' => $selectedSpkl->id], false);
+        $deleteUrlTemplate = $viewerRole === 'admin-sekolah'
+            ? str_replace('999999999', '__ID__', route('adminsekolah.messages.destroy', ['studentMessage' => 999999999], false))
+            : '';
     @endphp
 
-    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
+    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" data-sync-url="{{ $syncUrl }}" @if($deleteUrlTemplate) data-delete-url-template="{{ $deleteUrlTemplate }}" @endif class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">

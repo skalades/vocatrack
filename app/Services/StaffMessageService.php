@@ -88,16 +88,17 @@ class StaffMessageService
         self::clearUnreadMemo();
         $message->load(['sender:id,name,role', 'teacher.user:id,name,school_id']);
 
-        try {
-            $this->notifyRecipients($message, $teacher, $sender);
-        } catch (\Throwable $e) {
-            Log::warning('[STAFF MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage());
-        }
-
+        // Broadcast real-time via Laravel Reverb terlebih dahulu agar tidak terhambat HTTP WebPush
         try {
             broadcast(new StaffMessageSent($message))->toOthers();
         } catch (\Throwable $e) {
             Log::warning('[STAFF MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage());
+        }
+
+        try {
+            $this->notifyRecipients($message, $teacher, $sender);
+        } catch (\Throwable $e) {
+            Log::warning('[STAFF MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage());
         }
 
         return $message;

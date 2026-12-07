@@ -13,7 +13,7 @@
  *
  * Naikkan VERSION setiap kali isi berkas ini atau daftar PRECACHE berubah.
  */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const STATIC_CACHE = `vt-static-${VERSION}`;
 const PAGES_CACHE = `vt-pages-${VERSION}`;
 const FONTS_CACHE = `vt-fonts-${VERSION}`;
@@ -24,6 +24,7 @@ const PRECACHE = [
     OFFLINE_URL,
     '/manifest.webmanifest',
     '/manifest-guru.webmanifest',
+    '/manifest-admin.webmanifest',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
     '/icons/apple-touch-icon.png',
@@ -100,7 +101,9 @@ self.addEventListener('notificationclick', (event) => {
             for (const client of clientList) {
                 if (client.url.startsWith(self.location.origin) && 'focus' in client) {
                     if ('navigate' in client && client.url !== targetUrl) {
-                        return client.navigate(targetUrl).then((navClient) => (navClient || client).focus());
+                        return client.navigate(targetUrl)
+                            .then((navClient) => (navClient || client).focus())
+                            .catch(() => (self.clients.openWindow ? self.clients.openWindow(targetUrl) : client.focus()));
                     }
                     return client.focus();
                 }
@@ -110,6 +113,26 @@ self.addEventListener('notificationclick', (event) => {
             }
         })
     );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil((async () => {
+        try {
+            const appServerKey = event.oldSubscription?.options?.applicationServerKey;
+            if (appServerKey && self.registration?.pushManager) {
+                await self.registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: appServerKey,
+                });
+            }
+            const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+            clientList.forEach((client) => {
+                client.postMessage({ type: 'push-subscription-changed' });
+            });
+        } catch (e) {
+            // Re-sync akan dicoba ulang ketika pengguna membuka aplikasi
+        }
+    })());
 });
 
 self.addEventListener('fetch', (event) => {

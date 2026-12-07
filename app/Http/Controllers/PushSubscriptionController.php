@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Notifications\TestWebPushNotification;
+use App\Rules\TrustedWebPushEndpoint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +15,7 @@ class PushSubscriptionController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'endpoint' => ['required', 'url', 'max:2000'],
+            'endpoint' => ['required', 'string', 'max:2000', new TrustedWebPushEndpoint],
             'keys.p256dh' => ['required', 'string', 'max:512'],
             'keys.auth' => ['required', 'string', 'max:256'],
             'content_encoding' => ['nullable', 'string', 'in:aesgcm,aes128gcm'],
@@ -31,6 +32,29 @@ class PushSubscriptionController extends Controller
         return response()->json([
             'ok' => true,
             'subscribed' => true,
+        ]);
+    }
+
+    public function status(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $endpointHash = strtolower(trim((string) $request->query('endpoint_hash', '')));
+
+        $endpoints = $user->pushSubscriptions()->pluck('endpoint');
+        $hasAny = $endpoints->isNotEmpty();
+        $endpointRegistered = null;
+
+        if ($endpointHash !== '' && preg_match('/^[a-f0-9]{64}$/', $endpointHash) === 1) {
+            $endpointRegistered = $endpoints->contains(
+                fn (string $ep): bool => hash_equals($endpointHash, hash('sha256', $ep))
+            );
+        }
+
+        return response()->json([
+            'ok' => true,
+            'has_any' => $hasAny,
+            'count' => $endpoints->count(),
+            'endpoint_registered' => $endpointRegistered,
         ]);
     }
 

@@ -6,11 +6,13 @@ use App\Models\PlatformSetting;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Minishlink\WebPush\WebPush;
+use NotificationChannels\WebPush\Events\NotificationFailed;
 use NotificationChannels\WebPush\WebPushChannel;
 
 class AppServiceProvider extends ServiceProvider
@@ -119,7 +121,7 @@ class AppServiceProvider extends ServiceProvider
                     return (new WebPush(
                         auth: $auth,
                         defaultOptions: [],
-                        client: new Client(['timeout' => 30, ...$clientOptions]),
+                        client: new Client(['connect_timeout' => 3, 'timeout' => 8, ...$clientOptions]),
                         requestFactory: $httpFactory,
                         streamFactory: $httpFactory,
                         asyncClient: null,
@@ -128,6 +130,30 @@ class AppServiceProvider extends ServiceProvider
                         ->setReuseVAPIDHeaders(true)
                         ->setAutomaticPadding($webpush['automatic_padding'] ?? true);
                 });
+        });
+
+        Event::listen(NotificationFailed::class, function (NotificationFailed $event): void {
+            $report = $event->report;
+            $statusCode = $report->getResponse()?->getStatusCode();
+            $endpointHost = parse_url($report->getEndpoint(), PHP_URL_HOST) ?: 'unknown';
+
+            // Subscription expired (404/410) sudah otomatis dihapus oleh ReportHandler — catat sebagai info ringan
+            if ($report->isSubscriptionExpired()) {
+                Log::info('[WEBPUSH] Subscription kedaluwarsa dihapus otomatis', [
+                    'subscribable_id' => $event->subscription->subscribable_id,
+                    'host' => $endpointHost,
+                    'status_code' => $statusCode,
+                ]);
+
+                return;
+            }
+
+            Log::warning('[WEBPUSH] Pengiriman notifikasi push gagal', [
+                'subscribable_id' => $event->subscription->subscribable_id,
+                'host' => $endpointHost,
+                'status_code' => $statusCode,
+                'reason' => $report->getReason(),
+            ]);
         });
     }
 }

@@ -91,7 +91,6 @@ class StudentMessageSent implements ShouldBroadcastNow
             'template_label' => $templateMeta['label'] ?? null,
             'template_badge_class' => $templateMeta['badge_class'] ?? null,
             'attachment_url' => $msg->attachment_url,
-            'delete_url' => route('adminsekolah.messages.destroy', $msg->id, false),
             'created_at_time' => $createdAt->format('H:i'),
             'created_at_date' => $createdAt->format('Y-m-d'),
             'created_at_date_label' => $createdAt->isToday()

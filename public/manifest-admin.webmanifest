@@ -1,0 +1,59 @@
+{
+    "lang": "id",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#F1F4EC",
+    "theme_color": "#0B2B25",
+    "categories": [
+        "education",
+        "productivity"
+    ],
+    "icons": [
+        {
+            "src": "/icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "id": "/admin-sekolah/dashboard",
+    "name": "VokaTrack Admin \u2014 Pengelola PKL Sekolah",
+    "short_name": "VokaTrack Admin",
+    "description": "Kelola penugasan PKL, pesan siswa & guru real-time, serta monitoring laporan kendala sekolah.",
+    "start_url": "/admin-sekolah/dashboard?source=pwa",
+    "shortcuts": [
+        {
+            "name": "Pusat Pesan",
+            "url": "/admin-sekolah/pesan",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Laporan Kendala",
+            "url": "/admin-sekolah/incidents",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
+    ]
+}

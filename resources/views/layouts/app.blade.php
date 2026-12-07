@@ -24,10 +24,13 @@
         <meta name="apple-mobile-web-app-title" content="{{ $systemName ?? 'VokaTrack' }} Guru">
         <link rel="apple-touch-icon" href="{{ $systemLogo ?? asset('icons/apple-touch-icon.png') }}">
     @elseif($currentRole === 'admin-sekolah')
+        <link rel="manifest" href="/manifest-admin.webmanifest?v={{ substr(md5($systemLogo ?? 'v1'), 0, 8) }}">
         <meta name="theme-color" content="#0B2B25">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="{{ $systemName ?? 'VokaTrack' }} Admin">
+        <link rel="apple-touch-icon" href="{{ $systemLogo ?? asset('icons/apple-touch-icon.png') }}">
     @endif
     
     <!-- Google Fonts: Plus Jakarta Sans -->
@@ -55,6 +58,7 @@
           data-vapid-public-key="{{ config('webpush.vapid.public_key') }}"
           data-push-subscribe-url="{{ route('push-subscriptions.store') }}"
           data-push-unsubscribe-url="{{ route('push-subscriptions.destroy') }}"
+          data-push-status-url="{{ route('push-subscriptions.status') }}"
           data-push-test-url="{{ route('push-subscriptions.test') }}"
       @endif
       class="h-full antialiased text-slate-800 bg-slate-50 {{ $isForestTheme ? 'selection:bg-[#C6F26B] selection:text-[#0B2B25]' : 'selection:bg-indigo-600 selection:text-white' }}">

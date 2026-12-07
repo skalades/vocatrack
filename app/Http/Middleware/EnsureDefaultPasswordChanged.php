@@ -56,6 +56,7 @@ class EnsureDefaultPasswordChanged
             'impersonate.leave',
             'pwa.manifest',
             'pwa.manifest.teacher',
+            'pwa.manifest.admin',
             'public.cert.verify',
             'public.cert.download',
             'parent.monitor',

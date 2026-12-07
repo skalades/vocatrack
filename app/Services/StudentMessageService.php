@@ -93,20 +93,20 @@ class StudentMessageService
 
         $message->load(['sender', 'studentPkl.student.user', 'studentPkl.teacher.user']);
 
+        // Broadcast real-time via Laravel Reverb terlebih dahulu agar chat sub-detik tidak terhambat HTTP WebPush
         try {
-            $this->notifyRecipients($message, $spkl, $sender);
+            broadcast(new StudentMessageSent($message))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage(), [
+            Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage(), [
                 'student_message_id' => $message->id,
                 'student_pkl_id' => $spkl->id,
             ]);
         }
 
-        // Broadcast real-time via Laravel Reverb (gagal koneksi Reverb tidak pernah menggagalkan simpan pesan)
         try {
-            broadcast(new StudentMessageSent($message))->toOthers();
+            $this->notifyRecipients($message, $spkl, $sender);
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage(), [
+            Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage(), [
                 'student_message_id' => $message->id,
                 'student_pkl_id' => $spkl->id,
             ]);

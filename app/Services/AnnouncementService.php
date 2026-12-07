@@ -206,7 +206,8 @@ class AnnouncementService
             $query = User::query()
                 ->where('school_id', $announcement->school_id)
                 ->where('role', $role)
-                ->where('is_active', true);
+                ->where('is_active', true)
+                ->withExists('pushSubscriptions');
 
             if ($announcement->author_id) {
                 $query->where('id', '!=', $announcement->author_id);

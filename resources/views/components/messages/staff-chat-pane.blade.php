@@ -35,6 +35,12 @@
             ->take(2)
             ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))
             ->implode('') ?: 'GR';
+        $syncUrl = $isAdminViewer
+            ? route('adminsekolah.messages', ['tab' => 'guru', 'teacher' => $teacher->id], false)
+            : route('guru.messages', ['tab' => 'admin'], false);
+        $deleteUrlTemplate = $isAdminViewer
+            ? str_replace('999999999', '__ID__', route('adminsekolah.staff-messages.destroy', ['staffMessage' => 999999999], false))
+            : '';
     @endphp
 
     <div id="staff-chat-pane-anchor"
@@ -42,6 +48,8 @@
          data-chat-mode="direct-staff"
          data-viewer-role="{{ $viewerRole }}"
          data-mark-read-url="{{ $markReadRoute ?? '' }}"
+         data-sync-url="{{ $syncUrl }}"
+         @if($deleteUrlTemplate) data-delete-url-template="{{ $deleteUrlTemplate }}" @endif
          class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan Privat Admin <-> Guru -->
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">

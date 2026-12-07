@@ -18,7 +18,9 @@ class JournalStatusUpdatedNotification extends Notification implements ShouldQue
         public Journal $journal,
         public string $status,
         public ?string $notes = null
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {

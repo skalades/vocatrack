@@ -63,7 +63,7 @@
                 </p>
             </div>
         @else
-            <div data-reverb-chat-spkl="{{ $spkl->id }}" data-chat-mode="student" data-viewer-role="siswa" data-mark-read-url="{{ route('student.messages.mark-read') }}" class="space-y-3.5">
+            <div data-reverb-chat-spkl="{{ $spkl->id }}" data-chat-mode="student" data-viewer-role="siswa" data-mark-read-url="{{ route('student.messages.mark-read') }}" data-sync-url="{{ route('student.messages', [], false) }}" class="space-y-3.5">
             <!-- Area Riwayat Chat 2-Arah -->
             @if($messages->isEmpty())
                 <div id="student-chat-thread" class="space-y-3">

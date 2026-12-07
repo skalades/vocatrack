@@ -76,7 +76,6 @@ class StaffMessageSent implements ShouldBroadcastNow
             'body' => (string) $msg->body,
             'snippet' => Str::limit(trim((string) $msg->body), 120),
             'attachment_url' => $msg->attachment_url,
-            'delete_url' => route('adminsekolah.staff-messages.destroy', $msg->id, false),
             'created_at_time' => $createdAt->format('H:i'),
             'created_at_date' => $createdAt->format('Y-m-d'),
             'created_at_date_label' => $createdAt->isToday()

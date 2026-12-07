@@ -18,7 +18,9 @@ class IncidentFollowupNotification extends Notification implements ShouldQueue
         public IncidentReport $report,
         public IncidentFollowup $followup,
         public ?string $newStatus = null
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {
@@ -32,7 +34,7 @@ class IncidentFollowupNotification extends Notification implements ShouldQueue
         return $this->buildWebPushMessage(
             title: $payload['title'],
             body: $payload['message'],
-            url: ($notifiable->role ?? null) === 'siswa' ? '/siswa/kendala' : '/guru/incidents',
+            url: $this->resolveUrlForUser($notifiable, true),
             tag: 'incident-' . $this->report->id,
             actionTitle: 'Lihat Tindak Lanjut',
             requireInteraction: true
@@ -49,8 +51,8 @@ class IncidentFollowupNotification extends Notification implements ShouldQueue
         ];
 
         $statusStr = $statusLabels[$this->report->status] ?? ucfirst($this->report->status);
-        $isTeacher = ($notifiable->role ?? null) === 'guru';
-        $title = $isTeacher 
+        $isStaff = in_array($notifiable->role ?? null, ['guru-pembimbing', 'admin-sekolah'], true);
+        $title = $isStaff
             ? "Update Siswa: Laporan {$this->report->subject}"
             : "Tindak Lanjut Laporan Kendala: {$statusStr}";
         $message = "Catatan: \"{$this->followup->action_note}\"";
@@ -61,9 +63,18 @@ class IncidentFollowupNotification extends Notification implements ShouldQueue
             'message' => $message,
             'incident_report_id' => $this->report->id,
             'status' => $this->report->status,
-            'url' => $isTeacher ? route('guru.incidents') : route('student.incidents'),
+            'url' => $this->resolveUrlForUser($notifiable),
             'color' => $this->report->status === 'resolved' ? 'emerald' : 'indigo',
             'created_at' => now()->toIso8601String(),
         ];
+    }
+
+    protected function resolveUrlForUser(object $notifiable, bool $relative = false): string
+    {
+        return match ($notifiable->role ?? null) {
+            'admin-sekolah' => $relative ? '/admin-sekolah/incidents' : route('adminsekolah.incidents'),
+            'guru-pembimbing' => $relative ? '/guru/incidents' : route('guru.incidents'),
+            default => $relative ? '/siswa/kendala' : route('student.incidents'),
+        };
     }
 }

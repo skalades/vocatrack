@@ -312,11 +312,14 @@
 
                 const topNotif = Array.isArray(data.notifications) ? data.notifications[0] : null;
                 const reverbActive = Boolean(window.__vtReverbConnected);
-                const msgId = topNotif?.data?.student_message_id ?? topNotif?.student_message_id ?? null;
+                const entityKey = topNotif?.entity_key
+                    || (topNotif?.student_message_id ? `student:${topNotif.student_message_id}` : null)
+                    || (topNotif?.staff_message_id ? `staff:${topNotif.staff_message_id}` : null);
                 const alreadyShownByReverb = Boolean(
-                    msgId && window.__vtReverbShownMsgIds instanceof Set && window.__vtReverbShownMsgIds.has(Number(msgId))
+                    entityKey && window.__vtReverbShownMsgIds instanceof Set && window.__vtReverbShownMsgIds.has(entityKey)
                 );
-                const isReverbMessage = (topNotif?.type === 'student_message' || topNotif?.data?.type === 'student_message');
+                const notifType = topNotif?.type || topNotif?.data?.type || '';
+                const isReverbMessage = notifType === 'student_message' || notifType === 'staff_message';
 
                 if (
                     topNotif

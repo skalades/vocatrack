@@ -23,7 +23,9 @@ class SubscriptionLifecycleNotification extends Notification implements ShouldQu
         public string $message,
         public string $url,
         public string $color = 'amber'
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {

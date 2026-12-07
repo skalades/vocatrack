@@ -69,6 +69,7 @@ reload_runtime() {
         warn "PHP_FPM_RELOAD belum diatur; OPcache mungkin masih memuat kode lama."
     fi
     (cd "$CURRENT_LINK" && "$PHP_BIN" artisan queue:restart) || true
+    (cd "$CURRENT_LINK" && "$PHP_BIN" artisan reverb:restart) || true
 }
 
 healthcheck() {
@@ -146,6 +147,7 @@ cmd_deploy() {
     log "[6/7] Cache konfigurasi, rute, view, event"
     (cd "$dir" && "$PHP_BIN" artisan optimize && "$PHP_BIN" artisan view:cache && "$PHP_BIN" artisan event:cache)
     (cd "$dir" && "$PHP_BIN" artisan storage:link --quiet) || true
+    (cd "$dir" && "$PHP_BIN" artisan vokatrack:sync-pwa) || true
     chown -R "$WEB_USER:$WEB_USER" "$dir" "$SHARED_DIR/storage" 2>/dev/null || true
 
     trap - ERR

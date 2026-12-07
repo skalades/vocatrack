@@ -55,7 +55,9 @@ export function initPwaCore(options = {}) {
     const VAPID_PUBLIC_KEY = body.dataset.vapidPublicKey || '';
     const PUSH_SUBSCRIBE_URL = body.dataset.pushSubscribeUrl || '/push-subscriptions';
     const PUSH_UNSUBSCRIBE_URL = body.dataset.pushUnsubscribeUrl || '/push-subscriptions';
+    const PUSH_STATUS_URL = body.dataset.pushStatusUrl || '/push-subscriptions/status';
     const PUSH_TEST_URL = body.dataset.pushTestUrl || '/push-subscriptions/test';
+    let cachedPushEndpoint = '';
 
     const cardId = options.cardId || 'student-pwa-card';
     const installPromptSubtitle = options.installPromptSubtitle || 'Buka lebih cepat & terima notifikasi meski aplikasi ditutup.';
@@ -100,10 +102,36 @@ export function initPwaCore(options = {}) {
         if (USER_ID) safeStorage(() => localStorage.setItem('vt-pwa-user', USER_ID));
 
         document.addEventListener('submit', (e) => {
-            const action = e.target?.getAttribute?.('action') || '';
+            const form = e.target;
+            const action = form?.getAttribute?.('action') || '';
             if (/\/(logout|impersonate\/leave)$/.test(action)) {
                 clearPageCache();
                 safeStorage(() => localStorage.removeItem('vt-pwa-user'));
+                safeStorage(() => localStorage.removeItem('vt-push-synced-user'));
+                window.__vtWebPushSubscribed = false;
+
+                if (window.Echo && typeof window.Echo.disconnect === 'function') {
+                    try { window.Echo.disconnect(); } catch {}
+                }
+
+                // Lampirkan endpoint push aktif agar AuthController::logout() langsung menghapusnya dari DB
+                // (mencegah kebocoran notifikasi akun lama pada perangkat bersama)
+                if (/\/logout$/.test(action) && cachedPushEndpoint && form instanceof HTMLFormElement) {
+                    let hidden = form.querySelector('input[name="push_endpoint"]');
+                    if (!hidden) {
+                        hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = 'push_endpoint';
+                        form.appendChild(hidden);
+                    }
+                    hidden.value = cachedPushEndpoint;
+
+                    // Lepas langganan push di browser secara best-effort
+                    navigator.serviceWorker?.getRegistration('/')
+                        .then((reg) => reg?.pushManager?.getSubscription())
+                        .then((sub) => sub?.unsubscribe())
+                        .catch(() => {});
+                }
             }
         }, true);
     }
@@ -285,6 +313,37 @@ export function initPwaCore(options = {}) {
         return output;
     }
 
+    function uint8ArraysEqual(a, b) {
+        if (!a || !b || a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i += 1) {
+            if (a[i] !== b[i]) return false;
+        }
+        return true;
+    }
+
+    function subscriptionMatchesVapid(subscription) {
+        if (!subscription || !VAPID_PUBLIC_KEY) return true;
+        try {
+            const existingKeyBuf = subscription.options?.applicationServerKey;
+            if (!existingKeyBuf) return true;
+            const existingKey = new Uint8Array(existingKeyBuf);
+            const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+            return uint8ArraysEqual(existingKey, expectedKey);
+        } catch {
+            return true;
+        }
+    }
+
+    async function sha256Hex(text) {
+        if (!window.crypto?.subtle || !text) return '';
+        try {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        } catch {
+            return '';
+        }
+    }
+
     function detectPushEncoding() {
         const supported = window.PushManager?.supportedContentEncodings;
         if (Array.isArray(supported) && supported.length > 0) {
@@ -333,7 +392,10 @@ export function initPwaCore(options = {}) {
 
         if (USER_ID) {
             safeStorage(() => localStorage.setItem('vt-push-synced-user', USER_ID));
+            safeStorage(() => localStorage.setItem('vt-push-synced-at', String(Date.now())));
         }
+        cachedPushEndpoint = subscription.endpoint || '';
+        window.__vtWebPushSubscribed = true;
     }
 
     async function getPushState() {
@@ -358,9 +420,13 @@ export function initPwaCore(options = {}) {
             const reg = await navigator.serviceWorker.getRegistration('/');
             const sub = await reg?.pushManager?.getSubscription();
             subscribed = Boolean(sub);
+            cachedPushEndpoint = sub?.endpoint || '';
         } catch (e) {
             subscribed = false;
+            cachedPushEndpoint = '';
         }
+
+        window.__vtWebPushSubscribed = permission === 'granted' && subscribed;
 
         if (permission === 'granted' && subscribed) {
             return { state: 'active', subscribed: true, isIos, isStandalone };
@@ -492,6 +558,10 @@ export function initPwaCore(options = {}) {
             const activeReg = await navigator.serviceWorker.ready;
 
             let sub = await activeReg.pushManager.getSubscription();
+            if (sub && !subscriptionMatchesVapid(sub)) {
+                await sub.unsubscribe().catch(() => {});
+                sub = null;
+            }
             if (!sub) {
                 sub = await activeReg.pushManager.subscribe({
                     userVisibleOnly: true,
@@ -529,6 +599,9 @@ export function initPwaCore(options = {}) {
                 await sub.unsubscribe();
             }
             safeStorage(() => localStorage.removeItem('vt-push-synced-user'));
+            safeStorage(() => localStorage.removeItem('vt-push-synced-at'));
+            cachedPushEndpoint = '';
+            window.__vtWebPushSubscribed = false;
             await syncPushUiState();
             showToast('Notifikasi background dimatikan untuk perangkat ini.', 'info');
         } catch (e) {
@@ -567,22 +640,79 @@ export function initPwaCore(options = {}) {
         }
     }
 
-    async function syncExistingPushSubscription() {
-        if (!USER_ID || !VAPID_PUBLIC_KEY || !supportsWebPush()) return;
-        if (Notification.permission !== 'granted') return;
+    async function syncExistingPushSubscription(forceServerCheck = false) {
+        if (!USER_ID || !VAPID_PUBLIC_KEY || !supportsWebPush()) {
+            window.__vtWebPushSubscribed = false;
+            return;
+        }
+        if (Notification.permission !== 'granted') {
+            window.__vtWebPushSubscribed = false;
+            return;
+        }
 
         try {
             const reg = await navigator.serviceWorker.ready;
-            const sub = await reg?.pushManager?.getSubscription();
-            if (!sub) return;
+            let sub = await reg?.pushManager?.getSubscription();
+            if (!sub) {
+                cachedPushEndpoint = '';
+                window.__vtWebPushSubscribed = false;
+                return;
+            }
+
+            // Jika VAPID key server berubah, rotasi subscription browser agar push tetap terkirim
+            if (!subscriptionMatchesVapid(sub)) {
+                await sub.unsubscribe().catch(() => {});
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+                });
+                await savePushSubscriptionToServer(sub);
+                await syncPushUiState();
+                return;
+            }
+
+            cachedPushEndpoint = sub.endpoint || '';
+            window.__vtWebPushSubscribed = true;
 
             const lastSyncedUser = safeStorage(() => localStorage.getItem('vt-push-synced-user'));
+            const lastSyncedAt = parseInt(safeStorage(() => localStorage.getItem('vt-push-synced-at')) || '0', 10) || 0;
+            const staleSync = (Date.now() - lastSyncedAt) > 12 * 60 * 60 * 1000;
+
             if (lastSyncedUser !== USER_ID) {
                 await savePushSubscriptionToServer(sub);
+                return;
+            }
+
+            if (forceServerCheck || staleSync) {
+                const endpointHash = await sha256Hex(sub.endpoint);
+                const statusUrl = endpointHash
+                    ? `${PUSH_STATUS_URL}?endpoint_hash=${encodeURIComponent(endpointHash)}`
+                    : PUSH_STATUS_URL;
+                const statusRes = await fetch(statusUrl, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                }).catch(() => null);
+
+                if (statusRes && statusRes.ok) {
+                    const statusData = await statusRes.json().catch(() => null);
+                    if (statusData && (statusData.endpoint_registered === false || statusData.has_any === false)) {
+                        await savePushSubscriptionToServer(sub);
+                    } else if (statusData?.ok) {
+                        safeStorage(() => localStorage.setItem('vt-push-synced-at', String(Date.now())));
+                    }
+                }
             }
         } catch (e) {
             // abaikan sinkronisasi latar yang gagal sementara
         }
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', (event) => {
+            if (event.data?.type === 'push-subscription-changed') {
+                syncExistingPushSubscription(true);
+            }
+        });
     }
 
     registerServiceWorker();

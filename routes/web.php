@@ -69,6 +69,7 @@ $servePwaManifest = function (string $filename) {
 
 Route::get('/manifest.webmanifest', fn () => $servePwaManifest('manifest.webmanifest'))->name('pwa.manifest');
 Route::get('/manifest-guru.webmanifest', fn () => $servePwaManifest('manifest-guru.webmanifest'))->name('pwa.manifest.teacher');
+Route::get('/manifest-admin.webmanifest', fn () => $servePwaManifest('manifest-admin.webmanifest'))->name('pwa.manifest.admin');
 
 Route::get('/csrf-token', function () {
     return response()->json(['token' => csrf_token()])
@@ -102,8 +103,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
 
     // Web Push Subscriptions (PWA Android & iOS 16.4+)
-    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
-    Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
+    Route::get('/push-subscriptions/status', [PushSubscriptionController::class, 'status'])->middleware('throttle:30,1')->name('push-subscriptions.status');
+    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1')->name('push-subscriptions.store');
+    Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1')->name('push-subscriptions.destroy');
     Route::post('/push-subscriptions/test', [PushSubscriptionController::class, 'sendTest'])->middleware('throttle:6,1')->name('push-subscriptions.test');
 
     // Impersonation Routes

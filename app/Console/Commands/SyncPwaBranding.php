@@ -42,7 +42,7 @@ class SyncPwaBranding extends Command
 
         PlatformSetting::syncPwaManifest();
 
-        $this->info("✓ Manifest PWA Siswa (public/manifest.webmanifest) & Guru (public/manifest-guru.webmanifest) berhasil disinkronkan.");
+        $this->info("✓ Manifest PWA Siswa (manifest.webmanifest), Guru (manifest-guru.webmanifest), & Admin (manifest-admin.webmanifest) berhasil disinkronkan.");
 
         return self::SUCCESS;
     }

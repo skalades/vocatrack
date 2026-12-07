@@ -16,6 +16,7 @@ class AnnouncementPublishedNotification extends Notification implements ShouldQu
 
     public function __construct(public Announcement $announcement)
     {
+        $this->afterCommit();
     }
 
     public function via(object $notifiable): array

@@ -133,6 +133,12 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         if (Auth::check()) {
+            $user = Auth::user();
+            $pushEndpoint = trim((string) $request->input('push_endpoint', ''));
+            if ($pushEndpoint !== '' && method_exists($user, 'deletePushSubscription')) {
+                $user->deletePushSubscription($pushEndpoint);
+            }
+
             Auth::logout();
         }
 

@@ -36,12 +36,11 @@ class EmergencyIncidentReportedNotification extends Notification
     public function toWebPush(object $notifiable, object $notification): WebPushMessage
     {
         $payload = $this->toArray($notifiable);
-        $isAdmin = ($notifiable->role ?? null) === 'admin-sekolah';
 
         return $this->buildWebPushMessage(
             title: $payload['title'],
             body: $payload['message'],
-            url: $isAdmin ? '/admin-sekolah/incidents' : '/guru/incidents?incident_id=' . $this->incidentReport->id,
+            url: $this->resolveUrlForUser($notifiable, true),
             tag: 'sos-incident-' . $this->incidentReport->id,
             actionTitle: 'Tinjau SOS',
             requireInteraction: true
@@ -58,7 +57,7 @@ class EmergencyIncidentReportedNotification extends Notification
         $studentName = $this->incidentReport->studentPkl?->student?->user?->name ?? 'Siswa PKL';
         $companyName = $this->incidentReport->studentPkl?->company?->name ?? 'DU/DI Terkait';
         $urgencyLabel = strtoupper($this->incidentReport->urgency);
-        $url = route('guru.incidents', ['incident_id' => $this->incidentReport->id]);
+        $url = $this->resolveUrlForUser($notifiable);
 
         return (new MailMessage)
             ->error()
@@ -68,7 +67,7 @@ class EmergencyIncidentReportedNotification extends Notification
             ->line("Subjek: \"{$this->incidentReport->subject}\"")
             ->line("Deskripsi: {$this->incidentReport->description}")
             ->action('Tinjau & Tindak Lanjuti Laporan', $url)
-            ->line('Harap segera memberikan arahan atau koordinasi lebih lanjut melalui portal guru.');
+            ->line('Harap segera memberikan arahan atau koordinasi lebih lanjut melalui portal sekolah.');
     }
 
     public function toWhatsApp(object $notifiable): string
@@ -79,9 +78,7 @@ class EmergencyIncidentReportedNotification extends Notification
         $teacherName = $this->incidentReport->studentPkl?->teacher?->user?->name;
 
         $isAdmin = ($notifiable->role ?? null) === 'admin-sekolah';
-        $url = $isAdmin
-            ? route('adminsekolah.incidents')
-            : route('guru.incidents', ['incident_id' => $this->incidentReport->id]);
+        $url = $this->resolveUrlForUser($notifiable);
 
         $text = "🚨 *[VokaTrack — LAPORAN DARURAT SOS]*\n"
             . "Tingkat: *{$urgencyLabel}*\n"
@@ -110,9 +107,20 @@ class EmergencyIncidentReportedNotification extends Notification
             'message' => "{$studentName}: \"{$this->incidentReport->subject}\"",
             'incident_id' => $this->incidentReport->id,
             'urgency' => $this->incidentReport->urgency,
-            'url' => route('guru.incidents', ['incident_id' => $this->incidentReport->id]),
+            'url' => $this->resolveUrlForUser($notifiable),
             'color' => in_array($this->incidentReport->urgency, ['high', 'critical']) ? 'rose' : 'amber',
             'created_at' => now()->toIso8601String(),
         ];
+    }
+
+    protected function resolveUrlForUser(object $notifiable, bool $relative = false): string
+    {
+        if (($notifiable->role ?? null) === 'admin-sekolah') {
+            return $relative ? '/admin-sekolah/incidents' : route('adminsekolah.incidents');
+        }
+
+        return $relative
+            ? '/guru/incidents?incident_id=' . $this->incidentReport->id
+            : route('guru.incidents', ['incident_id' => $this->incidentReport->id]);
     }
 }

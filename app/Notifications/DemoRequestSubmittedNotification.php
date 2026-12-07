@@ -14,7 +14,10 @@ class DemoRequestSubmittedNotification extends Notification implements ShouldQue
 {
     use Queueable;
 
-    public function __construct(public SchoolRequest $schoolRequest) {}
+    public function __construct(public SchoolRequest $schoolRequest)
+    {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {

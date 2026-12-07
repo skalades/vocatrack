@@ -37,6 +37,21 @@ trait SendsWebPush
             return false;
         }
 
+        // Hindari N+1 saat pemanggil (mis. AnnouncementService) sudah eager-load withExists/withCount/with
+        if (method_exists($notifiable, 'getAttributes')) {
+            $attrs = $notifiable->getAttributes();
+            if (array_key_exists('push_subscriptions_exists', $attrs)) {
+                return (bool) $attrs['push_subscriptions_exists'];
+            }
+            if (array_key_exists('push_subscriptions_count', $attrs)) {
+                return (int) $attrs['push_subscriptions_count'] > 0;
+            }
+        }
+
+        if (method_exists($notifiable, 'relationLoaded') && $notifiable->relationLoaded('pushSubscriptions')) {
+            return $notifiable->pushSubscriptions->isNotEmpty();
+        }
+
         return $notifiable->pushSubscriptions()->exists();
     }
 

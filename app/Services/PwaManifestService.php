@@ -73,6 +73,26 @@ class PwaManifestService
                 ],
             ]);
 
+            $adminManifest = $this->buildManifest($iconSet, [
+                'id' => '/admin-sekolah/dashboard',
+                'name' => "{$appName} Admin — Pengelola PKL Sekolah",
+                'short_name' => "{$appName} Admin",
+                'description' => 'Kelola penugasan PKL, pesan siswa & guru real-time, serta monitoring laporan kendala sekolah.',
+                'start_url' => '/admin-sekolah/dashboard?source=pwa',
+                'shortcuts' => [
+                    [
+                        'name' => 'Pusat Pesan',
+                        'url' => '/admin-sekolah/pesan',
+                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                    ],
+                    [
+                        'name' => 'Laporan Kendala',
+                        'url' => '/admin-sekolah/incidents',
+                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                    ],
+                ],
+            ]);
+
             @file_put_contents(
                 public_path('manifest.webmanifest'),
                 json_encode($studentManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
@@ -80,6 +100,10 @@ class PwaManifestService
             @file_put_contents(
                 public_path('manifest-guru.webmanifest'),
                 json_encode($teacherManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+            );
+            @file_put_contents(
+                public_path('manifest-admin.webmanifest'),
+                json_encode($adminManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
             );
         } catch (\Throwable $e) {
             Log::warning('PwaManifestService: Gagal sinkronisasi PWA manifest: ' . $e->getMessage());

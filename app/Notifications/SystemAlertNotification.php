@@ -21,7 +21,9 @@ class SystemAlertNotification extends Notification implements ShouldQueue
         public string $message,
         public string $url,
         public string $color = 'rose'
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {

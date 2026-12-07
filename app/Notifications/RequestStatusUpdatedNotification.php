@@ -18,7 +18,9 @@ class RequestStatusUpdatedNotification extends Notification implements ShouldQue
         public AttendanceRequest $request,
         public string $status,
         public ?string $notes = null
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {

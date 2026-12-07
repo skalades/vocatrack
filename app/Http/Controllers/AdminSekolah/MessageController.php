@@ -31,6 +31,48 @@ class MessageController extends BaseAdminSekolahController
         $activeTab = $request->query('tab') === 'guru' ? 'guru' : 'siswa';
         $filters = $request->only(['search', 'teacher_id', 'template', 'status']);
 
+        if (($request->wantsJson() || $request->ajax()) && $request->has('after_id')) {
+            $afterId = max(0, $request->integer('after_id'));
+
+            if ($activeTab === 'guru') {
+                $teacherId = $request->integer('teacher');
+                $selectedTeacher = $teacherId > 0
+                    ? Teacher::where('id', $teacherId)
+                        ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+                        ->first()
+                    : null;
+
+                if (!$selectedTeacher) {
+                    return response()->json(['messages' => []]);
+                }
+
+                $newer = $this->staffMessageService->getMessagesForTeacher($selectedTeacher, 50)
+                    ->filter(fn (StaffMessage $m) => (int) $m->id > $afterId)
+                    ->values();
+
+                return response()->json([
+                    'messages' => $newer->map(fn (StaffMessage $m) => (new StaffMessageSent($m))->broadcastWith())->all(),
+                ]);
+            }
+
+            $spklId = $request->integer('spkl');
+            $spkl = $spklId > 0
+                ? StudentPkl::where('id', $spklId)->where('school_id', $schoolId)->first()
+                : null;
+
+            if (!$spkl) {
+                return response()->json(['messages' => []]);
+            }
+
+            $newer = $this->messageService->getMessagesForStudentPkl($spkl, 50)
+                ->filter(fn (StudentMessage $m) => (int) $m->id > $afterId)
+                ->values();
+
+            return response()->json([
+                'messages' => $newer->map(fn (StudentMessage $m) => (new StudentMessageSent($m))->broadcastWith())->all(),
+            ]);
+        }
+
         $isMobileRequest = \App\Services\DeviceService::isAdminMobilePreview()
             || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
 
@@ -199,10 +241,16 @@ class MessageController extends BaseAdminSekolahController
 
         $marked = $this->messageService->markReadByAdmin($studentPkl);
         $this->messageService->markBellNotificationsReadForThread(Auth::user(), $studentPkl);
+        $studentUnread = $this->messageService->countUnreadForAdmin($schoolId);
+        $staffUnread = $this->staffMessageService->countUnreadForAdmin($schoolId);
 
         return response()->json([
             'success' => true,
             'marked' => $marked,
+            'unread_total' => $studentUnread + $staffUnread,
+            'student_unread' => $studentUnread,
+            'staff_unread' => $staffUnread,
+            'bell_unread' => Auth::user()->unreadNotifications()->count(),
         ]);
     }
 
@@ -284,10 +332,16 @@ class MessageController extends BaseAdminSekolahController
 
         $marked = $this->staffMessageService->markReadByAdmin($teacher);
         $this->staffMessageService->markBellNotificationsReadForTeacher(Auth::user(), $teacher);
+        $studentUnread = $this->messageService->countUnreadForAdmin($schoolId);
+        $staffUnread = $this->staffMessageService->countUnreadForAdmin($schoolId);
 
         return response()->json([
             'success' => true,
             'marked' => $marked,
+            'unread_total' => $studentUnread + $staffUnread,
+            'student_unread' => $studentUnread,
+            'staff_unread' => $staffUnread,
+            'bell_unread' => Auth::user()->unreadNotifications()->count(),
         ]);
     }
 
