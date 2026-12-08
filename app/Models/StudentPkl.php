@@ -388,4 +388,16 @@ class StudentPkl extends Model
             ->where('status', StudentMessageSession::STATUS_OPEN)
             ->latestOfMany('id');
     }
+
+    public function faceProfile(): HasOne
+    {
+        return $this->hasOne(StudentFaceProfile::class);
+    }
+
+    public function faceSamples(): HasMany
+    {
+        return $this->hasMany(StudentFaceSample::class)
+            ->orderByDesc('captured_date')
+            ->orderByDesc('id');
+    }
 }

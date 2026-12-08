@@ -55,7 +55,10 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
 
         $massOverrideHistory = $massOverrideService->getHistoryForDate($schoolId, $monitoring['date']);
 
+        $school = School::find($schoolId);
+
         return view('adminsekolah.attendance-monitoring', [
+            'school' => $school,
             'date' => $monitoring['date'],
             'isSchoolHoliday' => $monitoring['is_school_holiday'],
             'rows' => $monitoring['rows'],
@@ -128,6 +131,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'exempt' => 'Izin / Sakit / Libur / Off Shift',
             'pending_leave' => 'Sakit / Izin Menunggu ACC Guru',
             'overridden_staff' => 'Override Kajur / Guru Pembimbing',
+            'face_flagged' => 'Terdeteksi Flag Verifikasi Wajah AI',
             default => 'Semua Siswa Aktif',
         };
 
@@ -142,6 +146,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'missing_journal' => 'Laporan_Belum_Isi_Jurnal',
             'pending_leave' => 'Laporan_Menunggu_ACC_Izin_Sakit',
             'overridden_staff' => 'Laporan_Override_Kajur_Guru',
+            'face_flagged' => 'Laporan_Flag_Verifikasi_Wajah_AI',
             default => 'Laporan_Monitoring_Absensi_Jurnal',
         };
         $filename = "{$filenamePrefix}_{$majorSlug}_{$monitoring['date']}.pdf";

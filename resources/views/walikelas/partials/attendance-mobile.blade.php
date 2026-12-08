@@ -77,6 +77,14 @@
                     'companyLng' => $spkl?->company?->longitude ? (float) $spkl->company->longitude : null,
                     'radiusMeters' => $spkl?->company?->radius_meters ?? null,
                     'notes' => $a->checkout_notes ?? '',
+                    'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
+                    'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
+                    'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
+                    'faceReferenceUrl' => $a->checkin_face_reference_url
+                        ?? $a->checkout_face_reference_url
+                        ?? ($spkl?->faceProfile?->anchor_sample_id
+                            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $spkl->faceProfile->anchor_sample_id])
+                            : null),
                 ];
             @endphp
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs space-y-2">
@@ -95,6 +103,12 @@
                         {{ $badge['label'] }}
                     </span>
                 </div>
+
+                @if($a->isAnyFaceFlagged())
+                    <div class="text-[10px] font-extrabold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-200">
+                        {{ $a->checkin_face_flag_label ?? $a->checkout_face_flag_label }}
+                    </div>
+                @endif
 
                 <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100 text-[11px]">
                     <div class="flex items-center gap-3 font-mono">

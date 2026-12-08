@@ -224,7 +224,7 @@ class HomeroomClassService
         $query = Attendance::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds->isEmpty() ? [-1] : $spklIds)
             ->whereDate('date', $selectedDate)
-            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user']);
+            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'studentPkl.faceProfile']);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

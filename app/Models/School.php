@@ -196,6 +196,79 @@ class School extends Model
         return $this->isFeatureEnabled('sos_enabled', false);
     }
 
+    /**
+     * Apakah platform secara global mengizinkan Face Recognition (kill-switch darurat).
+     */
+    public static function isGlobalFaceRecognitionEnabled(): bool
+    {
+        $val = PlatformSetting::get('face_recognition_global_enabled', '1');
+
+        return filter_var($val, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Lapis 1 (SuperAdmin): Apakah sekolah ini diberi hak akses fitur Face Recognition (default: OFF).
+     */
+    public function isFaceRecognitionEntitled(): bool
+    {
+        return $this->isFeatureEnabled('feature_face_recognition', false);
+    }
+
+    /**
+     * Mode kebijakan yang dipilih Admin Sekolah ('off', 'soft', 'strict').
+     */
+    public function getFaceRecognitionConfiguredMode(): string
+    {
+        $mode = strtolower((string) $this->getSetting('face_recognition_mode', 'off'));
+
+        return in_array($mode, ['off', 'soft', 'strict'], true) ? $mode : 'off';
+    }
+
+    /**
+     * Mode efektif Face Recognition setelah mengevaluasi Global Switch + Entitlement SuperAdmin + Pilihan Admin Sekolah.
+     */
+    public function getFaceRecognitionEffectiveMode(): string
+    {
+        if (! static::isGlobalFaceRecognitionEnabled() || ! $this->isFaceRecognitionEntitled()) {
+            return 'off';
+        }
+
+        return $this->getFaceRecognitionConfiguredMode();
+    }
+
+    public function isFaceRecognitionActiveForCheckin(): bool
+    {
+        return $this->getFaceRecognitionEffectiveMode() !== 'off';
+    }
+
+    public function isFaceRecognitionActiveForCheckout(): bool
+    {
+        return $this->getFaceRecognitionEffectiveMode() !== 'off'
+            && $this->getFaceRecognitionScope() === 'checkin_and_checkout';
+    }
+
+    public function getFaceRecognitionScope(): string
+    {
+        $scope = strtolower((string) $this->getSetting('face_recognition_scope', 'checkin_only'));
+
+        return in_array($scope, ['checkin_only', 'checkin_and_checkout'], true) ? $scope : 'checkin_only';
+    }
+
+    public function getFaceRecognitionThreshold(): float
+    {
+        $raw = (float) $this->getSetting('face_recognition_threshold', 60);
+        if ($raw <= 0) {
+            $raw = 60.0;
+        }
+
+        return round(max(35.0, min(90.0, $raw)), 2);
+    }
+
+    public function isFaceAutoSampleEnabled(): bool
+    {
+        return $this->isFeatureEnabled('face_recognition_auto_sample', true);
+    }
+
     public function getStorageUsedMbAttribute(): float
     {
         return round(($this->storage_used_bytes ?? 0) / (1024 * 1024), 2);

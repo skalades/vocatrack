@@ -10,6 +10,10 @@ use App\Models\JournalPhoto;
 use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\SchoolSetting;
+use App\Models\StudentFaceSample;
+use App\Models\StudentPkl;
+use App\Services\AuditLogService;
+use App\Services\FaceCalibrationService;
 use App\Services\StorageQuotaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -93,6 +97,48 @@ class SettingController extends BaseAdminSekolahController
         }
 
         return back()->with('success', 'Konfigurasi identitas sekolah dan jam kerja berhasil disimpan.');
+    }
+
+    public function updateFaceRecognitionSettings(Request $request)
+    {
+        $schoolId = $this->getSchoolId();
+        $school = School::findOrFail($schoolId);
+
+        if (! $school->isFaceRecognitionEntitled()) {
+            return back()->with('error', 'Fitur AI Face Recognition belum diaktifkan untuk sekolah Anda oleh SuperAdmin.');
+        }
+
+        $validated = $request->validate([
+            'face_recognition_mode' => ['required', 'string', 'in:off,soft,strict'],
+            'face_recognition_scope' => ['required', 'string', 'in:checkin_only,checkin_and_checkout'],
+            'face_recognition_threshold' => ['required', 'numeric', 'min:35', 'max:90'],
+            'face_recognition_auto_sample' => ['nullable', 'boolean'],
+        ]);
+
+        $updates = [
+            'face_recognition_mode' => $validated['face_recognition_mode'],
+            'face_recognition_scope' => $validated['face_recognition_scope'],
+            'face_recognition_threshold' => (string) round((float) $validated['face_recognition_threshold']),
+            'face_recognition_auto_sample' => $request->boolean('face_recognition_auto_sample') ? '1' : '0',
+        ];
+
+        foreach ($updates as $key => $val) {
+            SchoolSetting::updateOrCreate(
+                ['school_id' => $schoolId, 'key' => $key],
+                ['value' => $val]
+            );
+        }
+
+        Cache::forget(SchoolSetting::cacheKey($schoolId));
+
+        AuditLogService::log(
+            'face_recognition_settings_updated',
+            'settings',
+            "Kebijakan AI Face Recognition diperbarui (mode: {$updates['face_recognition_mode']}, threshold: {$updates['face_recognition_threshold']}%).",
+            $school
+        );
+
+        return back()->with('success', 'Kebijakan AI Face Recognition sekolah berhasil disimpan.');
     }
 
     public function toggleTestMode(Request $request)
@@ -233,13 +279,33 @@ class SettingController extends BaseAdminSekolahController
             }
         });
 
+        $attIds = (clone $attQuery)->pluck('id');
+        $affectedFaceSpklIds = $attIds->isEmpty()
+            ? collect()
+            : StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('attendance_id', $attIds)
+                ->pluck('student_pkl_id')
+                ->unique()
+                ->values();
+
         // Hapus record DB
-        DB::transaction(function () use ($attQuery, $journalIds, $journalQuery, $reqQuery) {
+        DB::transaction(function () use ($attIds, $attQuery, $journalIds, $journalQuery, $reqQuery) {
+            if ($attIds->isNotEmpty()) {
+                StudentFaceSample::withoutGlobalScopes()->whereIn('attendance_id', $attIds)->delete();
+            }
             JournalPhoto::whereIn('journal_id', $journalIds)->delete();
             $journalQuery->delete();
             $attQuery->delete();
             $reqQuery->delete();
         });
+
+        if ($affectedFaceSpklIds->isNotEmpty()) {
+            $faceCalibration = app(FaceCalibrationService::class);
+            StudentPkl::withoutGlobalScopes()
+                ->whereIn('id', $affectedFaceSpklIds)
+                ->get()
+                ->each(fn (StudentPkl $spkl) => $faceCalibration->recalculateStudentProfile($spkl));
+        }
 
         // Hitung ulang kuota storage sekolah
         app(StorageQuotaService::class)->calculateSchoolStorage($school);

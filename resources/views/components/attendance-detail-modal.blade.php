@@ -205,6 +205,34 @@
                 </div>
             </div>
 
+            <!-- Perbandingan Wajah AI Side-by-Side (Muncul saat verifikasi wajah tercatat) -->
+            <div id="adm-face-compare-section" class="hidden p-3.5 sm:p-4 rounded-2xl border space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        <span>Verifikasi AI Wajah &amp; Perbandingan Side-by-Side</span>
+                    </span>
+                    <span id="adm-face-status-pill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold">-</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Foto Master Siswa (Referensi)</span>
+                        <div class="relative aspect-4/3 w-full rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            <img id="adm-face-ref-img" src="" alt="Foto Master Siswa" class="hidden w-full h-full object-cover cursor-pointer" onclick="openImageLightbox(this.src)">
+                            <span id="adm-face-ref-empty" class="text-[10px] text-slate-400 font-semibold text-center px-2">Foto referensi belum tersedia</span>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Swafoto Presensi Hari Ini</span>
+                        <div class="relative aspect-4/3 w-full rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            <img id="adm-face-live-img" src="" alt="Swafoto Presensi" class="hidden w-full h-full object-cover cursor-pointer" onclick="openImageLightbox(this.src)">
+                            <span id="adm-face-live-empty" class="text-[10px] text-slate-400 font-semibold text-center px-2">Swafoto tidak tersedia</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Catatan Harian & Keterangan Tambahan -->
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
                 <span class="text-xs font-bold text-slate-800 block">Catatan Capaian / Alasan Presensi:</span>
@@ -490,6 +518,61 @@
             btnGmaps.href = '#';
             btnGmaps.classList.add('pointer-events-none', 'opacity-50');
             btnRoute.classList.add('hidden');
+        }
+
+        // Face Verification Side-by-Side Comparison
+        const faceSection = document.getElementById('adm-face-compare-section');
+        if (faceSection) {
+            const fStatus = data.faceStatus || null;
+            const fFlagLabel = data.faceFlagLabel || data.checkoutFaceFlagLabel || null;
+            const fScore = (data.faceScore !== null && data.faceScore !== undefined) ? Math.round(parseFloat(data.faceScore)) : null;
+
+            if (fStatus && !['skipped', 'service_unavailable'].includes(fStatus)) {
+                faceSection.classList.remove('hidden');
+                const isFlagged = ['mismatch', 'no_face', 'multiple_faces'].includes(fStatus) || Boolean(fFlagLabel);
+                faceSection.className = isFlagged
+                    ? 'p-3.5 sm:p-4 rounded-2xl border border-rose-200 bg-rose-50/70 space-y-3'
+                    : 'p-3.5 sm:p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 space-y-3';
+
+                const pill = document.getElementById('adm-face-status-pill');
+                if (isFlagged) {
+                    pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white';
+                    pill.textContent = fFlagLabel || ('[FLAG] Wajah Tidak Cocok' + (fScore !== null ? ` - ${fScore}%` : ''));
+                } else if (fStatus === 'matched') {
+                    pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                    pill.textContent = 'Wajah Terverifikasi Cocok' + (fScore !== null ? ` (${fScore}%)` : '');
+                } else {
+                    pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+                    pill.textContent = 'Profil Wajah Belum Terkalibrasi';
+                }
+
+                const refImg = document.getElementById('adm-face-ref-img');
+                const refEmpty = document.getElementById('adm-face-ref-empty');
+                if (data.faceReferenceUrl) {
+                    refImg.src = data.faceReferenceUrl;
+                    refImg.classList.remove('hidden');
+                    refEmpty.classList.add('hidden');
+                } else {
+                    refImg.src = '';
+                    refImg.classList.add('hidden');
+                    refEmpty.classList.remove('hidden');
+                }
+
+                const liveImg = document.getElementById('adm-face-live-img');
+                const liveEmpty = document.getElementById('adm-face-live-empty');
+                const liveSource = data.photoUrl || data.checkoutPhotoUrl || null;
+                if (liveSource) {
+                    liveImg.src = liveSource;
+                    liveImg.classList.remove('hidden');
+                    liveEmpty.classList.add('hidden');
+                } else {
+                    liveImg.src = '';
+                    liveImg.classList.add('hidden');
+                    liveEmpty.classList.remove('hidden');
+                }
+            } else {
+                faceSection.classList.add('hidden');
+            }
         }
 
         // Open Modal

@@ -329,6 +329,7 @@
         'needs_attention' => 'Daftar Siswa Belum Absen & Belum Isi Jurnal PKL',
         'complete' => 'Daftar Siswa Lengkap Absensi & Jurnal Harian PKL',
         'pending_leave' => 'Daftar Pengajuan Sakit / Izin Menunggu ACC Guru',
+        'face_flagged' => 'Daftar Presensi Terdeteksi Flag Verifikasi Wajah AI',
         'exempt' => 'Daftar Siswa Izin / Sakit / Libur / Off Shift PKL',
         default => 'Daftar Kepatuhan Absensi & Jurnal Harian Siswa PKL',
     };
@@ -347,6 +348,7 @@
         'missing_journal' => 'Seluruh siswa wajib hadir telah mengisi jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'overridden_staff' => 'Tidak ada presensi yang di-override oleh Kajur maupun Guru Pembimbing pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'pending_leave' => 'Tidak ada pengajuan sakit atau izin yang sedang menunggu persetujuan guru pembimbing pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        'face_flagged' => 'Tidak ditemukan indikasi ketidaksesuaian verifikasi wajah siswa pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         default => 'Seluruh siswa wajib hadir telah melakukan absensi dan pengisian jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
     };
 

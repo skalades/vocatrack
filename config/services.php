@@ -56,4 +56,13 @@ return [
         'show_invoice_history' => (bool) env('SHOW_SCHOOL_INVOICE_HISTORY', false),
     ],
 
+    'face_recognition' => [
+        'enabled' => (bool) env('FACE_RECOGNITION_ENABLED', true),
+        'url' => rtrim((string) env('FACE_RECOGNITION_URL', 'http://127.0.0.1:8001'), '/'),
+        'token' => (string) env('FACE_RECOGNITION_TOKEN', ''),
+        'timeout' => (int) env('FACE_RECOGNITION_TIMEOUT', 6),
+        'connect_timeout' => (int) env('FACE_RECOGNITION_CONNECT_TIMEOUT', 2),
+        'use_local_path' => (bool) env('FACE_RECOGNITION_USE_LOCAL_PATH', true),
+    ],
+
 ];

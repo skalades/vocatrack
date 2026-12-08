@@ -229,6 +229,14 @@
                     'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
                     'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
                     'notes' => $a->checkout_notes ?? '',
+                    'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
+                    'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
+                    'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
+                    'faceReferenceUrl' => $a->checkin_face_reference_url
+                        ?? $a->checkout_face_reference_url
+                        ?? ($a->studentPkl?->faceProfile?->anchor_sample_id
+                            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $a->studentPkl->faceProfile->anchor_sample_id])
+                            : null),
                 ];
             @endphp
 
@@ -269,6 +277,16 @@
                         <svg class="w-3.5 h-3.5 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         <span>Terdeteksi di luar radius kantor mitra DU/DI</span>
                     </div>
+                @endif
+
+                @if($a->isAnyFaceFlagged())
+                    <button type="button" onclick='showAttendanceDetail(@json($detailPayload))' class="w-full flex items-center justify-between gap-1.5 text-[10.5px] font-extrabold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-xl border border-rose-200 cursor-pointer text-left">
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <span>{{ $a->checkin_face_flag_label ?? $a->checkout_face_flag_label }}</span>
+                        </span>
+                        <span class="underline">Bandingkan</span>
+                    </button>
                 @endif
 
                 <!-- Footer: Date + Actions (Photo Lightbox & Detail Modal) -->

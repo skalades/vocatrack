@@ -235,6 +235,9 @@
                 'exempt' => ['label' => 'Izin / Sakit / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
                 'overridden_staff' => ['label' => 'Override Kajur / Guru', 'count' => $stats['overridden_staff'] ?? 0, 'color' => 'violet'],
             ];
+            if (($stats['face_flagged'] ?? 0) > 0 || (($school ?? null)?->isFaceRecognitionEntitled() ?? false)) {
+                $tabs['face_flagged'] = ['label' => 'Flag Wajah AI', 'count' => $stats['face_flagged'] ?? 0, 'color' => 'rose'];
+            }
         @endphp
 
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
@@ -298,6 +301,12 @@
                        class="block px-3.5 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50/70">
                         Override Kajur / Guru ({{ $stats['overridden_staff'] ?? 0 }})
                     </a>
+                    @if(($stats['face_flagged'] ?? 0) > 0 || (($school ?? null)?->isFaceRecognitionEntitled() ?? false))
+                        <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'face_flagged'])) }}"
+                           class="block px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50/70">
+                            Flag Verifikasi Wajah AI ({{ $stats['face_flagged'] ?? 0 }})
+                        </a>
+                    @endif
                     <div class="my-1 border-t border-slate-100"></div>
                     <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'all'])) }}"
                        class="block px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
@@ -365,6 +374,13 @@
                                     <p class="text-[10px] text-violet-700 line-clamp-2">{{ $row['override_notes'] }}</p>
                                 @endif
                             </div>
+                        @endif
+
+                        @if(!empty($row['is_face_flagged']))
+                            <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="w-full flex items-center justify-between gap-1.5 text-[10.5px] rounded-xl px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 font-extrabold cursor-pointer text-left">
+                                <span>{{ $row['checkin_face_flag_label'] ?? $row['checkout_face_flag_label'] ?? '[FLAG] Wajah Tidak Cocok' }}</span>
+                                <span class="underline text-[10px]">Bandingkan</span>
+                            </button>
                         @endif
 
                         <div class="grid grid-cols-3 gap-1.5 text-center">
@@ -440,6 +456,12 @@
                                             <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200"
                                                   title="{{ $row['override_notes'] ?? ('Di-override oleh ' . $row['override_actor_name']) }}">
                                                 Override {{ $row['override_actor_role'] }} &bull; {{ $row['override_actor_name'] }}
+                                            </span>
+                                        @endif
+                                        @if(!empty($row['is_face_flagged']))
+                                            <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-300"
+                                                  title="Klik untuk melihat foto perbandingan wajah siswa">
+                                                {{ $row['checkin_face_flag_label'] ?? $row['checkout_face_flag_label'] ?? '[FLAG] Wajah Tidak Cocok' }}
                                             </span>
                                         @endif
                                     </button>
@@ -613,6 +635,30 @@
                 <span id="detail-geofence-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">-</span>
             </div>
 
+            <!-- Perbandingan Wajah Side-by-Side (AI Face Recognition) -->
+            <div id="detail-face-compare-box" class="hidden p-3.5 rounded-2xl border space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold text-slate-900">Perbandingan AI Face Recognition (Side-by-Side)</span>
+                    <span id="detail-face-status-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold">-</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Foto Master Siswa (Referensi)</span>
+                        <div class="relative aspect-4/3 w-full rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            <img id="detail-face-ref-photo" src="" alt="Foto Master Siswa" class="hidden w-full h-full object-cover cursor-pointer" onclick="openImageLightbox(this.src)">
+                            <span id="detail-face-ref-empty" class="text-[10px] text-slate-400 font-medium text-center px-2">Foto referensi belum dikalibrasi</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Swafoto Presensi Hari Ini</span>
+                        <div class="relative aspect-4/3 w-full rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+                            <img id="detail-face-live-photo" src="" alt="Swafoto Presensi" class="hidden w-full h-full object-cover cursor-pointer" onclick="openImageLightbox(this.src)">
+                            <span id="detail-face-live-empty" class="text-[10px] text-slate-400 font-medium text-center px-2">Swafoto tidak tersedia</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <!-- Swafoto Masuk & Pulang -->
                 <div class="md:col-span-5 space-y-2.5">
@@ -757,6 +803,63 @@
         box.classList.remove('hidden');
 
         updateDetailGeofenceBadge(row);
+
+        const faceBox = document.getElementById('detail-face-compare-box');
+        if (faceBox) {
+            const fStatus = row.checkin_face_status || row.checkout_face_status || null;
+            const fFlagLabel = row.checkin_face_flag_label || row.checkout_face_flag_label || null;
+            const rawScore = (row.checkin_face_score !== null && row.checkin_face_score !== undefined)
+                ? row.checkin_face_score
+                : row.checkout_face_score;
+            const fScore = (rawScore !== null && rawScore !== undefined) ? Math.round(parseFloat(rawScore)) : null;
+
+            if (fStatus && !['skipped', 'service_unavailable'].includes(fStatus)) {
+                faceBox.classList.remove('hidden');
+                const isFlagged = Boolean(row.is_face_flagged) || ['mismatch', 'no_face', 'multiple_faces'].includes(fStatus);
+                faceBox.className = isFlagged
+                    ? 'p-3.5 rounded-2xl border border-rose-200 bg-rose-50/80 space-y-2.5'
+                    : 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/50 space-y-2.5';
+
+                const fBadge = document.getElementById('detail-face-status-badge');
+                if (isFlagged) {
+                    fBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white';
+                    fBadge.textContent = fFlagLabel || ('[FLAG] Wajah Tidak Cocok' + (fScore !== null ? ' - ' + fScore + '%' : ''));
+                } else if (fStatus === 'matched') {
+                    fBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                    fBadge.textContent = 'Wajah Cocok' + (fScore !== null ? ' (' + fScore + '%)' : '');
+                } else {
+                    fBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+                    fBadge.textContent = 'Profil Belum Terkalibrasi';
+                }
+
+                const refImg = document.getElementById('detail-face-ref-photo');
+                const refEmpty = document.getElementById('detail-face-ref-empty');
+                if (row.face_reference_photo_url) {
+                    refImg.src = row.face_reference_photo_url;
+                    refImg.classList.remove('hidden');
+                    refEmpty.classList.add('hidden');
+                } else {
+                    refImg.src = '';
+                    refImg.classList.add('hidden');
+                    refEmpty.classList.remove('hidden');
+                }
+
+                const liveImg = document.getElementById('detail-face-live-photo');
+                const liveEmpty = document.getElementById('detail-face-live-empty');
+                const livePhotoUrl = row.checkin_photo_url || row.checkout_photo_url || null;
+                if (livePhotoUrl) {
+                    liveImg.src = livePhotoUrl;
+                    liveImg.classList.remove('hidden');
+                    liveEmpty.classList.add('hidden');
+                } else {
+                    liveImg.src = '';
+                    liveImg.classList.add('hidden');
+                    liveEmpty.classList.remove('hidden');
+                }
+            } else {
+                faceBox.classList.add('hidden');
+            }
+        }
 
         const checkinImg = document.getElementById('detail-checkin-photo');
         const checkinEmpty = document.getElementById('detail-checkin-no-photo');

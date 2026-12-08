@@ -21,6 +21,26 @@ class Attendance extends Model
 
     public const NON_WORKING_STATUSES = ['izin', 'sakit', 'alfa'];
 
+    public const FACE_STATUS_MATCHED = 'matched';
+
+    public const FACE_STATUS_MISMATCH = 'mismatch';
+
+    public const FACE_STATUS_NO_FACE = 'no_face';
+
+    public const FACE_STATUS_MULTIPLE_FACES = 'multiple_faces';
+
+    public const FACE_STATUS_UNCALIBRATED = 'uncalibrated';
+
+    public const FACE_STATUS_SERVICE_UNAVAILABLE = 'service_unavailable';
+
+    public const FACE_STATUS_SKIPPED = 'skipped';
+
+    public const FACE_FLAGGED_STATUSES = [
+        self::FACE_STATUS_MISMATCH,
+        self::FACE_STATUS_NO_FACE,
+        self::FACE_STATUS_MULTIPLE_FACES,
+    ];
+
     public static function isPresentStatus(?string $status): bool
     {
         return $status !== null && in_array($status, self::PRESENT_STATUSES, true);
@@ -53,6 +73,9 @@ class Attendance extends Model
         'is_within_radius',
         'accuracy_meters',
         'is_mock_detected',
+        'checkin_face_status',
+        'checkin_face_score',
+        'checkin_face_matched_sample_id',
         'checkin_overridden_at',
         'checkin_overridden_by',
         'checkout_time',
@@ -62,6 +85,9 @@ class Attendance extends Model
         'is_checkout_within_radius',
         'checkout_accuracy_meters',
         'is_checkout_mock_detected',
+        'checkout_face_status',
+        'checkout_face_score',
+        'checkout_face_matched_sample_id',
         'checkout_overridden_at',
         'checkout_overridden_by',
         'checkout_notes',
@@ -72,12 +98,16 @@ class Attendance extends Model
         'is_within_radius' => 'boolean',
         'accuracy_meters' => 'integer',
         'is_mock_detected' => 'boolean',
+        'checkin_face_score' => 'float',
+        'checkin_face_matched_sample_id' => 'integer',
         'checkin_overridden_at' => 'datetime',
         'checkin_lat' => 'float',
         'checkin_lng' => 'float',
         'is_checkout_within_radius' => 'boolean',
         'checkout_accuracy_meters' => 'integer',
         'is_checkout_mock_detected' => 'boolean',
+        'checkout_face_score' => 'float',
+        'checkout_face_matched_sample_id' => 'integer',
         'checkout_overridden_at' => 'datetime',
         'checkout_lat' => 'float',
         'checkout_lng' => 'float',
@@ -163,6 +193,65 @@ class Attendance extends Model
     public function checkoutOverriddenBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'checkout_overridden_by');
+    }
+
+    public function checkinFaceMatchedSample(): BelongsTo
+    {
+        return $this->belongsTo(StudentFaceSample::class, 'checkin_face_matched_sample_id');
+    }
+
+    public function checkoutFaceMatchedSample(): BelongsTo
+    {
+        return $this->belongsTo(StudentFaceSample::class, 'checkout_face_matched_sample_id');
+    }
+
+    public function isCheckinFaceFlagged(): bool
+    {
+        return in_array($this->checkin_face_status, self::FACE_FLAGGED_STATUSES, true);
+    }
+
+    public function isCheckoutFaceFlagged(): bool
+    {
+        return in_array($this->checkout_face_status, self::FACE_FLAGGED_STATUSES, true);
+    }
+
+    public function isAnyFaceFlagged(): bool
+    {
+        return $this->isCheckinFaceFlagged() || $this->isCheckoutFaceFlagged();
+    }
+
+    public function getCheckinFaceFlagLabelAttribute(): ?string
+    {
+        return self::formatFaceFlagLabel($this->checkin_face_status, $this->checkin_face_score);
+    }
+
+    public function getCheckoutFaceFlagLabelAttribute(): ?string
+    {
+        return self::formatFaceFlagLabel($this->checkout_face_status, $this->checkout_face_score);
+    }
+
+    public static function formatFaceFlagLabel(?string $status, ?float $score): ?string
+    {
+        return match ($status) {
+            self::FACE_STATUS_MISMATCH => '[FLAG] Wajah Tidak Cocok'.($score !== null ? ' - '.round($score).'%' : ''),
+            self::FACE_STATUS_NO_FACE => '[FLAG] Wajah Tidak Terdeteksi',
+            self::FACE_STATUS_MULTIPLE_FACES => '[FLAG] Terdeteksi Lebih dari 1 Wajah',
+            default => null,
+        };
+    }
+
+    public function getCheckinFaceReferenceUrlAttribute(): ?string
+    {
+        return $this->checkin_face_matched_sample_id
+            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $this->checkin_face_matched_sample_id])
+            : null;
+    }
+
+    public function getCheckoutFaceReferenceUrlAttribute(): ?string
+    {
+        return $this->checkout_face_matched_sample_id
+            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $this->checkout_face_matched_sample_id])
+            : null;
     }
 
     public function student(): HasOneThrough

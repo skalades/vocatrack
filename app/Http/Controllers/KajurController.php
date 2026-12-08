@@ -521,7 +521,7 @@ class KajurController extends Controller
         $attendancesQuery = Attendance::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds)
             ->whereDate('date', $selectedDate)
-            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user']);
+            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'studentPkl.faceProfile']);
 
         if ($request->filled('class_id')) {
             $attendancesQuery->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));

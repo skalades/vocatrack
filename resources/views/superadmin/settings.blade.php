@@ -269,6 +269,37 @@
                                class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 font-mono text-slate-900">
                     </div>
                 </div>
+
+                <!-- Face Recognition Global Kill-Switch & Sidecar Status -->
+                <div class="pt-4 border-t border-slate-100 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs sm:text-sm font-extrabold text-slate-900">Sakelar Global AI Face Recognition</span>
+                                @if(!empty($faceServiceHealth['ready']))
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Sidecar Online ({{ $faceServiceHealth['model'] ?? 'ONNX' }})
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                        Sidecar Belum Terhubung
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">
+                                Sakelar darurat tingkat platform. Bila dimatikan, verifikasi wajah tidak dijalankan di seluruh sekolah tanpa mengganggu alur presensi swafoto biasa. Hak akses per sekolah tetap diatur pada halaman Detail Sekolah.
+                            </p>
+                        </div>
+
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="hidden" name="face_recognition_global_enabled" value="0">
+                            <input type="checkbox" name="face_recognition_global_enabled" value="1" {{ ($faceGlobalEnabled ?? true) ? 'checked' : '' }} class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                        </label>
+                    </div>
+                </div>
             </div>
         </x-card>
 

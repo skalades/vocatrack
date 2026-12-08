@@ -33,6 +33,7 @@ class TenantProvisioningService
         'feature_whatsapp' => '1',
         'feature_journal_photo' => '1',
         'feature_parent_portal' => '1',
+        'feature_face_recognition' => '0',
     ];
 
     /**

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SuperAdmin\UpdatePlatformSettingRequest;
 use App\Models\PlatformSetting;
+use App\Models\School;
 use App\Services\AuditLogService;
+use App\Services\FaceRecognitionService;
 use Illuminate\Support\Facades\Storage;
 
 class SettingController extends Controller
@@ -49,6 +51,10 @@ class SettingController extends Controller
             's3_region' => PlatformSetting::get('s3_region', 'ap-southeast-1'),
         ];
 
+        // Face Recognition Global Switch & Sidecar Health
+        $faceGlobalEnabled = School::isGlobalFaceRecognitionEnabled();
+        $faceServiceHealth = app(FaceRecognitionService::class)->checkHealth();
+
         // System Health & Diagnostics
         $systemHealth = [
             'php_version' => PHP_VERSION,
@@ -74,7 +80,9 @@ class SettingController extends Controller
             'smtpSettings',
             'waSettings',
             'storageSettings',
-            'systemHealth'
+            'systemHealth',
+            'faceGlobalEnabled',
+            'faceServiceHealth'
         ));
     }
 
@@ -120,6 +128,13 @@ class SettingController extends Controller
             PlatformSetting::set('storage_driver', $request->storage_driver);
             PlatformSetting::set('s3_bucket', $request->s3_bucket ?: '');
             PlatformSetting::set('s3_region', $request->s3_region ?: '');
+        }
+
+        if ($request->has('face_recognition_global_enabled')) {
+            PlatformSetting::set(
+                'face_recognition_global_enabled',
+                $request->boolean('face_recognition_global_enabled') ? '1' : '0'
+            );
         }
 
         // Handle Logo Reset

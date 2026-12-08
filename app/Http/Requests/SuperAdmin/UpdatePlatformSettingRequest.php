@@ -40,6 +40,8 @@ class UpdatePlatformSettingRequest extends FormRequest
             'storage_driver' => ['nullable', 'string', 'in:public,s3,r2'],
             's3_bucket' => ['nullable', 'string', 'max:100'],
             's3_region' => ['nullable', 'string', 'max:50'],
+            // Face Recognition Global Kill-Switch
+            'face_recognition_global_enabled' => ['nullable', 'boolean'],
         ];
     }
 }

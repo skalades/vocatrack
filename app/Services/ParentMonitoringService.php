@@ -220,11 +220,11 @@ class ParentMonitoringService
             $q->where('school_id', $schoolId);
         })
             ->with([
-            'user.profile',
-            'class.major',
-            'activePkl.company',
-            'activePkl.teacher.user',
-        ]);
+                'user.profile',
+                'class.major',
+                'activePkl.company',
+                'activePkl.teacher.user',
+            ]);
 
         $this->applyAccessScope($query, $teacherId, $allowedClassIds, $filters['scope'] ?? 'bimbingan');
 

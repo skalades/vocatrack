@@ -120,6 +120,14 @@
                                 'companyLng' => $spkl?->company?->longitude ? (float) $spkl->company->longitude : null,
                                 'radiusMeters' => $spkl?->company?->radius_meters ?? null,
                                 'notes' => $a->checkout_notes ?? '',
+                                'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
+                                'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
+                                'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
+                                'faceReferenceUrl' => $a->checkin_face_reference_url
+                                    ?? $a->checkout_face_reference_url
+                                    ?? ($spkl?->faceProfile?->anchor_sample_id
+                                        ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $spkl->faceProfile->anchor_sample_id])
+                                        : null),
                             ];
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors">
@@ -141,6 +149,11 @@
                             <td class="py-3.5 px-4 font-semibold text-slate-900">{{ $companyName }}</td>
                             <td class="py-3.5 px-4 whitespace-nowrap">
                                 <x-badge :variant="$a->status" size="xs">{{ strtoupper(str_replace('_', ' ', $a->status)) }}</x-badge>
+                                @if($a->isAnyFaceFlagged())
+                                    <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-300">
+                                        {{ $a->checkin_face_flag_label ?? $a->checkout_face_flag_label }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 <button type="button"

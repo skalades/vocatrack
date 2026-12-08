@@ -87,6 +87,10 @@
                 class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
             Simulasi
         </button>
+        <button type="button" data-settings-tab="wajah" onclick="switchSettingsMobileTab('wajah')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            AI Wajah
+        </button>
     </div>
 
     <!-- Main Configuration Form -->
@@ -434,6 +438,109 @@
     </x-card>
     </div>
 
+    <!-- 6. Verifikasi Wajah Presensi (AI Face Recognition) -->
+    <div id="settings-sec-wajah" data-mobile-tab-hidden="1">
+    <x-card
+        title="6. Verifikasi Wajah Presensi Siswa (AI Face Recognition)"
+        subtitle="Pencocokan wajah 1:1 terhadap profil wajah siswa dari riwayat swafoto presensi untuk mencegah titip absen."
+    >
+        @if(!$school->isFaceRecognitionEntitled())
+            <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-extrabold text-slate-900">Fitur Belum Diaktifkan oleh SuperAdmin</span>
+                            <x-badge variant="neutral" size="xs">TERKUNCI</x-badge>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Modul AI Face Recognition belum dibuka untuk sekolah Anda. Silakan hubungi SuperAdmin platform untuk mengaktifkan hak akses fitur ini pada paket sekolah Anda.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        @else
+            @php
+                $faceMode = $school->getFaceRecognitionConfiguredMode();
+                $faceScope = $school->getFaceRecognitionScope();
+                $faceThreshold = (int) round($school->getFaceRecognitionThreshold());
+                $faceAutoSample = $school->isFaceAutoSampleEnabled();
+                $globalFaceOn = \App\Models\School::isGlobalFaceRecognitionEnabled();
+            @endphp
+            <form method="POST" action="{{ route('adminsekolah.settings.face-recognition') }}" class="space-y-4">
+                @csrf
+
+                @if(!$globalFaceOn)
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <span>Layanan AI Face Recognition saat ini sedang dinonaktifkan sementara secara global oleh SuperAdmin (pemeliharaan). Konfigurasi sekolah Anda tetap tersimpan aman.</span>
+                    </div>
+                @endif
+
+                <div class="p-4 rounded-2xl bg-[#0B2B25]/5 border border-[#0B2B25]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-xs font-extrabold text-slate-900 block">Kalibrasi Profil Wajah dari Riwayat Foto Presensi</span>
+                        <span class="text-[11px] text-slate-600">Analisis seluruh foto presensi dari hari pertama sampai hari ini, tinjau anomali, atau hitung ulang sampel siswa.</span>
+                    </div>
+                    <a href="{{ route('adminsekolah.face-calibration') }}" class="inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] transition-colors shadow-xs shrink-0">
+                        <span>Buka Halaman Analisis &amp; Kalibrasi Wajah</span>
+                        <svg class="w-3.5 h-3.5 ml-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Mode Penerapan di Sekolah</label>
+                        <select name="face_recognition_mode" class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 font-bold text-slate-900">
+                            <option value="off" {{ $faceMode === 'off' ? 'selected' : '' }}>Nonaktif (OFF)</option>
+                            <option value="soft" {{ $faceMode === 'soft' ? 'selected' : '' }}>Soft Flagging — Lolos + Ditandai (Rekomendasi)</option>
+                            <option value="strict" {{ $faceMode === 'strict' ? 'selected' : '' }}>Strict Mode — Tolak Presensi Jika Tidak Cocok</option>
+                        </select>
+                        <span class="text-[10px] text-slate-500 mt-1 block">Pada Soft Mode, presensi tetap masuk namun muncul badge merah &amp; foto perbandingan di monitoring Guru &amp; Admin.</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Cakupan Verifikasi</label>
+                        <select name="face_recognition_scope" class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 font-bold text-slate-900">
+                            <option value="checkin_only" {{ $faceScope === 'checkin_only' ? 'selected' : '' }}>Presensi Masuk (Check-In Saja)</option>
+                            <option value="checkin_and_checkout" {{ $faceScope === 'checkin_and_checkout' ? 'selected' : '' }}>Check-In &amp; Pulang (Check-Out)</option>
+                        </select>
+                        <span class="text-[10px] text-slate-500 mt-1 block">Menentukan kapan pencocokan wajah dievaluasi terhadap siswa.</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Ambang Batas Kemiripan (%)</label>
+                        <input type="number" name="face_recognition_threshold" min="35" max="90" step="1" value="{{ old('face_recognition_threshold', $faceThreshold) }}"
+                               class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 font-mono font-bold text-slate-900">
+                        <span class="text-[10px] text-slate-500 mt-1 block">Standar rekomendasi: <strong>60%</strong> (rentang aman 50% – 75%).</span>
+                    </div>
+                </div>
+
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+                    <div>
+                        <span class="text-xs font-bold text-slate-900 block">Pembelajaran Sampel Otomatis (Auto-Sample Evolution)</span>
+                        <span class="text-[11px] text-slate-500">Tambahkan swafoto baru yang sangat jernih dan memiliki kemiripan tinggi (&ge; 80%) ke kumpulan sampel siswa agar profil wajah tetap akurat mengikuti perubahan penampilan (kacamata/potong rambut).</span>
+                    </div>
+                    <span class="relative inline-flex items-center shrink-0 mt-0.5">
+                        <input type="hidden" name="face_recognition_auto_sample" value="0">
+                        <input type="checkbox" name="face_recognition_auto_sample" value="1" {{ $faceAutoSample ? 'checked' : '' }} class="sr-only peer">
+                        <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </span>
+                </label>
+
+                <div class="flex justify-end pt-1">
+                    <x-button type="submit" variant="primary" size="sm">
+                        <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        <span>Simpan Kebijakan AI Wajah</span>
+                    </x-button>
+                </div>
+            </form>
+        @endif
+    </x-card>
+    </div>
+
 </div>
 
 <script>
@@ -443,6 +550,7 @@
             jam: document.getElementById('settings-sec-jam'),
             periode: document.getElementById('settings-sec-periode'),
             simulasi: document.getElementById('settings-sec-simulasi'),
+            wajah: document.getElementById('settings-sec-wajah'),
         };
         const formEl = document.getElementById('form-settings');
         Object.entries(map).forEach(([key, el]) => {

@@ -6,6 +6,8 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\SchoolSetting;
+use App\Models\StudentFaceProfile;
+use App\Models\StudentFaceSample;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
@@ -82,8 +84,19 @@ class AttendanceService
             $checkoutNotes = ($checkoutNotes ? $checkoutNotes.' | ' : '').'[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
         }
 
+        // Fast-fail duplikasi check-in sebelum memanggil layanan AI agar tidak membuang inferensi CPU
+        if ($existingToday && ! ($existingToday->isFieldDuty() && empty($existingToday->checkin_time))) {
+            throw ValidationException::withMessages(['attendance' => 'Presensi hari ini sudah tercatat.']);
+        }
+
+        // 2b. Evaluasi Verifikasi Wajah 1:1 (sebelum transaksi DB agar tidak menahan row lock selama HTTP call AI)
+        $faceEval = $this->evaluateFaceVerification($spkl, $data['photo_path'] ?? null, 'checkin', $isTestStudent);
+        if (! empty($faceEval['flag_note'])) {
+            $checkoutNotes = ($checkoutNotes ? $checkoutNotes.' | ' : '').$faceEval['flag_note'];
+        }
+
         // 3. Atomic check and insert with transaction & duplicate constraint protection
-        return DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes, $approvedFieldDuty) {
+        $attendance = DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes, $approvedFieldDuty, $faceEval) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
                 ->lockForUpdate()
@@ -98,6 +111,9 @@ class AttendanceService
                     if ($isMockDetected && (! is_string($mergedNotes) || ! str_contains($mergedNotes, '[FLAG]'))) {
                         $mergedNotes = ($mergedNotes ? $mergedNotes.' | ' : '').'[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
                     }
+                    if (! empty($faceEval['flag_note']) && (! is_string($mergedNotes) || ! str_contains($mergedNotes, $faceEval['flag_note']))) {
+                        $mergedNotes = ($mergedNotes ? $mergedNotes.' | ' : '').$faceEval['flag_note'];
+                    }
 
                     $existing->update([
                         'status' => $status,
@@ -108,6 +124,9 @@ class AttendanceService
                         'is_within_radius' => true,
                         'accuracy_meters' => $accuracyMeters,
                         'is_mock_detected' => $isMockDetected,
+                        'checkin_face_status' => $faceEval['status'],
+                        'checkin_face_score' => $faceEval['score'],
+                        'checkin_face_matched_sample_id' => $faceEval['matched_sample_id'],
                         'checkout_notes' => $mergedNotes,
                     ]);
 
@@ -130,6 +149,9 @@ class AttendanceService
                     'is_within_radius' => $isWithinRadius,
                     'accuracy_meters' => $accuracyMeters,
                     'is_mock_detected' => $isMockDetected,
+                    'checkin_face_status' => $faceEval['status'],
+                    'checkin_face_score' => $faceEval['score'],
+                    'checkin_face_matched_sample_id' => $faceEval['matched_sample_id'],
                     'checkout_notes' => $checkoutNotes,
                 ]);
             } catch (QueryException $e) {
@@ -139,6 +161,16 @@ class AttendanceService
                 throw $e;
             }
         });
+
+        $this->finalizePostAttendanceFaceSample(
+            $spkl,
+            $attendance,
+            StudentFaceSample::SOURCE_CHECKIN,
+            $data['photo_path'] ?? null,
+            $faceEval
+        );
+
+        return $attendance;
     }
 
     public function recordCheckOut(StudentPkl $spkl, array $data, ?GeolocationGuardService $geoGuard = null): Attendance
@@ -156,8 +188,61 @@ class AttendanceService
             $isSchoolGeofenceCheckout = false;
         }
 
+        // Prasyarat non-locking sebelum memanggil layanan AI agar urutan pesan validasi akurat & hemat CPU
+        $scheduleService = app(StudentScheduleService::class);
+        $preAttendance = Attendance::where('student_pkl_id', $spkl->id)->forDate($today)->first();
+        $preShiftDate = $now->copy()->startOfDay();
+
+        if (! $preAttendance) {
+            $yesterday = $now->copy()->subDay()->startOfDay();
+            $yesterdayAtt = Attendance::where('student_pkl_id', $spkl->id)->forDate($yesterday->toDateString())->first();
+            if ($yesterdayAtt && ! $yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
+                $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
+                if (! empty($yesterdaySchedule['is_cross_day'])) {
+                    $preAttendance = $yesterdayAtt;
+                    $preShiftDate = $yesterday;
+                }
+            }
+        }
+
+        if (! $preAttendance) {
+            throw ValidationException::withMessages(['checkout' => 'Anda belum melakukan check-in hari ini.']);
+        }
+        if ($preAttendance->isNonWorkingStatus()) {
+            throw ValidationException::withMessages([
+                'checkout' => 'Status presensi hari ini ('.ucfirst($preAttendance->status).') tidak memerlukan presensi pulang.',
+            ]);
+        }
+        if ($preAttendance->checkout_time) {
+            throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
+        }
+
+        $preShiftSchedule = $scheduleService->resolveDaySchedule($spkl, $preShiftDate);
+        $preWorkHours = $preShiftSchedule['work_hours'];
+        $preShiftWindow = $scheduleService->computeShiftWindow($preShiftDate, $preWorkHours);
+        if ($now->lessThan($preShiftWindow['checkout_start'])) {
+            throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul '.substr($preWorkHours['checkout_start'], 0, 5).' WIB.']);
+        }
+
+        $preIsFieldDuty = $preAttendance->isFieldDuty()
+            || (AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $preShiftDate->toDateString()) !== null);
+        $preEffectiveGps = $isSchoolGeofenceCheckout && (bool) ($company?->gps_enabled ?? false) && ! $preIsFieldDuty;
+        if ($preEffectiveGps) {
+            $preGeoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), true);
+            if (! $preGeoEval['is_within_radius'] && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+                $distFormatted = number_format((int) round($preGeoEval['distance_meters'] ?? 0), 0, ',', '.');
+                $radiusFormatted = number_format((int) ($company?->radius_meters ?? 100), 0, ',', '.');
+
+                throw ValidationException::withMessages([
+                    'reason' => "Anda berada di luar radius lokasi DU/DI saat absen pulang ({$distFormatted} m dari kantor, batas radius {$radiusFormatted} m). Silakan sertakan alasan penugasan luar radius.",
+                ]);
+            }
+        }
+
+        $faceEval = $this->evaluateFaceVerification($spkl, $data['photo_path'] ?? null, 'checkout', $isTestStudent);
+
         // Atomic check-out with pessimistic lock (mendukung shift lintas hari dari check-in kemarin & bebas radius dinas luar)
-        return DB::transaction(function () use ($spkl, $today, $now, $data, $company, $geoGuard, $isSchoolGeofenceCheckout) {
+        $attendance = DB::transaction(function () use ($spkl, $today, $now, $data, $company, $geoGuard, $isSchoolGeofenceCheckout, $faceEval) {
             $scheduleService = app(StudentScheduleService::class);
 
             $attendance = Attendance::where('student_pkl_id', $spkl->id)
@@ -240,6 +325,9 @@ class AttendanceService
             if ($isMockDetected) {
                 $notes = ($notes ? $notes.' | ' : '').'[FLAG PULANG] Indikasi Fake GPS Terdeteksi';
             }
+            if (! empty($faceEval['flag_note'])) {
+                $notes = ($notes ? $notes.' | ' : '').$faceEval['flag_note'];
+            }
             $studentNote = trim((string) ($data['checkout_notes'] ?? ''));
             if ($studentNote !== '') {
                 $notes = ($notes ? $notes.' | ' : '').'Catatan Pulang: '.$studentNote;
@@ -253,11 +341,266 @@ class AttendanceService
                 'is_checkout_within_radius' => $isWithinRadius,
                 'checkout_accuracy_meters' => $accuracyMeters,
                 'is_checkout_mock_detected' => $isMockDetected,
+                'checkout_face_status' => $faceEval['status'],
+                'checkout_face_score' => $faceEval['score'],
+                'checkout_face_matched_sample_id' => $faceEval['matched_sample_id'],
                 'checkout_notes' => $notes,
             ]);
 
             return $attendance;
         });
+
+        $this->finalizePostAttendanceFaceSample(
+            $spkl,
+            $attendance,
+            StudentFaceSample::SOURCE_CHECKOUT,
+            $data['photo_path'] ?? null,
+            $faceEval
+        );
+
+        return $attendance;
+    }
+
+    /**
+     * Evaluasi pencocokan wajah 1:1 sesuai kontrol 2 lapis (SuperAdmin entitlement + kebijakan Admin Sekolah).
+     *
+     * @return array{
+     *     active: bool,
+     *     status: ?string,
+     *     score: ?float,
+     *     matched_sample_id: ?int,
+     *     flag_note: ?string,
+     *     raw_result: ?array<string, mixed>,
+     *     should_bootstrap: bool
+     * }
+     */
+    protected function evaluateFaceVerification(
+        StudentPkl $spkl,
+        ?string $photoPath,
+        string $stage,
+        bool $isTestStudent
+    ): array {
+        $inactive = [
+            'active' => false,
+            'status' => null,
+            'score' => null,
+            'matched_sample_id' => null,
+            'flag_note' => null,
+            'raw_result' => null,
+            'should_bootstrap' => false,
+        ];
+
+        $school = $spkl->school;
+        if ($isTestStudent || ! $school) {
+            return $inactive;
+        }
+
+        $isActiveForStage = $stage === 'checkout'
+            ? $school->isFaceRecognitionActiveForCheckout()
+            : $school->isFaceRecognitionActiveForCheckin();
+
+        if (! $isActiveForStage) {
+            return $inactive;
+        }
+
+        $mode = $school->getFaceRecognitionEffectiveMode();
+        $prefix = $stage === 'checkout' ? '[FLAG PULANG]' : '[FLAG]';
+        $isSelfieRequiredForStage = $stage === 'checkout'
+            ? $school->isFeatureEnabled('feature_checkout_selfie', true)
+            : $school->isFeatureEnabled('feature_checkin_selfie', true);
+
+        if (empty($photoPath)) {
+            if (! $isSelfieRequiredForStage) {
+                return array_merge($inactive, [
+                    'active' => true,
+                    'status' => Attendance::FACE_STATUS_SKIPPED,
+                ]);
+            }
+
+            if ($mode === 'strict') {
+                throw ValidationException::withMessages([
+                    'photo' => 'Swafoto kamera wajib disertakan untuk verifikasi wajah presensi.',
+                ]);
+            }
+
+            return [
+                'active' => true,
+                'status' => Attendance::FACE_STATUS_NO_FACE,
+                'score' => null,
+                'matched_sample_id' => null,
+                'flag_note' => "{$prefix} Swafoto Wajah Tidak Dilampirkan",
+                'raw_result' => null,
+                'should_bootstrap' => false,
+            ];
+        }
+
+        $profile = StudentFaceProfile::withoutGlobalScopes()
+            ->where('student_pkl_id', $spkl->id)
+            ->first();
+
+        if (! $profile || ! $profile->isReadyForVerification()) {
+            $extracted = app(FaceRecognitionService::class)->extractFromStoredPath($photoPath);
+            $extStatus = (string) ($extracted['status'] ?? 'service_unavailable');
+
+            if (in_array($extStatus, [Attendance::FACE_STATUS_NO_FACE, Attendance::FACE_STATUS_MULTIPLE_FACES], true)) {
+                if ($mode === 'strict') {
+                    $msg = $extStatus === Attendance::FACE_STATUS_MULTIPLE_FACES
+                        ? 'Terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.'
+                        : 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.';
+
+                    throw ValidationException::withMessages(['photo' => $msg]);
+                }
+
+                $flagNote = $extStatus === Attendance::FACE_STATUS_MULTIPLE_FACES
+                    ? "{$prefix} Terdeteksi Lebih dari 1 Wajah"
+                    : "{$prefix} Wajah Tidak Terdeteksi";
+
+                return [
+                    'active' => true,
+                    'status' => $extStatus,
+                    'score' => null,
+                    'matched_sample_id' => null,
+                    'flag_note' => $flagNote,
+                    'raw_result' => $extracted,
+                    'should_bootstrap' => false,
+                ];
+            }
+
+            if ($extStatus === 'ok') {
+                return [
+                    'active' => true,
+                    'status' => Attendance::FACE_STATUS_UNCALIBRATED,
+                    'score' => null,
+                    'matched_sample_id' => null,
+                    'flag_note' => null,
+                    'raw_result' => $extracted,
+                    'should_bootstrap' => true,
+                ];
+            }
+
+            return [
+                'active' => true,
+                'status' => Attendance::FACE_STATUS_SERVICE_UNAVAILABLE,
+                'score' => null,
+                'matched_sample_id' => null,
+                'flag_note' => null,
+                'raw_result' => $extracted,
+                'should_bootstrap' => false,
+            ];
+        }
+
+        $threshold = $school->getFaceRecognitionThreshold();
+        $result = app(FaceRecognitionService::class)->verifyStoredPhoto(
+            $photoPath,
+            $profile->centroid_embedding,
+            $threshold
+        );
+
+        $status = (string) ($result['status'] ?? Attendance::FACE_STATUS_SERVICE_UNAVAILABLE);
+        $score = isset($result['similarity_score']) ? (float) $result['similarity_score'] : null;
+        $anchorId = $profile->anchor_sample_id ? (int) $profile->anchor_sample_id : null;
+
+        if ($status === Attendance::FACE_STATUS_MATCHED) {
+            return [
+                'active' => true,
+                'status' => Attendance::FACE_STATUS_MATCHED,
+                'score' => $score,
+                'matched_sample_id' => $anchorId,
+                'flag_note' => null,
+                'raw_result' => $result,
+                'should_bootstrap' => false,
+            ];
+        }
+
+        if (in_array($status, Attendance::FACE_FLAGGED_STATUSES, true)) {
+            if ($mode === 'strict') {
+                $message = match ($status) {
+                    Attendance::FACE_STATUS_NO_FACE => 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.',
+                    Attendance::FACE_STATUS_MULTIPLE_FACES => 'Terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.',
+                    default => 'Verifikasi wajah tidak cocok dengan profil Anda (kemiripan '.round((float) $score).'%, minimal '.round($threshold).'%). Pastikan swafoto diambil langsung oleh pemilik akun dengan pencahayaan cukup.',
+                };
+
+                throw ValidationException::withMessages(['photo' => $message]);
+            }
+
+            $prefix = $stage === 'checkout' ? '[FLAG PULANG]' : '[FLAG]';
+            $flagNote = match ($status) {
+                Attendance::FACE_STATUS_NO_FACE => "{$prefix} Wajah Tidak Terdeteksi",
+                Attendance::FACE_STATUS_MULTIPLE_FACES => "{$prefix} Terdeteksi Lebih dari 1 Wajah",
+                default => "{$prefix} Wajah Tidak Cocok".($score !== null ? ' - '.round($score).'%' : ''),
+            };
+
+            return [
+                'active' => true,
+                'status' => $status,
+                'score' => $score,
+                'matched_sample_id' => $anchorId,
+                'flag_note' => $flagNote,
+                'raw_result' => $result,
+                'should_bootstrap' => false,
+            ];
+        }
+
+        return [
+            'active' => true,
+            'status' => Attendance::FACE_STATUS_SERVICE_UNAVAILABLE,
+            'score' => null,
+            'matched_sample_id' => $anchorId,
+            'flag_note' => null,
+            'raw_result' => $result,
+            'should_bootstrap' => false,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $faceEval
+     */
+    protected function finalizePostAttendanceFaceSample(
+        StudentPkl $spkl,
+        Attendance $attendance,
+        string $photoSource,
+        ?string $photoPath,
+        array $faceEval
+    ): void {
+        if (empty($photoPath) || empty($faceEval['active'])) {
+            return;
+        }
+
+        try {
+            $school = $spkl->school;
+            $calibration = app(FaceCalibrationService::class);
+
+            if (! empty($faceEval['should_bootstrap'])) {
+                if (is_array($faceEval['raw_result'] ?? null) && (($faceEval['raw_result']['status'] ?? '') === 'ok')) {
+                    $calibration->bootstrapFromExtractedData(
+                        $spkl,
+                        $attendance,
+                        $photoSource,
+                        $photoPath,
+                        $faceEval['raw_result']
+                    );
+                } else {
+                    $calibration->tryBootstrapUncalibratedStudent($spkl, $attendance, $photoSource, $photoPath);
+                }
+
+                return;
+            }
+
+            if (
+                ($faceEval['status'] ?? null) === Attendance::FACE_STATUS_MATCHED
+                && is_array($faceEval['raw_result'] ?? null)
+                && ($school?->isFaceAutoSampleEnabled() ?? true)
+            ) {
+                $calibration->ingestVerifiedLiveSample(
+                    $spkl,
+                    $attendance,
+                    $photoSource,
+                    $photoPath,
+                    $faceEval['raw_result']
+                );
+            }
+        } catch (\Throwable) {
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\AttendanceRequest;
 use App\Models\IncidentReport;
 use App\Models\JournalPhoto;
 use App\Models\StaffMessage;
+use App\Models\StudentFaceSample;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
 use App\Models\User;
@@ -40,6 +41,7 @@ class SecureFileService
         'kendala' => [IncidentReport::class, 'attachment_path'],
         'pesan' => [StudentMessage::class, 'attachment_path'],
         'pesan-guru' => [StaffMessage::class, 'attachment_path'],
+        'wajah-sampel' => [StudentFaceSample::class, 'photo_path'],
     ];
 
     protected const INLINE_MIME_TYPES = [
@@ -181,12 +183,14 @@ class SecureFileService
             'admin-sekolah' => true,
             // Kepala sekolah dapat melihat berkas operasional PKL, namun percakapan pesan siswa bersifat privat (siswa <-> guru pembimbing & admin sekolah)
             'kepala-sekolah' => $type !== 'pesan',
-            'siswa' => $user->student && (int) $user->student->id === (int) $spkl->student_id,
+            'siswa' => $type !== 'wajah-sampel'
+                && $user->student
+                && (int) $user->student->id === (int) $spkl->student_id,
             'guru-pembimbing' => ($user->teacher && (int) $user->teacher->id === (int) $spkl->teacher_id)
                 || ($type !== 'pesan' && $user->isKajur() && in_array((int) $spkl->student?->class?->major_id, array_map('intval', $user->headed_major_ids), true))
                 || ($type !== 'pesan' && $user->isWaliKelas() && in_array((int) $spkl->student?->class_id, $user->homeroom_class_ids, true)),
-            // Laporan kendala/SOS dan pesan bimbingan sengaja tidak terlihat oleh pihak DU/DI.
-            'pembimbing-dudi' => ! in_array($type, ['kendala', 'pesan'], true)
+            // Laporan kendala/SOS, pesan bimbingan, dan sampel kalibrasi wajah internal sekolah tidak terlihat oleh pihak DU/DI.
+            'pembimbing-dudi' => ! in_array($type, ['kendala', 'pesan', 'wajah-sampel'], true)
                 && $user->supervisor
                 && (int) $user->supervisor->company_id === (int) $spkl->company_id,
             default => false,

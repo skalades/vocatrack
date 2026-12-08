@@ -630,6 +630,22 @@
                                     <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
                                 </label>
                             </div>
+
+                            {{-- Face Recognition AI --}}
+                            <div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-50">
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <label for="feat-face-recognition" class="text-xs font-bold text-slate-800 block cursor-pointer">AI Face Recognition Presensi</label>
+                                        <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">AI PRO</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-500 leading-tight block mt-0.5">Buka hak akses kalibrasi &amp; verifikasi wajah siswa untuk Admin Sekolah</span>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="hidden" name="feature_face_recognition" value="0">
+                                    <input type="checkbox" id="feat-face-recognition" name="feature_face_recognition" value="1" {{ $school->isFeatureEnabled('feature_face_recognition', false) ? 'checked' : '' }} class="sr-only peer">
+                                    <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
                         </div>
                     </div>
 

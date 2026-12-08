@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminSekolah\CertificateController as AdminSekolahCerti
 use App\Http\Controllers\AdminSekolah\CompanyController as AdminSekolahCompanyController;
 use App\Http\Controllers\AdminSekolah\ComplianceAnalyticsController as AdminSekolahComplianceAnalyticsController;
 use App\Http\Controllers\AdminSekolah\DashboardController as AdminSekolahDashboardController;
+use App\Http\Controllers\AdminSekolah\FaceCalibrationController as AdminSekolahFaceCalibrationController;
 use App\Http\Controllers\AdminSekolah\HolidayController as AdminSekolahHolidayController;
 use App\Http\Controllers\AdminSekolah\IncidentController as AdminSekolahIncidentController;
 use App\Http\Controllers\AdminSekolah\MessageController as AdminSekolahMessageController;
@@ -210,9 +211,19 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     // Settings
     Route::get('/settings', [AdminSekolahSettingController::class, 'settings'])->name('adminsekolah.settings');
     Route::post('/settings', [AdminSekolahSettingController::class, 'updateSettings'])->name('adminsekolah.settings.update');
+    Route::post('/settings/face-recognition', [AdminSekolahSettingController::class, 'updateFaceRecognitionSettings'])->name('adminsekolah.settings.face-recognition');
     Route::post('/test-mode/toggle', [AdminSekolahSettingController::class, 'toggleTestMode'])->name('adminsekolah.test-mode.toggle');
     Route::get('/test-mode/stats', [AdminSekolahSettingController::class, 'getTestModeStats'])->name('adminsekolah.test-mode.stats');
     Route::post('/test-mode/clean', [AdminSekolahSettingController::class, 'cleanTestData'])->name('adminsekolah.test-mode.clean');
+
+    // AI Face Recognition Calibration & Sample Curation
+    Route::get('/face-calibration', [AdminSekolahFaceCalibrationController::class, 'index'])->name('adminsekolah.face-calibration');
+    Route::post('/face-calibration/run', [AdminSekolahFaceCalibrationController::class, 'startRun'])->name('adminsekolah.face-calibration.run');
+    Route::get('/face-calibration/runs/{run}/status', [AdminSekolahFaceCalibrationController::class, 'runStatus'])->whereNumber('run')->name('adminsekolah.face-calibration.run-status');
+    Route::get('/face-calibration/students/{studentPkl}/samples', [AdminSekolahFaceCalibrationController::class, 'studentSamples'])->whereNumber('studentPkl')->name('adminsekolah.face-calibration.student-samples');
+    Route::post('/face-calibration/students/{studentPkl}/recalculate', [AdminSekolahFaceCalibrationController::class, 'recalculateStudent'])->whereNumber('studentPkl')->name('adminsekolah.face-calibration.student-recalculate');
+    Route::post('/face-calibration/samples/{sample}/toggle', [AdminSekolahFaceCalibrationController::class, 'toggleSampleInclusion'])->whereNumber('sample')->name('adminsekolah.face-calibration.sample-toggle');
+    Route::post('/face-calibration/samples/{sample}/anchor', [AdminSekolahFaceCalibrationController::class, 'setAnchorSample'])->whereNumber('sample')->name('adminsekolah.face-calibration.sample-anchor');
 
     // Majors & Classes
     Route::get('/majors', [AcademicController::class, 'majors'])->name('adminsekolah.majors');

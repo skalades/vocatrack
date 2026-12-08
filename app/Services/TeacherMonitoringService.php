@@ -204,7 +204,7 @@ class TeacherMonitoringService
         }
 
         $query = Attendance::whereIn('student_pkl_id', $spklIds)
-            ->with(['studentPkl.student.user', 'studentPkl.company'])
+            ->with(['studentPkl.student.user', 'studentPkl.company', 'studentPkl.faceProfile'])
             ->orderBy('date', 'desc');
 
         if ($selectedDate) {

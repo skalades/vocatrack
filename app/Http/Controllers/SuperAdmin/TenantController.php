@@ -226,19 +226,20 @@ class TenantController extends Controller
     public function updateSchoolFeatures(Request $request, School $school)
     {
         $features = [
-            'feature_checkin_selfie',
-            'feature_checkin_geofence',
-            'feature_checkout_selfie',
-            'feature_checkout_geofence',
-            'feature_whatsapp',
-            'feature_journal_photo',
-            'feature_parent_portal',
+            'feature_checkin_selfie' => true,
+            'feature_checkin_geofence' => true,
+            'feature_checkout_selfie' => true,
+            'feature_checkout_geofence' => true,
+            'feature_whatsapp' => true,
+            'feature_journal_photo' => true,
+            'feature_parent_portal' => true,
+            'feature_face_recognition' => false,
         ];
 
         $before = [];
         $after = [];
-        foreach ($features as $key) {
-            $before[$key] = $school->isFeatureEnabled($key, true) ? '1' : '0';
+        foreach ($features as $key => $defaultState) {
+            $before[$key] = $school->isFeatureEnabled($key, $defaultState) ? '1' : '0';
             $newValue = $request->boolean($key) ? '1' : '0';
             $after[$key] = $newValue;
 

@@ -127,6 +127,7 @@ class AdminAttendanceMonitoringService
                 'exempt' => $majorAllRows->where('is_exempt', true)->count(),
                 'pending_leave' => $majorAllRows->where('is_pending_leave', true)->count(),
                 'overridden_staff' => $majorAllRows->where('is_staff_overridden', true)->count(),
+                'face_flagged' => $majorAllRows->where('is_face_flagged', true)->count(),
                 'exported_count' => $majorFilteredRows->count(),
             ];
 
@@ -177,6 +178,7 @@ class AdminAttendanceMonitoringService
                 'company',
                 'teacher.user.profile',
                 'pklPeriod',
+                'faceProfile:id,student_pkl_id,anchor_sample_id',
             ]);
 
         if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
@@ -287,6 +289,7 @@ class AdminAttendanceMonitoringService
             'exempt' => $evaluatedRows->where('is_exempt', true)->count(),
             'pending_leave' => $evaluatedRows->where('is_pending_leave', true)->count(),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true)->count(),
+            'face_flagged' => $evaluatedRows->where('is_face_flagged', true)->count(),
         ];
 
         return [
@@ -313,6 +316,7 @@ class AdminAttendanceMonitoringService
             'exempt' => $evaluatedRows->where('is_exempt', true),
             'pending_leave' => $evaluatedRows->where('is_pending_leave', true),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true),
+            'face_flagged' => $evaluatedRows->where('is_face_flagged', true),
             default => $evaluatedRows,
         };
 
@@ -599,6 +603,18 @@ class AdminAttendanceMonitoringService
             'is_within_radius' => $attendance?->is_within_radius,
             'is_checkout_within_radius' => $hasValidCheckout ? $attendance?->is_checkout_within_radius : null,
             'is_mock_detected' => (bool) ($attendance?->is_mock_detected ?? false),
+            'is_face_flagged' => (bool) ($attendance?->isAnyFaceFlagged() ?? false),
+            'checkin_face_status' => $attendance?->checkin_face_status,
+            'checkin_face_score' => $attendance?->checkin_face_score,
+            'checkin_face_flag_label' => $attendance?->checkin_face_flag_label,
+            'checkout_face_status' => $hasValidCheckout ? $attendance?->checkout_face_status : null,
+            'checkout_face_score' => $hasValidCheckout ? $attendance?->checkout_face_score : null,
+            'checkout_face_flag_label' => $hasValidCheckout ? $attendance?->checkout_face_flag_label : null,
+            'face_reference_photo_url' => $attendance?->checkin_face_reference_url
+                ?? ($attendance?->checkout_face_reference_url)
+                ?? ($spkl->faceProfile?->anchor_sample_id
+                    ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $spkl->faceProfile->anchor_sample_id])
+                    : null),
             'accuracy_meters' => $attendance?->accuracy_meters,
             'company_lat' => $company?->latitude ? (float) $company->latitude : null,
             'company_lng' => $company?->longitude ? (float) $company->longitude : null,
