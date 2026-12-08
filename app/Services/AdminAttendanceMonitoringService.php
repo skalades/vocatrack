@@ -125,6 +125,7 @@ class AdminAttendanceMonitoringService
                 'needs_attention' => $majorAllRows->where('needs_attention', true)->count(),
                 'complete' => $majorAllRows->where('is_complete', true)->count(),
                 'exempt' => $majorAllRows->where('is_exempt', true)->count(),
+                'pending_leave' => $majorAllRows->where('is_pending_leave', true)->count(),
                 'overridden_staff' => $majorAllRows->where('is_staff_overridden', true)->count(),
                 'exported_count' => $majorFilteredRows->count(),
             ];
@@ -222,14 +223,15 @@ class AdminAttendanceMonitoringService
                 ->get()
                 ->keyBy('student_pkl_id');
 
-        $approvedRequests = empty($spklIds)
+        $activeRequests = empty($spklIds)
             ? collect()
             : AttendanceRequest::whereIn('student_pkl_id', $spklIds)
-                ->where('status', 'approved')
+                ->whereIn('status', ['approved', 'pending'])
                 ->whereDate('start_date', '<=', $dateString)
                 ->whereDate('end_date', '>=', $dateString)
+                ->latest('id')
                 ->get()
-                ->keyBy('student_pkl_id');
+                ->groupBy('student_pkl_id');
 
         $escalationsBySpkl = empty($spklIds)
             ? collect()
@@ -249,10 +251,16 @@ class AdminAttendanceMonitoringService
             $isSchoolHoliday,
             $attendances,
             $journals,
-            $approvedRequests,
+            $activeRequests,
             $escalationsBySpkl,
             $schedulePreload
         ) {
+            $spklRequests = $activeRequests->get($spkl->id, collect());
+            $approvedRequest = $spklRequests->firstWhere('status', 'approved');
+            $pendingLeaveRequest = $spklRequests->first(
+                fn (AttendanceRequest $req) => $req->status === 'pending' && in_array($req->type, ['sakit', 'izin'], true)
+            );
+
             return $this->evaluatePlacementRow(
                 $spkl,
                 $date,
@@ -261,7 +269,8 @@ class AdminAttendanceMonitoringService
                 $isSchoolHoliday,
                 $attendances->get($spkl->id),
                 $journals->get($spkl->id),
-                $approvedRequests->get($spkl->id),
+                $approvedRequest,
+                $pendingLeaveRequest,
                 $escalationsBySpkl->get($spkl->id, collect()),
                 $schedulePreload
             );
@@ -276,6 +285,7 @@ class AdminAttendanceMonitoringService
             'needs_attention' => $evaluatedRows->where('needs_attention', true)->count(),
             'complete' => $evaluatedRows->where('is_complete', true)->count(),
             'exempt' => $evaluatedRows->where('is_exempt', true)->count(),
+            'pending_leave' => $evaluatedRows->where('is_pending_leave', true)->count(),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true)->count(),
         ];
 
@@ -301,6 +311,7 @@ class AdminAttendanceMonitoringService
             'needs_attention' => $evaluatedRows->where('needs_attention', true),
             'complete' => $evaluatedRows->where('is_complete', true),
             'exempt' => $evaluatedRows->where('is_exempt', true),
+            'pending_leave' => $evaluatedRows->where('is_pending_leave', true),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true),
             default => $evaluatedRows,
         };
@@ -400,6 +411,7 @@ class AdminAttendanceMonitoringService
         ?Attendance $attendance,
         ?Journal $journal,
         ?AttendanceRequest $approvedRequest,
+        ?AttendanceRequest $pendingLeaveRequest,
         Collection $escalations,
         array $schedulePreload = []
     ): array {
@@ -428,7 +440,9 @@ class AdminAttendanceMonitoringService
         $workHours = $schedule['work_hours'] ?? null;
 
         $isLeaveStatus = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
-        $isApprovedLeave = $isLeaveStatus || (! $attendance && $approvedRequest !== null);
+        $hasNoWorkingAttendance = ! $attendance || $attendance->status === 'alfa';
+        $isApprovedLeave = $isLeaveStatus || ($hasNoWorkingAttendance && $approvedRequest !== null);
+        $isPendingLeave = ! $isApprovedLeave && $hasNoWorkingAttendance && $pendingLeaveRequest !== null;
 
         $exemptReason = null;
         if (! $isCompanyStarted) {
@@ -438,8 +452,15 @@ class AdminAttendanceMonitoringService
         } elseif (! $isWorkDay) {
             $exemptReason = $schedule['work_group'] ? 'Off Shift ('.$schedule['work_group']->name.')' : 'Hari Off DU/DI';
         } elseif ($isApprovedLeave) {
-            $leaveType = $attendance?->status ?? $approvedRequest?->type ?? 'izin';
-            $exemptReason = 'Izin / '.Str::title(str_replace('_', ' ', $leaveType));
+            $leaveType = $isLeaveStatus ? $attendance->status : ($approvedRequest?->type ?? 'izin');
+            $exemptReason = match ($leaveType) {
+                'sakit' => 'Sakit',
+                'izin' => 'Izin',
+                default => 'Izin / '.Str::title(str_replace('_', ' ', $leaveType)),
+            };
+        } elseif ($isPendingLeave) {
+            $pendingTypeLabel = $pendingLeaveRequest->type === 'sakit' ? 'Sakit' : 'Izin';
+            $exemptReason = "{$pendingTypeLabel} (Menunggu ACC Guru)";
         }
 
         $isExempt = $exemptReason !== null;
@@ -477,11 +498,15 @@ class AdminAttendanceMonitoringService
             $missingTypes
         );
 
+        $waStatusLine = ! empty($missingLabels)
+            ? implode(', ', $missingLabels)
+            : ($isPendingLeave ? "{$exemptReason} — mohon verifikasi di menu Pengajuan" : 'Perlu pengecekan kepatuhan');
+
         $waMessage = 'Yth. Bapak/Ibu '.($teacherUser?->name ?? 'Guru Pembimbing').", mohon bantuannya mengingatkan siswa bimbingan:\n"
             .'- Nama: '.($studentUser?->name ?? '-').' ('.($class?->name ?? '-').' / '.($major?->name ?? '-').")\n"
             .'- DU/DI: '.($company?->name ?? '-')."\n"
             ."- Tanggal: {$dateString}\n"
-            .'- Status: '.(! empty($missingLabels) ? implode(', ', $missingLabels) : 'Perlu pengecekan kepatuhan')."\n"
+            .'- Status: '.$waStatusLine."\n"
             .($studentPhone ? "- Kontak Siswa: {$studentPhone}" : '');
 
         $teacherWaUrl = $normalizedTeacherWa
@@ -491,9 +516,10 @@ class AdminAttendanceMonitoringService
         $checkinStatusLabel = match (true) {
             $attendance && $attendance->status === 'hadir' => 'Hadir ('.substr((string) $attendance->checkin_time, 0, 5).')',
             $attendance && $attendance->status === 'terlambat' => 'Terlambat ('.substr((string) $attendance->checkin_time, 0, 5).')',
-            $attendance && $attendance->status === 'alfa' => 'Alfa',
             $isApprovedLeave => $exemptReason,
+            $isPendingLeave => $exemptReason,
             $isExempt => $exemptReason,
+            $attendance && $attendance->status === 'alfa' => 'Alfa',
             default => 'Belum Absen Masuk',
         };
 
@@ -542,6 +568,9 @@ class AdminAttendanceMonitoringService
             'teacher_wa_url' => $teacherWaUrl,
             'date' => $dateString,
             'is_exempt' => $isExempt,
+            'is_pending_leave' => $isPendingLeave,
+            'pending_request_type' => $isPendingLeave ? $pendingLeaveRequest->type : null,
+            'pending_request_reason' => $isPendingLeave ? $pendingLeaveRequest->reason : null,
             'exempt_reason' => $exemptReason,
             'missing_checkin' => $missingCheckin,
             'missing_checkout' => $missingCheckout,

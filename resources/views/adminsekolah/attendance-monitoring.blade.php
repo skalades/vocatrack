@@ -231,7 +231,8 @@
                 'missing_checkout' => ['label' => 'Belum Pulang', 'count' => $stats['missing_checkout'], 'color' => 'amber'],
                 'missing_journal' => ['label' => 'Belum Jurnal', 'count' => $stats['missing_journal'], 'color' => 'amber'],
                 'complete' => ['label' => 'Lengkap', 'count' => $stats['complete'], 'color' => 'emerald'],
-                'exempt' => ['label' => 'Izin / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
+                'pending_leave' => ['label' => 'Menunggu ACC', 'count' => $stats['pending_leave'] ?? 0, 'color' => 'sky'],
+                'exempt' => ['label' => 'Izin / Sakit / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
                 'overridden_staff' => ['label' => 'Override Kajur / Guru', 'count' => $stats['overridden_staff'] ?? 0, 'color' => 'violet'],
             ];
         @endphp
@@ -245,6 +246,7 @@
                             'rose' => 'bg-rose-600 text-white border-rose-600',
                             'amber' => 'bg-amber-500 text-white border-amber-500',
                             'emerald' => 'bg-emerald-600 text-white border-emerald-600',
+                            'sky' => 'bg-sky-600 text-white border-sky-600',
                             'violet' => 'bg-violet-600 text-white border-violet-600',
                             'slate' => 'bg-slate-700 text-white border-slate-700',
                             default => 'bg-[#0B2B25] text-[#C6F26B] border-[#0B2B25]',
@@ -288,6 +290,10 @@
                        class="block px-3.5 py-2 text-xs font-semibold hover:bg-slate-50">
                         Belum Isi Jurnal ({{ $stats['missing_journal'] }})
                     </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'pending_leave'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-50/70">
+                        Sakit / Izin Menunggu ACC ({{ $stats['pending_leave'] ?? 0 }})
+                    </a>
                     <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'overridden_staff'])) }}"
                        class="block px-3.5 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50/70">
                         Override Kajur / Guru ({{ $stats['overridden_staff'] ?? 0 }})
@@ -317,13 +323,15 @@
             <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
                 @foreach($rows as $row)
                     @php
-                        $cardBorderAccent = $row['is_exempt']
-                            ? 'border-l-4 border-l-slate-300 border-slate-200/80 bg-white'
-                            : ($row['missing_checkin']
-                                ? 'border-l-4 border-l-rose-500 border-rose-200/80 bg-rose-50/15'
-                                : ($row['needs_attention']
-                                    ? 'border-l-4 border-l-amber-400 border-amber-200/80 bg-amber-50/10'
-                                    : 'border-l-4 border-l-emerald-500 border-slate-200/80 bg-white'));
+                        $cardBorderAccent = !empty($row['is_pending_leave'])
+                            ? 'border-l-4 border-l-sky-500 border-sky-200/80 bg-sky-50/15'
+                            : ($row['is_exempt']
+                                ? 'border-l-4 border-l-slate-300 border-slate-200/80 bg-white'
+                                : ($row['missing_checkin']
+                                    ? 'border-l-4 border-l-rose-500 border-rose-200/80 bg-rose-50/15'
+                                    : ($row['needs_attention']
+                                        ? 'border-l-4 border-l-amber-400 border-amber-200/80 bg-amber-50/10'
+                                        : 'border-l-4 border-l-emerald-500 border-slate-200/80 bg-white')));
                     @endphp
                     <div class="rounded-2xl border {{ $cardBorderAccent }} p-3.5 space-y-2.5 shadow-2xs">
                         <div class="flex items-start justify-between gap-2">
@@ -362,7 +370,7 @@
                         <div class="grid grid-cols-3 gap-1.5 text-center">
                             <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
                                 <span class="text-[9px] text-slate-400 font-bold uppercase block">Masuk</span>
-                                <span class="text-[10.5px] font-extrabold {{ $row['is_exempt'] ? 'text-slate-500' : ($row['missing_checkin'] ? 'text-rose-600' : ($row['attendance_status'] === 'terlambat' ? 'text-amber-600' : 'text-emerald-700')) }} truncate block">
+                                <span class="text-[10.5px] font-extrabold {{ !empty($row['is_pending_leave']) ? 'text-sky-700' : ($row['is_exempt'] ? 'text-slate-500' : ($row['missing_checkin'] ? 'text-rose-600' : ($row['attendance_status'] === 'terlambat' ? 'text-amber-600' : 'text-emerald-700'))) }} truncate block">
                                     {{ $row['checkin_status_label'] }}
                                 </span>
                             </div>
@@ -443,7 +451,9 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 whitespace-nowrap">
-                                    @if($row['is_exempt'])
+                                    @if(!empty($row['is_pending_leave']))
+                                        <x-badge variant="info" size="xs">{{ $row['checkin_status_label'] }}</x-badge>
+                                    @elseif($row['is_exempt'])
                                         <x-badge variant="neutral" size="xs">{{ $row['checkin_status_label'] }}</x-badge>
                                     @elseif($row['missing_checkin'])
                                         <x-badge variant="danger" size="xs">{{ $row['checkin_status_label'] }}</x-badge>

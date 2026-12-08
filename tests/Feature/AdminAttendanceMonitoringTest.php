@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\AttendanceEscalation;
+use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
@@ -598,5 +599,97 @@ class AdminAttendanceMonitoringTest extends TestCase
         $this->assertStringContainsString('HP siswa tertinggal di rumah', $overrideHtml);
         $this->assertStringContainsString('Baterai HP siswa habis', $overrideHtml);
         $this->assertStringNotContainsString('Siswa Lengkap', $overrideHtml);
+    }
+
+    public function test_sick_and_leave_requests_do_not_appear_in_missing_checkin_even_when_pending_or_after_stale_alfa(): void
+    {
+        $date = '2026-11-26';
+        $classRpl = SchoolClass::where('major_id', $this->majorRpl->id)->firstOrFail();
+
+        $spklPendingSick = $this->makePlacement('Siswa Sakit Pending', '004', $classRpl, $this->companyA);
+        AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklPendingSick->id,
+            'type' => 'sakit',
+            'start_date' => $date,
+            'end_date' => $date,
+            'reason' => 'Demam tinggi dan istirahat di rumah.',
+            'status' => 'pending',
+        ]);
+
+        $spklApprovedSickWithStaleAlfa = $this->makePlacement('Siswa Sakit Approved', '005', $classRpl, $this->companyA);
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklApprovedSickWithStaleAlfa->id,
+            'date' => $date,
+            'status' => 'alfa',
+        ]);
+        AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklApprovedSickWithStaleAlfa->id,
+            'type' => 'sakit',
+            'start_date' => $date,
+            'end_date' => $date,
+            'reason' => 'Surat keterangan dokter puskesmas.',
+            'status' => 'approved',
+            'reviewer_id' => $this->teacherUser->id,
+            'reviewer_role' => 'guru-pembimbing',
+            'reviewed_at' => now(),
+        ]);
+
+        $spklPendingFieldDuty = $this->makePlacement('Siswa Dinas Pending', '006', $classRpl, $this->companyA);
+        AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklPendingFieldDuty->id,
+            'type' => 'dinas_luar',
+            'start_date' => $date,
+            'end_date' => $date,
+            'reason' => 'Instalasi jaringan di klien.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($this->adminUser);
+
+        // 1. Tab Belum Masuk (missing_checkin): siswa sakit (pending maupun approved) TIDAK boleh muncul,
+        //    sedangkan siswa mangkir & dinas luar pending tetap muncul.
+        $resMissing = $this->get(route('adminsekolah.attendance-monitoring', [
+            'date' => $date,
+            'compliance' => 'missing_checkin',
+        ]));
+        $resMissing->assertOk()
+            ->assertSee('Siswa Belum Masuk')
+            ->assertSee('Siswa Dinas Pending')
+            ->assertDontSee('Siswa Sakit Pending')
+            ->assertDontSee('Siswa Sakit Approved');
+
+        // 2. Tab Menunggu ACC (pending_leave): hanya menampilkan pengajuan sakit/izin yang masih pending.
+        $resPendingLeave = $this->get(route('adminsekolah.attendance-monitoring', [
+            'date' => $date,
+            'compliance' => 'pending_leave',
+        ]));
+        $resPendingLeave->assertOk()
+            ->assertSee('Siswa Sakit Pending')
+            ->assertSee('Sakit (Menunggu ACC Guru)')
+            ->assertDontSee('Siswa Sakit Approved')
+            ->assertDontSee('Siswa Belum Masuk')
+            ->assertDontSee('Siswa Dinas Pending');
+
+        // 3. Tab Izin / Sakit / Libur (exempt): memuat baik sakit pending maupun sakit approved.
+        $resExempt = $this->get(route('adminsekolah.attendance-monitoring', [
+            'date' => $date,
+            'compliance' => 'exempt',
+        ]));
+        $resExempt->assertOk()
+            ->assertSee('Siswa Sakit Pending')
+            ->assertSee('Siswa Sakit Approved')
+            ->assertDontSee('Siswa Belum Masuk');
+
+        // 4. Pastikan angka statistik konsisten (total = expected + exempt).
+        $service = app(AdminAttendanceMonitoringService::class);
+        $data = $service->getDailyMonitoringData($this->school->id, ['date' => $date]);
+        $this->assertEquals(1, $data['stats']['pending_leave']);
+        $this->assertEquals(2, $data['stats']['exempt']);
+        $this->assertEquals(2, $data['stats']['missing_checkin']);
+        $this->assertEquals($data['stats']['total'], $data['stats']['expected'] + $data['stats']['exempt']);
     }
 }

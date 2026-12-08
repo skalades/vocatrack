@@ -328,7 +328,8 @@
         'overridden_staff' => 'Daftar Presensi Di-Override Kajur / Guru Pembimbing',
         'needs_attention' => 'Daftar Siswa Belum Absen & Belum Isi Jurnal PKL',
         'complete' => 'Daftar Siswa Lengkap Absensi & Jurnal Harian PKL',
-        'exempt' => 'Daftar Siswa Izin / Libur / Off Shift PKL',
+        'pending_leave' => 'Daftar Pengajuan Sakit / Izin Menunggu ACC Guru',
+        'exempt' => 'Daftar Siswa Izin / Sakit / Libur / Off Shift PKL',
         default => 'Daftar Kepatuhan Absensi & Jurnal Harian Siswa PKL',
     };
 
@@ -345,6 +346,7 @@
         'missing_checkout' => 'Seluruh siswa yang hadir telah melakukan absen pulang pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'missing_journal' => 'Seluruh siswa wajib hadir telah mengisi jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         'overridden_staff' => 'Tidak ada presensi yang di-override oleh Kajur maupun Guru Pembimbing pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
+        'pending_leave' => 'Tidak ada pengajuan sakit atau izin yang sedang menunggu persetujuan guru pembimbing pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
         default => 'Seluruh siswa wajib hadir telah melakukan absensi dan pengisian jurnal harian pada tanggal ' . $dateCarbon->isoFormat('D MMMM Y') . '.',
     };
 
