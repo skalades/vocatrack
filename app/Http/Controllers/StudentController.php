@@ -315,6 +315,7 @@ class StudentController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => "Check-in berhasil tercatat! Status kehadiran: {$statusText}.",
+                    'redirect_url' => route('student.attendance'),
                     'data' => $attendance,
                 ]);
             }
@@ -327,14 +328,26 @@ class StudentController extends Controller
                 app(StorageQuotaService::class)->recordDeletion($spkl->school, $fileSize);
             }
 
+            $faceError = $request->attributes->get('face_verification_error');
+
             if ($request->wantsJson()) {
-                return response()->json([
+                $payload = [
                     'message' => $e->getMessage(),
                     'errors' => $e->errors(),
-                ], 422);
+                ];
+                if (is_array($faceError)) {
+                    $payload['face_error'] = $faceError;
+                }
+
+                return response()->json($payload, 422);
             }
 
-            return back()->withErrors($e->errors());
+            $redirect = back()->withErrors($e->errors());
+            if (is_array($faceError)) {
+                $redirect->with('face_verification_error', $faceError);
+            }
+
+            return $redirect;
         }
     }
 
@@ -414,6 +427,7 @@ class StudentController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Check-out pulang berhasil tercatat! Terima kasih atas dedikasi kerja hari ini.',
+                    'redirect_url' => route('student.attendance'),
                     'data' => $attendance,
                 ]);
             }
@@ -425,14 +439,26 @@ class StudentController extends Controller
                 app(StorageQuotaService::class)->recordDeletion($spkl->school, $fileSize);
             }
 
+            $faceError = $request->attributes->get('face_verification_error');
+
             if ($request->wantsJson()) {
-                return response()->json([
+                $payload = [
                     'message' => $e->getMessage(),
                     'errors' => $e->errors(),
-                ], 422);
+                ];
+                if (is_array($faceError)) {
+                    $payload['face_error'] = $faceError;
+                }
+
+                return response()->json($payload, 422);
             }
 
-            return back()->withErrors($e->errors());
+            $redirect = back()->withErrors($e->errors());
+            if (is_array($faceError)) {
+                $redirect->with('face_verification_error', $faceError);
+            }
+
+            return $redirect;
         }
     }
 

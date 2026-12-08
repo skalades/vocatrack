@@ -58,8 +58,12 @@
       data-app-timezone="{{ config('app.timezone') }}"
       class="min-h-screen bg-slate-200/80 antialiased selection:bg-lime-accent selection:text-forest flex justify-center">
 
+    @php
+        $isImmersiveCapture = trim($__env->yieldContent('immersive_camera_mode')) === '1';
+    @endphp
+
     <!-- Mobile App Container (Viewport 390px - 420px, Centered on desktop) -->
-    <div data-student-shell class="w-full max-w-[420px] min-h-screen flex flex-col bg-cream-bg text-[#10211D] relative shadow-2xl overflow-x-hidden pb-24">
+    <div data-student-shell class="w-full max-w-[420px] min-h-screen flex flex-col {{ $isImmersiveCapture ? 'bg-[#0B2B25] text-white pb-0' : 'bg-cream-bg text-[#10211D] pb-24' }} relative shadow-2xl overflow-x-hidden">
 
         <!-- Sticky Impersonation Warning Header for Mobile -->
         @if(app(\App\Services\ImpersonationService::class)->isImpersonating())
@@ -119,39 +123,41 @@
             </header>
         @endif
 
-        <!-- Flash Messages -->
-        @if(session('success'))
-            <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between shadow-2xs z-30">
-                <div class="flex items-center space-x-2.5">
-                    <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                    </span>
-                    <span class="font-bold">{{ session('success') }}</span>
-                </div>
-            </div>
-        @endif
-        
-        @if(session('error'))
-            <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-center justify-between shadow-2xs z-30">
-                <div class="flex items-center space-x-2.5">
-                    <span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </span>
-                    <span class="font-bold">{{ session('error') }}</span>
-                </div>
-            </div>
-        @endif
-
-        @if(isset($errors) && $errors->any())
-            <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1 shadow-2xs z-30">
-                @foreach($errors->all() as $err)
-                    <div class="flex items-center space-x-2 font-semibold">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                        <span>{{ $err }}</span>
+        @unless($isImmersiveCapture)
+            <!-- Flash Messages -->
+            @if(session('success'))
+                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between shadow-2xs z-30">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        </span>
+                        <span class="font-bold">{{ session('success') }}</span>
                     </div>
-                @endforeach
-            </div>
-        @endif
+                </div>
+            @endif
+            
+            @if(session('error'))
+                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-center justify-between shadow-2xs z-30">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </span>
+                        <span class="font-bold">{{ session('error') }}</span>
+                    </div>
+                </div>
+            @endif
+
+            @if(isset($errors) && $errors->any())
+                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1 shadow-2xs z-30">
+                    @foreach($errors->all() as $err)
+                        <div class="flex items-center space-x-2 font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                            <span>{{ $err }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        @endunless
 
         <!-- Main Content Area -->
         <main class="flex-1 {{ request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']) ? '' : 'px-4 pt-4 pb-6' }}">
@@ -177,6 +183,9 @@
         <!-- Screen 5: Peringatan Fake GPS Modal -->
         <x-student.fake-gps-modal :spkl="$spkl ?? null" />
 
+        <!-- Bottom-Sheet Interaktif Verifikasi Wajah Gagal / Tidak Cocok -->
+        <x-student.face-verification-modal />
+
         <!-- Panduan Izin Akses Kamera & GPS (iOS Safari & Android) -->
         <x-student.permission-guide-modal />
 
@@ -200,6 +209,7 @@
                 if (window.closeChangePasswordModal) closeChangePasswordModal();
                 if (window.closeSosModal) window.closeSosModal();
                 if (window.closeFakeGpsModal) window.closeFakeGpsModal();
+                if (window.closeFaceVerificationModal) window.closeFaceVerificationModal();
                 if (window.closePermissionGuideModal) window.closePermissionGuideModal();
             }
         });

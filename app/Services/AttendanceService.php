@@ -418,9 +418,10 @@ class AttendanceService
             }
 
             if ($mode === 'strict') {
-                throw ValidationException::withMessages([
-                    'photo' => 'Swafoto kamera wajib disertakan untuk verifikasi wajah presensi.',
-                ]);
+                $this->throwStrictFaceRejection(
+                    'photo_required',
+                    'Swafoto kamera wajib disertakan untuk verifikasi wajah presensi.'
+                );
             }
 
             return [
@@ -448,7 +449,7 @@ class AttendanceService
                         ? 'Terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.'
                         : 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.';
 
-                    throw ValidationException::withMessages(['photo' => $msg]);
+                    $this->throwStrictFaceRejection($extStatus, $msg);
                 }
 
                 $flagNote = $extStatus === Attendance::FACE_STATUS_MULTIPLE_FACES
@@ -520,7 +521,11 @@ class AttendanceService
                     default => 'Verifikasi wajah tidak cocok dengan profil Anda (kemiripan '.round((float) $score).'%, minimal '.round($threshold).'%). Pastikan swafoto diambil langsung oleh pemilik akun dengan pencahayaan cukup.',
                 };
 
-                throw ValidationException::withMessages(['photo' => $message]);
+                $code = in_array($status, [Attendance::FACE_STATUS_NO_FACE, Attendance::FACE_STATUS_MULTIPLE_FACES], true)
+                    ? $status
+                    : Attendance::FACE_STATUS_MISMATCH;
+
+                $this->throwStrictFaceRejection($code, $message, $score, $threshold);
             }
 
             $prefix = $stage === 'checkout' ? '[FLAG PULANG]' : '[FLAG]';
@@ -550,6 +555,24 @@ class AttendanceService
             'raw_result' => $result,
             'should_bootstrap' => false,
         ];
+    }
+
+    /**
+     * Lampirkan metadata terstruktur ke request saat Strict Mode menolak swafoto
+     * agar UI kamera siswa dapat menampilkan bottom-sheet interaktif tanpa memecah validasi standar.
+     */
+    private function throwStrictFaceRejection(string $code, string $message, ?float $score = null, ?float $threshold = null): never
+    {
+        if (app()->bound('request')) {
+            request()->attributes->set('face_verification_error', [
+                'code' => $code,
+                'score' => $score !== null ? (int) round($score) : null,
+                'threshold' => $threshold !== null ? (int) round($threshold) : null,
+                'message' => $message,
+            ]);
+        }
+
+        throw ValidationException::withMessages(['photo' => $message]);
     }
 
     /**

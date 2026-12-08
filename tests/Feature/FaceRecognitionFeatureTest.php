@@ -480,8 +480,20 @@ class FaceRecognitionFeatureTest extends TestCase
             'photo' => $this->makeSampleSelfieDataUri(),
         ]);
 
-        $strictResp->assertStatus(422)->assertJsonValidationErrors(['photo']);
+        $strictResp->assertStatus(422)
+            ->assertJsonValidationErrors(['photo'])
+            ->assertJsonPath('face_error.code', 'mismatch')
+            ->assertJsonPath('face_error.score', 38)
+            ->assertJsonPath('face_error.threshold', 60);
         $this->assertNull(Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-11-19')->first());
+
+        // Halaman kamera selfie merender bottom-sheet interaktif & mode kamera imersif (tanpa banner putih atas)
+        $this->actingAs($this->studentUser)
+            ->get(route('student.attendance'))
+            ->assertOk()
+            ->assertSee('id="face-verification-modal"', false)
+            ->assertSee('id="face-scanning-overlay"', false)
+            ->assertSee('Coba Foto Ulang');
     }
 
     public function test_high_confidence_match_automatically_evolves_student_face_samples(): void

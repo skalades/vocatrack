@@ -36,6 +36,28 @@
     $showCaptureScreen = $spkl && $isPklStarted && !($todayAttendance && !$isCheckoutMode && (!$todayAttendance->isFieldDuty() || $todayAttendance->checkin_time || ($mode ?? '') === 'ticket'));
 @endphp
 
+@if($showCaptureScreen)
+    @section('immersive_camera_mode', '1')
+@endif
+
+@push('styles')
+<style>
+    @keyframes vt-face-scan {
+        0%   { transform: translateY(18%); opacity: 0.15; }
+        20%  { opacity: 0.95; }
+        50%  { transform: translateY(78%); opacity: 1; }
+        80%  { opacity: 0.95; }
+        100% { transform: translateY(18%); opacity: 0.15; }
+    }
+    .vt-scan-beam {
+        animation: vt-face-scan 1.7s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .vt-scan-beam { animation: none; transform: translateY(50%); }
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="relative w-full font-sans select-none animate-fade-in">
 
@@ -189,9 +211,22 @@
 
             @if($isSelfieEnabled)
                 <!-- Camera Viewfinder Box (Compact & Responsive for Mobile Viewport) -->
-                <div class="relative h-[380px] sm:h-[430px] rounded-[28px] bg-[#12382F] overflow-hidden my-1 flex items-center justify-center border border-white/10 shadow-2xl">
+                <div id="camera-viewfinder-box" class="relative h-[380px] sm:h-[430px] rounded-[28px] bg-[#12382F] overflow-hidden my-1 flex items-center justify-center border border-white/10 shadow-2xl transition-all">
                     <!-- Live Video Feed -->
-                    <video id="webcam-feed" autoplay playsinline muted class="w-full h-full object-cover transform scale-x-[-1]"></video>
+                    <video id="webcam-feed" autoplay playsinline muted class="w-full h-full object-cover transform scale-x-[-1] transition-all duration-200"></video>
+
+                    <!-- Frozen Snapshot Preview While Verifying -->
+                    <img id="captured-preview-img" src="" alt="Pratinjau swafoto presensi" class="hidden absolute inset-0 w-full h-full object-cover z-[5]">
+
+                    <!-- Screen Fill-Light Ring (Soft front-camera brightness boost) -->
+                    <div id="selfie-light-ring" class="hidden absolute inset-0 z-[6] pointer-events-none rounded-[28px] ring-[14px] ring-inset ring-white/80 shadow-[inset_0_0_55px_rgba(255,255,255,0.75)] transition-opacity"></div>
+
+                    <!-- AI Scanning Laser Overlay -->
+                    <div id="face-scanning-overlay" class="hidden absolute inset-0 z-[15] pointer-events-none flex items-center justify-center">
+                        <div class="w-[58%] h-[58%] relative overflow-hidden rounded-[50%]">
+                            <div class="vt-scan-beam absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#C6F26B] to-transparent shadow-[0_0_18px_4px_rgba(198,242,107,0.75)]"></div>
+                        </div>
+                    </div>
 
                     <!-- Hidden Canvas for capture snapshot -->
                     <canvas id="snapshot-canvas" class="hidden"></canvas>
@@ -225,7 +260,7 @@
                         <!-- Soft outer halo ring -->
                         <ellipse cx="175" cy="240" rx="106" ry="134" fill="none" stroke="rgba(198,242,107,0.2)" stroke-width="4"/>
                         <!-- Glowing Dashed Face Guide Oval -->
-                        <ellipse cx="175" cy="240" rx="102" ry="130" fill="none" stroke="#C6F26B" stroke-width="2.6" stroke-dasharray="10 7" stroke-linecap="round"/>
+                        <ellipse id="face-guide-oval" cx="175" cy="240" rx="102" ry="130" fill="none" stroke="#C6F26B" stroke-width="2.6" stroke-dasharray="10 7" stroke-linecap="round" class="transition-all duration-300"/>
                         <!-- Subtle side alignment ticks (keeps face center unobstructed) -->
                         <line x1="78" y1="234" x2="94" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
                         <line x1="256" y1="234" x2="272" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
@@ -329,7 +364,7 @@
             <div class="flex items-center justify-center gap-8 pt-2 pb-1">
                 @if($isSelfieEnabled)
                     <!-- Flash Button -->
-                    <button type="button" onclick="toggleCameraFlash()" aria-label="Nyalakan lampu kilat"
+                    <button type="button" id="btn-camera-flash" onclick="toggleCameraFlash()" aria-label="Nyalakan lampu kilat atau cahaya layar"
                             class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
@@ -677,22 +712,119 @@
         startLiveCamera();
     }
 
+    let isLightBoostActive = false;
+    let isSubmittingPresensi = false;
+
+    function applyLightBoostVisual(enabled) {
+        isLightBoostActive = Boolean(enabled);
+        const viewfinder = document.getElementById('webcam-feed');
+        const lightRing = document.getElementById('selfie-light-ring');
+        const flashBtn = document.getElementById('btn-camera-flash');
+
+        if (viewfinder) {
+            viewfinder.style.filter = isLightBoostActive ? 'brightness(1.28) contrast(1.04)' : '';
+        }
+        if (lightRing) {
+            lightRing.classList.toggle('hidden', !isLightBoostActive);
+        }
+        if (flashBtn) {
+            flashBtn.classList.toggle('bg-[#C6F26B]', isLightBoostActive);
+            flashBtn.classList.toggle('text-[#0B2B25]', isLightBoostActive);
+            flashBtn.classList.toggle('bg-white/10', !isLightBoostActive);
+            flashBtn.classList.toggle('text-white', !isLightBoostActive);
+        }
+    }
+
     function toggleCameraFlash() {
-        if (!videoStream) return;
-        const track = videoStream.getVideoTracks()[0];
-        if (track && track.getCapabilities && track.getCapabilities().torch) {
-            const currentSetting = track.getSettings().torch || false;
-            track.applyConstraints({ advanced: [{ torch: !currentSetting }] }).catch(() => {});
-        } else {
-            // Flash screen brightness simulation (Fallback for Safari/iOS)
-            const viewfinder = document.getElementById('webcam-feed');
-            if (viewfinder) {
-                viewfinder.style.filter = viewfinder.style.filter ? '' : 'brightness(1.5)';
+        const nextState = !isLightBoostActive;
+        if (videoStream) {
+            const track = videoStream.getVideoTracks()[0];
+            if (track && track.getCapabilities && track.getCapabilities().torch) {
+                track.applyConstraints({ advanced: [{ torch: nextState }] }).catch(() => {});
+            }
+        }
+        applyLightBoostVisual(nextState);
+    }
+
+    window.enableSelfieLightBoost = function () {
+        if (!isLightBoostActive) {
+            toggleCameraFlash();
+        }
+    };
+
+    function setOvalRingState(state) {
+        const oval = document.getElementById('face-guide-oval');
+        const pill = document.getElementById('liveness-prompt-pill');
+        if (oval) {
+            if (state === 'error') {
+                oval.setAttribute('stroke', '#FF5A4D');
+                oval.setAttribute('stroke-width', '3.4');
+            } else if (state === 'success') {
+                oval.setAttribute('stroke', '#C6F26B');
+                oval.setAttribute('stroke-width', '3.6');
+                oval.removeAttribute('stroke-dasharray');
+            } else {
+                oval.setAttribute('stroke', '#C6F26B');
+                oval.setAttribute('stroke-width', '2.6');
+                oval.setAttribute('stroke-dasharray', '10 7');
+            }
+        }
+        if (pill) {
+            if (state === 'error') {
+                pill.className = 'inline-flex items-center gap-2 bg-[#FF5A4D] text-white rounded-full px-4 py-1.5 text-xs font-bold shadow-md transition-all';
+            } else if (state === 'success') {
+                pill.className = 'inline-flex items-center gap-2 bg-[#C6F26B] text-[#0B2B25] rounded-full px-4 py-1.5 text-xs font-extrabold shadow-md transition-all';
+            } else if (state === 'scanning') {
+                pill.className = 'inline-flex items-center gap-2 bg-[#071E1A]/90 text-[#C6F26B] border border-[#C6F26B]/40 rounded-full px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs transition-all';
+            } else {
+                pill.className = 'inline-flex items-center gap-2 bg-white text-[#0B2B25] rounded-full px-4 py-1.5 text-xs font-bold shadow-md transition-all';
             }
         }
     }
 
-    function captureAndSubmitPresensi() {
+    function restoreShutterButton() {
+        const shutterBtn = document.getElementById('shutter-btn');
+        const shutterCore = document.getElementById('shutter-btn-core');
+        isSubmittingPresensi = false;
+
+        if (shutterBtn) {
+            shutterBtn.disabled = false;
+            shutterBtn.classList.remove('cursor-not-allowed', 'opacity-70');
+        }
+        if (shutterCore) {
+            shutterCore.innerHTML = isSelfieEnabled
+                ? ''
+                : '<svg class="w-7 h-7 text-[#0B2B25]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+        }
+        updateShutterVisuals();
+    }
+
+    window.resetSelfieViewfinderForRetry = function (customPrompt) {
+        const previewImg = document.getElementById('captured-preview-img');
+        const scanOverlay = document.getElementById('face-scanning-overlay');
+        const promptText = document.getElementById('liveness-prompt-text');
+
+        if (previewImg) {
+            previewImg.classList.add('hidden');
+            previewImg.src = '';
+        }
+        if (scanOverlay) {
+            scanOverlay.classList.add('hidden');
+        }
+        setOvalRingState('idle');
+        if (promptText) {
+            promptText.textContent = customPrompt || 'Posisikan wajah di dalam bingkai oval';
+        }
+        restoreShutterButton();
+
+        if (isSelfieEnabled && (!videoStream || videoStream.getVideoTracks().every(t => t.readyState !== 'live'))) {
+            startLiveCamera();
+        }
+    };
+
+    async function captureAndSubmitPresensi() {
+        if (isSubmittingPresensi) return;
+
         const form = document.getElementById('attendance-submission-form') || document.getElementById('checkin-form');
         const photoInput = document.getElementById('form-photo-base64');
         const shutterBtn = document.getElementById('shutter-btn');
@@ -820,10 +952,13 @@
             }
         }
 
-        // Visual flash feedback
-        shutterBtn.classList.add('scale-75', 'opacity-50');
-        setTimeout(() => shutterBtn.classList.remove('scale-75', 'opacity-50'), 250);
+        isSubmittingPresensi = true;
 
+        // Visual shutter pulse
+        shutterBtn.classList.add('scale-75', 'opacity-50');
+        setTimeout(() => shutterBtn.classList.remove('scale-75', 'opacity-50'), 220);
+
+        let capturedBase64 = '';
         if (isSelfieEnabled) {
             const video = document.getElementById('webcam-feed');
             const canvas = document.getElementById('snapshot-canvas');
@@ -853,7 +988,15 @@
                     quality -= 0.1;
                     base64Photo = canvas.toDataURL('image/jpeg', quality);
                 }
+                capturedBase64 = base64Photo;
                 photoInput.value = base64Photo;
+
+                // Bekukan pratinjau jepretan di viewfinder sambil kamera tetap siaga di latar
+                const previewImg = document.getElementById('captured-preview-img');
+                if (previewImg) {
+                    previewImg.src = base64Photo;
+                    previewImg.classList.remove('hidden');
+                }
             }
         } else {
             if (photoInput) photoInput.value = '';
@@ -882,22 +1025,101 @@
             }
         }
 
-        // Stop camera stream
-        if (videoStream) {
-            videoStream.getTracks().forEach(track => track.stop());
-        }
-
-        // Disable button & show submit status with visual spinner
+        // Disable button & show interactive scanning state
         shutterBtn.disabled = true;
         shutterBtn.classList.add('cursor-not-allowed', 'opacity-70');
         if (shutterCore) {
             shutterCore.innerHTML = `<svg class="animate-spin w-7 h-7 text-[#0B2B25]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
         }
+        const scanOverlay = document.getElementById('face-scanning-overlay');
+        if (scanOverlay && isSelfieEnabled) {
+            scanOverlay.classList.remove('hidden');
+        }
+        setOvalRingState('scanning');
         const promptText = document.getElementById('liveness-prompt-text');
-        if (promptText) promptText.textContent = 'Memproses data presensi...';
+        if (promptText) {
+            promptText.textContent = isSelfieEnabled ? 'Memverifikasi wajah & lokasi...' : 'Memproses data presensi...';
+        }
 
-        // Submit form
-        form.submit();
+        // Submit via AJAX agar kamera tidak reload penuh & kegagalan wajah tampil di bottom-sheet modern
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+                },
+                body: new FormData(form),
+                credentials: 'same-origin',
+            });
+
+            if (response.status === 419) {
+                window.location.reload();
+                return;
+            }
+
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (_) {
+                data = {};
+            }
+
+            if (response.ok && data.success) {
+                if (scanOverlay) scanOverlay.classList.add('hidden');
+                setOvalRingState('success');
+                if (promptText) promptText.textContent = 'Presensi Terverifikasi ✓';
+
+                if (videoStream) {
+                    videoStream.getTracks().forEach(track => track.stop());
+                }
+
+                setTimeout(() => {
+                    window.location.href = data.redirect_url || "{{ route('student.attendance') }}";
+                }, 320);
+                return;
+            }
+
+            // Validasi ditolak (422)
+            if (scanOverlay) scanOverlay.classList.add('hidden');
+            restoreShutterButton();
+
+            const photoErrors = Array.isArray(data?.errors?.photo) ? data.errors.photo : [];
+            const hasFaceRejection = Boolean(data?.face_error) || photoErrors.length > 0;
+
+            if (hasFaceRejection && typeof window.openFaceVerificationModal === 'function') {
+                setOvalRingState('error');
+                if (promptText) promptText.textContent = 'Verifikasi wajah belum cocok';
+
+                window.openFaceVerificationModal({
+                    ...(data.face_error || {}),
+                    message: data?.face_error?.message || photoErrors[0] || data?.message || 'Verifikasi wajah tidak cocok.',
+                    previewDataUrl: capturedBase64,
+                });
+                return;
+            }
+
+            // Kesalahan validasi non-wajah (jam presensi, radius, sudah presensi, dll.)
+            window.resetSelfieViewfinderForRetry();
+            const firstErr = Object.values(data?.errors || {}).flat()[0] || data?.message || 'Presensi belum dapat diproses. Silakan coba kembali.';
+            window.vtAlert({
+                tone: 'danger',
+                eyebrow: 'Presensi Ditolak',
+                title: 'Presensi Belum Dapat Diproses',
+                message: firstErr,
+            });
+        } catch (err) {
+            console.warn('Presensi AJAX error:', err);
+            if (scanOverlay) scanOverlay.classList.add('hidden');
+            window.resetSelfieViewfinderForRetry();
+            window.vtAlert({
+                tone: 'warning',
+                title: 'Koneksi ke Server Terganggu',
+                message: 'Tidak dapat menghubungi server presensi saat ini. Periksa jaringan internet Anda lalu coba tekan tombol presensi lagi.',
+            });
+        }
     }
 
     function setRecalibrateSpinning(spinning) {
@@ -1183,6 +1405,36 @@
                 updateStatusBadges();
                 updateShutterVisuals();
             }
+
+            // Fallback non-AJAX redirect: tampilkan bottom-sheet verifikasi wajah atau dialog terpadu
+            @if(session('face_verification_error'))
+                if (typeof window.openFaceVerificationModal === 'function') {
+                    window.openFaceVerificationModal(@js(session('face_verification_error')));
+                }
+            @elseif(isset($errors) && $errors->has('photo'))
+                if (typeof window.openFaceVerificationModal === 'function') {
+                    window.openFaceVerificationModal({
+                        message: @js($errors->first('photo')),
+                    });
+                }
+            @elseif(isset($errors) && $errors->any())
+                if (typeof window.vtAlert === 'function') {
+                    window.vtAlert({
+                        tone: 'danger',
+                        eyebrow: 'Presensi Ditolak',
+                        title: 'Presensi Belum Dapat Diproses',
+                        message: @js($errors->first()),
+                    });
+                }
+            @elseif(session('error'))
+                if (typeof window.vtAlert === 'function') {
+                    window.vtAlert({
+                        tone: 'danger',
+                        title: 'Terjadi Kendala',
+                        message: @js(session('error')),
+                    });
+                }
+            @endif
         @endif
     });
 
