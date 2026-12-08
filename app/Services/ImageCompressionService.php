@@ -377,7 +377,9 @@ class ImageCompressionService
         if ($baseTemp === false) {
             return null;
         }
-        @unlink($baseTemp);
+        if (is_file($baseTemp)) {
+            @unlink($baseTemp);
+        }
 
         $inFile = $baseTemp.'.heic';
         $outFile = $baseTemp.'.jpg';
@@ -399,7 +401,9 @@ class ImageCompressionService
             }
 
             foreach ($commands as $cmd) {
-                @unlink($outFile);
+                if (is_file($outFile)) {
+                    @unlink($outFile);
+                }
                 $process = new Process($cmd, null, null, null, 15);
                 try {
                     $process->run();
@@ -415,8 +419,12 @@ class ImageCompressionService
                 }
             }
         } finally {
-            @unlink($inFile);
-            @unlink($outFile);
+            if (is_file($inFile)) {
+                @unlink($inFile);
+            }
+            if (is_file($outFile)) {
+                @unlink($outFile);
+            }
         }
 
         return null;

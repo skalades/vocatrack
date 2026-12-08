@@ -256,7 +256,9 @@ class CertificateService
     {
         // Optimasi resource untuk lingkungan produksi / live server
         ini_set('memory_limit', '256M');
-        set_time_limit(120);
+        if (PHP_SAPI !== 'cli') {
+            @set_time_limit(120);
+        }
 
         // Pastikan direktori fonts & cache tersedia untuk DomPDF
         $fontDir = storage_path('fonts');

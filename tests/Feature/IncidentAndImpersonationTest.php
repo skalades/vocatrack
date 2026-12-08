@@ -8,6 +8,7 @@ use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Supervisor;
@@ -150,6 +151,12 @@ class IncidentAndImpersonationTest extends TestCase
 
     public function test_student_can_submit_incident_and_notifications_are_dispatched(): void
     {
+        SchoolSetting::create([
+            'school_id' => $this->school->id,
+            'key' => 'sos_enabled',
+            'value' => '1',
+        ]);
+
         $file = UploadedFile::fake()->image('bukti_k3.jpg');
 
         $response = $this->actingAs($this->studentUser)

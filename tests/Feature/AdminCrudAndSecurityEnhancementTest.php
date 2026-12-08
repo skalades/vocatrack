@@ -882,11 +882,12 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $export = new StudentCredentialsExport($this->school->id);
         $sheets = $export->sheets();
 
-        // Must have: Master Sheet + WA Broadcast + Comp 1 + Comp 2 + Belum Ditempatkan
-        $this->assertCount(5, $sheets);
+        // Must have: Master Sheet + WA Broadcast + Class Sheet (XII TKJ 1) + Comp 1 + Comp 2 + Belum Ditempatkan
+        $this->assertCount(6, $sheets);
         $titles = array_map(fn ($s) => $s->title(), $sheets);
         $this->assertContains('Data Akun Siswa', $titles);
         $this->assertContains('Format Siap Kirim WA', $titles);
+        $this->assertContains('XII TKJ 1', $titles);
         $this->assertContains('PT Solusi Teknologi Digital', $titles);
         $this->assertContains('PT Mitra Kreatif Studio Tech', $titles); // Sanitized from / and *
         $this->assertContains('Belum Ditempatkan', $titles);
@@ -908,8 +909,9 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         // 2. Export filtered specifically by Company 1
         $exportComp1 = new StudentCredentialsExport($this->school->id, ['company_id' => $comp1->id]);
         $sheetsComp1 = $exportComp1->sheets();
-        $this->assertCount(3, $sheetsComp1); // Master + WA + Comp 1
+        $this->assertCount(4, $sheetsComp1); // Master + WA + Class Sheet + Comp 1
         $titlesComp1 = array_map(fn ($s) => $s->title(), $sheetsComp1);
+        $this->assertContains('XII TKJ 1', $titlesComp1);
         $this->assertContains('PT Solusi Teknologi Digital', $titlesComp1);
         $this->assertNotContains('PT Mitra Kreatif Studio Tech', $titlesComp1);
         $this->assertNotContains('Belum Ditempatkan', $titlesComp1);
@@ -917,8 +919,9 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         // 3. Export filtered by unassigned
         $exportUnassigned = new StudentCredentialsExport($this->school->id, ['company_id' => 'unassigned']);
         $sheetsUnassigned = $exportUnassigned->sheets();
-        $this->assertCount(3, $sheetsUnassigned); // Master + WA + Belum Ditempatkan
+        $this->assertCount(4, $sheetsUnassigned); // Master + WA + Class Sheet + Belum Ditempatkan
         $titlesUnassigned = array_map(fn ($s) => $s->title(), $sheetsUnassigned);
+        $this->assertContains('XII TKJ 1', $titlesUnassigned);
         $this->assertContains('Belum Ditempatkan', $titlesUnassigned);
         $this->assertNotContains('PT Solusi Teknologi Digital', $titlesUnassigned);
 

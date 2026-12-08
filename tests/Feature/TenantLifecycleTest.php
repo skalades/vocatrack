@@ -72,7 +72,7 @@ class TenantLifecycleTest extends TestCase
     {
         $this->assertSame('no_plan', $this->lifecycle()->stage($this->school));
 
-        $sub = app(SubscriptionService::class)->subscribeSchool($this->school, $this->proPlan, Carbon::today()->subMonths(11));
+        $sub = app(SubscriptionService::class)->subscribeSchool($this->school, $this->proPlan, Carbon::today()->subMonths(12)->addDays(20));
         $this->assertSame('expiring', $this->lifecycle()->stage($this->school->fresh()));
 
         $sub->update(['end_date' => Carbon::today()->addDays(90)]);
@@ -199,7 +199,7 @@ class TenantLifecycleTest extends TestCase
 
     public function test_school_detail_page_renders_every_tab(): void
     {
-        app(SubscriptionService::class)->subscribeSchool($this->school, $this->proPlan, Carbon::today()->subMonths(11));
+        app(SubscriptionService::class)->subscribeSchool($this->school, $this->proPlan, Carbon::today()->subMonths(12)->addDays(20));
         $this->lifecycle()->renew($this->school, $this->proPlan, 12, 6000000, false);
 
         foreach (['ringkasan', 'langganan', 'tagihan', 'pengguna', 'aktivitas', 'pengaturan'] as $tab) {

@@ -139,7 +139,7 @@
 
                     <div class="lg:col-span-8 flex flex-wrap items-center justify-start lg:justify-end gap-2">
                         <span class="text-xs text-slate-500 font-semibold whitespace-nowrap hidden xl:inline">
-                            {{ $teachers->total() }} Guru
+                            {{ $teachers->total() }} {{ (request()->filled('search') || (request()->filled('major') && request('major') !== 'all')) ? 'Guru Ditemukan' : 'Guru' }}
                         </span>
                         <a href="{{ route('adminsekolah.teachers.export-leadership', array_merge(request()->only(['search', 'major']), ['role' => 'kajur'])) }}"
                            class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer">
@@ -246,7 +246,16 @@
                 </div>
             @empty
                 <div class="col-span-full py-8">
-                    <x-empty-state title="Belum Ada Guru Pembimbing" description="Tambahkan akun guru pembimbing untuk memandu dan mengevaluasi siswa peserta PKL." />
+                    @if(request()->filled('search') || (request()->filled('major') && request('major') !== 'all'))
+                        <x-empty-state
+                            title="Guru Tidak Ditemukan"
+                            description="Tidak ada guru pembimbing yang cocok dengan kata kunci atau filter jurusan yang dipilih."
+                            actionLabel="Reset Pencarian"
+                            actionUrl="{{ route('adminsekolah.teachers') }}"
+                        />
+                    @else
+                        <x-empty-state title="Belum Ada Guru Pembimbing" description="Tambahkan akun guru pembimbing untuk memandu dan mengevaluasi siswa peserta PKL." />
+                    @endif
                 </div>
             @endforelse
         </div>

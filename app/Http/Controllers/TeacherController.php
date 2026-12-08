@@ -432,7 +432,9 @@ class TeacherController extends Controller
 
         if ($includePhotos) {
             ini_set('memory_limit', '512M');
-            set_time_limit(180);
+            if (PHP_SAPI !== 'cli') {
+                @set_time_limit(180);
+            }
 
             $secureService = app(SecureFileService::class);
             $compressor = app(ImageCompressionService::class);

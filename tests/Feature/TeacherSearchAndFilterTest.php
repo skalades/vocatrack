@@ -255,19 +255,19 @@ class TeacherSearchAndFilterTest extends TestCase
             ->assertSee('data-searchable-select', false);
 
         // 4. Perusahaan DU/DI Admin Sekolah: pencarian perusahaan berdasarkan guru & siswa + pencarian modal guru
-        $this->actingAs($this->adminUser)
+        $companiesByTeacherRes = $this->actingAs($this->adminUser)
             ->get(route('adminsekolah.companies', ['search' => 'Zamzam']))
             ->assertOk()
             ->assertSee('PT Nusantara Audio')
-            ->assertDontSee('CV Digital Karsa')
             ->assertSee('id="modal-teacher-search"', false)
             ->assertSee('data-searchable-select', false);
+        $this->assertSame(['PT Nusantara Audio'], $companiesByTeacherRes->viewData('companies')->pluck('name')->all());
 
-        $this->actingAs($this->adminUser)
+        $companiesByStudentRes = $this->actingAs($this->adminUser)
             ->get(route('adminsekolah.companies', ['search' => 'Siswa Satu']))
             ->assertOk()
-            ->assertSee('PT Nusantara Audio')
-            ->assertDontSee('CV Digital Karsa');
+            ->assertSee('PT Nusantara Audio');
+        $this->assertSame(['PT Nusantara Audio'], $companiesByStudentRes->viewData('companies')->pluck('name')->all());
 
         // 5. Siswa Kajur: pencarian nama guru + filter teacher_id + searchable select
         $kajurUser = $teacherB->user;
