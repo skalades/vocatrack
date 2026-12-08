@@ -113,6 +113,7 @@ class SettingController extends BaseAdminSekolahController
             'face_recognition_scope' => ['required', 'string', 'in:checkin_only,checkin_and_checkout'],
             'face_recognition_threshold' => ['required', 'numeric', 'min:35', 'max:90'],
             'face_recognition_auto_sample' => ['nullable', 'boolean'],
+            'face_camera_wiremesh_enabled' => ['nullable', 'boolean'],
         ]);
 
         $updates = [
@@ -121,6 +122,10 @@ class SettingController extends BaseAdminSekolahController
             'face_recognition_threshold' => (string) round((float) $validated['face_recognition_threshold']),
             'face_recognition_auto_sample' => $request->boolean('face_recognition_auto_sample') ? '1' : '0',
         ];
+
+        if ($request->has('face_camera_wiremesh_enabled')) {
+            $updates['face_camera_wiremesh_enabled'] = $request->boolean('face_camera_wiremesh_enabled') ? '1' : '0';
+        }
 
         foreach ($updates as $key => $val) {
             SchoolSetting::updateOrCreate(
@@ -139,6 +144,36 @@ class SettingController extends BaseAdminSekolahController
         );
 
         return back()->with('success', 'Kebijakan AI Face Recognition sekolah berhasil disimpan.');
+    }
+
+    /**
+     * Aktifkan/nonaktifkan efek visual animasi & wiremesh biometrik pada kamera selfie siswa.
+     * Tersedia untuk semua Admin Sekolah (termasuk bila modul AI Face Recognition belum dibuka).
+     */
+    public function updateCameraEffects(Request $request)
+    {
+        $schoolId = $this->getSchoolId();
+        $school = School::findOrFail($schoolId);
+
+        $request->validate([
+            'face_camera_wiremesh_enabled' => ['nullable', 'boolean'],
+        ]);
+
+        $enabled = $request->boolean('face_camera_wiremesh_enabled');
+
+        SchoolSetting::updateOrCreate(
+            ['school_id' => $schoolId, 'key' => 'face_camera_wiremesh_enabled'],
+            ['value' => $enabled ? '1' : '0']
+        );
+
+        AuditLogService::log(
+            'update',
+            'school_settings',
+            'Memperbarui efek visual wiremesh & animasi kamera presensi menjadi '.($enabled ? 'Aktif' : 'Nonaktif'),
+            $school
+        );
+
+        return back()->with('success', 'Efek animasi & wiremesh kamera selfie siswa berhasil '.($enabled ? 'diaktifkan.' : 'dinonaktifkan.'));
     }
 
     public function toggleTestMode(Request $request)

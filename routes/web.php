@@ -212,6 +212,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/settings', [AdminSekolahSettingController::class, 'settings'])->name('adminsekolah.settings');
     Route::post('/settings', [AdminSekolahSettingController::class, 'updateSettings'])->name('adminsekolah.settings.update');
     Route::post('/settings/face-recognition', [AdminSekolahSettingController::class, 'updateFaceRecognitionSettings'])->name('adminsekolah.settings.face-recognition');
+    Route::post('/settings/camera-effects', [AdminSekolahSettingController::class, 'updateCameraEffects'])->name('adminsekolah.settings.camera-effects');
     Route::post('/test-mode/toggle', [AdminSekolahSettingController::class, 'toggleTestMode'])->name('adminsekolah.test-mode.toggle');
     Route::get('/test-mode/stats', [AdminSekolahSettingController::class, 'getTestModeStats'])->name('adminsekolah.test-mode.stats');
     Route::post('/test-mode/clean', [AdminSekolahSettingController::class, 'cleanTestData'])->name('adminsekolah.test-mode.clean');

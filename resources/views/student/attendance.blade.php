@@ -13,6 +13,7 @@
     $isSchoolCheckinGeofence = $school ? $school->isFeatureEnabled('feature_checkin_geofence', true) : true;
     $isSchoolCheckoutSelfie = $school ? $school->isFeatureEnabled('feature_checkout_selfie', true) : true;
     $isSchoolCheckoutGeofence = $school ? $school->isFeatureEnabled('feature_checkout_geofence', true) : true;
+    $isFaceWiremeshEnabled = $school ? $school->isFaceCameraWiremeshEnabled() : true;
 
     $isCheckoutMode = ($todayAttendance && !$todayAttendance->checkout_time && ($mode === 'checkout' || request('mode') === 'checkout'));
 
@@ -221,11 +222,13 @@
                     <!-- Screen Fill-Light Ring (Soft front-camera brightness boost) -->
                     <div id="selfie-light-ring" class="hidden absolute inset-0 z-[6] pointer-events-none rounded-[28px] ring-[14px] ring-inset ring-white/80 shadow-[inset_0_0_55px_rgba(255,255,255,0.75)] transition-opacity"></div>
 
-                    <!-- AI Scanning Laser Overlay -->
+                    <!-- AI Scanning Laser Overlay (Fallback indicator when wiremesh is disabled) -->
                     <div id="face-scanning-overlay" class="hidden absolute inset-0 z-[15] pointer-events-none flex items-center justify-center">
-                        <div class="w-[58%] h-[58%] relative overflow-hidden rounded-[50%]">
-                            <div class="vt-scan-beam absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#C6F26B] to-transparent shadow-[0_0_18px_4px_rgba(198,242,107,0.75)]"></div>
-                        </div>
+                        @if(!$isFaceWiremeshEnabled)
+                            <div class="w-[54%] h-[62%] relative overflow-hidden rounded-[50%]">
+                                <div class="vt-scan-beam absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#C6F26B] to-transparent shadow-[0_0_18px_4px_rgba(198,242,107,0.75)]"></div>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Hidden Canvas for capture snapshot -->
@@ -252,21 +255,8 @@
                         </button>
                     </div>
 
-                    <!-- Face Oval Mask Overlay SVG (Balanced modern biometric proportions) -->
-                    <svg viewBox="0 0 360 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bingkai verifikasi wajah" class="absolute inset-0 w-full h-full pointer-events-none z-[8]">
-                        <!-- Soft full-bleed dark vignette with generous oval cutout -->
-                        <path fill-rule="evenodd" fill="rgba(7,25,21,0.46)"
-                              d="M -1000 -1000 H 1360 V 1440 H -1000 Z M 180 68 A 122 146 0 1 0 180 360 A 122 146 0 1 0 180 68 Z"/>
-                        <!-- Soft outer glow halo ring -->
-                        <ellipse cx="180" cy="214" rx="126" ry="150" fill="none" stroke="rgba(198,242,107,0.18)" stroke-width="5"/>
-                        <!-- Clean Biometric Face Guide Oval -->
-                        <ellipse id="face-guide-oval" cx="180" cy="214" rx="122" ry="146" fill="none" stroke="#C6F26B" stroke-width="2.4" stroke-linecap="round" class="transition-all duration-300"/>
-                        <!-- Subtle Modern Biometric Corner Arcs -->
-                        <path d="M 62 118 A 126 150 0 0 1 118 68" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
-                        <path d="M 242 68 A 126 150 0 0 1 298 118" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
-                        <path d="M 62 310 A 126 150 0 0 0 118 360" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
-                        <path d="M 242 360 A 126 150 0 0 0 298 310" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
-                    </svg>
+                    <!-- Biometric Face Wiremesh & Animated Scanner HUD (Admin Configurable) -->
+                    <x-student.face-camera-hud :wiremeshEnabled="$isFaceWiremeshEnabled" />
 
                     <!-- Top Prompt Pill -->
                     <div class="absolute top-3.5 inset-x-0 flex justify-center z-10 px-4">
@@ -755,19 +745,10 @@
     };
 
     function setOvalRingState(state) {
-        const oval = document.getElementById('face-guide-oval');
+        const hud = document.getElementById('face-camera-hud');
         const pill = document.getElementById('liveness-prompt-pill');
-        if (oval) {
-            if (state === 'error') {
-                oval.setAttribute('stroke', '#FF5A4D');
-                oval.setAttribute('stroke-width', '3.4');
-            } else if (state === 'success') {
-                oval.setAttribute('stroke', '#C6F26B');
-                oval.setAttribute('stroke-width', '3.8');
-            } else {
-                oval.setAttribute('stroke', '#C6F26B');
-                oval.setAttribute('stroke-width', '2.4');
-            }
+        if (hud) {
+            hud.setAttribute('data-hud-state', state || 'idle');
         }
         if (pill) {
             if (state === 'error') {

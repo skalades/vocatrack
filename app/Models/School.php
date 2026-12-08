@@ -269,6 +269,14 @@ class School extends Model
         return $this->isFeatureEnabled('face_recognition_auto_sample', true);
     }
 
+    /**
+     * Apakah efek animasi & wiremesh biometrik aktif pada layar kamera selfie siswa (default: ON).
+     */
+    public function isFaceCameraWiremeshEnabled(): bool
+    {
+        return $this->isFeatureEnabled('face_camera_wiremesh_enabled', true);
+    }
+
     public function getStorageUsedMbAttribute(): float
     {
         return round(($this->storage_used_bytes ?? 0) / (1024 * 1024), 2);

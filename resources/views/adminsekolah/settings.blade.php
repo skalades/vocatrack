@@ -444,22 +444,43 @@
         title="6. Verifikasi Wajah Presensi Siswa (AI Face Recognition)"
         subtitle="Pencocokan wajah 1:1 terhadap profil wajah siswa dari riwayat swafoto presensi untuk mencegah titip absen."
     >
+        @php
+            $cameraWiremeshEnabled = $school->isFaceCameraWiremeshEnabled();
+        @endphp
         @if(!$school->isFaceRecognitionEntitled())
-            <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3">
-                    <div class="w-10 h-10 rounded-2xl bg-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    </div>
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
-                            <span class="text-sm font-extrabold text-slate-900">Fitur Belum Diaktifkan oleh SuperAdmin</span>
-                            <x-badge variant="neutral" size="xs">TERKUNCI</x-badge>
+            <div class="space-y-4">
+                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <p class="text-xs text-slate-600 leading-relaxed">
-                            Modul AI Face Recognition belum dibuka untuk sekolah Anda. Silakan hubungi SuperAdmin platform untuk mengaktifkan hak akses fitur ini pada paket sekolah Anda.
-                        </p>
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-extrabold text-slate-900">Fitur Belum Diaktifkan oleh SuperAdmin</span>
+                                <x-badge variant="neutral" size="xs">TERKUNCI</x-badge>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Modul AI Face Recognition belum dibuka untuk sekolah Anda. Silakan hubungi SuperAdmin platform untuk mengaktifkan hak akses fitur ini pada paket sekolah Anda.
+                            </p>
+                        </div>
                     </div>
                 </div>
+
+                {{-- Toggle Efek Visual Kamera (Tetap tersedia untuk semua sekolah) --}}
+                <form method="POST" action="{{ route('adminsekolah.settings.camera-effects') }}" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80">
+                    @csrf
+                    <label class="flex items-start justify-between gap-3 flex-1 cursor-pointer">
+                        <div>
+                            <span class="text-xs font-extrabold text-slate-900 block">Efek Animasi &amp; Wiremesh Biometrik Kamera Selfie</span>
+                            <span class="text-[11px] text-slate-600">Tampilkan jaring topologi wajah (wiremesh 3D), titik landmark berdenyut, dan animasi scan biometrik di kamera presensi siswa. Matikan untuk tampilan bingkai oval minimalis.</span>
+                        </div>
+                        <span class="relative inline-flex items-center shrink-0 mt-0.5">
+                            <input type="hidden" name="face_camera_wiremesh_enabled" value="0">
+                            <input type="checkbox" name="face_camera_wiremesh_enabled" value="1" {{ $cameraWiremeshEnabled ? 'checked' : '' }} onchange="this.form.submit()" class="sr-only peer">
+                            <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </span>
+                    </label>
+                </form>
             </div>
         @else
             @php
@@ -526,6 +547,21 @@
                     <span class="relative inline-flex items-center shrink-0 mt-0.5">
                         <input type="hidden" name="face_recognition_auto_sample" value="0">
                         <input type="checkbox" name="face_recognition_auto_sample" value="1" {{ $faceAutoSample ? 'checked' : '' }} class="sr-only peer">
+                        <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </span>
+                </label>
+
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 cursor-pointer">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold text-slate-900 block">Efek Animasi &amp; Wiremesh Biometrik Kamera Selfie</span>
+                            <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-[#0B2B25] text-[#C6F26B] uppercase tracking-wider">HUD 3D</span>
+                        </div>
+                        <span class="text-[11px] text-slate-600 mt-0.5 block">Tampilkan jaring topologi wajah (wiremesh), titik landmark biometrik berdenyut, dan animasi scan laser halus pada layar kamera siswa. Nonaktifkan bila ingin bingkai oval polos minimalis.</span>
+                    </div>
+                    <span class="relative inline-flex items-center shrink-0 mt-0.5">
+                        <input type="hidden" name="face_camera_wiremesh_enabled" value="0">
+                        <input type="checkbox" name="face_camera_wiremesh_enabled" value="1" {{ $cameraWiremeshEnabled ? 'checked' : '' }} class="sr-only peer">
                         <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
                     </span>
                 </label>

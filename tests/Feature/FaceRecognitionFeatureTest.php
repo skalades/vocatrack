@@ -824,4 +824,57 @@ class FaceRecognitionFeatureTest extends TestCase
             'Siswa Tanpa Foto Terbaru',
         ]);
     }
+
+    public function test_admin_can_toggle_camera_wiremesh_and_biometric_animation_effect(): void
+    {
+        // Default: efek animasi & wiremesh aktif (ON)
+        $this->assertTrue($this->school->fresh()->isFaceCameraWiremeshEnabled());
+
+        $this->actingAs($this->studentUser)
+            ->get(route('student.attendance'))
+            ->assertOk()
+            ->assertSee('data-wiremesh="1"', false)
+            ->assertSee('class="vt-wiremesh-lattice"', false);
+
+        // Admin Sekolah mematikan efek wiremesh (berlaku bahkan sebelum AI Face Recognition dibuka SuperAdmin)
+        $this->actingAs($this->adminSekolah)
+            ->post(route('adminsekolah.settings.camera-effects'), [
+                'face_camera_wiremesh_enabled' => '0',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertFalse($this->school->fresh()->isFaceCameraWiremeshEnabled());
+
+        $this->actingAs($this->studentUser)
+            ->get(route('student.attendance'))
+            ->assertOk()
+            ->assertSee('data-wiremesh="0"', false)
+            ->assertDontSee('class="vt-wiremesh-lattice"', false);
+
+        // Ketika AI Face Recognition diaktifkan SuperAdmin, Admin juga bisa mengaktifkan kembali via form Face Recognition
+        SchoolSetting::updateOrCreate(
+            ['school_id' => $this->school->id, 'key' => 'feature_face_recognition'],
+            ['value' => '1']
+        );
+
+        $this->actingAs($this->adminSekolah)
+            ->post(route('adminsekolah.settings.face-recognition'), [
+                'face_recognition_mode' => 'soft',
+                'face_recognition_scope' => 'checkin_only',
+                'face_recognition_threshold' => 60,
+                'face_recognition_auto_sample' => '1',
+                'face_camera_wiremesh_enabled' => '1',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertTrue($this->school->fresh()->isFaceCameraWiremeshEnabled());
+
+        $this->actingAs($this->studentUser)
+            ->get(route('student.attendance'))
+            ->assertOk()
+            ->assertSee('data-wiremesh="1"', false)
+            ->assertSee('class="vt-wiremesh-lattice"', false);
+    }
 }
