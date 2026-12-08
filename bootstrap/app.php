@@ -23,14 +23,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $trustedProxies = env('TRUSTED_PROXIES');
-        if ($trustedProxies === '*') {
-            $middleware->trustProxies(at: '*');
-        } elseif (is_string($trustedProxies) && trim($trustedProxies) !== '') {
-            $middleware->trustProxies(at: array_values(array_filter(array_map('trim', explode(',', $trustedProxies)))));
-        } else {
-            $middleware->trustProxies(at: ['127.0.0.1', '::1']);
-        }
         $middleware->alias([
             'IdentifyTenant' => IdentifyTenant::class,
             'role' => CheckRole::class,
