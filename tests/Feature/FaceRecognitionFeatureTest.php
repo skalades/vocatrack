@@ -743,4 +743,73 @@ class FaceRecognitionFeatureTest extends TestCase
         $pdfResp->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfResp->headers->get('Content-Type'));
     }
+
+    public function test_face_calibration_list_sorts_students_with_photos_first(): void
+    {
+        SchoolSetting::updateOrCreate(
+            ['school_id' => $this->school->id, 'key' => 'feature_face_recognition'],
+            ['value' => '1']
+        );
+
+        // Siswa pertama ($this->spkl) punya 2 foto sampel tetapi belum layak (no_valid_sample)
+        StudentFaceProfile::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'status' => StudentFaceProfile::STATUS_NO_VALID_SAMPLE,
+            'samples_count' => 0,
+        ]);
+
+        foreach (['2026-11-01', '2026-11-02'] as $i => $date) {
+            StudentFaceSample::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spkl->id,
+                'photo_source' => StudentFaceSample::SOURCE_CHECKIN,
+                'photo_path' => "schools/{$this->school->id}/attendances/2026/noface_{$i}.jpg",
+                'captured_date' => $date,
+                'face_count' => 0,
+                'quality_score' => 0,
+                'is_included' => false,
+                'excluded_reason' => StudentFaceSample::REASON_NO_FACE,
+            ]);
+        }
+
+        // Siswa kedua (ID lebih besar / baru) tidak punya foto sampel sama sekali
+        $secondUser = User::create([
+            'school_id' => $this->school->id,
+            'name' => 'Siswa Tanpa Foto Terbaru',
+            'email' => 'tanpafoto@smkn2garut.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'siswa',
+            'is_active' => true,
+        ]);
+        $secondStudent = Student::create([
+            'user_id' => $secondUser->id,
+            'class_id' => $this->student->class_id,
+            'nis' => '2026999',
+            'nisn' => '0099999999',
+        ]);
+        StudentPkl::create([
+            'school_id' => $this->school->id,
+            'student_id' => $secondStudent->id,
+            'company_id' => $this->company->id,
+            'pkl_period_id' => $this->spkl->pkl_period_id,
+            'teacher_id' => $this->teacher->id,
+            'status' => 'active',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+        ]);
+
+        Http::fake([
+            '*/health' => Http::response(['status' => 'ok', 'ready' => true, 'model' => 'buffalo_l'], 200),
+        ]);
+
+        $response = $this->actingAs($this->adminSekolah)
+            ->get(route('adminsekolah.face-calibration', ['status' => 'uncalibrated']))
+            ->assertOk();
+
+        $response->assertSeeInOrder([
+            $this->studentUser->name,
+            'Siswa Tanpa Foto Terbaru',
+        ]);
+    }
 }

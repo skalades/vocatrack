@@ -133,6 +133,8 @@ class FaceCalibrationController extends BaseAdminSekolahController
         }
 
         $placements = $placementsQuery
+            ->orderByDesc('total_samples_count')
+            ->orderByDesc('active_samples_count')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
