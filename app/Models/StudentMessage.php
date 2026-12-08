@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentMessage extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     /**
      * Template pesan khusus yang dapat dipilih siswa saat mengirim pesan.
@@ -99,7 +99,7 @@ class StudentMessage extends Model
 
     public function getTemplateMetaAttribute(): ?array
     {
-        if (!$this->template_key) {
+        if (! $this->template_key) {
             return null;
         }
 

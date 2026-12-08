@@ -3,13 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
-use App\Models\StudentPasswordResetRequest;
-use App\Services\AuditLogService;
 use App\Services\HomeroomClassService;
-use App\Services\TenantProvisioningService;
+use App\Services\StudentPasswordService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class WaliKelasController extends Controller
@@ -122,6 +119,7 @@ class WaliKelasController extends Controller
 
         if ($request->get('export') === 'csv') {
             $slug = Str::slug($scope['selectedClass']?->name ?? 'kelas');
+
             return $this->homeroomService->exportGradesCsvStream($query, $slug);
         }
 
@@ -137,7 +135,7 @@ class WaliKelasController extends Controller
     /**
      * Reset kata sandi siswa dalam rombel yang diampu Wali Kelas.
      */
-    public function resetStudentPassword(Request $request, Student $student)
+    public function resetStudentPassword(Request $request, Student $student, StudentPasswordService $passwordService)
     {
         $user = Auth::user();
         $schoolId = $this->getSchoolId();
@@ -156,47 +154,17 @@ class WaliKelasController extends Controller
             'new_password.min' => 'Kata sandi baru minimal 8 karakter. Kosongkan untuk dibuatkan otomatis.',
         ]);
 
-        $targetUser = $student->user;
-        $newPassword = !empty($validated['new_password'])
-            ? $validated['new_password']
-            : TenantProvisioningService::generateTemporaryPassword();
-
-        DB::transaction(function () use ($targetUser, $newPassword, $student, $user) {
-            $targetUser->update([
-                'password' => $newPassword,
-                'encrypted_password' => $newPassword,
-                'is_active' => true,
-                'must_change_password' => true,
-            ]);
-
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table', 'sessions'))->where('user_id', $targetUser->id)->delete();
-            }
-
-            StudentPasswordResetRequest::where('student_id', $student->id)
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'completed',
-                    'notes' => 'Direset oleh Wali Kelas ' . $user->name . ' pada ' . now()->format('d/m/Y H:i'),
-                ]);
-
-            AuditLogService::log(
-                'password_reset',
-                'security',
-                "Kata sandi siswa ({$targetUser->email}) direset oleh Wali Kelas {$user->email}.",
-                null,
-                $user,
-                null,
-                ['target_user_id' => $targetUser->id, 'student_id' => $student->id]
-            );
-        });
+        $result = $passwordService->resetPassword(
+            student: $student,
+            actor: $user,
+            customPassword: $validated['new_password'] ?? null,
+            requirePasswordChange: true,
+            actorRoleLabel: 'Wali Kelas',
+            credentialContext: "Peserta Didik {$student->user->name}"
+        );
 
         return back()
-            ->with('success', "Kata sandi {$targetUser->name} berhasil direset. Siswa wajib menggantinya saat login berikutnya.")
-            ->with('temporary_credential', [
-                'email' => $targetUser->email,
-                'password' => $newPassword,
-                'context' => "Peserta Didik {$targetUser->name}",
-            ]);
+            ->with('success', $result['success_message'])
+            ->with('temporary_credential', $result['credential_payload']);
     }
 }

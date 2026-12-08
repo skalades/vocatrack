@@ -45,7 +45,7 @@ class ImageCompressionService
 
         // Dukung berkas pengujian UploadedFile::fake()->create(...) yang membuat berkas temp 0-byte
         if ($binary === '' && $file->isValid()) {
-            $binary = str_repeat("0", max(1, (int) $file->getSize()));
+            $binary = str_repeat('0', max(1, (int) $file->getSize()));
         }
 
         $clientExt = strtolower($file->getClientOriginalExtension() ?: '');
@@ -159,7 +159,7 @@ class ImageCompressionService
                 ];
             }
         } else {
-            if (!extension_loaded('gd')) {
+            if (! extension_loaded('gd')) {
                 return [
                     'data' => $binaryData,
                     'mime' => $fallbackMime,
@@ -197,6 +197,7 @@ class ImageCompressionService
 
         if ($origW <= 0 || $origH <= 0) {
             imagedestroy($src);
+
             return [
                 'data' => $binaryData,
                 'mime' => $fallbackMime,
@@ -236,7 +237,7 @@ class ImageCompressionService
 
         // Jika ukuran hasil kompresi lebih besar dari aslinya dan tidak ada resize yang diperlukan,
         // serta format aslinya sudah merupakan JPEG standar, pertahankan aslinya.
-        if (!$wasHeic && $scale >= 1.0 && $compressedSize >= $originalSize && in_array($fallbackExt, ['jpg', 'jpeg'], true)) {
+        if (! $wasHeic && $scale >= 1.0 && $compressedSize >= $originalSize && in_array($fallbackExt, ['jpg', 'jpeg'], true)) {
             return [
                 'data' => $binaryData,
                 'mime' => 'image/jpeg',
@@ -264,13 +265,12 @@ class ImageCompressionService
     /**
      * Perbaiki orientasi EXIF jika tersedia pada foto JPEG kamera smartphone.
      *
-     * @param \GdImage $image
-     * @param string $binaryData
+     * @param  \GdImage  $image
      * @return \GdImage
      */
     protected function fixExifOrientation($image, string $binaryData)
     {
-        if (!function_exists('exif_read_data')) {
+        if (! function_exists('exif_read_data')) {
             return $image;
         }
 
@@ -290,7 +290,7 @@ class ImageCompressionService
         $exif = @exif_read_data($stream);
         fclose($stream);
 
-        if (!is_array($exif) || empty($exif['Orientation'])) {
+        if (! is_array($exif) || empty($exif['Orientation'])) {
             return $image;
         }
 
@@ -305,6 +305,7 @@ class ImageCompressionService
 
         if ($rotated !== false && $rotated !== null) {
             imagedestroy($image);
+
             return $rotated;
         }
 
@@ -347,8 +348,8 @@ class ImageCompressionService
         // 1. PHP Imagick (jika tersedia dan mendukung HEIC)
         if (extension_loaded('imagick') && class_exists(\Imagick::class)) {
             try {
-                if (!empty(\Imagick::queryFormats('HEIC'))) {
-                    $imagick = new \Imagick();
+                if (! empty(\Imagick::queryFormats('HEIC'))) {
+                    $imagick = new \Imagick;
                     $imagick->readImageBlob($binaryData);
                     $imagick->setIteratorIndex(0);
                     $imagick->autoOrient();
@@ -367,19 +368,19 @@ class ImageCompressionService
         }
 
         // 2. CLI decoders (heif-convert, ImageMagick magick, ffmpeg)
-        if (!function_exists('proc_open')) {
+        if (! function_exists('proc_open')) {
             return null;
         }
 
-        $finder = new ExecutableFinder();
+        $finder = new ExecutableFinder;
         $baseTemp = tempnam(sys_get_temp_dir(), 'vt_heic_');
         if ($baseTemp === false) {
             return null;
         }
         @unlink($baseTemp);
 
-        $inFile = $baseTemp . '.heic';
-        $outFile = $baseTemp . '.jpg';
+        $inFile = $baseTemp.'.heic';
+        $outFile = $baseTemp.'.jpg';
 
         try {
             if (@file_put_contents($inFile, $binaryData) === false) {

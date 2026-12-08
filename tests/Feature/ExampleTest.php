@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LandingController;
 use App\Models\SchoolRequest;
 use App\Models\SubscriptionPlan;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,9 +18,10 @@ class ExampleTest extends TestCase
      */
     public function test_landing_page_renders_with_plans_and_demo_form(): void
     {
-        if (!\App\Http\Controllers\LandingController::ENABLED) {
+        if (! LandingController::ENABLED) {
             $this->get('/')->assertRedirect(route('login'));
             $this->get('/login')->assertOk();
+
             return;
         }
 
@@ -35,7 +38,7 @@ class ExampleTest extends TestCase
             ->assertSee('Coba gratis 7 hari')
             ->assertDontSee('14 hari');
 
-        if (\App\Http\Controllers\LandingController::SHOW_PRICING) {
+        if (LandingController::SHOW_PRICING) {
             $response->assertSee('Paket Pro Tahunan')
                 ->assertSee('Rp 6.000.000')
                 ->assertSee('E-sertifikat PDF ber-QR')
@@ -52,23 +55,24 @@ class ExampleTest extends TestCase
 
     public function test_demo_request_from_landing_is_stored_and_redirects_to_form(): void
     {
-        if (!\App\Http\Controllers\LandingController::ENABLED) {
+        if (! LandingController::ENABLED) {
             $this->post(route('public.request-demo'), [
                 'school_name' => 'SMK Landing', 'npsn' => '55556666', 'contact_name' => 'Pak Humas',
                 'email' => 'humas@landing.sch.id', 'phone' => '081234567890', 'estimated_students' => 120,
             ])->assertNotFound();
             $this->assertSame(0, SchoolRequest::count());
+
             return;
         }
 
-        $superAdmin = \App\Models\User::create([
+        $superAdmin = User::create([
             'name' => 'SA', 'email' => 'sa@x.id', 'password' => 'secret-123', 'role' => 'super-admin', 'is_active' => true,
         ]);
 
         $this->post(route('public.request-demo'), [
             'school_name' => 'SMK Landing', 'npsn' => '55556666', 'contact_name' => 'Pak Humas',
             'email' => 'humas@landing.sch.id', 'phone' => '081234567890', 'estimated_students' => 120,
-        ])->assertRedirect(route('landing') . '#demo')->assertSessionHas('success');
+        ])->assertRedirect(route('landing').'#demo')->assertSessionHas('success');
 
         $this->assertDatabaseHas('school_requests', ['npsn' => '55556666', 'status' => 'pending']);
 
@@ -92,7 +96,7 @@ class ExampleTest extends TestCase
 
     public function test_demo_whatsapp_number_can_be_changed_from_platform_settings(): void
     {
-        $superAdmin = \App\Models\User::create([
+        $superAdmin = User::create([
             'name' => 'SA', 'email' => 'sa@x.id', 'password' => 'secret-123', 'role' => 'super-admin', 'is_active' => true,
         ]);
 
@@ -106,11 +110,12 @@ class ExampleTest extends TestCase
 
         auth()->logout();
 
-        if (!\App\Http\Controllers\LandingController::ENABLED) {
+        if (! LandingController::ENABLED) {
             $this->post(route('public.request-demo'), [
                 'school_name' => 'SMK Nomor Baru', 'npsn' => '99990000', 'contact_name' => 'X',
                 'email' => 'x@baru.sch.id', 'phone' => '0812',
             ])->assertNotFound();
+
             return;
         }
 
@@ -123,10 +128,11 @@ class ExampleTest extends TestCase
 
     public function test_demo_request_honeypot_and_invalid_npsn(): void
     {
-        if (!\App\Http\Controllers\LandingController::ENABLED) {
+        if (! LandingController::ENABLED) {
             $this->post(route('public.request-demo'), [
                 'school_name' => 'SMK Salah', 'npsn' => 'ABCDEFGH', 'contact_name' => 'X', 'email' => 'x@x.id', 'phone' => '0',
             ])->assertNotFound();
+
             return;
         }
 

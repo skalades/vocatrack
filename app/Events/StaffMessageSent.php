@@ -33,15 +33,15 @@ class StaffMessageSent implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         $channels = [
-            new PrivateChannel('staff-messages.teacher.' . $this->staffMessage->teacher_id),
+            new PrivateChannel('staff-messages.teacher.'.$this->staffMessage->teacher_id),
         ];
 
         if ($this->staffMessage->school_id) {
-            $channels[] = new PrivateChannel('school-inbox.' . $this->staffMessage->school_id);
+            $channels[] = new PrivateChannel('school-inbox.'.$this->staffMessage->school_id);
         }
 
         if ($this->staffMessage->teacher_id) {
-            $channels[] = new PrivateChannel('teacher-inbox.' . $this->staffMessage->teacher_id);
+            $channels[] = new PrivateChannel('teacher-inbox.'.$this->staffMessage->teacher_id);
         }
 
         return $channels;
@@ -81,7 +81,7 @@ class StaffMessageSent implements ShouldBroadcastNow
             'created_at_date_label' => $createdAt->isToday()
                 ? 'Hari ini'
                 : ($createdAt->isYesterday() ? 'Kemarin' : $createdAt->isoFormat('D MMM Y')),
-            'url_admin' => '/admin-sekolah/pesan?tab=guru&teacher=' . $msg->teacher_id,
+            'url_admin' => '/admin-sekolah/pesan?tab=guru&teacher='.$msg->teacher_id,
             'url_teacher' => '/guru/pesan?tab=admin',
         ];
     }

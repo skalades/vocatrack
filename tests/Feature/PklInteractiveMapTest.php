@@ -22,26 +22,37 @@ class PklInteractiveMapTest extends TestCase
     use RefreshDatabase;
 
     protected School $schoolA;
+
     protected School $schoolB;
 
     protected User $adminA;
+
     protected User $kepsekA;
+
     protected User $teacherAUser;
+
     protected Teacher $teacherA;
 
     protected Major $majorRpl;
+
     protected SchoolClass $classRpl;
 
     protected Company $companyGreen;
+
     protected Company $companyYellow;
+
     protected Company $companyRed;
 
     protected Student $student1;
+
     protected Student $student2;
+
     protected Student $student3;
 
     protected StudentPkl $spkl1;
+
     protected StudentPkl $spkl2;
+
     protected StudentPkl $spkl3;
 
     protected function setUp(): void

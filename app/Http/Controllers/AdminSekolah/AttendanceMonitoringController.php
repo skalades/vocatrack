@@ -93,16 +93,16 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
 
         $majorLabel = 'Semua Jurusan (Dipisah Per Jurusan)';
         $selectedMajorCode = null;
-        if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+        if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
             $major = Major::where('school_id', $schoolId)->find((int) $filters['major_id']);
             if ($major) {
-                $majorLabel = ($major->code ? $major->code . ' — ' : '') . $major->name;
-                $selectedMajorCode = $major->code ?: ('jurusan-' . $major->id);
+                $majorLabel = ($major->code ? $major->code.' — ' : '').$major->name;
+                $selectedMajorCode = $major->code ?: ('jurusan-'.$major->id);
             }
         }
 
         $companyLabel = 'Semua Perusahaan (DU/DI)';
-        if (!empty($filters['company_id']) && $filters['company_id'] !== 'all') {
+        if (! empty($filters['company_id']) && $filters['company_id'] !== 'all') {
             $company = Company::where('school_id', $schoolId)->find((int) $filters['company_id']);
             if ($company) {
                 $companyLabel = $company->name;
@@ -110,7 +110,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
         }
 
         $teacherLabel = 'Semua Guru Pembimbing';
-        if (!empty($filters['teacher_id']) && $filters['teacher_id'] !== 'all') {
+        if (! empty($filters['teacher_id']) && $filters['teacher_id'] !== 'all') {
             $teacher = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
                 ->with('user')
                 ->find((int) $filters['teacher_id']);
@@ -170,7 +170,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             ],
             'date' => ['required', 'date'],
             'missing_types' => ['required', 'array', 'min:1'],
-            'missing_types.*' => ['in:' . implode(',', array_keys(AttendanceEscalation::TYPE_LABELS))],
+            'missing_types.*' => ['in:'.implode(',', array_keys(AttendanceEscalation::TYPE_LABELS))],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -208,7 +208,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
                     if ($value !== null && $value !== '' && $value !== 'all') {
-                        if (!Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                        if (! Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
                             $fail('Jurusan yang dipilih tidak valid.');
                         }
                     }
@@ -218,7 +218,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
                     if ($value !== null && $value !== '' && $value !== 'all') {
-                        if (!Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                        if (! Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
                             $fail('Perusahaan (DU/DI) yang dipilih tidak valid.');
                         }
                     }
@@ -245,7 +245,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
                     if ($value !== null && $value !== '' && $value !== 'all') {
-                        if (!Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                        if (! Major::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
                             $fail('Jurusan yang dipilih tidak valid.');
                         }
                     }
@@ -255,7 +255,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
                 'nullable',
                 function (string $attribute, mixed $value, \Closure $fail) use ($schoolId) {
                     if ($value !== null && $value !== '' && $value !== 'all') {
-                        if (!Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
+                        if (! Company::where('school_id', $schoolId)->where('id', (int) $value)->exists()) {
                             $fail('Perusahaan (DU/DI) yang dipilih tidak valid.');
                         }
                     }
@@ -312,7 +312,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
         if ($result['preserved'] > 0) {
             $summaryParts[] = "{$result['preserved']} presensi dipertahankan karena sudah ada foto selfie asli siswa";
         }
-        $detail = !empty($summaryParts) ? ' (' . implode(', ', $summaryParts) . ')' : '';
+        $detail = ! empty($summaryParts) ? ' ('.implode(', ', $summaryParts).')' : '';
 
         return back()->with('success', "Override massal ({$massOverride->scope_label}) berhasil dibatalkan{$detail}.");
     }

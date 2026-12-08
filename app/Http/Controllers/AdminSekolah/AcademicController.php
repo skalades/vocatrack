@@ -25,10 +25,10 @@ class AcademicController extends BaseAdminSekolahController
         $classes = SchoolClass::where('school_id', $schoolId)
             ->with(['major', 'homeroomTeacher.user'])
             ->get();
-        $teachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId)->where('is_active', true))
+        $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('is_active', true))
             ->with('user')
             ->get()
-            ->sortBy(fn($t) => mb_strtolower($t->user->name ?? ''))
+            ->sortBy(fn ($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
 
         return view('adminsekolah.majors', compact('majors', 'classes', 'teachers'));
@@ -65,7 +65,7 @@ class AcademicController extends BaseAdminSekolahController
             'default_pkl_duration_months' => ['nullable', 'integer', 'min:1', 'max:24'],
             'head_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
             ],
         ], [
             'code.unique' => 'Kode jurusan ini sudah digunakan.',
@@ -92,6 +92,7 @@ class AcademicController extends BaseAdminSekolahController
         }
 
         $major->delete();
+
         return back()->with('success', 'Jurusan berhasil dihapus.');
     }
 
@@ -121,7 +122,7 @@ class AcademicController extends BaseAdminSekolahController
             'is_active' => $request->boolean('is_active', true),
         ]);
 
-        return back()->with('success', 'Capaian Pembelajaran (CP) berhasil ditambahkan ke jurusan ' . $major->code . '.');
+        return back()->with('success', 'Capaian Pembelajaran (CP) berhasil ditambahkan ke jurusan '.$major->code.'.');
     }
 
     public function updateMajorCompetency(Request $request, LearningObjective $learningObjective)
@@ -167,7 +168,7 @@ class AcademicController extends BaseAdminSekolahController
         $schoolId = $this->getSchoolId();
 
         $major = Major::where('school_id', $schoolId)->findOrFail($request->major_id);
-        if ($request->grade_level === 'XIII' && !$major->isFourYearProgram()) {
+        if ($request->grade_level === 'XIII' && ! $major->isFourYearProgram()) {
             return back()->withErrors(['grade_level' => "Tingkat Kelas XIII hanya diperuntukkan bagi jurusan program 4 tahun ({$major->name} saat ini disetel program 3 tahun)."]);
         }
 
@@ -192,7 +193,7 @@ class AcademicController extends BaseAdminSekolahController
             'major_id' => ['required', Rule::exists('majors', 'id')->where('school_id', $schoolId)],
             'homeroom_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
             ],
             'name' => [
                 'required', 'string', 'max:50',
@@ -206,7 +207,7 @@ class AcademicController extends BaseAdminSekolahController
         ]);
 
         $major = Major::where('school_id', $schoolId)->findOrFail($request->major_id);
-        if ($request->grade_level === 'XIII' && !$major->isFourYearProgram()) {
+        if ($request->grade_level === 'XIII' && ! $major->isFourYearProgram()) {
             return back()->withErrors(['grade_level' => "Tingkat Kelas XIII hanya diperuntukkan bagi jurusan program 4 tahun ({$major->name} saat ini disetel program 3 tahun)."]);
         }
 
@@ -231,6 +232,7 @@ class AcademicController extends BaseAdminSekolahController
         }
 
         $schoolClass->delete();
+
         return back()->with('success', 'Rombel kelas berhasil dihapus.');
     }
 
@@ -274,6 +276,7 @@ class AcademicController extends BaseAdminSekolahController
         );
 
         $msg = "Proses kenaikan kelas berhasil: {$stats['promoted_students_count']} siswa naik tingkat, {$stats['graduated_students_count']} siswa dinyatakan lulus (alumni).";
+
         return back()->with('success', $msg);
     }
 }

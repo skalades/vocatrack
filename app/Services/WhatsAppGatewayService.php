@@ -12,6 +12,7 @@ class WhatsAppGatewayService
      * In-memory message records for testing / simulation.
      */
     protected static array $sentMessages = [];
+
     protected static bool $fake = false;
 
     public static function fake(): void
@@ -49,9 +50,9 @@ class WhatsAppGatewayService
 
         // 08xx -> 628xx
         if (str_starts_with($cleaned, '0')) {
-            $cleaned = '62' . substr($cleaned, 1);
+            $cleaned = '62'.substr($cleaned, 1);
         } elseif (str_starts_with($cleaned, '8')) {
-            $cleaned = '62' . $cleaned;
+            $cleaned = '62'.$cleaned;
         }
 
         return $cleaned;
@@ -63,7 +64,7 @@ class WhatsAppGatewayService
     public static function isValidIndonesianNumber(?string $phone): bool
     {
         $normalized = self::normalizePhoneNumber($phone);
-        if (!$normalized) {
+        if (! $normalized) {
             return false;
         }
 
@@ -78,8 +79,9 @@ class WhatsAppGatewayService
     {
         $phone = self::normalizePhoneNumber($targetPhone);
 
-        if (!$phone || !self::isValidIndonesianNumber($phone)) {
+        if (! $phone || ! self::isValidIndonesianNumber($phone)) {
             Log::warning("[WhatsAppGateway] Nomor telepon tidak valid: {$targetPhone}");
+
             return false;
         }
 
@@ -90,6 +92,7 @@ class WhatsAppGatewayService
                 'sent_at' => now()->toIso8601String(),
             ];
             Log::info("[WhatsAppGateway Fake] Mengirim ke {$phone}: {$message}");
+
             return true;
         }
 
@@ -105,6 +108,7 @@ class WhatsAppGatewayService
                 'message' => $message,
                 'sent_at' => now()->toIso8601String(),
             ];
+
             return true;
         }
 
@@ -121,10 +125,12 @@ class WhatsAppGatewayService
 
                 if ($response->successful()) {
                     Log::info("[WhatsAppGateway Fonnte] Sukses terkirim ke {$phone}");
+
                     return true;
                 }
 
                 Log::error("[WhatsAppGateway Fonnte] Gagal: HTTP {$response->status()} - {$response->body()}");
+
                 return false;
             }
 
@@ -139,10 +145,12 @@ class WhatsAppGatewayService
 
                 if ($response->successful()) {
                     Log::info("[WhatsAppGateway Wablas] Sukses terkirim ke {$phone}");
+
                     return true;
                 }
 
                 Log::error("[WhatsAppGateway Wablas] Gagal: HTTP {$response->status()} - {$response->body()}");
+
                 return false;
             }
 
@@ -158,17 +166,21 @@ class WhatsAppGatewayService
 
                 if ($response->successful()) {
                     Log::info("[WhatsAppGateway Custom] Sukses terkirim ke {$phone}");
+
                     return true;
                 }
 
                 Log::error("[WhatsAppGateway Custom] Gagal kirim ke {$phone}: HTTP {$response->status()} - {$response->body()}");
+
                 return false;
             }
 
             Log::warning("[WhatsAppGateway] Provider '{$provider}' tidak dikenal.");
+
             return false;
         } catch (\Throwable $e) {
-            Log::error("[WhatsAppGateway] Exception saat mengirim pesan ke {$phone}: " . $e->getMessage());
+            Log::error("[WhatsAppGateway] Exception saat mengirim pesan ke {$phone}: ".$e->getMessage());
+
             return false;
         }
     }

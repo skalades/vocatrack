@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Channels\WhatsAppChannel;
-use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Major;
@@ -41,10 +40,15 @@ class SuperAdminTenantFeatureTogglesTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $superAdmin;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected Company $company;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void
@@ -294,7 +298,7 @@ class SuperAdminTenantFeatureTogglesTest extends TestCase
         );
 
         $channel = app(WhatsAppChannel::class);
-        $notification = new DummyWhatsAppNotification();
+        $notification = new DummyWhatsAppNotification;
 
         $channel->send($this->studentUser, $notification);
 

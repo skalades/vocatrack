@@ -5,15 +5,17 @@ namespace App\Exports\Sheets;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class TeacherAccountsDataSheet implements FromCollection, WithTitle, WithEvents, WithColumnFormatting
+class TeacherAccountsDataSheet extends StringValueBinder implements FromCollection, WithColumnFormatting, WithCustomValueBinder, WithEvents, WithTitle
 {
     public function __construct(
         protected Collection $teachers,
@@ -82,7 +84,7 @@ class TeacherAccountsDataSheet implements FromCollection, WithTitle, WithEvents,
             }
 
             $defaultPassword = 'password';
-            $studentCount = $teacher->studentPkls ? $teacher->studentPkls->count() . ' Siswa' : '0 Siswa';
+            $studentCount = $teacher->studentPkls ? $teacher->studentPkls->count().' Siswa' : '0 Siswa';
             $status = ($user && $user->is_active) ? 'Aktif' : 'Nonaktif';
             $phone = $user?->profile?->phone ?? '-';
 

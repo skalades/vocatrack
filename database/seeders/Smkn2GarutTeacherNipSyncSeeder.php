@@ -32,7 +32,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
     public function run(): void
     {
         $school = School::where('npsn', self::SCHOOL_NPSN)->first();
-        if (!$school) {
+        if (! $school) {
             $this->command?->warn('SMKN 2 Garut (NPSN 20209203) belum ditemukan. Seeder dilewati.');
 
             return;
@@ -61,7 +61,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
 
             $indexUser = function (User $user) use (&$byEmail, &$byNip, &$byBaseName, &$byCompactName): void {
                 $byEmail[Str::lower($user->email)] = $user;
-                if ($user->teacher && !empty($user->teacher->nip)) {
+                if ($user->teacher && ! empty($user->teacher->nip)) {
                     $byNip[(string) $user->teacher->nip] = $user;
                 }
                 [$baseKey, $compactKey] = self::normalizeNameKeys($user->name);
@@ -84,7 +84,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
                 }
 
                 // Baris Kepala Sekolah: perbarui SchoolSetting kepsek_nip tanpa membuat record Teacher palsu
-                if (!empty($entry['is_principal'])) {
+                if (! empty($entry['is_principal'])) {
                     if ($nip !== null) {
                         SchoolSetting::updateOrCreate(
                             ['school_id' => $school->id, 'key' => 'kepsek_nip'],
@@ -92,6 +92,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
                         );
                     }
                     $stats['updated_nip']++;
+
                     continue;
                 }
 
@@ -118,6 +119,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
 
                     $user->setRelation('teacher', $teacher);
                     $indexUser($user);
+
                     continue;
                 }
 
@@ -153,10 +155,10 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
 
         $this->command?->info(
             "Smkn2GarutTeacherNipSyncSeeder selesai ({$school->name}): "
-            . "{$stats['updated_nip']} NIP disinkronkan, "
-            . "{$stats['already_synced']} sudah sesuai, "
-            . "{$stats['created_teacher']} akun guru baru dibuat, "
-            . "{$stats['without_nip']} non-ASN tanpa NIP."
+            ."{$stats['updated_nip']} NIP disinkronkan, "
+            ."{$stats['already_synced']} sudah sesuai, "
+            ."{$stats['created_teacher']} akun guru baru dibuat, "
+            ."{$stats['without_nip']} non-ASN tanpa NIP."
         );
     }
 
@@ -174,7 +176,7 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
         array $byBaseName,
         array $byCompactName
     ): ?User {
-        if (!empty($entry['nip']) && isset($byNip[$entry['nip']])) {
+        if (! empty($entry['nip']) && isset($byNip[$entry['nip']])) {
             return $byNip[$entry['nip']];
         }
 
@@ -228,14 +230,14 @@ class Smkn2GarutTeacherNipSyncSeeder extends Seeder
     private function generateUniqueEmail(string $name, ?string $preferredEmail, array $byEmail): string
     {
         $baseEmail = $preferredEmail;
-        if (!$baseEmail) {
+        if (! $baseEmail) {
             [$baseKey] = self::normalizeNameKeys($name);
             $slug = Str::slug($baseKey, '.');
-            $baseEmail = ($slug !== '' ? $slug : 'guru') . '@smkn2garut.sch.id';
+            $baseEmail = ($slug !== '' ? $slug : 'guru').'@smkn2garut.sch.id';
         }
 
         $candidate = Str::lower($baseEmail);
-        if (!isset($byEmail[$candidate]) && !User::where('email', $candidate)->exists()) {
+        if (! isset($byEmail[$candidate]) && ! User::where('email', $candidate)->exists()) {
             return $candidate;
         }
 

@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
@@ -16,8 +17,11 @@ class AuthWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $studentUser;
+
     protected Student $student;
 
     protected function setUp(): void
@@ -261,7 +265,7 @@ class AuthWorkflowTest extends TestCase
         ]);
 
         $response->assertSessionHas('success');
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewAdminPass12345!', $this->adminUser->fresh()->password));
+        $this->assertTrue(Hash::check('NewAdminPass12345!', $this->adminUser->fresh()->password));
 
         $this->assertDatabaseHas('activity_logs', [
             'action' => 'password_changed_self',
@@ -281,7 +285,7 @@ class AuthWorkflowTest extends TestCase
         ]);
 
         $response->assertSessionHas('success');
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('SiswaBaruPass888!', $this->studentUser->fresh()->password));
+        $this->assertTrue(Hash::check('SiswaBaruPass888!', $this->studentUser->fresh()->password));
     }
 
     public function test_change_password_fails_with_invalid_current_password(): void
@@ -295,7 +299,7 @@ class AuthWorkflowTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors('current_password');
-        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('SiswaBaruPass888!', $this->studentUser->fresh()->password));
+        $this->assertFalse(Hash::check('SiswaBaruPass888!', $this->studentUser->fresh()->password));
     }
 
     public function test_change_password_fails_when_same_as_current_or_mismatched(): void
@@ -377,7 +381,7 @@ class AuthWorkflowTest extends TestCase
         $defaultUser->refresh();
         $this->assertFalse($defaultUser->isUsingDefaultPassword());
         $this->assertFalse($defaultUser->must_change_password);
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('SandiBaruSiswa99!', $defaultUser->password));
+        $this->assertTrue(Hash::check('SandiBaruSiswa99!', $defaultUser->password));
 
         $this->assertDatabaseHas('activity_logs', [
             'action' => 'password_changed_first_login',

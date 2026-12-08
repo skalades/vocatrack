@@ -28,11 +28,17 @@ class MultiCompanyPerPeriodPklTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected Student $student;
+
     protected Teacher $teacher;
+
     protected Company $companyA;
+
     protected Company $companyB;
+
     protected PklPeriod $period;
 
     protected function setUp(): void

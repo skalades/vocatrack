@@ -10,6 +10,7 @@ use App\Models\IncidentReport;
 use App\Models\Journal;
 use App\Models\Major;
 use App\Models\PklPeriod;
+use App\Models\PlatformSetting;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -22,8 +23,13 @@ use App\Notifications\JournalStatusUpdatedNotification;
 use App\Notifications\RequestStatusUpdatedNotification;
 use App\Services\AnnouncementService;
 use Carbon\Carbon;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Minishlink\WebPush\MessageSentReport;
 use NotificationChannels\WebPush\WebPushChannel;
 use Tests\TestCase;
 
@@ -32,11 +38,17 @@ class WebPushNotificationTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private Major $rpl;
+
     private Major $dkv;
+
     private User $teacherUser;
+
     private User $studentUser;
+
     private User $otherStudentUser;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -241,15 +253,15 @@ class WebPushNotificationTest extends TestCase
         $this->assertContains(WebPushChannel::class, $incidentNotif->via($this->studentUser));
 
         $pushArray = $journalNotif->toWebPush($this->studentUser, $journalNotif)->toArray();
-        $expectedLogo = \App\Models\PlatformSetting::getPwaLogoPath();
+        $expectedLogo = PlatformSetting::getPwaLogoPath();
         $this->assertSame($expectedLogo, $pushArray['icon']);
         $this->assertSame($expectedLogo, $pushArray['badge']);
         $this->assertSame('/siswa/jurnal', $pushArray['data']['url']);
 
         // Saat Super Admin mengunggah logo sistem kustom, ikon Web Push & manifest mengikuti logo sistem saja
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Http\UploadedFile::fake()->image('system_custom.png', 512, 512)->storeAs('branding', 'system_custom.png', 'public');
-        \App\Models\PlatformSetting::set('system_logo', 'branding/system_custom.png');
+        Storage::fake('public');
+        UploadedFile::fake()->image('system_custom.png', 512, 512)->storeAs('branding', 'system_custom.png', 'public');
+        PlatformSetting::set('system_logo', 'branding/system_custom.png');
         $this->artisan('vokatrack:sync-pwa')->assertSuccessful();
 
         $customPush = $journalNotif->toWebPush($this->studentUser, $journalNotif)->toArray();
@@ -259,7 +271,7 @@ class WebPushNotificationTest extends TestCase
         $this->assertCount(3, $teacherManifest['icons']);
         $this->assertStringContainsString('system_custom.png', $teacherManifest['icons'][0]['src']);
 
-        \App\Models\PlatformSetting::forget('system_logo');
+        PlatformSetting::forget('system_logo');
         $this->artisan('vokatrack:sync-pwa')->assertSuccessful();
     }
 
@@ -342,9 +354,9 @@ class WebPushNotificationTest extends TestCase
             ]);
 
         // 4. Pengiriman sukses melalui WebPushChannel mock -> 200 OK
-        $successReport = new \Minishlink\WebPush\MessageSentReport(
-            new \GuzzleHttp\Psr7\Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
-            new \GuzzleHttp\Psr7\Response(201),
+        $successReport = new MessageSentReport(
+            new Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
+            new Response(201),
             true
         );
         $mockChannel = \Mockery::mock(WebPushChannel::class);
@@ -357,9 +369,9 @@ class WebPushNotificationTest extends TestCase
             ->assertJson(['ok' => true]);
 
         // 5. Subscription kedaluwarsa (410 Gone) -> 410 JSON + resubscribe=true
-        $expiredReport = new \Minishlink\WebPush\MessageSentReport(
-            new \GuzzleHttp\Psr7\Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
-            new \GuzzleHttp\Psr7\Response(410),
+        $expiredReport = new MessageSentReport(
+            new Request('POST', 'https://fcm.googleapis.com/fcm/send/sample-test-endpoint'),
+            new Response(410),
             false,
             'Gone'
         );

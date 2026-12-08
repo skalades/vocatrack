@@ -6,16 +6,19 @@ use App\Traits\BelongsToSchool;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Support\Facades\DB;
 
 class Attendance extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     /**
      * Status presensi yang menandakan siswa aktif bekerja/hadir di hari tersebut
      * sehingga berhak dan berkewajiban mengisi jurnal harian.
      */
     public const PRESENT_STATUSES = ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'];
+
     public const NON_WORKING_STATUSES = ['izin', 'sakit', 'alfa'];
 
     public static function isPresentStatus(?string $status): bool
@@ -103,7 +106,7 @@ class Attendance extends Model
 
         if (
             $this->checkin_overridden_at === null
-            && !empty($this->checkout_time)
+            && ! empty($this->checkout_time)
             && empty($this->checkout_photo_path)
             && is_string($this->checkout_notes)
         ) {
@@ -117,14 +120,14 @@ class Attendance extends Model
 
     public function canOverrideCheckin(): bool
     {
-        return !$this->isCheckinOverridden();
+        return ! $this->isCheckinOverridden();
     }
 
     public function canOverrideCheckout(): bool
     {
         return $this->isPresentForJournal()
             && empty($this->checkout_time)
-            && !$this->isCheckoutOverridden();
+            && ! $this->isCheckoutOverridden();
     }
 
     /**
@@ -162,7 +165,7 @@ class Attendance extends Model
         return $this->belongsTo(User::class, 'checkout_overridden_by');
     }
 
-    public function student(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
+    public function student(): HasOneThrough
     {
         return $this->hasOneThrough(
             Student::class,
@@ -190,7 +193,7 @@ class Attendance extends Model
      */
     public function scopeForDate($query, string $date)
     {
-        return \Illuminate\Support\Facades\DB::getDriverName() === 'sqlite'
+        return DB::getDriverName() === 'sqlite'
             ? $query->whereDate('date', $date)
             : $query->where('date', $date);
     }

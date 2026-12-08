@@ -140,7 +140,7 @@ class PdfReportLogoAndWatermarkTest extends TestCase
             $su = User::create([
                 'school_id' => $school->id,
                 'name' => "Siswa {$name}",
-                'email' => strtolower($name) . '@wm.sch.id',
+                'email' => strtolower($name).'@wm.sch.id',
                 'password' => bcrypt('password'),
                 'role' => 'siswa',
                 'is_active' => true,

@@ -179,8 +179,8 @@ tbody tr:hover td.table-sticky-right {
 }
 .focus-ring:focus {
     outline: none;
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    border-color: var(--color-forest);
+    box-shadow: 0 0 0 3px rgba(11, 43, 37, 0.16);
 }
 
 /* ==========================================================================

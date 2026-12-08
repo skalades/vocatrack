@@ -160,7 +160,7 @@ class StudentCredentialsExportTest extends TestCase
         $this->assertInstanceOf(CompanyStudentsSheet::class, $sheets[4]);
 
         $binary = Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX);
-        $tmpPath = tempnam(sys_get_temp_dir(), 'student_export_') . '.xlsx';
+        $tmpPath = tempnam(sys_get_temp_dir(), 'student_export_').'.xlsx';
         file_put_contents($tmpPath, $binary);
 
         try {

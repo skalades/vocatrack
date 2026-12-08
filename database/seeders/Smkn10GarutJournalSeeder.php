@@ -24,7 +24,7 @@ class Smkn10GarutJournalSeeder extends Seeder
         $workdays = [];
         $cursor = Carbon::today()->subDay();
         while (count($workdays) < 7) {
-            if (!$cursor->isWeekend()) {
+            if (! $cursor->isWeekend()) {
                 $workdays[] = $cursor->copy();
             }
             $cursor->subDay();
@@ -248,7 +248,7 @@ class Smkn10GarutJournalSeeder extends Seeder
 
         foreach ($journalDatasets as $studentEmail => $entries) {
             $user = User::where('email', $studentEmail)->first();
-            if (!$user || !$user->student) {
+            if (! $user || ! $user->student) {
                 continue;
             }
 
@@ -256,7 +256,7 @@ class Smkn10GarutJournalSeeder extends Seeder
                 ->where('school_id', $school->id)
                 ->first();
 
-            if (!$spkl) {
+            if (! $spkl) {
                 continue;
             }
 
@@ -271,12 +271,12 @@ class Smkn10GarutJournalSeeder extends Seeder
                 $attendance = Attendance::where('student_pkl_id', $spkl->id)
                     ->where(function ($q) use ($dateStr) {
                         $q->where('date', $dateStr)
-                          ->orWhere('date', 'like', $dateStr . '%');
+                            ->orWhere('date', 'like', $dateStr.'%');
                     })
                     ->first();
 
-                if (!$attendance) {
-                    $attendance = new Attendance();
+                if (! $attendance) {
+                    $attendance = new Attendance;
                     $attendance->school_id = $school->id;
                     $attendance->student_pkl_id = $spkl->id;
                     $attendance->date = $dateStr;
@@ -298,12 +298,12 @@ class Smkn10GarutJournalSeeder extends Seeder
                 $journal = Journal::where('student_pkl_id', $spkl->id)
                     ->where(function ($q) use ($dateStr) {
                         $q->where('date', $dateStr)
-                          ->orWhere('date', 'like', $dateStr . '%');
+                            ->orWhere('date', 'like', $dateStr.'%');
                     })
                     ->first();
 
-                if (!$journal) {
-                    $journal = new Journal();
+                if (! $journal) {
+                    $journal = new Journal;
                     $journal->school_id = $school->id;
                     $journal->student_pkl_id = $spkl->id;
                     $journal->date = $dateStr;

@@ -26,15 +26,15 @@ class CompanyScheduleController extends Controller
     public static function registerRoutes(string $baseUri, string $namePrefix): void
     {
         Route::get($baseUri, [self::class, 'index'])->name($namePrefix);
-        Route::get($baseUri . '/export-excel', [self::class, 'exportMatrix'])->name($namePrefix . '.export');
-        Route::post($baseUri . '/import-excel', [self::class, 'importMatrix'])->name($namePrefix . '.import');
-        Route::post($baseUri . '/groups', [self::class, 'storeGroup'])->name($namePrefix . '.groups.store');
-        Route::put($baseUri . '/groups/{group}', [self::class, 'updateGroup'])->name($namePrefix . '.groups.update');
-        Route::delete($baseUri . '/groups/{group}', [self::class, 'destroyGroup'])->name($namePrefix . '.groups.destroy');
-        Route::post($baseUri . '/assign', [self::class, 'assignStudents'])->name($namePrefix . '.assign');
-        Route::delete($baseUri . '/assignments/{assignment}', [self::class, 'destroyAssignment'])->name($namePrefix . '.assignments.destroy');
-        Route::post($baseUri . '/overrides', [self::class, 'storeOverride'])->name($namePrefix . '.overrides.store');
-        Route::delete($baseUri . '/overrides/{override}', [self::class, 'destroyOverride'])->name($namePrefix . '.overrides.destroy');
+        Route::get($baseUri.'/export-excel', [self::class, 'exportMatrix'])->name($namePrefix.'.export');
+        Route::post($baseUri.'/import-excel', [self::class, 'importMatrix'])->name($namePrefix.'.import');
+        Route::post($baseUri.'/groups', [self::class, 'storeGroup'])->name($namePrefix.'.groups.store');
+        Route::put($baseUri.'/groups/{group}', [self::class, 'updateGroup'])->name($namePrefix.'.groups.update');
+        Route::delete($baseUri.'/groups/{group}', [self::class, 'destroyGroup'])->name($namePrefix.'.groups.destroy');
+        Route::post($baseUri.'/assign', [self::class, 'assignStudents'])->name($namePrefix.'.assign');
+        Route::delete($baseUri.'/assignments/{assignment}', [self::class, 'destroyAssignment'])->name($namePrefix.'.assignments.destroy');
+        Route::post($baseUri.'/overrides', [self::class, 'storeOverride'])->name($namePrefix.'.overrides.store');
+        Route::delete($baseUri.'/overrides/{override}', [self::class, 'destroyOverride'])->name($namePrefix.'.overrides.destroy');
     }
 
     public function __construct(
@@ -196,7 +196,7 @@ class CompanyScheduleController extends Controller
         }
 
         $count = $placements->count();
-        $modeLabel = $startDate ? ('mulai ' . $startDate->format('d M Y')) : 'sebagai jadwal dasar';
+        $modeLabel = $startDate ? ('mulai '.$startDate->format('d M Y')) : 'sebagai jadwal dasar';
 
         return back()->with('success', "Berhasil menetapkan {$count} siswa ke {$group->name} ({$modeLabel}).");
     }
@@ -211,7 +211,7 @@ class CompanyScheduleController extends Controller
             ->findOrFail($request->route('assignment'));
 
         abort_if(
-            !$assignment->studentPkl || $assignment->studentPkl->company_id !== $company->id,
+            ! $assignment->studentPkl || $assignment->studentPkl->company_id !== $company->id,
             403,
             'Penugasan shift bukan milik perusahaan ini.'
         );
@@ -345,14 +345,14 @@ class CompanyScheduleController extends Controller
         if ($result['groups_created'] > 0) {
             $msg .= ", {$result['groups_created']} grup baru dibuat";
         }
-        if (!empty($result['unmatched_names'])) {
+        if (! empty($result['unmatched_names'])) {
             $preview = implode(', ', array_slice($result['unmatched_names'], 0, 5));
-            $extra = count($result['unmatched_names']) > 5 ? ' (+' . (count($result['unmatched_names']) - 5) . ' lainnya)' : '';
+            $extra = count($result['unmatched_names']) > 5 ? ' (+'.(count($result['unmatched_names']) - 5).' lainnya)' : '';
             $msg .= ". Tidak ditemukan di DU/DI ini: {$preview}{$extra}";
         }
 
         return redirect()
-            ->to($this->buildRouteMap($ctx['routePrefix'], $company)['index'] . '?month=' . $monthStart->format('Y-m'))
+            ->to($this->buildRouteMap($ctx['routePrefix'], $company)['index'].'?month='.$monthStart->format('Y-m'))
             ->with('success', $msg);
     }
 
@@ -484,7 +484,7 @@ class CompanyScheduleController extends Controller
 
                 $group = $daySchedule['work_group'];
                 $hours = $daySchedule['work_hours'];
-                $hoursText = substr($hours['checkin_start'] ?? '06:00', 0, 5) . '–' . substr($hours['checkout_start'] ?? '16:00', 0, 5);
+                $hoursText = substr($hours['checkin_start'] ?? '06:00', 0, 5).'–'.substr($hours['checkout_start'] ?? '16:00', 0, 5);
 
                 $cells[] = [
                     'day' => $cursor->day,
@@ -494,10 +494,10 @@ class CompanyScheduleController extends Controller
                     'is_override' => $daySchedule['is_override'],
                     'color' => $group?->color ?? 'slate',
                     'group_name' => $group?->name ?? 'Default DU/DI',
-                    'tooltip' => !$coversPlacement
+                    'tooltip' => ! $coversPlacement
                         ? 'Di luar periode penempatan'
                         : ($daySchedule['schedule_reason']
-                            ? $daySchedule['schedule_reason'] . ($isWork ? " ({$hoursText})" : '')
+                            ? $daySchedule['schedule_reason'].($isWork ? " ({$hoursText})" : '')
                             : ($isWork ? "Masuk ({$hoursText})" : 'Libur')),
                 ];
                 $cursor->addDay();
@@ -527,11 +527,11 @@ class CompanyScheduleController extends Controller
     protected function resolveContext(Request $request): array
     {
         $user = Auth::user();
-        abort_if(!$user, 403);
+        abort_if(! $user, 403);
 
         if ($user->role === 'pembimbing-dudi') {
             $supervisor = $user->supervisor;
-            abort_if(!$supervisor || !$supervisor->company, 403, 'Profil pembimbing DU/DI tidak ditemukan.');
+            abort_if(! $supervisor || ! $supervisor->company, 403, 'Profil pembimbing DU/DI tidak ditemukan.');
 
             return [
                 'company' => $supervisor->company,
@@ -553,8 +553,8 @@ class CompanyScheduleController extends Controller
         if ($request->routeIs('kajur.*')) {
             $teacher = $user->teacher;
             $major = $teacher ? Major::where('school_id', $user->school_id)->where('head_teacher_id', $teacher->id)->first() : null;
-            abort_if(!$major, 403, 'Anda bukan Kepala Jurusan.');
-            abort_if(!$company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
+            abort_if(! $major, 403, 'Anda bukan Kepala Jurusan.');
+            abort_if(! $company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
 
             return [
                 'company' => $company,
@@ -590,12 +590,12 @@ class CompanyScheduleController extends Controller
             'prefix' => $routePrefix,
             'company_param' => $companyParam,
             'index' => route($routePrefix, $companyParam),
-            'export_excel' => route($routePrefix . '.export', $companyParam),
-            'import_excel' => route($routePrefix . '.import', $companyParam),
-            'groups_store' => route($routePrefix . '.groups.store', $companyParam),
-            'groups_update_template' => route($routePrefix . '.groups.update', array_merge($companyParam, ['group' => '__ID__'])),
-            'assign' => route($routePrefix . '.assign', $companyParam),
-            'overrides_store' => route($routePrefix . '.overrides.store', $companyParam),
+            'export_excel' => route($routePrefix.'.export', $companyParam),
+            'import_excel' => route($routePrefix.'.import', $companyParam),
+            'groups_store' => route($routePrefix.'.groups.store', $companyParam),
+            'groups_update_template' => route($routePrefix.'.groups.update', array_merge($companyParam, ['group' => '__ID__'])),
+            'assign' => route($routePrefix.'.assign', $companyParam),
+            'overrides_store' => route($routePrefix.'.overrides.store', $companyParam),
         ];
     }
 }

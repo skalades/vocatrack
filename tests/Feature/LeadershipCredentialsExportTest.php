@@ -23,6 +23,7 @@ class LeadershipCredentialsExportTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $admin;
 
     protected function setUp(): void

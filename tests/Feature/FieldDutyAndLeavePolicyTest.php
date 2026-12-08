@@ -28,11 +28,17 @@ class FieldDutyAndLeavePolicyTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $teacherUser;
+
     private Teacher $teacher;
+
     private User $dudiUser;
+
     private Company $company;
+
     private User $studentUser;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -414,7 +420,7 @@ class FieldDutyAndLeavePolicyTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-07 09:00:00'));
 
         // 1. Large HEIC file (> 2MB, simulating iPhone camera photo)
-        $heicBinary = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1" . str_repeat('A', 4096);
+        $heicBinary = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1".str_repeat('A', 4096);
         $heicFile = UploadedFile::fake()->createWithContent('surat-dokter.heic', $heicBinary);
 
         $resHeic = $this->actingAs($this->studentUser)->post(route('student.request.store'), [

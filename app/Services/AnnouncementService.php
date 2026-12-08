@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 class AnnouncementService
 {
     public const MAX_IMAGES = 5;
+
     /**
      * Get scoped announcements for the authenticated user with optional filtering.
      */
@@ -29,29 +30,29 @@ class AnnouncementService
             ->forUser($user);
 
         // Siswa & DUDI only see active announcements
-        if (!in_array($user->role, ['super-admin', 'admin-sekolah'])) {
+        if (! in_array($user->role, ['super-admin', 'admin-sekolah'])) {
             $query->active();
         }
 
         // Filter by category
-        if (!empty($filters['category']) && $filters['category'] !== 'all') {
+        if (! empty($filters['category']) && $filters['category'] !== 'all') {
             $query->where('category', $filters['category']);
         }
 
         // Filter by major (useful for admin/teacher filters)
-        if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+        if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
             $query->where(function (Builder $q) use ($filters) {
                 $q->where('target_major_id', $filters['major_id'])
-                  ->orWhereNull('target_major_id');
+                    ->orWhereNull('target_major_id');
             });
         }
 
         // Search in title and content
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function (Builder $q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('content', 'like', "%{$search}%");
+                    ->orWhere('content', 'like', "%{$search}%");
             });
         }
 
@@ -154,12 +155,12 @@ class AnnouncementService
                 'content' => $data['content'],
                 'category' => $data['category'] ?? 'umum',
                 'image_path' => $storedPaths[0] ?? null,
-                'image_paths' => !empty($storedPaths) ? $storedPaths : null,
+                'image_paths' => ! empty($storedPaths) ? $storedPaths : null,
                 'target_role' => $targets['target_role'],
                 'target_major_id' => $targets['target_major_id'],
                 'target_company_id' => $targets['target_company_id'],
-                'is_pinned' => !empty($data['is_pinned']),
-                'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : true,
+                'is_pinned' => ! empty($data['is_pinned']),
+                'is_active' => isset($data['is_active']) ? (bool) $data['is_active'] : true,
                 'published_at' => Carbon::now(),
             ]);
         } catch (\Throwable $e) {
@@ -246,6 +247,7 @@ class AnnouncementService
                 $pq->where('company_id', $companyId)
                     ->whereIn('status', ['assigned', 'active']);
             });
+
             return;
         }
 
@@ -254,6 +256,7 @@ class AnnouncementService
                 $pq->where('company_id', $companyId)
                     ->whereNotIn('status', ['withdrawn', 'canceled']);
             });
+
             return;
         }
 
@@ -272,11 +275,11 @@ class AnnouncementService
         $targetRole = $data['target_role'] ?? $existing?->target_role ?? 'all';
         $hasMajorKey = array_key_exists('target_major_id', $data);
         $rawMajor = $hasMajorKey ? $data['target_major_id'] : $existing?->target_major_id;
-        $targetMajorId = ($targetRole !== 'kepala-sekolah' && !empty($rawMajor)) ? (int) $rawMajor : null;
+        $targetMajorId = ($targetRole !== 'kepala-sekolah' && ! empty($rawMajor)) ? (int) $rawMajor : null;
 
         $hasCompanyKey = array_key_exists('target_company_id', $data);
         $rawCompany = $hasCompanyKey ? $data['target_company_id'] : $existing?->target_company_id;
-        $targetCompanyId = ($targetMajorId !== null && !empty($rawCompany)) ? (int) $rawCompany : null;
+        $targetCompanyId = ($targetMajorId !== null && ! empty($rawCompany)) ? (int) $rawCompany : null;
 
         return [
             'target_role' => $targetRole,
@@ -296,6 +299,7 @@ class AnnouncementService
 
         if ($role === 'siswa') {
             $query->whereHas('student.class', fn (Builder $q) => $q->where('major_id', $majorId));
+
             return;
         }
 
@@ -306,6 +310,7 @@ class AnnouncementService
                     ->orWhereHas('homeroomClasses', fn (Builder $q) => $q->where('major_id', $majorId))
                     ->orWhereHas('studentPkls.student.class', fn (Builder $q) => $q->where('major_id', $majorId));
             });
+
             return;
         }
 
@@ -333,12 +338,12 @@ class AnnouncementService
         $wasActive = (bool) $announcement->is_active;
         $currentPaths = $announcement->all_image_paths;
 
-        if ($removeImage && !empty($currentPaths)) {
+        if ($removeImage && ! empty($currentPaths)) {
             foreach ($currentPaths as $oldPath) {
                 Storage::disk('public')->delete($oldPath);
             }
             $currentPaths = [];
-        } elseif (!empty($removedImagePaths)) {
+        } elseif (! empty($removedImagePaths)) {
             // Hanya hapus path yang benar-benar milik pengumuman ini (cegah path traversal / penghapusan lintas tenant)
             $removeSet = array_flip(array_map('strval', $removedImagePaths));
             $kept = [];
@@ -363,12 +368,12 @@ class AnnouncementService
             'content' => $data['content'] ?? $announcement->content,
             'category' => $data['category'] ?? $announcement->category,
             'image_path' => $finalPaths[0] ?? null,
-            'image_paths' => !empty($finalPaths) ? $finalPaths : null,
+            'image_paths' => ! empty($finalPaths) ? $finalPaths : null,
             'target_role' => $targets['target_role'],
             'target_major_id' => $targets['target_major_id'],
             'target_company_id' => $targets['target_company_id'],
-            'is_pinned' => isset($data['is_pinned']) ? (bool)$data['is_pinned'] : $announcement->is_pinned,
-            'is_active' => isset($data['is_active']) ? (bool)$data['is_active'] : $announcement->is_active,
+            'is_pinned' => isset($data['is_pinned']) ? (bool) $data['is_pinned'] : $announcement->is_pinned,
+            'is_active' => isset($data['is_active']) ? (bool) $data['is_active'] : $announcement->is_active,
         ]);
 
         if ($storedBytes > 0 && $announcement->school_id) {
@@ -428,20 +433,20 @@ class AnnouncementService
             $stored = null;
             try {
                 $compressed = app(ImageCompressionService::class)->compressUploadedFile($imageFile, 1600, 82);
-                if (!empty($compressed['data'])) {
+                if (! empty($compressed['data'])) {
                     $ext = strtolower($compressed['extension'] ?: 'jpg');
-                    $path = "{$dir}/" . Str::random(32) . '.' . $ext;
+                    $path = "{$dir}/".Str::random(32).'.'.$ext;
                     Storage::disk('public')->put($path, $compressed['data']);
                     $stored = $path;
                     $totalBytes += (int) ($compressed['size'] ?? strlen($compressed['data']));
                 }
             } catch (\Throwable $e) {
-                Log::warning('[ANNOUNCEMENT] Fallback simpan gambar tanpa kompresi: ' . $e->getMessage());
+                Log::warning('[ANNOUNCEMENT] Fallback simpan gambar tanpa kompresi: '.$e->getMessage());
             }
 
             if ($stored === null) {
                 $extension = $imageFile->getClientOriginalExtension() ?: 'jpg';
-                $fileName = Str::random(32) . '.' . strtolower($extension);
+                $fileName = Str::random(32).'.'.strtolower($extension);
                 $stored = $imageFile->storeAs($dir, $fileName, 'public');
                 $totalBytes += (int) ($imageFile->getSize() ?: 0);
             }
@@ -459,7 +464,7 @@ class AnnouncementService
      */
     public function togglePin(Announcement $announcement): bool
     {
-        $announcement->is_pinned = !$announcement->is_pinned;
+        $announcement->is_pinned = ! $announcement->is_pinned;
         $announcement->save();
 
         return $announcement->is_pinned;

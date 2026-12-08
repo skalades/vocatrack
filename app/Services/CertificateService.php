@@ -3,23 +3,23 @@
 namespace App\Services;
 
 use App\Jobs\GenerateStudentCertificate;
-use App\Models\Assessment;
 use App\Models\Certificate;
-use App\Models\School;
 use App\Models\StudentPkl;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdfInstance;
 use Illuminate\Bus\Batch;
 use Illuminate\Bus\PendingBatch;
-use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Symfony\Component\HttpFoundation\Response;
 
 class CertificateService
 {
@@ -37,6 +37,7 @@ class CertificateService
         if ($score >= 65) {
             return 'Cukup';
         }
+
         return 'Kurang';
     }
 
@@ -54,6 +55,7 @@ class CertificateService
         if ($score >= 65) {
             return 'C';
         }
+
         return 'D';
     }
 
@@ -62,7 +64,7 @@ class CertificateService
      */
     public function generateForStudentPkl(StudentPkl $studentPkl, array $overrides = []): Certificate
     {
-        if (!$studentPkl->isAssessmentTarget()) {
+        if (! $studentPkl->isAssessmentTarget()) {
             $target = StudentPkl::resolveAssessmentTargetForPeriod($studentPkl->student_id, $studentPkl->pkl_period_id);
             $targetCompany = $target?->company?->name ?? 'penempatan terakhir';
 
@@ -82,12 +84,18 @@ class CertificateService
                 if ($assessment && $assessment->final_score > 0) {
                     $finalScore = (float) $assessment->final_score;
                 } elseif ($assessment) {
-                    // Bobot default: Rata-rata DU/DI 60% + Guru 40%
+                    // Ambil bobot dari pengaturan sekolah (fallback default: 60% DU/DI + 40% Guru)
+                    $rawDudiWeight = (float) ($studentPkl->school?->getSetting('weight_dudi', 60) ?? 60);
+                    $rawGuruWeight = (float) ($studentPkl->school?->getSetting('weight_guru', 40) ?? 40);
+                    $totalWeight = ($rawDudiWeight + $rawGuruWeight) > 0 ? ($rawDudiWeight + $rawGuruWeight) : 100.0;
+                    $dudiRatio = $rawDudiWeight / $totalWeight;
+                    $guruRatio = $rawGuruWeight / $totalWeight;
+
                     $dudiAvg = (($assessment->score_dudi_discipline ?? 80) +
                                 ($assessment->score_dudi_technical ?? 80) +
                                 ($assessment->score_dudi_initiative ?? 80)) / 3;
                     $teacherScore = $assessment->score_teacher_report ?? 80;
-                    $finalScore = round(($dudiAvg * 0.6) + ($teacherScore * 0.4), 2);
+                    $finalScore = round(($dudiAvg * $dudiRatio) + ($teacherScore * $guruRatio), 2);
                 } else {
                     $finalScore = 80.00;
                 }
@@ -104,12 +112,13 @@ class CertificateService
                     'final_predicate' => $predicate,
                     'issued_date' => $issuedDate,
                 ]);
+
                 return $existing;
             }
 
             // Generate nomor urut sertifikat format: PKL/{YEAR}/{SCHOOL_NPSN_OR_ID}/{COUNTER}
             $year = date('Y', strtotime($issuedDate));
-            $schoolIdentifier = $studentPkl->school->npsn ?? ('SCH' . $studentPkl->school_id);
+            $schoolIdentifier = $studentPkl->school->npsn ?? ('SCH'.$studentPkl->school_id);
             $uuid = (string) Str::uuid();
 
             // Mekanisme anti-race condition dengan lock dan loop retry pada duplicate number
@@ -120,7 +129,7 @@ class CertificateService
                     ->lockForUpdate()
                     ->count() + ($attempt - 1) + 1;
 
-                $certificateNumber = sprintf("PKL/%s/%s/%04d", $year, $schoolIdentifier, $count);
+                $certificateNumber = sprintf('PKL/%s/%s/%04d', $year, $schoolIdentifier, $count);
 
                 try {
                     return Certificate::create([
@@ -132,7 +141,7 @@ class CertificateService
                         'final_predicate' => $predicate,
                         'issued_date' => $issuedDate,
                     ]);
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     // Jika tabrakan nomor sertifikat (unique constraint violation), coba nomor urut berikutnya
                     if (str_contains($e->getMessage(), 'certificate_number') || str_contains($e->getMessage(), 'uk_school_certificate_number')) {
                         if ($attempt < $maxAttempts) {
@@ -148,6 +157,7 @@ class CertificateService
                             'final_predicate' => $predicate,
                             'issued_date' => $issuedDate,
                         ]);
+
                         return $existingAfter;
                     }
 
@@ -173,7 +183,7 @@ class CertificateService
         return $query->pluck('id')->all();
     }
 
-    public function dispatchBatchForSchool(int $schoolId, ?int $pklPeriodId = null): \Illuminate\Bus\PendingBatch
+    public function dispatchBatchForSchool(int $schoolId, ?int $pklPeriodId = null): PendingBatch
     {
         $jobs = collect($this->eligibleStudentPklIds($schoolId, $pklPeriodId))
             ->map(fn (int $studentPklId) => new GenerateStudentCertificate($studentPklId))
@@ -224,15 +234,15 @@ class CertificateService
                 'studentPkl.student.user',
                 'studentPkl.student.class',
                 'studentPkl.company',
-                'studentPkl.pklPeriod'
+                'studentPkl.pklPeriod',
             ])
             ->latest('issued_date');
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('certificate_number', 'like', "%{$search}%")
-                  ->orWhereHas('studentPkl.student.user', fn($sq) => $sq->where('name', 'like', "%{$search}%"));
+                    ->orWhereHas('studentPkl.student.user', fn ($sq) => $sq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -250,11 +260,11 @@ class CertificateService
 
         // Pastikan direktori fonts & cache tersedia untuk DomPDF
         $fontDir = storage_path('fonts');
-        if (!file_exists($fontDir)) {
+        if (! file_exists($fontDir)) {
             @mkdir($fontDir, 0755, true);
         }
         $tempDir = storage_path('framework/cache');
-        if (!file_exists($tempDir)) {
+        if (! file_exists($tempDir)) {
             @mkdir($tempDir, 0755, true);
         }
 
@@ -270,35 +280,35 @@ class CertificateService
         ]);
 
         $school = $certificate->school;
-        $verificationUrl = url('/verify/cert/' . $certificate->uuid);
-        
+        $verificationUrl = url('/verify/cert/'.$certificate->uuid);
+
         // Generate SVG QR Code dan encode Base64 dengan penanganan error defensif & dual-engine
         $qrCodeBase64 = null;
         try {
-            if (class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class)) {
+            if (class_exists(QrCode::class)) {
                 $qrSvg = (string) QrCode::format('svg')
                     ->size(130)
                     ->margin(1)
                     ->errorCorrection('H')
                     ->generate($verificationUrl);
 
-                $qrCodeBase64 = 'data:image/svg+xml;base64,' . base64_encode($qrSvg);
+                $qrCodeBase64 = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
             }
         } catch (\Throwable $e) {
-            Log::warning("CertificateService: Gagal generate QR code via local package (UUID: {$certificate->uuid}): " . $e->getMessage());
+            Log::warning("CertificateService: Gagal generate QR code via local package (UUID: {$certificate->uuid}): ".$e->getMessage());
         }
 
         // Fallback otomatis jika package belum terpasang di vendor server live
         if (empty($qrCodeBase64)) {
             try {
-                $qrResponse = \Illuminate\Support\Facades\Http::timeout(4)->get(
-                    'https://api.qrserver.com/v1/create-qr-code/?size=130x130&format=svg&data=' . urlencode($verificationUrl)
+                $qrResponse = Http::timeout(4)->get(
+                    'https://api.qrserver.com/v1/create-qr-code/?size=130x130&format=svg&data='.urlencode($verificationUrl)
                 );
                 if ($qrResponse->successful() && str_contains($qrResponse->body(), '<svg')) {
-                    $qrCodeBase64 = 'data:image/svg+xml;base64,' . base64_encode($qrResponse->body());
+                    $qrCodeBase64 = 'data:image/svg+xml;base64,'.base64_encode($qrResponse->body());
                 }
             } catch (\Throwable $e) {
-                Log::warning("CertificateService: Gagal generate QR code via fallback service: " . $e->getMessage());
+                Log::warning('CertificateService: Gagal generate QR code via fallback service: '.$e->getMessage());
             }
         }
 
@@ -317,7 +327,7 @@ class CertificateService
                     $content = base64_encode(Storage::disk('public')->get($school->logo_path));
                     $schoolLogoBase64 = "data:{$mime};base64,{$content}";
                 } else {
-                    $logoFullPath = storage_path('app/public/' . $school->logo_path);
+                    $logoFullPath = storage_path('app/public/'.$school->logo_path);
                     if (file_exists($logoFullPath)) {
                         $ext = strtolower(pathinfo($logoFullPath, PATHINFO_EXTENSION));
                         $mime = match ($ext) {
@@ -326,16 +336,16 @@ class CertificateService
                             'webp' => 'image/webp',
                             default => 'image/png',
                         };
-                        $schoolLogoBase64 = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($logoFullPath));
+                        $schoolLogoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($logoFullPath));
                     }
                 }
             }
-            if (!$schoolLogoBase64 && file_exists(public_path('images/logo.png'))) {
+            if (! $schoolLogoBase64 && file_exists(public_path('images/logo.png'))) {
                 $logoFullPath = public_path('images/logo.png');
-                $schoolLogoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoFullPath));
+                $schoolLogoBase64 = 'data:image/png;base64,'.base64_encode(file_get_contents($logoFullPath));
             }
         } catch (\Throwable $e) {
-            Log::warning("CertificateService: Gagal memuat logo sekolah: " . $e->getMessage());
+            Log::warning('CertificateService: Gagal memuat logo sekolah: '.$e->getMessage());
         }
 
         // Ambil nama & NIP kepala sekolah dari setting sekolah
@@ -348,7 +358,7 @@ class CertificateService
 
         // Ambil kota penerbitan sertifikat dari alamat sekolah
         $schoolCity = 'Garut';
-        if ($school && !empty($school->address)) {
+        if ($school && ! empty($school->address)) {
             if (preg_match('/(?:Kabupaten|Kota)\s+([A-Za-z\s]+?)(?:,|$)/i', $school->address, $matches)) {
                 $schoolCity = trim($matches[1]);
             }
@@ -437,10 +447,10 @@ class CertificateService
     /**
      * Dapatkan response unduh dari cache berkas statis (menghindari re-render DomPDF berulang).
      */
-    public function getCachedPdfResponse(Certificate $certificate, string $downloadFilename): \Symfony\Component\HttpFoundation\Response
+    public function getCachedPdfResponse(Certificate $certificate, string $downloadFilename): Response
     {
         $path = $this->getPdfStoragePath($certificate);
-        if (!Storage::disk('local')->exists($path)) {
+        if (! Storage::disk('local')->exists($path)) {
             $this->saveCompiledPdf($certificate);
         }
 

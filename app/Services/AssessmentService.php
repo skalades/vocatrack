@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Assessment;
 use App\Models\SchoolSetting;
 use App\Models\StudentPkl;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,7 +16,7 @@ class AssessmentService
      */
     protected function ensureAssessmentTarget(StudentPkl $spkl): void
     {
-        if (!$spkl->isAssessmentTarget()) {
+        if (! $spkl->isAssessmentTarget()) {
             $target = StudentPkl::resolveAssessmentTargetForPeriod($spkl->student_id, $spkl->pkl_period_id);
             $targetCompany = $target?->company?->name ?? 'penempatan terakhir';
 
@@ -37,7 +38,7 @@ class AssessmentService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$assessment) {
+            if (! $assessment) {
                 try {
                     $assessment = Assessment::create([
                         'school_id' => $spkl->school_id,
@@ -49,7 +50,7 @@ class AssessmentService
                         'notes_dudi' => $data['notes_dudi'] ?? null,
                         'final_score' => 0.00,
                     ]);
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     // Handled race condition: another concurrent process inserted first
                     $assessment = Assessment::where('student_pkl_id', $spkl->id)
                         ->lockForUpdate()
@@ -90,7 +91,7 @@ class AssessmentService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$assessment) {
+            if (! $assessment) {
                 try {
                     $assessment = Assessment::create([
                         'school_id' => $spkl->school_id,
@@ -102,7 +103,7 @@ class AssessmentService
                         'notes_teacher' => $data['notes_teacher'] ?? null,
                         'final_score' => 0.00,
                     ]);
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     // Handled race condition: another concurrent process inserted first
                     $assessment = Assessment::where('student_pkl_id', $spkl->id)
                         ->lockForUpdate()

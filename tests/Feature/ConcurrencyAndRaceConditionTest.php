@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Assessment;
-use App\Models\Attendance;
 use App\Models\AttendanceRequest;
-use App\Models\Certificate;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
@@ -27,6 +25,8 @@ use App\Services\StorageQuotaService;
 use App\Services\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -135,7 +135,7 @@ class ConcurrencyAndRaceConditionTest extends TestCase
     {
         $env = $this->setupEnvironment();
         $spkl = $env['spkl'];
-        $service = new AttendanceService();
+        $service = new AttendanceService;
 
         Carbon::setTestNow(Carbon::create(2026, 8, 10, 7, 30, 0));
 
@@ -152,7 +152,7 @@ class ConcurrencyAndRaceConditionTest extends TestCase
     {
         $env = $this->setupEnvironment();
         $spkl = $env['spkl'];
-        $service = new AttendanceService();
+        $service = new AttendanceService;
 
         Carbon::setTestNow(Carbon::create(2026, 8, 10, 7, 30, 0));
         $service->recordCheckIn($spkl, []);
@@ -172,7 +172,7 @@ class ConcurrencyAndRaceConditionTest extends TestCase
         $env = $this->setupEnvironment();
         $spkl = $env['spkl'];
         $dudiUser = $env['dudiUser'];
-        $journalService = new JournalService();
+        $journalService = new JournalService;
 
         $journal = Journal::create([
             'school_id' => $spkl->school_id,
@@ -195,7 +195,7 @@ class ConcurrencyAndRaceConditionTest extends TestCase
     {
         $env = $this->setupEnvironment();
         $spkl = $env['spkl'];
-        $assessmentService = new AssessmentService();
+        $assessmentService = new AssessmentService;
 
         // 1. DUDI saves scores first
         $assessment = $assessmentService->saveSupervisorAssessment($spkl, [
@@ -314,7 +314,7 @@ class ConcurrencyAndRaceConditionTest extends TestCase
         // There is already 1 student created in setupEnvironment.
         // Therefore adding 1 more student must throw ValidationException under enforceQuotaWithLock
         $this->expectException(ValidationException::class);
-        \Illuminate\Support\Facades\DB::transaction(function () use ($subService, $school) {
+        DB::transaction(function () use ($subService, $school) {
             $subService->enforceQuotaWithLock($school, 1);
         });
     }
@@ -327,11 +327,11 @@ class ConcurrencyAndRaceConditionTest extends TestCase
 
         $storageService->recordUpload($school, 102400); // 100 KB
         $this->assertEquals(102400, (int) $school->fresh()->storage_used_bytes);
-        $this->assertEquals(102400, (int) \Illuminate\Support\Facades\Cache::get("school_storage_bytes_{$school->id}"));
+        $this->assertEquals(102400, (int) Cache::get("school_storage_bytes_{$school->id}"));
 
         $storageService->recordDeletion($school, 20400); // 20 KB
         $this->assertEquals(82000, (int) $school->fresh()->storage_used_bytes);
-        $this->assertEquals(82000, (int) \Illuminate\Support\Facades\Cache::get("school_storage_bytes_{$school->id}"));
+        $this->assertEquals(82000, (int) Cache::get("school_storage_bytes_{$school->id}"));
     }
 
     public function test_certificate_generation_with_concurrency_lock(): void

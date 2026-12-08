@@ -27,7 +27,7 @@ class StoreMajorRequest extends FormRequest
             'default_pkl_duration_months' => ['nullable', 'integer', 'min:1', 'max:24'],
             'head_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
             ],
         ];
     }

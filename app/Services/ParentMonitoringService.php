@@ -7,10 +7,8 @@ use App\Models\Journal;
 use App\Models\Major;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Models\StudentPkl;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -40,27 +38,27 @@ class ParentMonitoringService
      */
     public function portalBlockReason(Student $student): ?string
     {
-        if (!$student->is_parent_portal_active) {
+        if (! $student->is_parent_portal_active) {
             return 'Akses portal monitoring untuk siswa ini sedang dinonaktifkan sementara oleh pihak sekolah.';
         }
 
         $user = $student->user;
         $school = $user?->school;
 
-        if (!$user || !$school || !$school->is_active) {
+        if (! $user || ! $school || ! $school->is_active) {
             return 'Portal monitoring tidak tersedia karena layanan sekolah sedang dinonaktifkan. Silakan hubungi pihak sekolah.';
         }
 
-        if (!$school->isFeatureEnabled('feature_parent_portal', true)) {
+        if (! $school->isFeatureEnabled('feature_parent_portal', true)) {
             return 'Akses portal monitoring orang tua sedang dinonaktifkan oleh kebijakan sekolah / Super Admin.';
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             return 'Portal monitoring tidak tersedia karena akun siswa sedang dinonaktifkan. Silakan hubungi pihak sekolah.';
         }
 
         $subscription = $school->activeSubscription();
-        if ($subscription && $subscription->isExpired() && !$subscription->isGracePeriod()) {
+        if ($subscription && $subscription->isExpired() && ! $subscription->isGracePeriod()) {
             return 'Portal monitoring tidak tersedia karena masa layanan sekolah telah berakhir. Silakan hubungi pihak sekolah.';
         }
 
@@ -98,7 +96,7 @@ class ParentMonitoringService
                 ->latest('id')
                 ->first();
 
-        if (!$spkl) {
+        if (! $spkl) {
             return [
                 'has_pkl' => false,
                 'student' => $student,
@@ -123,16 +121,28 @@ class ParentMonitoringService
             ->forDate($today)
             ->first();
 
-        // Statistik Kehadiran Kumulatif
-        $attendances = Attendance::where('student_pkl_id', $spkl->id)->get();
+        // Statistik Kehadiran Kumulatif (agregasi SQL ringan tanpa hidrasi seluruh model)
+        $statusCounts = Attendance::where('student_pkl_id', $spkl->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $hadirCount = (int) ($statusCounts['hadir'] ?? 0);
+        $terlambatCount = (int) ($statusCounts['terlambat'] ?? 0);
+        $izinCount = (int) ($statusCounts['izin'] ?? 0);
+        $sakitCount = (int) ($statusCounts['sakit'] ?? 0);
+        $dinasLuarCount = (int) ($statusCounts['dinas_luar'] ?? 0) + (int) ($statusCounts['luar_kantor'] ?? 0);
+        $alfaCount = (int) ($statusCounts['alfa'] ?? 0);
+        $totalRecorded = (int) $statusCounts->sum();
+
         $stats = [
-            'hadir' => $attendances->where('status', 'hadir')->count(),
-            'terlambat' => $attendances->where('status', 'terlambat')->count(),
-            'izin' => $attendances->where('status', 'izin')->count(),
-            'sakit' => $attendances->where('status', 'sakit')->count(),
-            'dinas_luar' => $attendances->whereIn('status', ['dinas_luar', 'luar_kantor'])->count(),
-            'alfa' => $attendances->where('status', 'alfa')->count(),
-            'total_recorded' => $attendances->count(),
+            'hadir' => $hadirCount,
+            'terlambat' => $terlambatCount,
+            'izin' => $izinCount,
+            'sakit' => $sakitCount,
+            'dinas_luar' => $dinasLuarCount,
+            'alfa' => $alfaCount,
+            'total_recorded' => $totalRecorded,
         ];
 
         $effectivePresence = $stats['hadir'] + $stats['terlambat'] + $stats['dinas_luar'];
@@ -207,31 +217,31 @@ class ParentMonitoringService
     public function getStudentsQuery(int $schoolId, array $filters = [], ?int $teacherId = null, ?array $allowedClassIds = null): Builder
     {
         $query = Student::whereHas('user', function ($q) use ($schoolId) {
-                $q->where('school_id', $schoolId);
-            })
+            $q->where('school_id', $schoolId);
+        })
             ->with([
-                'user.profile',
-                'class.major',
-                'activePkl.company',
-                'activePkl.teacher.user',
-            ]);
+            'user.profile',
+            'class.major',
+            'activePkl.company',
+            'activePkl.teacher.user',
+        ]);
 
         $this->applyAccessScope($query, $teacherId, $allowedClassIds, $filters['scope'] ?? 'bimbingan');
 
         // Filter berdasarkan Jurusan (Major)
-        if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+        if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
             $query->whereHas('class', function ($q) use ($filters) {
                 $q->where('major_id', $filters['major_id']);
             });
         }
 
         // Filter berdasarkan Rombel / Kelas (SchoolClass)
-        if (!empty($filters['class_id']) && $filters['class_id'] !== 'all') {
+        if (! empty($filters['class_id']) && $filters['class_id'] !== 'all') {
             $query->where('class_id', $filters['class_id']);
         }
 
         // Filter status keberadaan token
-        if (!empty($filters['token_status']) && $filters['token_status'] !== 'all') {
+        if (! empty($filters['token_status']) && $filters['token_status'] !== 'all') {
             if ($filters['token_status'] === 'has_token') {
                 $query->whereNotNull('parent_token')->where('parent_token', '!=', '');
             } elseif ($filters['token_status'] === 'missing') {
@@ -242,7 +252,7 @@ class ParentMonitoringService
         }
 
         // Filter status keaktifan portal
-        if (!empty($filters['portal_status']) && $filters['portal_status'] !== 'all') {
+        if (! empty($filters['portal_status']) && $filters['portal_status'] !== 'all') {
             if ($filters['portal_status'] === 'active') {
                 $query->where('is_parent_portal_active', true);
             } elseif ($filters['portal_status'] === 'inactive') {
@@ -251,18 +261,18 @@ class ParentMonitoringService
         }
 
         // Pencarian teks (Nama, Email, NISN, NIS, atau Nama Kelas)
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = trim($filters['search']);
             $query->where(function ($q) use ($search) {
-                $q->whereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                  ->orWhere('nisn', 'like', "%{$search}%")
-                  ->orWhere('nis', 'like', "%{$search}%")
-                  ->orWhereHas('class', fn($cq) => $cq->where('name', 'like', "%{$search}%"));
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%")
+                    ->orWhereHas('class', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
             });
         }
 
         // Filter ID spesifik (misal ekspor baris terpilih)
-        if (!empty($filters['student_ids']) && is_array($filters['student_ids'])) {
+        if (! empty($filters['student_ids']) && is_array($filters['student_ids'])) {
             $query->whereIn('id', $filters['student_ids']);
         }
 
@@ -304,7 +314,7 @@ class ParentMonitoringService
         }
 
         $query = Student::whereIn('id', $studentIds)
-            ->whereHas('user', fn($q) => $q->where('school_id', $schoolId));
+            ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId));
 
         $this->applyAccessScope($query, $teacherId, $allowedClassIds, request()->input('scope', 'bimbingan'));
 
@@ -331,7 +341,7 @@ class ParentMonitoringService
     {
         $query = $this->getStudentsQuery($schoolId, $filters, $teacherId, $allowedClassIds);
 
-        if (!$forceRegenerate) {
+        if (! $forceRegenerate) {
             $query->where(function ($q) {
                 $q->whereNull('parent_token')->orWhere('parent_token', '');
             });
@@ -361,7 +371,7 @@ class ParentMonitoringService
         }
 
         $query = Student::whereIn('id', $studentIds)
-            ->whereHas('user', fn($q) => $q->where('school_id', $schoolId));
+            ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId));
 
         $this->applyAccessScope($query, $teacherId, $allowedClassIds, request()->input('scope', 'bimbingan'));
 
@@ -386,7 +396,7 @@ class ParentMonitoringService
             $msg .= "🏢 Mitra DU/DI: {$companyName}\n";
         }
         $msg .= "Melalui tautan ini, Bapak/Ibu dapat memantau presensi harian, jurnal kegiatan industri, serta rekap kehadiran secara langsung tanpa perlu login/kata sandi.\n\n";
-        $msg .= "Terima kasih atas bimbingan dan kerja samanya.";
+        $msg .= 'Terima kasih atas bimbingan dan kerja samanya.';
 
         return $msg;
     }
@@ -406,7 +416,7 @@ class ParentMonitoringService
 
         // Penamaan file dinamis berdasarkan filter jurusan dan rombel
         $classPart = 'Semua_Rombel';
-        if (!empty($filters['class_id']) && $filters['class_id'] !== 'all') {
+        if (! empty($filters['class_id']) && $filters['class_id'] !== 'all') {
             $cls = SchoolClass::where('school_id', $schoolId)->find($filters['class_id']);
             if ($cls) {
                 $classPart = Str::slug($cls->name, '_');
@@ -414,7 +424,7 @@ class ParentMonitoringService
         }
 
         $majorPart = 'Semua_Jurusan';
-        if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+        if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
             $mj = Major::where('school_id', $schoolId)->find($filters['major_id']);
             if ($mj) {
                 $majorPart = Str::slug($mj->name, '_');
@@ -435,7 +445,7 @@ class ParentMonitoringService
         $callback = function () use ($query) {
             $file = fopen('php://output', 'w');
             // UTF-8 BOM untuk kompatibilitas penuh dengan Microsoft Excel pada Windows/Mac
-            fputs($file, "\xEF\xBB\xBF");
+            fwrite($file, "\xEF\xBB\xBF");
 
             // Header Kolom CSV
             fputcsv($file, [
@@ -472,17 +482,17 @@ class ParentMonitoringService
 
                     fputcsv($file, [
                         $no++,
-                        $student->nisn ? "\t" . $student->nisn : '-',
-                        $student->nis ? "\t" . $student->nis : '-',
-                        $student->user?->name ?? '-',
+                        $student->nisn ? "\t".$student->nisn : '-',
+                        $student->nis ? "\t".$student->nis : '-',
+                        $this->sanitizeCsvFormula($student->user?->name ?? '-'),
                         $gender,
-                        $student->class?->major?->name ?? '-',
-                        $student->class?->name ?? '-',
-                        $companyName,
-                        $teacherName,
+                        $this->sanitizeCsvFormula($student->class?->major?->name ?? '-'),
+                        $this->sanitizeCsvFormula($student->class?->name ?? '-'),
+                        $this->sanitizeCsvFormula($companyName),
+                        $this->sanitizeCsvFormula($teacherName),
                         $portalStatus,
                         $parentUrl,
-                        $waMessage,
+                        $this->sanitizeCsvFormula($waMessage),
                     ]);
                 }
             });
@@ -492,5 +502,17 @@ class ParentMonitoringService
 
         return response()->stream($callback, 200, $headers);
     }
-}
 
+    /**
+     * Cegah CSV Formula Injection pada nilai teks saat dibuka di Microsoft Excel / LibreOffice.
+     */
+    protected function sanitizeCsvFormula(?string $value): string
+    {
+        $str = (string) $value;
+        if ($str !== '' && $str !== '-' && in_array($str[0], ['=', '+', '-', '@'], true)) {
+            return "'".$str;
+        }
+
+        return $str;
+    }
+}

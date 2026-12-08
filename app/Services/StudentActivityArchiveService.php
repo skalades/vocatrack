@@ -25,12 +25,18 @@ use ZipArchive;
 class StudentActivityArchiveService
 {
     public const FORMAT_VERSION = '1.0';
+
     public const CONFLICT_OVERWRITE_ALFA = 'overwrite_alfa';
+
     public const CONFLICT_OVERWRITE_ALL = 'overwrite_all';
+
     public const CONFLICT_SKIP_EXISTING = 'skip_existing';
 
     protected const ALLOWED_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf'];
+
     protected const MAX_SINGLE_FILE_BYTES = 20 * 1024 * 1024; // 20 MB guard against zip bombs
+
+    protected const MAX_TOTAL_EXTRACTED_BYTES = 128 * 1024 * 1024; // 128 MB total extraction budget per ZIP
 
     public function __construct(
         protected SecureFileService $secureFileService
@@ -43,12 +49,12 @@ class StudentActivityArchiveService
      */
     public function exportStudentZip(int $schoolId, Student $student, ?string $startDate = null, ?string $endDate = null): array
     {
-        if (!class_exists(ZipArchive::class)) {
+        if (! class_exists(ZipArchive::class)) {
             throw new \RuntimeException('Ekstensi PHP ZipArchive tidak tersedia pada server.');
         }
 
         $student->loadMissing(['user', 'class.major']);
-        if (!$student->user || (int) $student->user->school_id !== $schoolId) {
+        if (! $student->user || (int) $student->user->school_id !== $schoolId) {
             throw new \InvalidArgumentException('Siswa tidak ditemukan pada sekolah ini.');
         }
 
@@ -84,7 +90,7 @@ class StudentActivityArchiveService
             ->get();
 
         $tmpZipPath = $this->createTempZipPath();
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($tmpZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new \RuntimeException('Gagal membuat arsip ZIP sementara.');
         }
@@ -235,11 +241,11 @@ class StudentActivityArchiveService
         string $conflictMode = self::CONFLICT_OVERWRITE_ALFA,
         ?int $fallbackApproverId = null
     ): array {
-        if (!class_exists(ZipArchive::class)) {
+        if (! class_exists(ZipArchive::class)) {
             throw new \RuntimeException('Ekstensi PHP ZipArchive tidak tersedia pada server.');
         }
 
-        if (!in_array($conflictMode, [
+        if (! in_array($conflictMode, [
             self::CONFLICT_OVERWRITE_ALFA,
             self::CONFLICT_OVERWRITE_ALL,
             self::CONFLICT_SKIP_EXISTING,
@@ -247,7 +253,7 @@ class StudentActivityArchiveService
             $conflictMode = self::CONFLICT_OVERWRITE_ALFA;
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($zipPath) !== true) {
             throw new \InvalidArgumentException('File ZIP rusak atau tidak dapat dibuka.');
         }
@@ -259,7 +265,7 @@ class StudentActivityArchiveService
             }
 
             $manifest = json_decode($manifestRaw, true);
-            if (!is_array($manifest) || empty($manifest['format_version']) || !isset($manifest['student'])) {
+            if (! is_array($manifest) || empty($manifest['format_version']) || ! isset($manifest['student'])) {
                 throw new \InvalidArgumentException('Struktur manifest.json pada file ZIP tidak valid.');
             }
 
@@ -282,6 +288,7 @@ class StudentActivityArchiveService
                 'requests_updated' => 0,
                 'requests_skipped' => 0,
                 'files_restored' => 0,
+                'bytes_restored' => 0,
             ];
 
             $userEmailCache = [];
@@ -290,7 +297,7 @@ class StudentActivityArchiveService
                 // 1. Restore Presensi
                 foreach ($manifest['attendances'] ?? [] as $row) {
                     $date = $this->normalizeDateString($row['date'] ?? null);
-                    if (!$date) {
+                    if (! $date) {
                         continue;
                     }
 
@@ -299,8 +306,9 @@ class StudentActivityArchiveService
                         ->forDate($date)
                         ->first();
 
-                    if ($existing && !$this->shouldOverwriteRecord($conflictMode, $existing->status === 'alfa')) {
+                    if ($existing && ! $this->shouldOverwriteRecord($conflictMode, $existing->status === 'alfa')) {
                         $summary['attendances_skipped']++;
+
                         continue;
                     }
 
@@ -351,7 +359,7 @@ class StudentActivityArchiveService
                 // 2. Restore Jurnal beserta Foto, Approval, dan CP
                 foreach ($manifest['journals'] ?? [] as $row) {
                     $date = $this->normalizeDateString($row['date'] ?? null);
-                    if (!$date) {
+                    if (! $date) {
                         continue;
                     }
 
@@ -362,6 +370,7 @@ class StudentActivityArchiveService
 
                     if ($existing && $conflictMode === self::CONFLICT_SKIP_EXISTING) {
                         $summary['journals_skipped']++;
+
                         continue;
                     }
 
@@ -394,14 +403,14 @@ class StudentActivityArchiveService
                     }
 
                     $matchedLoIds = $this->resolveLearningObjectiveIds($schoolId, $placement, $row['learning_objectives'] ?? []);
-                    if (!empty($matchedLoIds)) {
+                    if (! empty($matchedLoIds)) {
                         $journal->learningObjectives()->syncWithoutDetaching($matchedLoIds);
                     }
 
                     foreach ($row['approvals'] ?? [] as $approvalRow) {
                         $approverId = $this->resolveSchoolUserId($schoolId, $approvalRow['approver_email'] ?? null, $userEmailCache)
                             ?? $fallbackApproverId;
-                        if (!$approverId) {
+                        if (! $approverId) {
                             continue;
                         }
 
@@ -411,13 +420,13 @@ class StudentActivityArchiveService
                             'industry' => 'pembimbing-dudi',
                             default => $rawRoleLevel,
                         };
-                        if (!in_array($roleLevel, ['pembimbing-dudi', 'guru-pembimbing', 'kajur'], true)) {
+                        if (! in_array($roleLevel, ['pembimbing-dudi', 'guru-pembimbing', 'kajur'], true)) {
                             $roleLevel = 'guru-pembimbing';
                         }
 
                         $rawApprovalStatus = $approvalRow['status'] ?? 'approved';
                         $approvalStatus = in_array($rawApprovalStatus, ['approved', 'revision'], true) ? $rawApprovalStatus : 'approved';
-                        $createdAt = !empty($approvalRow['created_at'])
+                        $createdAt = ! empty($approvalRow['created_at'])
                             ? Carbon::parse($approvalRow['created_at'])
                             : Carbon::now();
 
@@ -426,7 +435,7 @@ class StudentActivityArchiveService
                             ->where('status', $approvalStatus)
                             ->exists();
 
-                        if (!$alreadyLogged) {
+                        if (! $alreadyLogged) {
                             JournalApproval::create([
                                 'journal_id' => $journal->id,
                                 'approver_id' => $approverId,
@@ -444,7 +453,7 @@ class StudentActivityArchiveService
                     $start = $this->normalizeDateString($row['start_date'] ?? null);
                     $end = $this->normalizeDateString($row['end_date'] ?? null);
                     $type = $row['type'] ?? null;
-                    if (!$start || !$end || !$type) {
+                    if (! $start || ! $end || ! $type) {
                         continue;
                     }
 
@@ -457,6 +466,7 @@ class StudentActivityArchiveService
 
                     if ($existing && $conflictMode === self::CONFLICT_SKIP_EXISTING) {
                         $summary['requests_skipped']++;
+
                         continue;
                     }
 
@@ -469,7 +479,7 @@ class StudentActivityArchiveService
                         'industry' => 'pembimbing-dudi',
                         default => $rawReviewerRole,
                     };
-                    if (!in_array($reviewerRole, ['guru-pembimbing', 'pembimbing-dudi'], true)) {
+                    if (! in_array($reviewerRole, ['guru-pembimbing', 'pembimbing-dudi'], true)) {
                         $reviewerRole = null;
                     }
 
@@ -481,7 +491,7 @@ class StudentActivityArchiveService
                         'reviewer_id' => $reviewerId,
                         'reviewer_role' => $reviewerRole,
                         'reviewer_notes' => $row['reviewer_notes'] ?? null,
-                        'reviewed_at' => !empty($row['reviewed_at']) ? Carbon::parse($row['reviewed_at']) : null,
+                        'reviewed_at' => ! empty($row['reviewed_at']) ? Carbon::parse($row['reviewed_at']) : null,
                     ];
 
                     if ($existing) {
@@ -510,9 +520,10 @@ class StudentActivityArchiveService
     {
         if ($explicitStudent) {
             $explicitStudent->loadMissing('user', 'class.major');
-            if (!$explicitStudent->user || (int) $explicitStudent->user->school_id !== $schoolId) {
+            if (! $explicitStudent->user || (int) $explicitStudent->user->school_id !== $schoolId) {
                 throw new \InvalidArgumentException('Siswa target tidak termasuk dalam sekolah Anda.');
             }
+
             return $explicitStudent;
         }
 
@@ -527,13 +538,13 @@ class StudentActivityArchiveService
                 ->first();
         }
 
-        if (!$student && $email !== '') {
+        if (! $student && $email !== '') {
             $student = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('email', $email))
                 ->with(['user', 'class.major'])
                 ->first();
         }
 
-        if (!$student) {
+        if (! $student) {
             $label = $manifestStudent['name'] ?? ($nis ?: $email ?: 'tidak dikenal');
             throw new \InvalidArgumentException("Siswa dari ZIP ({$label}) tidak ditemukan otomatis lewat NIS/email. Silakan pilih siswa target secara manual.");
         }
@@ -549,7 +560,7 @@ class StudentActivityArchiveService
             ->latest('id')
             ->first();
 
-        if (!$placement) {
+        if (! $placement) {
             throw new \InvalidArgumentException("Siswa {$student->user->name} belum memiliki data penempatan PKL (plotting). Buat plotting terlebih dahulu sebelum mengimpor aktivitas.");
         }
 
@@ -568,7 +579,7 @@ class StudentActivityArchiveService
     protected function packStoredFile(ZipArchive $zip, ?string $rawPath, array &$packagedPaths, int &$filesCount): ?string
     {
         $safePath = $this->sanitizeArchivePath($rawPath);
-        if (!$safePath) {
+        if (! $safePath) {
             return null;
         }
 
@@ -586,7 +597,7 @@ class StudentActivityArchiveService
             return null;
         }
 
-        $zip->addFromString('files/' . $safePath, $contents);
+        $zip->addFromString('files/'.$safePath, $contents);
         $packagedPaths[$safePath] = true;
         $filesCount++;
 
@@ -596,29 +607,56 @@ class StudentActivityArchiveService
     protected function restoreFileFromZip(ZipArchive $zip, ?string $rawPath, array &$summary): ?string
     {
         $safePath = $this->sanitizeArchivePath($rawPath);
-        if (!$safePath) {
+        if (! $safePath) {
             return null;
         }
 
-        $entryName = 'files/' . $safePath;
+        $entryName = 'files/'.$safePath;
         $stat = $zip->statName($entryName);
-        if ($stat === false || ($stat['size'] ?? 0) > self::MAX_SINGLE_FILE_BYTES) {
+        $entrySize = (int) ($stat['size'] ?? 0);
+        if ($stat === false || $entrySize > self::MAX_SINGLE_FILE_BYTES) {
             return null;
+        }
+
+        if ((($summary['bytes_restored'] ?? 0) + $entrySize) > self::MAX_TOTAL_EXTRACTED_BYTES) {
+            throw new \RuntimeException('Total ukuran berkas dalam paket ZIP melebihi batas keamanan 128 MB.');
         }
 
         $contents = $zip->getFromName($entryName);
-        if ($contents === false) {
+        if ($contents === false || ! $this->isSafeExtractedPayload($contents)) {
             return null;
         }
 
         Storage::disk(SecureFileService::DISK)->put($safePath, $contents);
         $summary['files_restored']++;
+        $summary['bytes_restored'] = ($summary['bytes_restored'] ?? 0) + strlen($contents);
 
         return $safePath;
     }
 
     /**
-     * Pastikan path berkas aman (bebas traversal `..` dan ber-ekstensi berkas aman).
+     * Tolak payload skrip/eksekutabel yang menyamar sebagai gambar/PDF.
+     */
+    protected function isSafeExtractedPayload(string $contents): bool
+    {
+        $head = strtolower(ltrim(substr($contents, 0, 512)));
+        foreach (['<?php', '<?=', '<script', '<svg', '<!doctype html', '<html'] as $forbidden) {
+            if (str_starts_with($head, $forbidden) || str_contains($head, '<?php')) {
+                return false;
+            }
+        }
+
+        // Tolak header binary executable Windows PE (MZ) & Linux ELF
+        $rawHead = substr($contents, 0, 4);
+        if (str_starts_with($rawHead, 'MZ') || $rawHead === "\x7FELF") {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Pastikan path berkas aman (bebas traversal `..`, direktori terlarang, dan ber-ekstensi berkas aman).
      */
     protected function sanitizeArchivePath(?string $rawPath): ?string
     {
@@ -627,8 +665,13 @@ class StudentActivityArchiveService
             return null;
         }
 
+        $firstSegment = strtolower(explode('/', $normalized)[0] ?? '');
+        if ($firstSegment === '' || str_starts_with($firstSegment, '.') || in_array($firstSegment, ['backups', 'livewire-tmp', 'framework'], true)) {
+            return null;
+        }
+
         $ext = strtolower(pathinfo($normalized, PATHINFO_EXTENSION));
-        if (!in_array($ext, self::ALLOWED_FILE_EXTENSIONS, true)) {
+        if (! in_array($ext, self::ALLOWED_FILE_EXTENSIONS, true)) {
             return null;
         }
 
@@ -655,7 +698,7 @@ class StudentActivityArchiveService
             return null;
         }
 
-        if (!array_key_exists($normalized, $cache)) {
+        if (! array_key_exists($normalized, $cache)) {
             $cache[$normalized] = User::where('school_id', $schoolId)
                 ->whereRaw('LOWER(email) = ?', [$normalized])
                 ->value('id');
@@ -703,7 +746,7 @@ class StudentActivityArchiveService
             throw new \RuntimeException('Tidak dapat mengalokasikan file sementara di sistem.');
         }
 
-        $zipPath = $base . '.zip';
+        $zipPath = $base.'.zip';
         @unlink($base);
 
         return $zipPath;

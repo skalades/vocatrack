@@ -5,8 +5,6 @@ namespace Database\Seeders;
 use App\Models\Major;
 use App\Models\Profile;
 use App\Models\School;
-use App\Models\SchoolClass;
-use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Database\Seeder;

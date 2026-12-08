@@ -24,9 +24,13 @@ class StudentJournalAttendanceGuardTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $studentUser;
+
     protected User $guruUser;
+
     protected User $dudiUser;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void
@@ -324,7 +328,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
             ->assertSee('Presensi Masuk Diperlukan')
             ->assertSee('Presensi Masuk Terlebih Dahulu')
             ->assertSee('jurnal berstatus Revisi')
-            ->assertSee('&quot;date&quot;:&quot;' . $yesterday . '&quot;', false)
+            ->assertSee('&quot;date&quot;:&quot;'.$yesterday.'&quot;', false)
             ->assertSee('&quot;is_editable&quot;:true', false);
 
         // 2. Setelah presensi masuk hari ini

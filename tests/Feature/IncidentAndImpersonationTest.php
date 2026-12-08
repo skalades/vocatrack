@@ -13,8 +13,6 @@ use App\Models\StudentPkl;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
-use App\Services\ImpersonationService;
-use App\Services\IncidentReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,15 +23,25 @@ class IncidentAndImpersonationTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected School $otherSchool;
+
     protected User $adminUser;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $dudiUser;
+
     protected Supervisor $supervisor;
+
     protected Company $company;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void

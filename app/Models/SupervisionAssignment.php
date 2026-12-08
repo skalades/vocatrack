@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SupervisionAssignment extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const STAGES = [
         'monitoring_1' => 'Monitoring 1 (Bulan Ke-1)',

@@ -19,19 +19,27 @@ class ParentLinkBatchAndExportTest extends TestCase
     use RefreshDatabase;
 
     protected School $schoolA;
+
     protected School $schoolB;
 
     protected User $adminA;
+
     protected User $teacherAUser;
+
     protected Teacher $teacherA;
 
     protected Major $majorRpl;
+
     protected Major $majorTkj;
+
     protected SchoolClass $classRpl1;
+
     protected SchoolClass $classRpl2;
 
     protected Student $student1;
+
     protected Student $student2;
+
     protected Student $student3;
 
     protected function setUp(): void
@@ -319,7 +327,7 @@ class ParentLinkBatchAndExportTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
-        
+
         $content = $response->streamedContent();
 
         // Check UTF-8 BOM

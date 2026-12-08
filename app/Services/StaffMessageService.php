@@ -49,7 +49,7 @@ class StaffMessageService
 
         if ($attachment) {
             $school = School::find($schoolId);
-            if ($school && !app(StorageQuotaService::class)->canUpload($school, (int) $attachment->getSize())) {
+            if ($school && ! app(StorageQuotaService::class)->canUpload($school, (int) $attachment->getSize())) {
                 throw ValidationException::withMessages([
                     'attachment' => 'Kuota penyimpanan sekolah sudah penuh. Hapus berkas lama sebelum melampirkan foto.',
                 ]);
@@ -92,13 +92,13 @@ class StaffMessageService
         try {
             broadcast(new StaffMessageSent($message))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STAFF MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage());
+            Log::warning('[STAFF MESSAGE] Broadcast Reverb gagal untuk pesan #'.$message->id.': '.$e->getMessage());
         }
 
         try {
             $this->notifyRecipients($message, $teacher, $sender);
         } catch (\Throwable $e) {
-            Log::warning('[STAFF MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage());
+            Log::warning('[STAFF MESSAGE] Gagal mengirim notifikasi pesan #'.$message->id.': '.$e->getMessage());
         }
 
         return $message;
@@ -148,7 +148,7 @@ class StaffMessageService
                 studentUserId: null,
             ))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STAFF MESSAGE] Broadcast hapus pesan #' . $messageId . ' gagal: ' . $e->getMessage());
+            Log::warning('[STAFF MESSAGE] Broadcast hapus pesan #'.$messageId.' gagal: '.$e->getMessage());
         }
     }
 
@@ -197,7 +197,7 @@ class StaffMessageService
 
     public function markBellNotificationsReadForTeacher(?User $user, Teacher $teacher): void
     {
-        if (!$user) {
+        if (! $user) {
             return;
         }
 
@@ -220,12 +220,12 @@ class StaffMessageService
 
     public function countUnreadForAdmin(?int $schoolId): int
     {
-        if (!$schoolId) {
+        if (! $schoolId) {
             return 0;
         }
 
-        $key = 'staff-admin:' . $schoolId;
-        if (!array_key_exists($key, self::$unreadMemo)) {
+        $key = 'staff-admin:'.$schoolId;
+        if (! array_key_exists($key, self::$unreadMemo)) {
             self::$unreadMemo[$key] = StaffMessage::where('school_id', $schoolId)
                 ->where('sender_role', 'guru-pembimbing')
                 ->whereNull('read_by_admin_at')
@@ -237,12 +237,12 @@ class StaffMessageService
 
     public function countUnreadForTeacher(?Teacher $teacher): int
     {
-        if (!$teacher) {
+        if (! $teacher) {
             return 0;
         }
 
-        $key = 'staff-teacher:' . $teacher->id;
-        if (!array_key_exists($key, self::$unreadMemo)) {
+        $key = 'staff-teacher:'.$teacher->id;
+        if (! array_key_exists($key, self::$unreadMemo)) {
             self::$unreadMemo[$key] = StaffMessage::where('teacher_id', $teacher->id)
                 ->where('sender_role', 'admin-sekolah')
                 ->whereNull('read_by_teacher_at')
@@ -376,19 +376,19 @@ class StaffMessageService
         UploadedFile $attachment,
         SecureFileService $secureFiles
     ): array {
-        $dir = 'schools/' . $schoolId . '/staff-messages/' . date('Y');
+        $dir = 'schools/'.$schoolId.'/staff-messages/'.date('Y');
 
         try {
             $compressed = app(ImageCompressionService::class)->compressUploadedFile($attachment);
-            if (!empty($compressed['data'])) {
+            if (! empty($compressed['data'])) {
                 $ext = strtolower($compressed['extension'] ?: 'jpg');
-                $path = $dir . '/' . Str::random(32) . '.' . $ext;
+                $path = $dir.'/'.Str::random(32).'.'.$ext;
                 $secureFiles->putContents($path, $compressed['data']);
 
                 return [$path, (int) ($compressed['size'] ?? strlen($compressed['data']))];
             }
         } catch (\Throwable $e) {
-            Log::warning('[STAFF MESSAGE] Fallback simpan lampiran tanpa kompresi: ' . $e->getMessage());
+            Log::warning('[STAFF MESSAGE] Fallback simpan lampiran tanpa kompresi: '.$e->getMessage());
         }
 
         $path = $secureFiles->storeUploadedFile($attachment, $dir);
@@ -401,13 +401,13 @@ class StaffMessageService
         $notification = new StaffMessageReceivedNotification($message);
 
         $sendSafe = static function (?User $recipient) use ($notification, $sender, $message): void {
-            if (!$recipient || (int) $recipient->id === (int) $sender->id) {
+            if (! $recipient || (int) $recipient->id === (int) $sender->id) {
                 return;
             }
             try {
                 $recipient->notify($notification);
             } catch (\Throwable $e) {
-                Log::warning("[STAFF MESSAGE] Gagal mengirim notifikasi ke User #{$recipient->id} untuk pesan #{$message->id}: " . $e->getMessage());
+                Log::warning("[STAFF MESSAGE] Gagal mengirim notifikasi ke User #{$recipient->id} untuk pesan #{$message->id}: ".$e->getMessage());
             }
         };
 

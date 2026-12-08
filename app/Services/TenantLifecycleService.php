@@ -26,7 +26,9 @@ use Illuminate\Support\Str;
 class TenantLifecycleService
 {
     public const GRACE_DAYS = 7;
+
     public const RENEWAL_NOTICE_DAYS = 30;
+
     public const REMINDER_DAYS = [7, 1];
 
     public const STAGES = [
@@ -73,12 +75,12 @@ class TenantLifecycleService
 
     public function stage(School $school, ?SchoolSubscription $subscription = null): string
     {
-        if (!$school->is_active) {
+        if (! $school->is_active) {
             return 'suspended';
         }
 
         $subscription ??= $school->activeSubscription();
-        if (!$subscription) {
+        if (! $subscription) {
             return 'no_plan';
         }
 
@@ -161,7 +163,7 @@ class TenantLifecycleService
      */
     public function recordPayment(Invoice $invoice, ?string $paymentMethod = null): ?SchoolSubscription
     {
-        if (!$invoice->isOpen()) {
+        if (! $invoice->isOpen()) {
             throw new \RuntimeException("Invoice {$invoice->invoice_number} tidak dalam status menunggu pembayaran.");
         }
 
@@ -177,8 +179,8 @@ class TenantLifecycleService
             AuditLogService::log(
                 'invoice_verify',
                 'billing',
-                "Faktur {$invoice->invoice_number} ({$invoice->type_label}) senilai " . $invoice->formatted_amount . ' diverifikasi LUNAS.'
-                    . ($period ? " Periode baru {$period->plan_name} berlaku s.d. {$period->end_date->format('d M Y')}." : ''),
+                "Faktur {$invoice->invoice_number} ({$invoice->type_label}) senilai ".$invoice->formatted_amount.' diverifikasi LUNAS.'
+                    .($period ? " Periode baru {$period->plan_name} berlaku s.d. {$period->end_date->format('d M Y')}." : ''),
                 $invoice->school
             );
 
@@ -201,7 +203,7 @@ class TenantLifecycleService
      */
     public function applyInvoice(Invoice $invoice): ?SchoolSubscription
     {
-        if ($invoice->applied_at || !$invoice->createsPeriod()) {
+        if ($invoice->applied_at || ! $invoice->createsPeriod()) {
             return null;
         }
 
@@ -256,7 +258,7 @@ class TenantLifecycleService
         ?string $notes = null
     ): array {
         $current = $school->activeSubscription();
-        $type = (!$current || $current->status === 'trial')
+        $type = (! $current || $current->status === 'trial')
             ? 'activation'
             : ($current->plan_id && $current->plan_id !== $plan->id ? 'upgrade' : 'renewal');
 
@@ -275,7 +277,7 @@ class TenantLifecycleService
                 ->get()
                 ->each(fn (Invoice $old) => $old->update([
                     'status' => 'cancelled',
-                    'notes' => trim(($old->notes ?? '') . ' [Digantikan tagihan baru]'),
+                    'notes' => trim(($old->notes ?? '').' [Digantikan tagihan baru]'),
                 ]));
 
             $invoice = $this->issueInvoice($school, $type, $title, $amount, $plan, $months, $studentQuota, $storageQuotaMb, $notes, 7);
@@ -314,7 +316,7 @@ class TenantLifecycleService
         $subscription = $school->activeSubscription();
         $stage = $this->stage($school, $subscription);
 
-        if (!$subscription || $stage === 'suspended') {
+        if (! $subscription || $stage === 'suspended') {
             return $stage;
         }
 
@@ -332,7 +334,7 @@ class TenantLifecycleService
                 'reminder',
                 "{$what} berakhir {$days} hari lagi",
                 "{$what} {$school->name} berakhir pada {$subscription->end_date->format('d M Y')}. "
-                    . ($stage === 'trial' ? 'Pilih paket berbayar agar layanan tidak terputus.' : 'Segera lunasi tagihan perpanjangan.'),
+                    .($stage === 'trial' ? 'Pilih paket berbayar agar layanan tidak terputus.' : 'Segera lunasi tagihan perpanjangan.'),
                 'amber'
             );
         }
@@ -348,7 +350,7 @@ class TenantLifecycleService
             default => null,
         };
 
-        if (!$target || $subscription->status === $target || $subscription->status === 'suspended') {
+        if (! $target || $subscription->status === $target || $subscription->status === 'suspended') {
             return;
         }
 
@@ -356,10 +358,10 @@ class TenantLifecycleService
 
         if ($target === 'grace_period') {
             AuditLogService::log('subscription_grace_period', 'billing',
-                "Masa sewa {$school->name} habis. Masuk masa tenggang " . self::GRACE_DAYS . ' hari.', $school);
+                "Masa sewa {$school->name} habis. Masuk masa tenggang ".self::GRACE_DAYS.' hari.', $school);
             $this->notifySchool($school, 'grace', 'Masa tenggang dimulai',
                 "Masa sewa {$school->name} telah berakhir. Akses masih dibuka hingga "
-                    . $this->accessEndsAt($subscription)->format('d M Y') . ' sambil menunggu pembayaran.', 'rose');
+                    .$this->accessEndsAt($subscription)->format('d M Y').' sambil menunggu pembayaran.', 'rose');
         } else {
             AuditLogService::log('subscription_expired', 'billing',
                 "Masa tenggang {$school->name} berakhir. Akses pengguna sekolah diblokir.", $school);
@@ -386,7 +388,7 @@ class TenantLifecycleService
         }
 
         $plan = $subscription->plan;
-        if (!$plan) {
+        if (! $plan) {
             return null;
         }
 
@@ -402,7 +404,7 @@ class TenantLifecycleService
             $months,
             $subscription->student_quota,
             $subscription->storage_quota_mb,
-            'Diterbitkan otomatis ' . self::RENEWAL_NOTICE_DAYS . ' hari sebelum masa sewa berakhir.',
+            'Diterbitkan otomatis '.self::RENEWAL_NOTICE_DAYS.' hari sebelum masa sewa berakhir.',
             dueDate: $dueDate
         );
 
@@ -444,7 +446,7 @@ class TenantLifecycleService
     public function nextInvoiceNumber(): string
     {
         do {
-            $number = 'INV-' . date('Ym') . '-' . strtoupper(Str::random(5));
+            $number = 'INV-'.date('Ym').'-'.strtoupper(Str::random(5));
         } while (Invoice::where('invoice_number', $number)->exists());
 
         return $number;

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CertificateService;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CertificateVerificationController extends Controller
@@ -29,7 +29,7 @@ class CertificateVerificationController extends Controller
     {
         $certificate = $certificateService->verifyByUuid($uuid);
 
-        if (!$certificate) {
+        if (! $certificate) {
             abort(404, 'Sertifikat tidak ditemukan atau kode verifikasi tidak valid.');
         }
 
@@ -40,11 +40,11 @@ class CertificateVerificationController extends Controller
 
             return $certificateService->getCachedPdfResponse($certificate, $filename);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error("Download sertifikat publik gagal (UUID: {$uuid}): " . $e->getMessage(), [
+            Log::error("Download sertifikat publik gagal (UUID: {$uuid}): ".$e->getMessage(), [
                 'exception' => $e,
             ]);
 
-            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF: '.$e->getMessage());
         }
     }
 }

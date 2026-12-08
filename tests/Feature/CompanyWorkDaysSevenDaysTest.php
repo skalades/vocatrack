@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
-use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\PklPeriod;
@@ -23,10 +22,15 @@ class CompanyWorkDaysSevenDaysTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected Teacher $teacher;
+
     protected Major $major;
+
     protected SchoolClass $class;
+
     protected PklPeriod $period;
 
     protected function setUp(): void

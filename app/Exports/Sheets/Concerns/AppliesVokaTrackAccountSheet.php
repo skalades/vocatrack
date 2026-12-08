@@ -2,6 +2,7 @@
 
 namespace App\Exports\Sheets\Concerns;
 
+use App\Models\User;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -115,7 +116,7 @@ trait AppliesVokaTrackAccountSheet
                 $sheet->getStyle("{$col}{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             }
 
-            if (!empty($specialColumns['passwordCol'])) {
+            if (! empty($specialColumns['passwordCol'])) {
                 $pCol = $specialColumns['passwordCol'];
                 $sheet->getStyle("{$pCol}{$row}")->applyFromArray([
                     'font' => ['bold' => true, 'color' => ['rgb' => '0B2B25']],
@@ -123,7 +124,7 @@ trait AppliesVokaTrackAccountSheet
                 ]);
             }
 
-            if (!empty($specialColumns['statusCol'])) {
+            if (! empty($specialColumns['statusCol'])) {
                 $sCol = $specialColumns['statusCol'];
                 $statusVal = $sheet->getCell("{$sCol}{$row}")->getValue();
                 $statusColor = ($statusVal === 'Aktif') ? '047857' : 'DC2626';
@@ -132,7 +133,7 @@ trait AppliesVokaTrackAccountSheet
                 ]);
             }
 
-            if (!empty($specialColumns['urlCol'])) {
+            if (! empty($specialColumns['urlCol'])) {
                 $uCol = $specialColumns['urlCol'];
                 $sheet->getStyle("{$uCol}{$row}")->applyFromArray([
                     'font' => ['color' => ['rgb' => '0F7A66'], 'underline' => true],
@@ -242,7 +243,7 @@ trait AppliesVokaTrackAccountSheet
     /**
      * Format ringkasan koleksi Collection menjadi daftar string unik atau '-'.
      */
-    protected function resolveAccountPhone(?\App\Models\User $user): string
+    protected function resolveAccountPhone(?User $user): string
     {
         return $user?->profile?->phone ?: ($user?->wa_number ?: '-');
     }

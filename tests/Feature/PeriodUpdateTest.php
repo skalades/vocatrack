@@ -13,7 +13,9 @@ class PeriodUpdateTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected PklPeriod $period;
 
     protected function setUp(): void

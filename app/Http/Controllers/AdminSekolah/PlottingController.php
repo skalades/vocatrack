@@ -9,13 +9,10 @@ use App\Models\PklPeriod;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
-use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\PlacementTransferService;
 use App\Services\WhatsAppGatewayService;
-use Carbon\Carbon;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,17 +32,17 @@ class PlottingController extends BaseAdminSekolahController
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
-                $q->whereHas('student.user', fn($sq) => $sq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('student', fn($sq) => $sq->where('nisn', 'like', "%{$search}%")->orWhere('nis', 'like', "%{$search}%"))
-                  ->orWhereHas('company', fn($cq) => $cq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('teacher.user', fn($tq) => $tq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                  ->orWhereHas('teacher', fn($tq) => $tq->where('nip', 'like', "%{$search}%"));
+                $q->whereHas('student.user', fn ($sq) => $sq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('student', fn ($sq) => $sq->where('nisn', 'like', "%{$search}%")->orWhere('nis', 'like', "%{$search}%"))
+                    ->orWhereHas('company', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('teacher.user', fn ($tq) => $tq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhereHas('teacher', fn ($tq) => $tq->where('nip', 'like', "%{$search}%"));
             });
         }
 
         if ($majorId = $request->query('major_id')) {
             if ($majorId !== 'all') {
-                $query->whereHas('student.class', fn($cq) => $cq->where('major_id', $majorId));
+                $query->whereHas('student.class', fn ($cq) => $cq->where('major_id', $majorId));
             }
         }
 
@@ -58,10 +55,10 @@ class PlottingController extends BaseAdminSekolahController
         if ($statusFilter = $request->query('status')) {
             if ($statusFilter === 'active') {
                 $query->where('status', 'active')
-                      ->whereHas('company', fn($cq) => $cq->where('is_pkl_started', true));
+                    ->whereHas('company', fn ($cq) => $cq->where('is_pkl_started', true));
             } elseif ($statusFilter === 'pending_start') {
                 $query->where('status', 'active')
-                      ->whereHas('company', fn($cq) => $cq->where('is_pkl_started', false));
+                    ->whereHas('company', fn ($cq) => $cq->where('is_pkl_started', false));
             } elseif ($statusFilter === 'completed') {
                 $query->where('status', 'completed');
             } elseif ($statusFilter === 'withdrawn') {
@@ -83,7 +80,7 @@ class PlottingController extends BaseAdminSekolahController
 
         $studentPkls = $query->latest()->paginate(20)->withQueryString();
 
-        $allStudents = Student::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
+        $allStudents = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user', 'class.major'])
             ->get();
 
@@ -98,7 +95,7 @@ class PlottingController extends BaseAdminSekolahController
             foreach ($plottedRecords as $pr) {
                 $label = $pr->company->name ?? 'DU/DI';
                 if ($pr->effective_start_date && $pr->effective_end_date) {
-                    $label .= ' (' . $pr->effective_start_date->format('d/m') . '-' . $pr->effective_end_date->format('d/m') . ')';
+                    $label .= ' ('.$pr->effective_start_date->format('d/m').'-'.$pr->effective_end_date->format('d/m').')';
                 }
                 $plottedMap[$pr->student_id][] = $label;
             }
@@ -107,19 +104,20 @@ class PlottingController extends BaseAdminSekolahController
         $students = $allStudents->map(function ($st) use ($plottedMap) {
             $st->is_plotted = isset($plottedMap[$st->id]);
             $st->plotted_company = $st->is_plotted ? implode(', ', $plottedMap[$st->id]) : null;
+
             return $st;
         });
 
         $companies = Company::where('school_id', $schoolId)->with(['supervisors.user', 'majors'])->get();
-        $teachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
+        $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user', 'majors'])
             ->get()
-            ->sortBy(fn($t) => mb_strtolower($t->user->name ?? ''))
+            ->sortBy(fn ($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
 
         $selectedMajorId = $request->query('major_id');
-        $filterCompanies = $companies->filter(fn($cp) => $cp->matchesMajorOrCrossMajor($selectedMajorId))->values();
-        $filterTeachers = $teachers->filter(fn($tc) => $tc->matchesMajorOrCrossMajor($selectedMajorId))->values();
+        $filterCompanies = $companies->filter(fn ($cp) => $cp->matchesMajorOrCrossMajor($selectedMajorId))->values();
+        $filterTeachers = $teachers->filter(fn ($tc) => $tc->matchesMajorOrCrossMajor($selectedMajorId))->values();
 
         $majors = Major::where('school_id', $schoolId)->with('classes')->orderBy('name')->get();
         $classes = SchoolClass::where('school_id', $schoolId)->with('major')->orderBy('name')->get();
@@ -194,10 +192,10 @@ class PlottingController extends BaseAdminSekolahController
                 if ($overlap) {
                     $studentName = $student?->user?->name ?? 'Siswa';
                     $overlapCompany = $overlap->company?->name ?? 'DU/DI lain';
-                    $overlapRange = ($overlap->effective_start_date?->format('d M Y') ?? '?') . ' - ' . ($overlap->effective_end_date?->format('d M Y') ?? '?');
+                    $overlapRange = ($overlap->effective_start_date?->format('d M Y') ?? '?').' - '.($overlap->effective_end_date?->format('d M Y') ?? '?');
 
                     return back()->withErrors([
-                        'student_id' => "{$studentName} sudah memiliki penempatan yang jadwalnya bertabrakan di {$overlapCompany} ({$overlapRange}). Atur tanggal mulai & selesai agar tidak tumpang tindih."
+                        'student_id' => "{$studentName} sudah memiliki penempatan yang jadwalnya bertabrakan di {$overlapCompany} ({$overlapRange}). Atur tanggal mulai & selesai agar tidak tumpang tindih.",
                     ])->withInput();
                 }
 
@@ -219,6 +217,7 @@ class PlottingController extends BaseAdminSekolahController
             }
 
             $count = count($studentIds);
+
             return back()->with('success', "Penugasan PKL untuk {$count} siswa berhasil disimpan.");
         });
     }
@@ -272,9 +271,10 @@ class PlottingController extends BaseAdminSekolahController
 
         if ($overlap) {
             $overlapCompany = $overlap->company?->name ?? 'DU/DI lain';
+
             return back()
                 ->withErrors([
-                    'start_date' => "Rentang tanggal bertabrakan dengan penempatan lain di {$overlapCompany}."
+                    'start_date' => "Rentang tanggal bertabrakan dengan penempatan lain di {$overlapCompany}.",
                 ])
                 ->with($this->companyReturnContext($request));
         }
@@ -282,6 +282,7 @@ class PlottingController extends BaseAdminSekolahController
         $studentPkl->update($updateData);
 
         $studentName = $studentPkl->student->user->name ?? 'Siswa';
+
         return back()->with(array_merge(
             ['success' => "Data penugasan dan rentang tanggal PKL untuk {$studentName} berhasil diperbarui."],
             $this->companyReturnContext($request)
@@ -337,7 +338,7 @@ class PlottingController extends BaseAdminSekolahController
         if ($hasAttendances || $hasJournals || $hasAssessment) {
             return back()
                 ->withErrors([
-                    'student_pkl' => "Tidak dapat membatalkan plotting untuk {$studentPkl->student->user->name} karena sudah ada data riwayat presensi, jurnal, atau penilaian."
+                    'student_pkl' => "Tidak dapat membatalkan plotting untuk {$studentPkl->student->user->name} karena sudah ada data riwayat presensi, jurnal, atau penilaian.",
                 ])
                 ->with($this->companyReturnContext($request));
         }
@@ -357,7 +358,7 @@ class PlottingController extends BaseAdminSekolahController
         abort_if($studentPkl->school_id !== $schoolId, 403);
 
         $student = $studentPkl->student;
-        if (!$student) {
+        if (! $student) {
             return back()->with('error', 'Data siswa tidak ditemukan.');
         }
 
@@ -366,7 +367,7 @@ class PlottingController extends BaseAdminSekolahController
             $student->refresh();
         }
 
-        if (!$student->is_parent_portal_active) {
+        if (! $student->is_parent_portal_active) {
             $student->update(['is_parent_portal_active' => true]);
         }
 
@@ -374,7 +375,7 @@ class PlottingController extends BaseAdminSekolahController
         $rawPhone = $user?->wa_number ?: ($user?->profile?->phone ?? null);
         $normalizedPhone = WhatsAppGatewayService::normalizePhoneNumber($rawPhone);
 
-        if (empty($normalizedPhone) || !WhatsAppGatewayService::isValidIndonesianNumber($normalizedPhone)) {
+        if (empty($normalizedPhone) || ! WhatsAppGatewayService::isValidIndonesianNumber($normalizedPhone)) {
             $displayName = $user?->name ?? 'Siswa';
             $phoneNotice = $rawPhone ? "({$rawPhone} - format nomor tidak valid)" : '(nomor HP belum terdaftar)';
             $errorMsg = "Gagal mengirim link: Nomor WhatsApp/telepon siswa {$displayName} {$phoneNotice}. Silakan lengkapi kontak nomor telepon siswa pada menu Data Siswa terlebih dahulu.";
@@ -394,13 +395,13 @@ class PlottingController extends BaseAdminSekolahController
         $majorName = $student->class?->major?->name ?? '-';
 
         $message = "Yth. Orang Tua / Wali dari {$user?->name} ({$className} - {$majorName}),\n\n"
-                 . "Berikut adalah tautan resmi Portal Pemantauan Aktivitas PKL (Praktik Kerja Lapangan) putra/putri Anda:\n"
-                 . "👉 {$parentUrl}\n\n"
-                 . "🏢 Mitra DU/DI: {$companyName}\n"
-                 . "👨‍🏫 Guru Pembimbing: {$teacherName}\n\n"
-                 . "Melalui tautan di atas, Bapak/Ibu dapat memantau presensi harian, jurnal kegiatan industri, serta rekap kehadiran secara langsung tanpa perlu login atau memasukkan kata sandi.\n\n"
-                 . "Terima kasih atas bimbingan dan kerja samanya.\n"
-                 . "— Tim PKL {$schoolName}";
+                 ."Berikut adalah tautan resmi Portal Pemantauan Aktivitas PKL (Praktik Kerja Lapangan) putra/putri Anda:\n"
+                 ."👉 {$parentUrl}\n\n"
+                 ."🏢 Mitra DU/DI: {$companyName}\n"
+                 ."👨‍🏫 Guru Pembimbing: {$teacherName}\n\n"
+                 ."Melalui tautan di atas, Bapak/Ibu dapat memantau presensi harian, jurnal kegiatan industri, serta rekap kehadiran secara langsung tanpa perlu login atau memasukkan kata sandi.\n\n"
+                 ."Terima kasih atas bimbingan dan kerja samanya.\n"
+                 ."— Tim PKL {$schoolName}";
 
         $sent = $waGateway->sendMessage($normalizedPhone, $message);
 
@@ -477,10 +478,11 @@ class PlottingController extends BaseAdminSekolahController
         abort_if($period->school_id !== $schoolId, 403);
 
         $period->update([
-            'is_active' => !$period->is_active,
+            'is_active' => ! $period->is_active,
         ]);
 
         $status = $period->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Periode PKL '{$period->name}' berhasil {$status}.");
     }
 }

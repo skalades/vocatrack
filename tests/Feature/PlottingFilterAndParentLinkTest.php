@@ -21,20 +21,33 @@ class PlottingFilterAndParentLinkTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $admin;
+
     protected Major $majorGeologi;
+
     protected Major $majorRpl;
+
     protected Company $companyGeologi;
+
     protected Company $companyRpl;
+
     protected Company $companyGeneral;
+
     protected SchoolClass $classGeologi;
+
     protected SchoolClass $classRpl;
+
     protected Teacher $teacher;
+
     protected PklPeriod $period;
 
     protected Student $studentGeo;
+
     protected Student $studentRpl;
+
     protected StudentPkl $spklGeo;
+
     protected StudentPkl $spklRpl;
 
     protected function setUp(): void

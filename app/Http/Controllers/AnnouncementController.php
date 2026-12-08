@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Models\Major;
 use App\Services\AnnouncementService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
@@ -53,7 +54,7 @@ class AnnouncementController extends Controller
     {
         $schoolId = Auth::user()->school_id;
 
-        $request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing,pembimbing-dudi,kepala-sekolah'],
@@ -61,7 +62,7 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images' => ['nullable', 'array', 'max:'.AnnouncementService::MAX_IMAGES],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
         ], [
@@ -69,7 +70,7 @@ class AnnouncementController extends Controller
             'content.required' => 'Isi teks pengumuman wajib ditulis.',
             'image.max' => 'Ukuran gambar maksimal 2MB.',
             'image.mimes' => 'Format gambar harus berupa JPG, PNG, atau WEBP.',
-            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.max' => 'Maksimal '.AnnouncementService::MAX_IMAGES.' gambar per pengumuman.',
             'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
@@ -79,7 +80,7 @@ class AnnouncementController extends Controller
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
-            $request->all(),
+            $validated,
             $uploadedImages
         );
 
@@ -97,7 +98,7 @@ class AnnouncementController extends Controller
             abort(403, 'Aksi tidak diizinkan untuk sekolah lain.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing,pembimbing-dudi,kepala-sekolah'],
@@ -105,7 +106,7 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images' => ['nullable', 'array', 'max:'.AnnouncementService::MAX_IMAGES],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'removed_images' => ['nullable', 'array'],
             'removed_images.*' => ['string'],
@@ -113,7 +114,7 @@ class AnnouncementController extends Controller
             'is_pinned' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ], [
-            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.max' => 'Maksimal '.AnnouncementService::MAX_IMAGES.' gambar per pengumuman.',
             'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
@@ -125,7 +126,7 @@ class AnnouncementController extends Controller
 
         $this->announcementService->updateAnnouncement(
             $announcement,
-            $request->all(),
+            $validated,
             $uploadedImages,
             $request->boolean('remove_image'),
             $removedImages
@@ -199,7 +200,7 @@ class AnnouncementController extends Controller
     {
         $schoolId = Auth::user()->school_id;
 
-        $request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
@@ -207,11 +208,11 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images' => ['nullable', 'array', 'max:'.AnnouncementService::MAX_IMAGES],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_pinned' => ['nullable', 'boolean'],
         ], [
-            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.max' => 'Maksimal '.AnnouncementService::MAX_IMAGES.' gambar per pengumuman.',
             'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
@@ -221,7 +222,7 @@ class AnnouncementController extends Controller
 
         $this->announcementService->createAnnouncement(
             Auth::user(),
-            $request->all(),
+            $validated,
             $uploadedImages
         );
 
@@ -234,11 +235,11 @@ class AnnouncementController extends Controller
      */
     public function guruUpdate(Request $request, Announcement $announcement)
     {
-        if ($announcement->author_id !== Auth::id() || $announcement->school_id !== Auth::user()->school_id) {
+        if (! Auth::user()->can('update', $announcement)) {
             abort(403, 'Anda hanya dapat mengedit pengumuman yang Anda buat sendiri.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
             'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
@@ -246,14 +247,14 @@ class AnnouncementController extends Controller
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'images' => ['nullable', 'array', 'max:' . AnnouncementService::MAX_IMAGES],
+            'images' => ['nullable', 'array', 'max:'.AnnouncementService::MAX_IMAGES],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'removed_images' => ['nullable', 'array'],
             'removed_images.*' => ['string'],
             'remove_image' => ['nullable', 'boolean'],
             'is_pinned' => ['nullable', 'boolean'],
         ], [
-            'images.max' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+            'images.max' => 'Maksimal '.AnnouncementService::MAX_IMAGES.' gambar per pengumuman.',
             'images.*.max' => 'Ukuran setiap gambar maksimal 2MB.',
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
@@ -265,7 +266,7 @@ class AnnouncementController extends Controller
 
         $this->announcementService->updateAnnouncement(
             $announcement,
-            $request->all(),
+            $validated,
             $uploadedImages,
             $request->boolean('remove_image'),
             $removedImages
@@ -280,7 +281,7 @@ class AnnouncementController extends Controller
      */
     public function guruDestroy(Announcement $announcement)
     {
-        if ($announcement->author_id !== Auth::id() || $announcement->school_id !== Auth::user()->school_id) {
+        if (! Auth::user()->can('delete', $announcement)) {
             abort(403, 'Anda hanya dapat menghapus pengumuman yang Anda buat sendiri.');
         }
 
@@ -352,7 +353,7 @@ class AnnouncementController extends Controller
     public function studentIndex(Request $request)
     {
         $student = Auth::user()->student;
-        if (!$student) {
+        if (! $student) {
             abort(403, 'Profil siswa tidak ditemukan.');
         }
 
@@ -393,9 +394,8 @@ class AnnouncementController extends Controller
      */
     public function show(Announcement $announcement)
     {
-        // Must belong to user's school
         $user = Auth::user();
-        if ($announcement->school_id !== $user->school_id) {
+        if (! $user->can('view', $announcement)) {
             abort(404);
         }
 
@@ -435,7 +435,7 @@ class AnnouncementController extends Controller
     public function markAsRead(Announcement $announcement)
     {
         $user = Auth::user();
-        if ($announcement->school_id !== $user->school_id) {
+        if (! $user->can('view', $announcement)) {
             abort(403, 'Aksi tidak diizinkan.');
         }
 
@@ -460,7 +460,7 @@ class AnnouncementController extends Controller
             ->pinnedFirst()
             ->first();
 
-        if (!$latest) {
+        if (! $latest) {
             return response()->json(['has_announcement' => false]);
         }
 
@@ -490,7 +490,7 @@ class AnnouncementController extends Controller
     /**
      * Gabungkan input single legacy (`image`) dan multi-upload (`images[]`) menjadi array UploadedFile tervalidasi.
      *
-     * @return array<int, \Illuminate\Http\UploadedFile>
+     * @return array<int, UploadedFile>
      */
     protected function extractUploadedImages(Request $request): array
     {
@@ -498,19 +498,19 @@ class AnnouncementController extends Controller
         $multi = $request->file('images');
         if (is_array($multi)) {
             foreach ($multi as $file) {
-                if ($file instanceof \Illuminate\Http\UploadedFile) {
+                if ($file instanceof UploadedFile) {
                     $files[] = $file;
                 }
             }
         }
         $single = $request->file('image');
-        if ($single instanceof \Illuminate\Http\UploadedFile) {
+        if ($single instanceof UploadedFile) {
             $files[] = $single;
         }
 
         if (count($files) > AnnouncementService::MAX_IMAGES) {
             throw ValidationException::withMessages([
-                'images' => 'Maksimal ' . AnnouncementService::MAX_IMAGES . ' gambar per pengumuman.',
+                'images' => 'Maksimal '.AnnouncementService::MAX_IMAGES.' gambar per pengumuman.',
             ]);
         }
 
@@ -520,7 +520,7 @@ class AnnouncementController extends Controller
     /**
      * Pastikan total gambar yang dipertahankan + gambar baru tidak melebihi batas maksimal.
      *
-     * @param  array<int, \Illuminate\Http\UploadedFile>  $uploadedImages
+     * @param  array<int, UploadedFile>  $uploadedImages
      * @param  array<int, string>  $removedImages
      */
     protected function validateTotalImageLimit(
@@ -539,7 +539,7 @@ class AnnouncementController extends Controller
 
         if (($keptCount + count($uploadedImages)) > AnnouncementService::MAX_IMAGES) {
             throw ValidationException::withMessages([
-                'images' => 'Total gambar pengumuman maksimal ' . AnnouncementService::MAX_IMAGES . ' foto. Hapus beberapa gambar lama terlebih dahulu.',
+                'images' => 'Total gambar pengumuman maksimal '.AnnouncementService::MAX_IMAGES.' foto. Hapus beberapa gambar lama terlebih dahulu.',
             ]);
         }
     }

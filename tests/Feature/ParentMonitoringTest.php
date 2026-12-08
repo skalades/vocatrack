@@ -22,12 +22,19 @@ class ParentMonitoringTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected SchoolClass $class;
+
     protected Company $company;
+
     protected StudentPkl $studentPkl;
 
     protected function setUp(): void

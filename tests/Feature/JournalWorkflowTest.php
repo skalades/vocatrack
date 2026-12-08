@@ -17,6 +17,8 @@ use App\Models\User;
 use App\Services\JournalService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class JournalWorkflowTest extends TestCase
@@ -109,7 +111,7 @@ class JournalWorkflowTest extends TestCase
             'status' => 'submitted',
         ]);
 
-        $service = new JournalService();
+        $service = new JournalService;
 
         // 2. Approval Tier 1 by DU/DI: submitted -> review_guru
         $service->approve($journal, $dudiUser, 'Pekerjaan sesuai dengan kebutuhan sprint.');
@@ -126,7 +128,7 @@ class JournalWorkflowTest extends TestCase
 
     public function test_student_can_store_journal_with_client_compressed_base64_photo(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
 
         $school = School::create([
             'npsn' => '77777777',
@@ -219,12 +221,12 @@ class JournalWorkflowTest extends TestCase
         $this->assertCount(1, $journal->photos);
 
         $photo = $journal->photos->first();
-        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($photo->photo_path);
+        Storage::disk('local')->assertExists($photo->photo_path);
     }
 
     public function test_student_journal_store_ignores_empty_photos_payload_when_compressed_is_present(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
 
         $school = School::create([
             'npsn' => '77777778',
@@ -321,7 +323,7 @@ class JournalWorkflowTest extends TestCase
 
     public function test_student_journal_store_supports_heic_iphone_photos(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
 
         $school = School::create([
             'npsn' => '77777780',
@@ -399,7 +401,7 @@ class JournalWorkflowTest extends TestCase
         ]);
 
         // 1. Uji unggah berkas HEIC mentah dari kamera iPhone
-        $heicFile = \Illuminate\Http\UploadedFile::fake()->create('IMG_8234.HEIC', 350, 'image/heic');
+        $heicFile = UploadedFile::fake()->create('IMG_8234.HEIC', 350, 'image/heic');
         $response1 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),
             'activity_description' => 'Melakukan pengujian konfigurasi jaringan LAN dan mendokumentasikan topologi switch secara lengkap di ruang server.',
@@ -423,7 +425,7 @@ class JournalWorkflowTest extends TestCase
             'status' => 'hadir',
             'checkin_time' => '07:30:00',
         ]);
-        $octetHeic = \Illuminate\Http\UploadedFile::fake()->create('IMG_9999.heic', 500, 'application/octet-stream');
+        $octetHeic = UploadedFile::fake()->create('IMG_9999.heic', 500, 'application/octet-stream');
         $response2 = $this->actingAs($studentUser)->post(route('student.journal.store'), [
             'date' => $yesterday,
             'activity_description' => 'Mengerjakan instalasi kabel jaringan LAN dan pengujian koneksi server lokal di lab sekolah bersama teknisi.',
@@ -552,7 +554,7 @@ class JournalWorkflowTest extends TestCase
 
     public function test_student_journal_requires_min_100_chars_allows_optional_photo_and_over_300_chars(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
 
         $school = School::create([
             'npsn' => '77777780',

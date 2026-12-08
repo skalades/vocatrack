@@ -32,15 +32,25 @@ class StaffMessagingAndAdminDeleteTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private School $otherSchool;
+
     private User $adminUser;
+
     private User $otherAdminUser;
+
     private User $teacherUser;
+
     private User $otherTeacherUser;
+
     private User $studentUser;
+
     private User $dudiUser;
+
     private Teacher $teacher;
+
     private Teacher $otherTeacher;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -353,7 +363,7 @@ class StaffMessagingAndAdminDeleteTest extends TestCase
         Broadcast::forgetDrivers();
         require base_path('routes/channels.php');
 
-        $channel = 'private-staff-messages.teacher.' . $this->teacher->id;
+        $channel = 'private-staff-messages.teacher.'.$this->teacher->id;
         $payload = ['socket_id' => '1234.5678', 'channel_name' => $channel];
 
         $this->actingAs($this->adminUser)->post('/broadcasting/auth', $payload)->assertOk();

@@ -21,7 +21,9 @@ use Illuminate\Support\Str;
 abstract class BaseCsvMajorPklSeeder extends Seeder
 {
     protected const SCHOOL_NPSN = '20209203';
+
     protected const EMAIL_DOMAIN = 'smkn2garut.sch.id';
+
     protected const ACADEMIC_YEAR = '2026/2027';
 
     private ?string $defaultPasswordHash = null;
@@ -76,9 +78,9 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
     public function run(): void
     {
         $csvPath = base_path($this->csvRelativePath());
-        if (!is_file($csvPath)) {
+        if (! is_file($csvPath)) {
             if (isset($this->command)) {
-                $this->command->warn('⚠️ [' . static::class . "] Berkas CSV tidak ditemukan: {$csvPath}");
+                $this->command->warn('⚠️ ['.static::class."] Berkas CSV tidak ditemukan: {$csvPath}");
             }
 
             return;
@@ -87,7 +89,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
         $rows = $this->parseCsvRows($csvPath);
         if ($rows === []) {
             if (isset($this->command)) {
-                $this->command->warn('⚠️ [' . static::class . '] Tidak ada baris data siswa di CSV.');
+                $this->command->warn('⚠️ ['.static::class.'] Tidak ada baris data siswa di CSV.');
             }
 
             return;
@@ -104,10 +106,10 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
         $companiesByName = $this->syncCompanies($school, $major, $rows);
 
         $period = PklPeriod::where('school_id', $school->id)->where('is_active', true)->first();
-        if (!$period) {
+        if (! $period) {
             $period = PklPeriod::create([
                 'school_id' => $school->id,
-                'name' => 'PKL ' . $this->majorName() . ' TP ' . static::ACADEMIC_YEAR,
+                'name' => 'PKL '.$this->majorName().' TP '.static::ACADEMIC_YEAR,
                 'start_date' => Carbon::now()->subMonth()->startOfMonth()->toDateString(),
                 'end_date' => Carbon::now()->addMonths(4)->endOfMonth()->toDateString(),
                 'is_active' => true,
@@ -128,11 +130,11 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                 ? 'Alur DU/DI & Guru'
                 : 'Pembimbing DU/DI kosong, Verifikasi Jurnal oleh Guru';
 
-            $this->command->info('✅ [' . class_basename(static::class) . "] Berhasil men-seed data {$this->majorName()} ({$school->name}):");
+            $this->command->info('✅ ['.class_basename(static::class)."] Berhasil men-seed data {$this->majorName()} ({$school->name}):");
             $this->command->info("   - Jurusan: {$major->name} ({$major->code})");
-            $this->command->info('   - Kelas: ' . implode(', ', array_keys($classesByName)));
-            $this->command->info('   - Guru Pembimbing & Wali Kelas: ' . count($teachersByKey) . ' guru');
-            $this->command->info('   - Total Instansi / DUDI: ' . count($companiesByName) . " perusahaan ({$modeLabel})");
+            $this->command->info('   - Kelas: '.implode(', ', array_keys($classesByName)));
+            $this->command->info('   - Guru Pembimbing & Wali Kelas: '.count($teachersByKey).' guru');
+            $this->command->info('   - Total Instansi / DUDI: '.count($companiesByName)." perusahaan ({$modeLabel})");
             $this->command->info("   - Total Siswa & Plotting PKL: {$studentCount} siswa aktif");
         }
     }
@@ -175,7 +177,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
         }
 
         // Pulihkan bujur Indonesia (95..141) jika nol di belakang terpotong Excel sebelum pemisahan desimal (misal: "1078696" -> 107.8696)
-        if (!$isLatitude && $value > 0 && $value < 90.0) {
+        if (! $isLatitude && $value > 0 && $value < 90.0) {
             $intDigits = str_starts_with($unsigned, '1') ? 3 : 2;
             if (strlen($unsigned) > $intDigits) {
                 $value = ((float) $digitsOnly) / (10 ** (strlen($unsigned) - $intDigits));
@@ -301,7 +303,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
 
         // Pulihkan angka 0 di depan yang hilang akibat format angka Excel (misal: 8212765812 -> 08212765812)
         if (str_starts_with($digits, '8') && strlen($digits) >= 8) {
-            $digits = '0' . $digits;
+            $digits = '0'.$digits;
         }
 
         return $digits;
@@ -356,7 +358,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
 
         $baseName = trim(explode(',', $normalized)[0]);
         $slug = Str::slug($baseName, '.');
-        $email = ($slug !== '' ? $slug : 'guru.' . Str::lower($this->majorCode())) . '@' . static::EMAIL_DOMAIN;
+        $email = ($slug !== '' ? $slug : 'guru.'.Str::lower($this->majorCode())).'@'.static::EMAIL_DOMAIN;
 
         return [
             'key' => $email,
@@ -462,10 +464,10 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                 continue;
             }
 
-            if (!isset($classMeta[$className]) && $row['homeroom_raw'] !== '') {
+            if (! isset($classMeta[$className]) && $row['homeroom_raw'] !== '') {
                 $homeroomKey = $this->resolveTeacherIdentity($row['homeroom_raw'])['key'];
                 $classMeta[$className] = $teachersByKey[$homeroomKey] ?? null;
-            } elseif (!isset($classMeta[$className])) {
+            } elseif (! isset($classMeta[$className])) {
                 $classMeta[$className] = null;
             }
         }
@@ -518,7 +520,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
             }
 
             if (
-                !isset($grouped[$name]['work_hours'])
+                ! isset($grouped[$name]['work_hours'])
                 && $row['checkin_start'] !== null
                 && $row['checkout_start'] !== null
             ) {
@@ -535,10 +537,10 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                     'checkout_start' => $row['checkout_start'],
                 ];
             }
-            if (!isset($grouped[$name]['default_start_date']) && $row['start_date'] !== null) {
+            if (! isset($grouped[$name]['default_start_date']) && $row['start_date'] !== null) {
                 $grouped[$name]['default_start_date'] = $row['start_date'];
             }
-            if (!isset($grouped[$name]['default_end_date']) && $row['end_date'] !== null) {
+            if (! isset($grouped[$name]['default_end_date']) && $row['end_date'] !== null) {
                 $grouped[$name]['default_end_date'] = $row['end_date'];
             }
         }
@@ -546,7 +548,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
         $companiesByName = [];
         foreach ($grouped as $name => $info) {
             $selectedCoord = null;
-            if (!empty($info['coords'])) {
+            if (! empty($info['coords'])) {
                 $maxCount = -1;
                 foreach ($info['coords'] as $candidate) {
                     if ($candidate['count'] > $maxCount) {
@@ -556,7 +558,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                 }
             }
 
-            $radiusMeters = !empty($info['radii']) ? max($info['radii']) : 100;
+            $radiusMeters = ! empty($info['radii']) ? max($info['radii']) : 100;
             $customWorkHours = $info['work_hours'] ?? null;
 
             $companyAttributes = [
@@ -573,10 +575,10 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                 'requires_industry_approval' => $this->requiresIndustryApproval(),
             ];
 
-            if (!empty($info['default_start_date'])) {
+            if (! empty($info['default_start_date'])) {
                 $companyAttributes['default_start_date'] = $info['default_start_date'];
             }
-            if (!empty($info['default_end_date'])) {
+            if (! empty($info['default_end_date'])) {
                 $companyAttributes['default_end_date'] = $info['default_end_date'];
             }
 
@@ -613,11 +615,11 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
             $teacherKey = $this->resolveTeacherIdentity($row['teacher_raw'])['key'];
             $teacher = $teachersByKey[$teacherKey] ?? null;
 
-            if (!$targetClass) {
+            if (! $targetClass) {
                 continue;
             }
 
-            $email = "siswa.{$nis}@" . static::EMAIL_DOMAIN;
+            $email = "siswa.{$nis}@".static::EMAIL_DOMAIN;
             $gender = $this->resolveStudentGender($row['name'], $nis);
 
             $existingStudent = Student::with('user')
@@ -666,7 +668,7 @@ abstract class BaseCsvMajorPklSeeder extends Seeder
                 ]);
             }
 
-            if (!$company || !$teacher) {
+            if (! $company || ! $teacher) {
                 continue;
             }
 

@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\JournalService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CompanyJournalApprovalOptionTest extends TestCase
@@ -24,11 +25,17 @@ class CompanyJournalApprovalOptionTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private Major $major;
+
     private SchoolClass $class;
+
     private PklPeriod $period;
+
     private Teacher $teacher;
+
     private User $guruUser;
+
     private User $adminUser;
 
     protected function setUp(): void
@@ -265,7 +272,7 @@ class CompanyJournalApprovalOptionTest extends TestCase
         $service = app(JournalService::class);
 
         // Guru tidak bisa menyetujui langsung bila requires_industry_approval = true
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         $service->approve($journal, $this->guruUser, 'Catatan guru');
     }
 }

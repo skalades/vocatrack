@@ -4,15 +4,17 @@ namespace App\Models;
 
 use App\Traits\BelongsToSchool;
 use App\Traits\HasMajorFilterScope;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 
 class Company extends Model
 {
-    use HasFactory, BelongsToSchool, HasMajorFilterScope;
+    use BelongsToSchool, HasFactory, HasMajorFilterScope;
 
     protected $fillable = [
         'school_id',
@@ -139,7 +141,7 @@ class Company extends Model
      */
     public function isWorkDay(mixed $date = null): bool
     {
-        $dateObj = $date ? ($date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date)) : \Carbon\Carbon::today();
+        $dateObj = $date ? ($date instanceof Carbon ? $date : Carbon::parse($date)) : Carbon::today();
         $dayOfWeek = $dateObj->dayOfWeekIso; // 1 (Mon) - 7 (Sun)
 
         return match ($this->work_days) {
@@ -169,7 +171,7 @@ class Company extends Model
                 $this->getNormalizedCustomWorkDays()
             );
 
-            return empty($labels) ? 'Hari Kerja Custom' : 'Custom (' . implode(', ', $labels) . ')';
+            return empty($labels) ? 'Hari Kerja Custom' : 'Custom ('.implode(', ', $labels).')';
         }
 
         return match ($this->work_days) {
@@ -190,7 +192,7 @@ class Company extends Model
             $hours = json_decode($hours, true);
         }
 
-        if (!is_array($hours) || !isset($hours['by_day']) || !is_array($hours['by_day'])) {
+        if (! is_array($hours) || ! isset($hours['by_day']) || ! is_array($hours['by_day'])) {
             return [];
         }
 
@@ -199,7 +201,7 @@ class Company extends Model
 
         for ($day = 1; $day <= 7; $day++) {
             $entry = $hours['by_day'][(string) $day] ?? $hours['by_day'][$day] ?? null;
-            if (!is_array($entry)) {
+            if (! is_array($entry)) {
                 continue;
             }
 
@@ -221,7 +223,7 @@ class Company extends Model
      */
     public function resolveCustomWorkHoursForDate(mixed $date = null): ?array
     {
-        if (!$this->override_hours) {
+        if (! $this->override_hours) {
             return null;
         }
 
@@ -229,14 +231,14 @@ class Company extends Model
             ? json_decode($this->custom_work_hours, true)
             : $this->custom_work_hours;
 
-        if (!is_array($hours) || !isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start'])) {
+        if (! is_array($hours) || ! isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start'])) {
             return null;
         }
 
         $base = self::normalizeWorkHoursInput($hours);
         $dateObj = $date
-            ? ($date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date))
-            : \Carbon\Carbon::today();
+            ? ($date instanceof Carbon ? $date : Carbon::parse($date))
+            : Carbon::today();
         $isoDay = (string) $dateObj->dayOfWeekIso;
 
         $byDay = self::extractDailyWorkHours($hours);
@@ -252,7 +254,7 @@ class Company extends Model
      */
     public static function formatWorkHoursSummary(bool $overrideHours, ?array $hours): ?string
     {
-        if (!$overrideHours || !is_array($hours)) {
+        if (! $overrideHours || ! is_array($hours)) {
             return null;
         }
 
@@ -260,21 +262,21 @@ class Company extends Model
         $late = $hours['checkin_late'] ?? null;
         $out = $hours['checkout_start'] ?? null;
 
-        if (!$start || !$out) {
+        if (! $start || ! $out) {
             return null;
         }
 
         $entryLabel = $late ? substr($late, 0, 5) : substr($start, 0, 5);
-        $summary = 'Masuk ' . substr($start, 0, 5) . ' (Batas ' . $entryLabel . ') - Pulang ' . substr($out, 0, 5);
+        $summary = 'Masuk '.substr($start, 0, 5).' (Batas '.$entryLabel.') - Pulang '.substr($out, 0, 5);
 
         $daily = self::extractDailyWorkHours($hours);
-        if (!empty($daily)) {
+        if (! empty($daily)) {
             $parts = [];
             foreach ($daily as $isoDay => $dayHours) {
                 $dayLabel = self::DAY_NAMES_SHORT[(int) $isoDay] ?? $isoDay;
-                $parts[] = $dayLabel . ' (' . substr($dayHours['checkin_start'], 0, 5) . '-' . substr($dayHours['checkout_start'], 0, 5) . ')';
+                $parts[] = $dayLabel.' ('.substr($dayHours['checkin_start'], 0, 5).'-'.substr($dayHours['checkout_start'], 0, 5).')';
             }
-            $summary .= ' • Khusus: ' . implode(', ', $parts);
+            $summary .= ' • Khusus: '.implode(', ', $parts);
         }
 
         return $summary;
@@ -294,7 +296,7 @@ class Company extends Model
                 return $fallback;
             }
 
-            return strlen($raw) === 5 ? $raw . ':00' : $raw;
+            return strlen($raw) === 5 ? $raw.':00' : $raw;
         };
 
         return [
@@ -329,7 +331,7 @@ class Company extends Model
             return false;
         }
 
-        return !($lat === 0.0 && $lng === 0.0);
+        return ! ($lat === 0.0 && $lng === 0.0);
     }
 
     /**
@@ -354,7 +356,7 @@ class Company extends Model
                 return null;
             }
             // Konversi koma desimal tunggal (mis. "-7,2188" -> "-7.2188")
-            if (substr_count($cleaned, ',') === 1 && !str_contains($cleaned, '.')) {
+            if (substr_count($cleaned, ',') === 1 && ! str_contains($cleaned, '.')) {
                 $cleaned = str_replace(',', '.', $cleaned);
             }
 
@@ -379,7 +381,7 @@ class Company extends Model
                 'numeric',
                 'between:-90,90',
                 function (string $attribute, mixed $value, \Closure $fail) use ($gpsEnabled, $longitude): void {
-                    if (!$gpsEnabled || $value === null || $longitude === null || !is_numeric($value) || !is_numeric($longitude)) {
+                    if (! $gpsEnabled || $value === null || $longitude === null || ! is_numeric($value) || ! is_numeric($longitude)) {
                         return;
                     }
                     if ((float) $value === 0.0 && (float) $longitude === 0.0) {
@@ -422,7 +424,7 @@ class Company extends Model
     /**
      * Normalisasi payload jadwal kerja dari request Admin Sekolah maupun Kajur.
      */
-    public static function extractSchedulePayload(\Illuminate\Http\Request $request): array
+    public static function extractSchedulePayload(Request $request): array
     {
         $workDays = $request->input('work_days', '5_days');
         $customWorkDays = null;
@@ -444,25 +446,25 @@ class Company extends Model
 
             for ($day = 1; $day <= 7; $day++) {
                 $entry = $rawDaily[$day] ?? $rawDaily[(string) $day] ?? null;
-                if (!is_array($entry)) {
+                if (! is_array($entry)) {
                     continue;
                 }
 
                 $enabled = filter_var($entry['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
-                if (!$enabled) {
+                if (! $enabled) {
                     continue;
                 }
 
                 $byDay[(string) $day] = self::normalizeWorkHoursInput([
-                    'checkin_start' => !empty($entry['checkin_start']) ? $entry['checkin_start'] : $baseHours['checkin_start'],
-                    'checkin_late' => !empty($entry['checkin_late']) ? $entry['checkin_late'] : $baseHours['checkin_late'],
-                    'checkin_alfa' => !empty($entry['checkin_alfa']) ? $entry['checkin_alfa'] : $baseHours['checkin_alfa'],
-                    'checkout_start' => !empty($entry['checkout_start']) ? $entry['checkout_start'] : $baseHours['checkout_start'],
+                    'checkin_start' => ! empty($entry['checkin_start']) ? $entry['checkin_start'] : $baseHours['checkin_start'],
+                    'checkin_late' => ! empty($entry['checkin_late']) ? $entry['checkin_late'] : $baseHours['checkin_late'],
+                    'checkin_alfa' => ! empty($entry['checkin_alfa']) ? $entry['checkin_alfa'] : $baseHours['checkin_alfa'],
+                    'checkout_start' => ! empty($entry['checkout_start']) ? $entry['checkout_start'] : $baseHours['checkout_start'],
                 ]);
             }
 
             $customWorkHours = $baseHours;
-            if (!empty($byDay)) {
+            if (! empty($byDay)) {
                 $customWorkHours['by_day'] = $byDay;
             }
         }
@@ -502,7 +504,7 @@ class Company extends Model
                     $updates['end_date'] = $newDefaultEnd;
                 }
 
-                if (!empty($updates)) {
+                if (! empty($updates)) {
                     $spkl->update($updates);
                 }
             });

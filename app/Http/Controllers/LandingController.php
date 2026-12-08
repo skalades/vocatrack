@@ -23,7 +23,7 @@ class LandingController extends Controller
      */
     public function index()
     {
-        if (!self::ENABLED) {
+        if (! self::ENABLED) {
             return redirect()->route('login');
         }
 

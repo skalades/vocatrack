@@ -12,9 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StudentMessageSession extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const STATUS_OPEN = 'open';
+
     public const STATUS_CLOSED = 'closed';
 
     protected $fillable = [
@@ -82,7 +83,7 @@ class StudentMessageSession extends Model
 
     public function getCategoryMetaAttribute(): ?array
     {
-        if (!$this->category) {
+        if (! $this->category) {
             return null;
         }
 
@@ -103,7 +104,7 @@ class StudentMessageSession extends Model
 
     public function getClosedByRoleLabelAttribute(): ?string
     {
-        if (!$this->closed_by_role) {
+        if (! $this->closed_by_role) {
             return null;
         }
 

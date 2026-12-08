@@ -42,6 +42,7 @@ class PlatformAnnouncement extends Model
     public function scopeActive(Builder $query): Builder
     {
         $now = Carbon::now();
+
         return $query->where('is_active', true)
             ->where(function ($q) use ($now) {
                 $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
@@ -56,13 +57,13 @@ class PlatformAnnouncement extends Model
      */
     public function scopeForRole(Builder $query, ?string $role): Builder
     {
-        if (!$role) {
+        if (! $role) {
             return $query->where('target_role', 'all');
         }
 
         return $query->where(function ($q) use ($role) {
             $q->where('target_role', 'all')
-              ->orWhere('target_role', $role);
+                ->orWhere('target_role', $role);
         });
     }
 }

@@ -46,14 +46,15 @@ class MigratePrivateFiles extends Command
                     foreach ($rows as $row) {
                         $path = $row->{$column};
 
-                        if (!$public->exists($path)) {
-                            if (!$private->exists($path)) {
+                        if (! $public->exists($path)) {
+                            if (! $private->exists($path)) {
                                 $missing++;
                             }
+
                             continue;
                         }
 
-                        if (!$dryRun) {
+                        if (! $dryRun) {
                             $stream = $public->readStream($path);
                             $private->writeStream($path, $stream);
                             if (is_resource($stream)) {
@@ -64,6 +65,7 @@ class MigratePrivateFiles extends Command
                                 $public->delete($path);
                             } else {
                                 $this->warn("Gagal memverifikasi salinan: {$path} (berkas publik dipertahankan)");
+
                                 continue;
                             }
                         }

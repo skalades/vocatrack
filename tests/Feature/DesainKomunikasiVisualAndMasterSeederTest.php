@@ -10,7 +10,6 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Supervisor;
-use App\Models\User;
 use App\Services\JournalService;
 use Database\Seeders\DesainKomunikasiVisualPklSeeder;
 use Database\Seeders\MajorAndClassSeeder;

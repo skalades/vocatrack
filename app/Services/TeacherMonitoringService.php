@@ -120,7 +120,7 @@ class TeacherMonitoringService
         $schedulePreload = $this->scheduleService->preloadForPlacements($placements, $targetDate);
         $now = Carbon::now();
         $isToday = $targetDate->isToday();
-        $isPast = $targetDate->isPast() && !$isToday;
+        $isPast = $targetDate->isPast() && ! $isToday;
 
         $unrecorded = collect();
 
@@ -129,12 +129,12 @@ class TeacherMonitoringService
                 continue;
             }
 
-            if (!$spkl->coversDate($targetDate)) {
+            if (! $spkl->coversDate($targetDate)) {
                 continue;
             }
 
             $company = $spkl->company;
-            if (!$company || !$company->is_pkl_started) {
+            if (! $company || ! $company->is_pkl_started) {
                 continue;
             }
 
@@ -144,7 +144,7 @@ class TeacherMonitoringService
                 'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
             ]);
 
-            if (!empty($schedule['is_effective_holiday']) || empty($schedule['is_work_day'])) {
+            if (! empty($schedule['is_effective_holiday']) || empty($schedule['is_work_day'])) {
                 continue;
             }
 
@@ -220,7 +220,7 @@ class TeacherMonitoringService
 
     protected function parseFilterDate(mixed $value): ?string
     {
-        if (!is_string($value) || trim($value) === '') {
+        if (! is_string($value) || trim($value) === '') {
             return null;
         }
 

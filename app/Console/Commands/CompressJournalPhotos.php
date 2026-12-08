@@ -36,7 +36,7 @@ class CompressJournalPhotos extends Command
             ->where('photo_path', '!=', '');
 
         if ($schoolId) {
-            $query->whereHas('journal', fn($q) => $q->withoutGlobalScopes()->where('school_id', $schoolId));
+            $query->whereHas('journal', fn ($q) => $q->withoutGlobalScopes()->where('school_id', $schoolId));
         }
 
         $totalScanned = 0;
@@ -61,14 +61,16 @@ class CompressJournalPhotos extends Command
                 $path = $photo->photo_path;
                 $disk = $files->diskFor($path);
 
-                if (!$disk || !Storage::disk($disk)->exists($path)) {
+                if (! $disk || ! Storage::disk($disk)->exists($path)) {
                     $totalSkipped++;
+
                     continue;
                 }
 
                 $size = Storage::disk($disk)->size($path);
                 if ($size < $thresholdBytes) {
                     $totalSkipped++;
+
                     continue;
                 }
 
@@ -76,8 +78,9 @@ class CompressJournalPhotos extends Command
                 $ext = pathinfo($path, PATHINFO_EXTENSION);
 
                 $result = $compressor->compressBinary($content, $ext);
-                if (!$result['compressed'] || $result['size'] >= $size) {
+                if (! $result['compressed'] || $result['size'] >= $size) {
                     $totalSkipped++;
+
                     continue;
                 }
 
@@ -95,10 +98,10 @@ class CompressJournalPhotos extends Command
                     $this->formatBytes($savedBytes)
                 ));
 
-                if (!$dryRun) {
+                if (! $dryRun) {
                     $targetPath = $path;
-                    if (!empty($result['extension']) && strtolower($ext) !== strtolower($result['extension'])) {
-                        $targetPath = preg_replace('/\.[^.]+$/', '.' . $result['extension'], $path) ?: ($path . '.' . $result['extension']);
+                    if (! empty($result['extension']) && strtolower($ext) !== strtolower($result['extension'])) {
+                        $targetPath = preg_replace('/\.[^.]+$/', '.'.$result['extension'], $path) ?: ($path.'.'.$result['extension']);
                     }
 
                     Storage::disk($disk)->put($targetPath, $result['data']);
@@ -139,9 +142,12 @@ class CompressJournalPhotos extends Command
 
     protected function formatBytes(int $bytes): string
     {
-        if ($bytes <= 0) return '0 B';
+        if ($bytes <= 0) {
+            return '0 B';
+        }
         $units = ['B', 'KB', 'MB', 'GB'];
         $i = floor(log($bytes, 1024));
-        return round($bytes / pow(1024, $i), 2) . ' ' . $units[$i];
+
+        return round($bytes / pow(1024, $i), 2).' '.$units[$i];
     }
 }

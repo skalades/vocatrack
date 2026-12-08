@@ -130,7 +130,7 @@ class PsptPklSeeder extends Seeder
         $seededTeachers = [];
         foreach ($teachersCatalog as $key => $tData) {
             $tUser = User::where('email', $tData['email'])->first();
-            if (!$tUser) {
+            if (! $tUser) {
                 $tUser = User::create([
                     'school_id' => $school->id,
                     'name' => $tData['name'],
@@ -186,7 +186,7 @@ class PsptPklSeeder extends Seeder
 
         // 4. Periode PKL aktif
         $period = PklPeriod::where('school_id', $school->id)->where('is_active', true)->first();
-        if (!$period) {
+        if (! $period) {
             $period = PklPeriod::create([
                 'school_id' => $school->id,
                 'name' => 'PKL Industri Penyiaran & Media Televisi TP 2026/2027',
@@ -537,13 +537,13 @@ class PsptPklSeeder extends Seeder
         foreach ($studentsData as $st) {
             $class = ($st['class'] === 'XII PSPT 1') ? $classPspt1 : $classPspt2;
             $assignedTeacher = $seededTeachers[$st['teacher']] ?? null;
-            $email = 'siswa.' . $st['nis'] . '@smkn2garut.sch.id';
+            $email = 'siswa.'.$st['nis'].'@smkn2garut.sch.id';
 
             // Cocokkan siswa yang mungkin sudah ada di DB live (berdasarkan NIS, NISN, atau email)
             $existingStudent = Student::whereHas('user', fn ($q) => $q->where('school_id', $school->id))
                 ->where(function ($q) use ($st) {
                     $q->where('nis', $st['nis']);
-                    if (!empty($st['nisn'])) {
+                    if (! empty($st['nisn'])) {
                         $q->orWhere('nisn', $st['nisn']);
                     }
                 })
@@ -603,7 +603,7 @@ class PsptPklSeeder extends Seeder
 
             $studentCount++;
 
-            if (!empty($st['company']) && $assignedTeacher) {
+            if (! empty($st['company']) && $assignedTeacher) {
                 $company = $seededCompanies[$st['company']] ?? null;
                 $supervisor = $seededSupervisors[$st['company']] ?? null;
 
@@ -627,11 +627,11 @@ class PsptPklSeeder extends Seeder
         }
 
         if (isset($this->command)) {
-            $this->command->info("✅ [PsptPklSeeder] Berhasil menyinkronkan data PSPT SMKN 2 Garut:");
+            $this->command->info('✅ [PsptPklSeeder] Berhasil menyinkronkan data PSPT SMKN 2 Garut:');
             $this->command->info("   - Jurusan: {$majorPspt->name} ({$majorPspt->code})");
-            $this->command->info("   - Kelas: XII PSPT 1 (Wali: Asep Suhendra) & XII PSPT 2 (Wali: Ridwan Setiawan Darajat)");
-            $this->command->info("   - Guru Pembimbing & Wali Kelas: " . count($seededTeachers) . " guru");
-            $this->command->info("   - Total Instansi / DU/DI: " . count($seededCompanies) . " perusahaan");
+            $this->command->info('   - Kelas: XII PSPT 1 (Wali: Asep Suhendra) & XII PSPT 2 (Wali: Ridwan Setiawan Darajat)');
+            $this->command->info('   - Guru Pembimbing & Wali Kelas: '.count($seededTeachers).' guru');
+            $this->command->info('   - Total Instansi / DU/DI: '.count($seededCompanies).' perusahaan');
             $this->command->info("   - Total Siswa PSPT: {$studentCount} siswa ({$plottedCount} terplotting aktif)");
         }
     }

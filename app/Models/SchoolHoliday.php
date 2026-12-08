@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 class SchoolHoliday extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $table = 'school_holidays';
 
@@ -35,12 +36,12 @@ class SchoolHoliday extends Model
     {
         static::saved(function (SchoolHoliday $holiday) {
             $year = $holiday->holiday_date ? (int) Carbon::parse($holiday->holiday_date)->year : (int) date('Y');
-            \Illuminate\Support\Facades\Cache::forget("school_holidays_dates_{$holiday->school_id}_{$year}");
+            Cache::forget("school_holidays_dates_{$holiday->school_id}_{$year}");
         });
 
         static::deleted(function (SchoolHoliday $holiday) {
             $year = $holiday->holiday_date ? (int) Carbon::parse($holiday->holiday_date)->year : (int) date('Y');
-            \Illuminate\Support\Facades\Cache::forget("school_holidays_dates_{$holiday->school_id}_{$year}");
+            Cache::forget("school_holidays_dates_{$holiday->school_id}_{$year}");
         });
     }
 
@@ -57,6 +58,6 @@ class SchoolHoliday extends Model
     public function scopeForMonth(Builder $query, int $year, int $month): Builder
     {
         return $query->whereYear('holiday_date', $year)
-                     ->whereMonth('holiday_date', $month);
+            ->whereMonth('holiday_date', $month);
     }
 }

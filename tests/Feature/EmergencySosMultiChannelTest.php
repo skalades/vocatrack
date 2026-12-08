@@ -18,7 +18,6 @@ use App\Services\WhatsAppGatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class EmergencySosMultiChannelTest extends TestCase
@@ -26,10 +25,15 @@ class EmergencySosMultiChannelTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $studentPkl;
 
     protected function setUp(): void
@@ -237,7 +241,7 @@ class EmergencySosMultiChannelTest extends TestCase
             'http://127.0.0.1:3005/send-message' => Http::response(['success' => true], 200),
         ]);
 
-        $gateway = new WhatsAppGatewayService();
+        $gateway = new WhatsAppGatewayService;
         $result = $gateway->sendMessage('08123456789', 'Uji coba gateway mandiri');
 
         $this->assertTrue($result);

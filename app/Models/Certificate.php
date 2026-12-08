@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Certificate extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $fillable = [
         'school_id',
@@ -39,7 +39,7 @@ class Certificate extends Model
 
     public function getVerificationUrlAttribute(): string
     {
-        return url('/verify/cert/' . $this->uuid);
+        return url('/verify/cert/'.$this->uuid);
     }
 
     public function getPredicateBadgeClassAttribute(): string

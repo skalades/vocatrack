@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Assessment;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Models\Major;
 use App\Models\PklPeriod;
-use App\Models\PlatformSetting;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SchoolSubscription;
@@ -21,7 +19,6 @@ use App\Services\StorageQuotaService;
 use App\Services\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -31,9 +28,13 @@ class SaaSEnhancementsAndAuditFixTest extends TestCase
     use RefreshDatabase;
 
     protected User $superAdmin;
+
     protected School $school;
+
     protected User $schoolAdmin;
+
     protected SubscriptionPlan $trialPlan;
+
     protected SubscriptionPlan $proPlan;
 
     protected function setUp(): void

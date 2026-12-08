@@ -20,8 +20,11 @@ class TeacherSearchAndFilterTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $adminUser;
+
     private Major $rpl;
+
     private Major $dkv;
 
     protected function setUp(): void
@@ -100,7 +103,7 @@ class TeacherSearchAndFilterTest extends TestCase
             $this->createTeacher(
                 "Guru Penguji {$i}",
                 "guru{$i}@smkn2garut-test.sch.id",
-                '19900000000000' . str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+                '19900000000000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT),
                 $this->dkv
             );
         }

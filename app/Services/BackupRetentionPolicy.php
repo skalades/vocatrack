@@ -34,7 +34,7 @@ class BackupRetentionPolicy
      */
     public static function timestampFromFilename(string $filename): ?CarbonImmutable
     {
-        if (!preg_match('/_(\d{8}_\d{6})_[a-z0-9]+\.[a-z0-9]+$/i', basename($filename), $m)) {
+        if (! preg_match('/_(\d{8}_\d{6})_[a-z0-9]+\.[a-z0-9]+$/i', basename($filename), $m)) {
             return null;
         }
 
@@ -47,7 +47,7 @@ class BackupRetentionPolicy
 
     /**
      * @param  string[]  $filenames
-     * @return string[]  Berkas yang boleh dihapus.
+     * @return string[] Berkas yang boleh dihapus.
      */
     public function filesToDelete(array $filenames, ?CarbonImmutable $now = null): array
     {
@@ -77,7 +77,7 @@ class BackupRetentionPolicy
             $keep[array_key_first($dated)] = true;
         }
 
-        return array_values(array_filter(array_keys($dated), fn ($file) => !isset($keep[$file])));
+        return array_values(array_filter(array_keys($dated), fn ($file) => ! isset($keep[$file])));
     }
 
     /**
@@ -95,7 +95,7 @@ class BackupRetentionPolicy
                 continue;
             }
             $bucket = $bucketOf($ts);
-            if (!isset($seen[$bucket])) {
+            if (! isset($seen[$bucket])) {
                 $seen[$bucket] = true;
                 $keep[$file] = true;
             }

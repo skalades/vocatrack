@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AttendanceEscalation extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const TYPE_LABELS = [
         'checkin' => 'Belum Absen Masuk',

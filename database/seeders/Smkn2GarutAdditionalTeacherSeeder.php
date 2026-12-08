@@ -26,7 +26,7 @@ class Smkn2GarutAdditionalTeacherSeeder extends Seeder
     {
         $school = School::where('npsn', self::SCHOOL_NPSN)->first();
 
-        if (!$school) {
+        if (! $school) {
             $this->command?->warn('SMKN 2 Garut (NPSN 20209203) belum ditemukan. Seeder dilewati.');
 
             return;

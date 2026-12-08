@@ -36,11 +36,11 @@ class SubscriptionService
             $stage = $lifecycle->stage($school, $sub);
             $stageCounts[$stage]++;
 
-            if (!$sub) {
+            if (! $sub) {
                 continue;
             }
 
-            if (!$sub->end_date->isPast() && $sub->end_date->lte($noticeLimit)) {
+            if (! $sub->end_date->isPast() && $sub->end_date->lte($noticeLimit)) {
                 $expiringSoon++;
             }
             $totalQuotaLicensed += $sub->student_quota;
@@ -91,17 +91,17 @@ class SubscriptionService
         }
 
         $subscription = $school->activeSubscription();
-        if (!$subscription) {
+        if (! $subscription) {
             return [
                 'allowed' => false,
                 'message' => 'Sekolah belum memiliki paket langganan aktif. Hubungi Super Administrator.',
             ];
         }
 
-        if ($subscription->isExpired() && !$subscription->isGracePeriod()) {
+        if ($subscription->isExpired() && ! $subscription->isGracePeriod()) {
             return [
                 'allowed' => false,
-                'message' => 'Masa berlaku sewa sistem telah habis (' . $subscription->end_date->format('d M Y') . '). Hubungi Super Administrator untuk perpanjangan lisensi.',
+                'message' => 'Masa berlaku sewa sistem telah habis ('.$subscription->end_date->format('d M Y').'). Hubungi Super Administrator untuk perpanjangan lisensi.',
             ];
         }
 
@@ -138,15 +138,15 @@ class SubscriptionService
             ->lockForUpdate()
             ->first();
 
-        if (!$subscription) {
+        if (! $subscription) {
             throw ValidationException::withMessages([
                 'quota' => 'Sekolah belum memiliki paket langganan aktif. Hubungi Super Administrator.',
             ]);
         }
 
-        if ($subscription->isExpired() && !$subscription->isGracePeriod()) {
+        if ($subscription->isExpired() && ! $subscription->isGracePeriod()) {
             throw ValidationException::withMessages([
-                'quota' => 'Masa berlaku sewa sistem telah habis (' . $subscription->end_date->format('d M Y') . '). Hubungi Super Administrator untuk perpanjangan lisensi.',
+                'quota' => 'Masa berlaku sewa sistem telah habis ('.$subscription->end_date->format('d M Y').'). Hubungi Super Administrator untuk perpanjangan lisensi.',
             ]);
         }
 
@@ -259,7 +259,7 @@ class SubscriptionService
         return DB::transaction(function () use ($school, $plan, $paymentMethod, $customQuota, $customStorageMb, $notes) {
             $trial = $this->subscribeSchool(
                 $school, $plan, Carbon::today(), $customQuota, 0, 'trial',
-                trim(($notes ? $notes . ' — ' : '') . 'Trial sambil menunggu pembayaran aktivasi'),
+                trim(($notes ? $notes.' — ' : '').'Trial sambil menunggu pembayaran aktivasi'),
                 $customStorageMb, false
             );
 

@@ -16,7 +16,7 @@ class ClassPromotionService
     {
         $classes = SchoolClass::where('school_id', $schoolId)
             ->where('academic_year', $currentAcademicYear)
-            ->with(['major', 'homeroomTeacher.user', 'students' => fn($q) => $q->where('academic_status', 'active')])
+            ->with(['major', 'homeroomTeacher.user', 'students' => fn ($q) => $q->where('academic_status', 'active')])
             ->get();
 
         $preview = [];
@@ -72,9 +72,9 @@ class ClassPromotionService
         return DB::transaction(function () use ($schoolId, $currentAcademicYear, $targetAcademicYear, $selectedClassIds, $preserveHomeroomTeacher) {
             $query = SchoolClass::where('school_id', $schoolId)
                 ->where('academic_year', $currentAcademicYear)
-                ->with(['major', 'students' => fn($q) => $q->where('academic_status', 'active')]);
+                ->with(['major', 'students' => fn ($q) => $q->where('academic_status', 'active')]);
 
-            if (!empty($selectedClassIds)) {
+            if (! empty($selectedClassIds)) {
                 $query->whereIn('id', $selectedClassIds);
             }
 
@@ -115,7 +115,7 @@ class ClassPromotionService
                         ]
                     );
 
-                    if ($preserveHomeroomTeacher && !$targetClass->wasRecentlyCreated && !$targetClass->homeroom_teacher_id && $class->homeroom_teacher_id) {
+                    if ($preserveHomeroomTeacher && ! $targetClass->wasRecentlyCreated && ! $targetClass->homeroom_teacher_id && $class->homeroom_teacher_id) {
                         $targetClass->update(['homeroom_teacher_id' => $class->homeroom_teacher_id]);
                     }
 

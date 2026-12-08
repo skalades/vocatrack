@@ -38,7 +38,8 @@ class AuditLogService
                 'payload_after' => $after,
             ]);
         } catch (\Throwable $e) {
-            Log::error("[AUDIT LOG ERROR] Failed to record audit log: " . $e->getMessage());
+            Log::error('[AUDIT LOG ERROR] Failed to record audit log: '.$e->getMessage());
+
             return null;
         }
     }

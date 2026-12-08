@@ -26,7 +26,7 @@ class EmergencyIncidentReportedNotification extends Notification
         // Notifikasi darurat SOS: pesan WhatsApp dikhususkan HANYA untuk Guru Pembimbing
         // Admin sekolah menerima notifikasi in-app database, kecuali jika bertindak sebagai fallback darurat
         $role = $notifiable->role ?? null;
-        $channels = ($role === 'guru-pembimbing' || !empty($notifiable->is_emergency_fallback))
+        $channels = ($role === 'guru-pembimbing' || ! empty($notifiable->is_emergency_fallback))
             ? ['database', WhatsAppChannel::class]
             : ['database'];
 
@@ -41,7 +41,7 @@ class EmergencyIncidentReportedNotification extends Notification
             title: $payload['title'],
             body: $payload['message'],
             url: $this->resolveUrlForUser($notifiable, true),
-            tag: 'sos-incident-' . $this->incidentReport->id,
+            tag: 'sos-incident-'.$this->incidentReport->id,
             actionTitle: 'Tinjau SOS',
             requireInteraction: true
         );
@@ -81,13 +81,13 @@ class EmergencyIncidentReportedNotification extends Notification
         $url = $this->resolveUrlForUser($notifiable);
 
         $text = "🚨 *[VokaTrack — LAPORAN DARURAT SOS]*\n"
-            . "Tingkat: *{$urgencyLabel}*\n"
-            . "Siswa: {$studentName}\n"
-            . "DU/DI: {$companyName}\n"
-            . "Guru Pembimbing: " . ($teacherName ?: '⚠️ Belum dialokasikan') . "\n"
-            . "Subjek: {$this->incidentReport->subject}\n"
-            . "Keterangan: {$this->incidentReport->description}\n\n"
-            . "Tinjau di portal:\n{$url}";
+            ."Tingkat: *{$urgencyLabel}*\n"
+            ."Siswa: {$studentName}\n"
+            ."DU/DI: {$companyName}\n"
+            .'Guru Pembimbing: '.($teacherName ?: '⚠️ Belum dialokasikan')."\n"
+            ."Subjek: {$this->incidentReport->subject}\n"
+            ."Keterangan: {$this->incidentReport->description}\n\n"
+            ."Tinjau di portal:\n{$url}";
 
         if ($isAdmin && empty($teacherName)) {
             $text .= "\n\n⚠️ *Perhatian Admin Sekolah:* Siswa ini belum dialokasikan Guru Pembimbing di sistem. Mohon segera ambil tindakan darurat.";
@@ -120,7 +120,7 @@ class EmergencyIncidentReportedNotification extends Notification
         }
 
         return $relative
-            ? '/guru/incidents?incident_id=' . $this->incidentReport->id
+            ? '/guru/incidents?incident_id='.$this->incidentReport->id
             : route('guru.incidents', ['incident_id' => $this->incidentReport->id]);
     }
 }

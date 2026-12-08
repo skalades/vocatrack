@@ -33,7 +33,7 @@ class StaffMessageReceivedNotification extends Notification
             title: $payload['title'],
             body: $payload['message'],
             url: $payload['relative_url'] ?? $payload['url'],
-            tag: 'staff-message-' . $this->staffMessage->teacher_id,
+            tag: 'staff-message-'.$this->staffMessage->teacher_id,
             actionTitle: 'Buka Pesan',
             requireInteraction: false
         );
@@ -56,7 +56,7 @@ class StaffMessageReceivedNotification extends Notification
             $title = "Pesan Guru: {$teacherName}";
             $message = $snippet;
             $url = route('adminsekolah.messages', ['tab' => 'guru', 'teacher' => $teacherId]);
-            $relativeUrl = '/admin-sekolah/pesan?tab=guru&teacher=' . $teacherId;
+            $relativeUrl = '/admin-sekolah/pesan?tab=guru&teacher='.$teacherId;
             $color = 'indigo';
         } else {
             $title = 'Pesan dari Admin Sekolah';

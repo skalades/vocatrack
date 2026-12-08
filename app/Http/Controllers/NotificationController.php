@@ -22,8 +22,8 @@ class NotificationController extends Controller
                     $studentMsgId = isset($n->data['student_message_id']) ? (int) $n->data['student_message_id'] : null;
                     $staffMsgId = isset($n->data['staff_message_id']) ? (int) $n->data['staff_message_id'] : null;
                     $entityKey = $studentMsgId
-                        ? 'student:' . $studentMsgId
-                        : ($staffMsgId ? 'staff:' . $staffMsgId : null);
+                        ? 'student:'.$studentMsgId
+                        : ($staffMsgId ? 'staff:'.$staffMsgId : null);
 
                     return [
                         'id' => $n->id,

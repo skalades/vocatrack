@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminSekolahController;
 use App\Http\Controllers\AdminSekolah\AcademicController;
 use App\Http\Controllers\AdminSekolah\AttendanceMonitoringController as AdminSekolahAttendanceMonitoringController;
 use App\Http\Controllers\AdminSekolah\BillingController as AdminSekolahBillingController;
@@ -17,17 +16,19 @@ use App\Http\Controllers\AdminSekolah\StudentArchiveController as AdminSekolahSt
 use App\Http\Controllers\AdminSekolah\StudentController as AdminSekolahStudentController;
 use App\Http\Controllers\AdminSekolah\SupervisionController as AdminSekolahSupervisionController;
 use App\Http\Controllers\AdminSekolah\TeacherController as AdminSekolahTeacherController;
+use App\Http\Controllers\AdminSekolahController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\CompanyScheduleController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\KajurController;
-use App\Http\Controllers\LandingController;
 use App\Http\Controllers\KepsekController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParentLinkController;
 use App\Http\Controllers\ParentMonitoringController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PklMapController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SecureFileController;
@@ -49,6 +50,8 @@ use App\Http\Controllers\SuperAdmin\WhatsAppGatewayController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\WaliKelasController;
+use App\Models\PlatformSetting;
+use App\Services\SecureFileService;
 use Illuminate\Support\Facades\Route;
 
 // Guest Routes
@@ -57,10 +60,11 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 // PWA Web Manifests (Siswa & Guru — di-generate saat pengaturan berubah)
 $servePwaManifest = function (string $filename) {
     $path = public_path($filename);
-    if (!file_exists($path)) {
-        \App\Models\PlatformSetting::syncPwaManifest();
+    if (! file_exists($path)) {
+        PlatformSetting::syncPwaManifest();
     }
     $manifest = json_decode(@file_get_contents($path), true) ?: [];
+
     return response()->json($manifest, 200, [
         'Content-Type' => 'application/manifest+json; charset=utf-8',
         'Cache-Control' => 'public, max-age=86400, stale-while-revalidate=3600',
@@ -79,8 +83,8 @@ Route::get('/csrf-token', function () {
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:180,1')->name('login.post');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
-Route::get('/forgot-password', [\App\Http\Controllers\PasswordResetController::class, 'showForgotForm'])->name('password.request');
-Route::post('/forgot-password', [\App\Http\Controllers\PasswordResetController::class, 'requestReset'])->middleware('throttle:5,15')->name('password.email');
+Route::get('/forgot-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'requestReset'])->middleware('throttle:5,15')->name('password.email');
 
 // Guest Public Verification for E-Sertifikat PKL (QR Code Destination)
 Route::get('/verify/cert/{uuid}', [CertificateVerificationController::class, 'verify'])->middleware('throttle:60,1')->name('public.cert.verify');
@@ -92,7 +96,7 @@ Route::get('/pantau/{token}/foto/{photo}', [SecureFileController::class, 'parent
 
 // Berkas pribadi siswa (selfie, foto jurnal, lampiran) — disajikan dari disk privat dengan cek hak akses
 Route::middleware(['auth', 'IdentifyTenant'])->get('/berkas/{type}/{id}', [SecureFileController::class, 'show'])
-    ->whereIn('type', array_keys(\App\Services\SecureFileService::TYPES))
+    ->whereIn('type', array_keys(SecureFileService::TYPES))
     ->whereNumber('id')
     ->name('secure.file');
 

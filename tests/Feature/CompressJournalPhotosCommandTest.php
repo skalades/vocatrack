@@ -64,7 +64,7 @@ class CompressJournalPhotosCommandTest extends TestCase
         $rawBytes = ob_get_clean();
         imagedestroy($im);
 
-        $path = 'schools/' . $school->id . '/journals/2026/test_oversized.jpg';
+        $path = 'schools/'.$school->id.'/journals/2026/test_oversized.jpg';
         Storage::disk(SecureFileService::DISK)->put($path, $rawBytes);
         $originalSize = strlen($rawBytes);
 

@@ -14,13 +14,13 @@ class EnsureIsMajorHead
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return redirect()->route('login');
         }
 
         $user = Auth::user();
 
-        if (!$user->isKajur()) {
+        if (! $user->isKajur()) {
             abort(403, 'Akses ditolak: Halaman ini khusus diperuntukkan bagi Kepala Program Keahlian / Kepala Jurusan.');
         }
 

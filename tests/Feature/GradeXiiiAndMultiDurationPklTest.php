@@ -22,6 +22,7 @@ class GradeXiiiAndMultiDurationPklTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
 
     protected function setUp(): void
@@ -192,7 +193,7 @@ class GradeXiiiAndMultiDurationPklTest extends TestCase
             'nisn' => '9900112244',
         ]);
 
-        $service = new ClassPromotionService();
+        $service = new ClassPromotionService;
 
         // 1. Preview
         $preview = $service->previewPromotion($this->school->id, '2026/2027', '2027/2028');

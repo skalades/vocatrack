@@ -10,6 +10,7 @@ use App\Models\Major;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
@@ -29,7 +30,7 @@ class StudentCredentialsExport implements WithMultipleSheets
         $schoolName = $school?->name ?? 'Sekolah';
 
         $majorName = 'Semua Jurusan';
-        if (!empty($this->filters['major_id']) && $this->filters['major_id'] !== 'all') {
+        if (! empty($this->filters['major_id']) && $this->filters['major_id'] !== 'all') {
             $major = Major::where('school_id', $this->schoolId)->find($this->filters['major_id']);
             if ($major) {
                 $majorName = $major->name;
@@ -37,7 +38,7 @@ class StudentCredentialsExport implements WithMultipleSheets
         }
 
         $className = 'Semua Kelas';
-        if (!empty($this->filters['class_id']) && $this->filters['class_id'] !== 'all') {
+        if (! empty($this->filters['class_id']) && $this->filters['class_id'] !== 'all') {
             $class = SchoolClass::where('school_id', $this->schoolId)->find($this->filters['class_id']);
             if ($class) {
                 $className = $class->name;
@@ -45,7 +46,7 @@ class StudentCredentialsExport implements WithMultipleSheets
         }
 
         $companyFilterName = 'Semua Perusahaan';
-        if (!empty($this->filters['company_id']) && $this->filters['company_id'] !== 'all') {
+        if (! empty($this->filters['company_id']) && $this->filters['company_id'] !== 'all') {
             if ($this->filters['company_id'] === 'unassigned') {
                 $companyFilterName = 'Belum Ditempatkan';
             } else {
@@ -56,7 +57,7 @@ class StudentCredentialsExport implements WithMultipleSheets
             }
         }
 
-        $query = Student::whereHas('user', fn($q) => $q->where('school_id', $this->schoolId))
+        $query = Student::whereHas('user', fn ($q) => $q->where('school_id', $this->schoolId))
             ->with([
                 'user.profile',
                 'class.major',
@@ -65,41 +66,43 @@ class StudentCredentialsExport implements WithMultipleSheets
                 'activePkl.supervisor.user',
             ]);
 
-        if (!empty($this->filters['search'])) {
+        if (! empty($this->filters['search'])) {
             $search = $this->filters['search'];
             $query->where(function ($q) use ($search) {
-                $q->whereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                  ->orWhere('nisn', 'like', "%{$search}%")
-                  ->orWhere('nis', 'like', "%{$search}%")
-                  ->orWhereHas('class', fn($cq) => $cq->where('name', 'like', "%{$search}%"));
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%")
+                    ->orWhereHas('class', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
             });
         }
 
-        if (!empty($this->filters['major_id']) && $this->filters['major_id'] !== 'all') {
-            $query->whereHas('class', fn($cq) => $cq->where('major_id', $this->filters['major_id']));
+        if (! empty($this->filters['major_id']) && $this->filters['major_id'] !== 'all') {
+            $query->whereHas('class', fn ($cq) => $cq->where('major_id', $this->filters['major_id']));
         }
 
-        if (!empty($this->filters['class_id']) && $this->filters['class_id'] !== 'all') {
+        if (! empty($this->filters['class_id']) && $this->filters['class_id'] !== 'all') {
             $query->where('class_id', $this->filters['class_id']);
         }
 
-        if (!empty($this->filters['company_id']) && $this->filters['company_id'] !== 'all') {
+        if (! empty($this->filters['company_id']) && $this->filters['company_id'] !== 'all') {
             if ($this->filters['company_id'] === 'unassigned') {
                 $query->whereDoesntHave('activePkl');
             } else {
                 $companyId = $this->filters['company_id'];
-                $query->whereHas('activePkl', fn($pq) => $pq->where('company_id', $companyId));
+                $query->whereHas('activePkl', fn ($pq) => $pq->where('company_id', $companyId));
             }
         }
 
         $students = $query->latest('students.id')->get();
 
-        // Ensure parent_token is populated for each student
-        foreach ($students as $student) {
-            if (empty($student->parent_token)) {
-                $student->parent_token = Str::random(32);
-                $student->save();
-            }
+        $missingTokens = $students->filter(fn (Student $s) => empty($s->parent_token));
+        if ($missingTokens->isNotEmpty()) {
+            DB::transaction(function () use ($missingTokens) {
+                foreach ($missingTokens as $student) {
+                    $student->parent_token = Str::random(32);
+                    $student->save();
+                }
+            });
         }
 
         $meta = [
@@ -107,7 +110,7 @@ class StudentCredentialsExport implements WithMultipleSheets
             'major_name' => $majorName,
             'class_name' => $className,
             'company_name' => $companyFilterName,
-            'downloaded_at' => now()->translatedFormat('d F Y, H:i') . ' WIB',
+            'downloaded_at' => now()->translatedFormat('d F Y, H:i').' WIB',
         ];
 
         $sheets = [
@@ -122,7 +125,7 @@ class StudentCredentialsExport implements WithMultipleSheets
         ];
 
         // Sheet terpisah per kelas (diurutkan berdasarkan nama kelas, lalu nama siswa)
-        $groupedByClass = $students->groupBy(fn($s) => $s->class_id ?? 'unassigned');
+        $groupedByClass = $students->groupBy(fn ($s) => $s->class_id ?? 'unassigned');
         $sortedClassGroups = $groupedByClass->sortBy(function ($classStudents, $classKey) {
             if ($classKey === 'unassigned') {
                 return 'zzzz_tanpa_kelas';
@@ -138,7 +141,7 @@ class StudentCredentialsExport implements WithMultipleSheets
                 : ($firstStudent?->class?->name ?? 'Kelas');
 
             $classSheetTitle = self::sanitizeSheetTitle($rawClassTitle, $usedTitles);
-            $sortedStudents = $classStudents->sortBy(fn($s) => mb_strtolower($s->user?->name ?? ''))->values();
+            $sortedStudents = $classStudents->sortBy(fn ($s) => mb_strtolower($s->user?->name ?? ''))->values();
 
             $classMeta = array_merge($meta, [
                 'class_name' => $rawClassTitle,
@@ -149,11 +152,11 @@ class StudentCredentialsExport implements WithMultipleSheets
         }
 
         // Filter and partition per perusahaan
-        $assignedStudents = $students->filter(fn($s) => $s->activePkl && $s->activePkl->company);
-        $unassignedStudents = $students->reject(fn($s) => $s->activePkl && $s->activePkl->company);
+        $assignedStudents = $students->filter(fn ($s) => $s->activePkl && $s->activePkl->company);
+        $unassignedStudents = $students->reject(fn ($s) => $s->activePkl && $s->activePkl->company);
 
         // Group assigned students by company ID
-        $groupedByCompany = $assignedStudents->groupBy(fn($s) => $s->activePkl->company_id);
+        $groupedByCompany = $assignedStudents->groupBy(fn ($s) => $s->activePkl->company_id);
 
         // Sort company groups alphabetically by company name
         $sortedCompanyGroups = $groupedByCompany->sortBy(function ($companyStudents) {
@@ -162,7 +165,7 @@ class StudentCredentialsExport implements WithMultipleSheets
 
         foreach ($sortedCompanyGroups as $companyStudents) {
             $company = $companyStudents->first()?->activePkl?->company;
-            if (!$company) {
+            if (! $company) {
                 continue;
             }
 
@@ -208,7 +211,7 @@ class StudentCredentialsExport implements WithMultipleSheets
         while (in_array(mb_strtolower($finalTitle), $usedTitles, true)) {
             $suffix = " ({$counter})";
             $allowedBaseLength = 31 - mb_strlen($suffix);
-            $finalTitle = mb_substr($base, 0, max(1, $allowedBaseLength)) . $suffix;
+            $finalTitle = mb_substr($base, 0, max(1, $allowedBaseLength)).$suffix;
             $counter++;
         }
 

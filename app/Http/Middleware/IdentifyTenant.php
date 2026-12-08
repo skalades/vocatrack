@@ -22,7 +22,7 @@ class IdentifyTenant
                 return $next($request);
             }
 
-            if (!$user->school_id || !$user->school) {
+            if (! $user->school_id || ! $user->school) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -32,7 +32,7 @@ class IdentifyTenant
                 ]);
             }
 
-            if (!$user->school->is_active) {
+            if (! $user->school->is_active) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -43,7 +43,7 @@ class IdentifyTenant
             }
 
             $subscription = $user->school->activeSubscription();
-            if ($subscription && $subscription->isExpired() && !$subscription->isGracePeriod()) {
+            if ($subscription && $subscription->isExpired() && ! $subscription->isGracePeriod()) {
                 // Allow Super Admin during impersonation to still access tenant for auditing/troubleshooting
                 if (session('impersonator_original_role') === 'super-admin') {
                     view()->share('tenantExpiredWarning', true);
@@ -53,12 +53,12 @@ class IdentifyTenant
                     $request->session()->regenerateToken();
 
                     return redirect()->route('login')->withErrors([
-                        'email' => 'Masa sewa/lisensi platform sekolah Anda telah berakhir (' . $subscription->end_date->format('d M Y') . '). Silakan hubungi Super Administrator untuk perpanjangan.',
+                        'email' => 'Masa sewa/lisensi platform sekolah Anda telah berakhir ('.$subscription->end_date->format('d M Y').'). Silakan hubungi Super Administrator untuk perpanjangan.',
                     ]);
                 }
             }
 
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -71,17 +71,17 @@ class IdentifyTenant
             // Akun dengan kata sandi sementara (dibuat/direset admin) wajib menggantinya dulu.
             // Halaman tetap bisa dibuka (modal ganti sandi tampil otomatis), tetapi aksi tulis diblokir.
             // Saat diimpersonasi, staf platform tidak dipaksa mengganti sandi milik pengguna.
-            if ($user->must_change_password && !session()->has('impersonator_id')) {
+            if ($user->must_change_password && ! session()->has('impersonator_id')) {
                 view()->share('forcePasswordChange', true);
 
-                if (!$request->isMethodSafe()) {
+                if (! $request->isMethodSafe()) {
                     return back()->with('error', 'Silakan ganti kata sandi sementara Anda terlebih dahulu sebelum melanjutkan.');
                 }
             }
 
             // Kunci pemeliharaan (read-only): hanya staf platform (impersonasi) yang boleh menulis.
-            if (PlatformSetting::get('maintenance_lock', false) && !session()->has('impersonator_id')) {
-                if (!$request->isMethodSafe()) {
+            if (PlatformSetting::get('maintenance_lock', false) && ! session()->has('impersonator_id')) {
+                if (! $request->isMethodSafe()) {
                     return back()->with('error', PlatformSetting::get('maintenance_notice') ?: 'Platform sedang dalam pemeliharaan. Perubahan data dinonaktifkan sementara.');
                 }
             }

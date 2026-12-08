@@ -64,7 +64,7 @@ class SecureFileService
     public function storeUploadedFile(UploadedFile $file, string $directory): string
     {
         $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'bin');
-        $path = trim($directory, '/') . '/' . Str::random(32) . '.' . $extension;
+        $path = trim($directory, '/').'/'.Str::random(32).'.'.$extension;
         Storage::disk(self::DISK)->putFileAs(dirname($path), $file, basename($path));
 
         return $path;
@@ -72,7 +72,7 @@ class SecureFileService
 
     public function delete(?string $path): void
     {
-        if (!$path) {
+        if (! $path) {
             return;
         }
 
@@ -115,13 +115,13 @@ class SecureFileService
      */
     public function resolve(string $type, int|string $id): ?array
     {
-        if (!isset(self::TYPES[$type])) {
+        if (! isset(self::TYPES[$type])) {
             return null;
         }
 
         [$modelClass, $column] = self::TYPES[$type];
         $model = $modelClass::query()->find($id);
-        if (!$model || empty($model->{$column})) {
+        if (! $model || empty($model->{$column})) {
             return null;
         }
 
@@ -133,7 +133,7 @@ class SecureFileService
             ? $model->journal?->studentPkl
             : $model->studentPkl;
 
-        if (!$spkl) {
+        if (! $spkl) {
             return null;
         }
 
@@ -149,7 +149,7 @@ class SecureFileService
             return true;
         }
 
-        if (!$user->school_id || (int) $user->school_id !== (int) $message->school_id) {
+        if (! $user->school_id || (int) $user->school_id !== (int) $message->school_id) {
             return false;
         }
 
@@ -173,7 +173,7 @@ class SecureFileService
             return true;
         }
 
-        if (!$user->school_id || (int) $user->school_id !== (int) $spkl->school_id) {
+        if (! $user->school_id || (int) $user->school_id !== (int) $spkl->school_id) {
             return false;
         }
 
@@ -186,7 +186,7 @@ class SecureFileService
                 || ($type !== 'pesan' && $user->isKajur() && in_array((int) $spkl->student?->class?->major_id, array_map('intval', $user->headed_major_ids), true))
                 || ($type !== 'pesan' && $user->isWaliKelas() && in_array((int) $spkl->student?->class_id, $user->homeroom_class_ids, true)),
             // Laporan kendala/SOS dan pesan bimbingan sengaja tidak terlihat oleh pihak DU/DI.
-            'pembimbing-dudi' => !in_array($type, ['kendala', 'pesan'], true)
+            'pembimbing-dudi' => ! in_array($type, ['kendala', 'pesan'], true)
                 && $user->supervisor
                 && (int) $user->supervisor->company_id === (int) $spkl->company_id,
             default => false,
@@ -239,14 +239,14 @@ class SecureFileService
     {
         $mtime = @filemtime($absolutePath) ?: 0;
         $cacheDir = storage_path('framework/cache/heic_jpeg');
-        $cachePath = $cacheDir . DIRECTORY_SEPARATOR . sha1($absolutePath . '|' . $mtime) . '.jpg';
+        $cachePath = $cacheDir.DIRECTORY_SEPARATOR.sha1($absolutePath.'|'.$mtime).'.jpg';
 
         if (is_file($cachePath) && filesize($cachePath) > 0) {
             return $cachePath;
         }
 
         $raw = @file_get_contents($absolutePath);
-        if (!is_string($raw) || $raw === '') {
+        if (! is_string($raw) || $raw === '') {
             return null;
         }
 
@@ -255,7 +255,7 @@ class SecureFileService
             return null;
         }
 
-        if (!is_dir($cacheDir)) {
+        if (! is_dir($cacheDir)) {
             @mkdir($cacheDir, 0755, true);
         }
 

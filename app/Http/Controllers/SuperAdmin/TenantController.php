@@ -20,12 +20,12 @@ use App\Services\StorageQuotaService;
 use App\Services\SubscriptionService;
 use App\Services\TenantLifecycleService;
 use App\Services\TenantProvisioningService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -49,8 +49,8 @@ class TenantController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('npsn', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('npsn', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -355,7 +355,7 @@ class TenantController extends Controller
             ->orderBy('id')
             ->first();
 
-        if (!$adminUser) {
+        if (! $adminUser) {
             return back()->with('error', "Tidak ditemukan akun Admin Sekolah untuk tenant {$school->name}.");
         }
 
@@ -391,17 +391,17 @@ class TenantController extends Controller
     public function exportSchools(): StreamedResponse
     {
         $schools = School::with(['subscriptions' => function ($q) {
-                $q->latest('end_date');
-            }, 'users' => function ($q) {
-                $q->where('role', 'admin-sekolah');
-            }])
+            $q->latest('end_date');
+        }, 'users' => function ($q) {
+            $q->where('role', 'admin-sekolah');
+        }])
             ->withCount(['users', 'classes', 'companies'])
             ->orderBy('name')
             ->get();
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="rekap-tenant-vokatrack-' . date('Ymd-His') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="rekap-tenant-vokatrack-'.date('Ymd-His').'.csv"',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
             'Expires' => '0',
@@ -488,7 +488,7 @@ class TenantController extends Controller
             'subscription_extend',
             'billing',
             "{$invoice->type_label} {$school->name}: {$plan->name} +{$request->months} bulan ({$invoice->formatted_amount}) — "
-                . ($period ? "aktif s.d. {$period->end_date->format('d M Y')}." : 'menunggu pembayaran.'),
+                .($period ? "aktif s.d. {$period->end_date->format('d M Y')}." : 'menunggu pembayaran.'),
             $school
         );
 
@@ -501,7 +501,7 @@ class TenantController extends Controller
 
     public function toggleSchool(School $school)
     {
-        $school->update(['is_active' => !$school->is_active]);
+        $school->update(['is_active' => ! $school->is_active]);
 
         $status = $school->is_active ? 'diaktifkan' : 'dinonaktifkan (seluruh sesi user diblokir)';
 
@@ -522,11 +522,11 @@ class TenantController extends Controller
             ->where('is_active', true)
             ->first();
 
-        if (!$adminUser) {
+        if (! $adminUser) {
             $adminUser = User::where('school_id', $school->id)->where('is_active', true)->first();
         }
 
-        if (!$adminUser) {
+        if (! $adminUser) {
             return back()->with('error', "Tidak ditemukan akun administrator aktif untuk sekolah {$school->name}.");
         }
 
@@ -550,18 +550,18 @@ class TenantController extends Controller
 
             return back()->with('success', "Penggunaan ruang disk tenant {$school->name} berhasil diperbarui: {$mb} MB.");
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error("[STORAGE RECALCULATE ERROR] Failed for school {$school->id}: " . $e->getMessage(), [
+            Log::error("[STORAGE RECALCULATE ERROR] Failed for school {$school->id}: ".$e->getMessage(), [
                 'exception' => $e,
             ]);
 
-            return back()->with('error', "Gagal menghitung ulang storage: " . $e->getMessage());
+            return back()->with('error', 'Gagal menghitung ulang storage: '.$e->getMessage());
         }
     }
 
     public function updateSchoolStorageQuota(AdjustStorageQuotaRequest $request, School $school)
     {
         $sub = $school->activeSubscription();
-        if (!$sub) {
+        if (! $sub) {
             return back()->with('error', "Tenant {$school->name} belum memiliki langganan aktif.");
         }
 
@@ -578,7 +578,7 @@ class TenantController extends Controller
             ['new_quota_mb' => $request->storage_quota_mb]
         );
 
-        return back()->with('success', "Batas kuota storage sekolah {$school->name} berhasil diperbarui menjadi {$request->storage_quota_mb} MB (~" . round($request->storage_quota_mb / 1024, 2) . " GB).");
+        return back()->with('success', "Batas kuota storage sekolah {$school->name} berhasil diperbarui menjadi {$request->storage_quota_mb} MB (~".round($request->storage_quota_mb / 1024, 2).' GB).');
     }
 
     public function exportSchoolArchive(School $school)
@@ -595,7 +595,7 @@ class TenantController extends Controller
 
             return response()->download($zipPath)->deleteFileAfterSend(true);
         } catch (\Throwable $e) {
-            return back()->with('error', "Gagal mengemas arsip data sekolah: " . $e->getMessage());
+            return back()->with('error', 'Gagal mengemas arsip data sekolah: '.$e->getMessage());
         }
     }
 }

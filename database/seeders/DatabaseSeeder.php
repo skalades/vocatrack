@@ -37,17 +37,17 @@ class DatabaseSeeder extends Seeder
 
         // Seeder modular SMKN 2 Garut (GP, TAV, FI, DKV, TL, TEI, TKR, TITL, TP, & master siswa belum terplotting) opsional jika berkas tersedia
         $optionalSmkn2Seeders = [
-            \Database\Seeders\GeologiPertambanganPklSeeder::class,
-            \Database\Seeders\TeknikAudioVideoPklSeeder::class,
-            \Database\Seeders\FarmasiIndustriPklSeeder::class,
-            \Database\Seeders\DesainKomunikasiVisualPklSeeder::class,
-            \Database\Seeders\TeknikLogistikPklSeeder::class,
-            \Database\Seeders\TeknikElektronikaIndustriPklSeeder::class,
-            \Database\Seeders\TeknikKendaraanRinganPklSeeder::class,
-            \Database\Seeders\TeknikInstalasiTenagaListrikPklSeeder::class,
-            \Database\Seeders\TeknikPermesinanPklSeeder::class,
-            \Database\Seeders\Smkn2GarutMasterStudentSeeder::class,
-            \Database\Seeders\Smkn2GarutTeacherNipSyncSeeder::class,
+            GeologiPertambanganPklSeeder::class,
+            TeknikAudioVideoPklSeeder::class,
+            FarmasiIndustriPklSeeder::class,
+            DesainKomunikasiVisualPklSeeder::class,
+            TeknikLogistikPklSeeder::class,
+            TeknikElektronikaIndustriPklSeeder::class,
+            TeknikKendaraanRinganPklSeeder::class,
+            TeknikInstalasiTenagaListrikPklSeeder::class,
+            TeknikPermesinanPklSeeder::class,
+            Smkn2GarutMasterStudentSeeder::class,
+            Smkn2GarutTeacherNipSyncSeeder::class,
         ];
         $insertAt = 3;
         foreach ($optionalSmkn2Seeders as $optionalSeeder) {

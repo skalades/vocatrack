@@ -38,10 +38,12 @@ class NotificationService
     public function markAsRead(User $user, string $notificationId): bool
     {
         $notification = $user->notifications()->where('id', $notificationId)->first();
-        if ($notification && !$notification->read_at) {
+        if ($notification && ! $notification->read_at) {
             $notification->markAsRead();
+
             return true;
         }
+
         return false;
     }
 
@@ -53,6 +55,7 @@ class NotificationService
         $unread = $user->unreadNotifications;
         $count = $unread->count();
         $unread->markAsRead();
+
         return $count;
     }
 }

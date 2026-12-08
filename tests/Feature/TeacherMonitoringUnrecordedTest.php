@@ -24,11 +24,17 @@ class TeacherMonitoringUnrecordedTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Company $startedCompany;
+
     protected Company $unstartedCompany;
+
     protected PklPeriod $period;
+
     protected SchoolClass $class;
 
     protected function setUp(): void
@@ -111,7 +117,7 @@ class TeacherMonitoringUnrecordedTest extends TestCase
         $user = User::create([
             'school_id' => $this->school->id,
             'name' => $name,
-            'email' => strtolower(str_replace(' ', '.', $name)) . $nisn . '@smkn2.sch.id',
+            'email' => strtolower(str_replace(' ', '.', $name)).$nisn.'@smkn2.sch.id',
             'password' => Hash::make('password123'),
             'role' => 'siswa',
             'is_active' => true,

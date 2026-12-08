@@ -31,31 +31,53 @@ class StudentDetailAndKepsekPortalTest extends TestCase
     private const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
     protected School $school;
+
     protected School $otherSchool;
+
     protected Major $majorA;
+
     protected Major $majorB;
+
     protected SchoolClass $classA;
+
     protected SchoolClass $classB;
+
     protected Company $company;
+
     protected PklPeriod $period;
 
     protected User $adminUser;
+
     protected User $kepsekUser;
+
     protected User $guruUser;
+
     protected Teacher $guruTeacher;
+
     protected User $otherGuruUser;
+
     protected Teacher $otherGuruTeacher;
+
     protected User $kajurUser;
+
     protected Teacher $kajurTeacher;
+
     protected User $waliKelasUser;
+
     protected Teacher $waliKelasTeacher;
 
     protected Student $studentA;
+
     protected Student $studentB;
+
     protected Student $otherSchoolStudent;
+
     protected StudentPkl $spklA;
+
     protected Attendance $attendanceA;
+
     protected Journal $journalA;
+
     protected JournalPhoto $journalPhotoA;
 
     protected function setUp(): void

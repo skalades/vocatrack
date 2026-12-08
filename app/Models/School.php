@@ -88,26 +88,34 @@ class School extends Model
     }
 
     /**
+     * Periksa hak fitur berdasarkan paket langganan SaaS aktif sekolah (SubscriptionPlan.features).
+     */
+    public function hasPlanEntitlement(string $feature): bool
+    {
+        return $this->hasFeature($feature);
+    }
+
+    /**
      * Check if a specific SaaS feature is enabled on the school's active subscription plan.
      */
     public function hasFeature(string $feature): bool
     {
         $sub = $this->activeSubscription();
-        if (!$sub) {
+        if (! $sub) {
             return true; // Backward compatibility for unseeded or manual test schools
         }
 
-        if ($sub->isExpired() && !$sub->isGracePeriod()) {
+        if ($sub->isExpired() && ! $sub->isGracePeriod()) {
             return false;
         }
 
         $plan = $sub->plan;
-        if (!$plan) {
+        if (! $plan) {
             return true;
         }
 
         $features = $plan->features ?? [];
-        if (!array_key_exists($feature, $features)) {
+        if (! array_key_exists($feature, $features)) {
             return true;
         }
 
@@ -120,7 +128,7 @@ class School extends Model
     public function getActiveFeaturesAttribute(): array
     {
         $sub = $this->activeSubscription();
-        if (!$sub || !$sub->plan) {
+        if (! $sub || ! $sub->plan) {
             return [
                 'attendance' => true,
                 'journal' => true,
@@ -149,6 +157,14 @@ class School extends Model
     public function getSetting(string $key, $default = null)
     {
         return SchoolSetting::allForSchool((int) $this->id)[$key] ?? $default;
+    }
+
+    /**
+     * Periksa sakelar pengaturan operasional per sekolah dari tabel school_settings.
+     */
+    public function isSchoolSettingEnabled(string $settingKey, bool $default = true): bool
+    {
+        return $this->isFeatureEnabled($settingKey, $default);
     }
 
     /**
@@ -193,6 +209,7 @@ class School extends Model
     public function getStorageUsagePercentAttribute(): int
     {
         $quota = max(1, $this->storage_quota_mb);
+
         return min(100, (int) round(($this->storage_used_mb / $quota) * 100));
     }
 }

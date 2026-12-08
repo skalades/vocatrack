@@ -15,7 +15,7 @@ class CheckFailedJobs extends Command
 
     public function handle(SystemAlertService $alerts): int
     {
-        if (!Schema::hasTable('failed_jobs')) {
+        if (! Schema::hasTable('failed_jobs')) {
             return self::SUCCESS;
         }
 

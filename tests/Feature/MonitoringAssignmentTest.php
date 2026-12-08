@@ -17,6 +17,7 @@ use App\Models\SupervisionAssignmentStudent;
 use App\Models\SupervisionVisit;
 use App\Models\Teacher;
 use App\Models\User;
+use Database\Seeders\MonitoringOneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,23 +26,39 @@ class MonitoringAssignmentTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $advisorUser;
+
     protected Teacher $advisorTeacher;
+
     protected User $visitorUser;
+
     protected Teacher $visitorTeacher;
+
     protected User $kajurUser;
+
     protected Teacher $kajurTeacher;
+
     protected User $outsiderUser;
+
     protected Teacher $outsiderTeacher;
 
     protected Major $majorTkj;
+
     protected Major $majorRpl;
+
     protected Company $companyA;
+
     protected Company $companyB;
+
     protected PklPeriod $period;
+
     protected StudentPkl $spklA;
+
     protected StudentPkl $spklB;
+
     protected StudentPkl $spklRpl;
 
     protected function setUp(): void
@@ -416,11 +433,11 @@ class MonitoringAssignmentTest extends TestCase
     public function test_monitoring_one_seeder_is_idempotent_and_generates_pdf_ready_visits(): void
     {
         // Jalankan seeder dua kali berturut-turut
-        $this->seed(\Database\Seeders\MonitoringOneSeeder::class);
+        $this->seed(MonitoringOneSeeder::class);
         $firstVisitCount = SupervisionVisit::count();
         $this->assertGreaterThan(0, $firstVisitCount);
 
-        $this->seed(\Database\Seeders\MonitoringOneSeeder::class);
+        $this->seed(MonitoringOneSeeder::class);
         $this->assertEquals($firstVisitCount, SupervisionVisit::count());
 
         $visit = SupervisionVisit::where('stage', 'monitoring_1')->first();

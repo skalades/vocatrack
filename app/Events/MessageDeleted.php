@@ -33,23 +33,23 @@ class MessageDeleted implements ShouldBroadcastNow
         $channels = [];
 
         if ($this->scope === 'student' && $this->studentPklId) {
-            $channels[] = new PrivateChannel('student-messages.spkl.' . $this->studentPklId);
+            $channels[] = new PrivateChannel('student-messages.spkl.'.$this->studentPklId);
         }
 
         if ($this->scope === 'staff' && $this->teacherId) {
-            $channels[] = new PrivateChannel('staff-messages.teacher.' . $this->teacherId);
+            $channels[] = new PrivateChannel('staff-messages.teacher.'.$this->teacherId);
         }
 
         if ($this->schoolId > 0) {
-            $channels[] = new PrivateChannel('school-inbox.' . $this->schoolId);
+            $channels[] = new PrivateChannel('school-inbox.'.$this->schoolId);
         }
 
         if ($this->teacherId) {
-            $channels[] = new PrivateChannel('teacher-inbox.' . $this->teacherId);
+            $channels[] = new PrivateChannel('teacher-inbox.'.$this->teacherId);
         }
 
         if ($this->scope === 'student' && $this->studentUserId) {
-            $channels[] = new PrivateChannel('student-inbox.' . $this->studentUserId);
+            $channels[] = new PrivateChannel('student-inbox.'.$this->studentUserId);
         }
 
         return $channels;

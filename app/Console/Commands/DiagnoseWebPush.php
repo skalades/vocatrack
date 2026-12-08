@@ -6,9 +6,8 @@ use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Minishlink\WebPush\ContentEncoding;
-use Minishlink\WebPush\Encryption;
 use Minishlink\WebPush\VAPID;
-use Minishlink\WebPush\WebPush;
+use NotificationChannels\WebPush\WebPushChannel;
 
 class DiagnoseWebPush extends Command
 {
@@ -21,8 +20,8 @@ class DiagnoseWebPush extends Command
         $hasFailure = false;
 
         $this->info('=== VokaTrack Web Push Diagnostic ===');
-        $this->line('PHP Version : ' . PHP_VERSION);
-        $this->line('OpenSSL     : ' . (defined('OPENSSL_VERSION_TEXT') ? OPENSSL_VERSION_TEXT : 'tidak tersedia'));
+        $this->line('PHP Version : '.PHP_VERSION);
+        $this->line('OpenSSL     : '.(defined('OPENSSL_VERSION_TEXT') ? OPENSSL_VERSION_TEXT : 'tidak tersedia'));
 
         if (class_exists(InstalledVersions::class)) {
             $wpVer = InstalledVersions::isInstalled('minishlink/web-push')
@@ -74,7 +73,7 @@ class DiagnoseWebPush extends Command
         if ($ecTest !== false) {
             $this->line('  [OK] openssl_pkey_new(prime256v1) berhasil');
         } else {
-            $this->error('  [FAIL] openssl_pkey_new(prime256v1) gagal: ' . (openssl_error_string() ?: 'periksa OPENSSL_CONF'));
+            $this->error('  [FAIL] openssl_pkey_new(prime256v1) gagal: '.(openssl_error_string() ?: 'periksa OPENSSL_CONF'));
             $hasFailure = true;
         }
 
@@ -94,7 +93,7 @@ class DiagnoseWebPush extends Command
                     'publicKey' => $pub,
                     'privateKey' => $priv,
                 ]);
-                $this->line('  [OK] VAPID::validate() lulus (subject: ' . $validated['subject'] . ')');
+                $this->line('  [OK] VAPID::validate() lulus (subject: '.$validated['subject'].')');
 
                 $headers = VAPID::getVapidHeaders(
                     'https://fcm.googleapis.com',
@@ -107,17 +106,17 @@ class DiagnoseWebPush extends Command
                     $this->line('  [OK] VAPID JWT ES256 signing berhasil');
                 }
             } catch (\Throwable $e) {
-                $this->error('  [FAIL] VAPID/JWT error: ' . get_class($e) . ': ' . $e->getMessage());
+                $this->error('  [FAIL] VAPID/JWT error: '.get_class($e).': '.$e->getMessage());
                 $hasFailure = true;
             }
         }
 
         // 4. Cek instansiasi WebPushChannel
         try {
-            $channel = app(\NotificationChannels\WebPush\WebPushChannel::class);
-            $this->line('  [OK] WebPushChannel berhasil diinstansiasi (' . get_class($channel) . ')');
+            $channel = app(WebPushChannel::class);
+            $this->line('  [OK] WebPushChannel berhasil diinstansiasi ('.get_class($channel).')');
         } catch (\Throwable $e) {
-            $this->error('  [FAIL] Gagal instansiasi WebPushChannel: ' . get_class($e) . ': ' . $e->getMessage());
+            $this->error('  [FAIL] Gagal instansiasi WebPushChannel: '.get_class($e).': '.$e->getMessage());
             $hasFailure = true;
         }
 
@@ -141,7 +140,7 @@ class DiagnoseWebPush extends Command
                 $this->warn('  [WARN] Ditemukan baris subscription tidak lengkap/corrupt — disarankan bersihkan atau re-subscribe.');
             }
         } catch (\Throwable $e) {
-            $this->warn('  [WARN] Gagal memeriksa tabel push_subscriptions: ' . $e->getMessage());
+            $this->warn('  [WARN] Gagal memeriksa tabel push_subscriptions: '.$e->getMessage());
         }
 
         return $hasFailure ? self::FAILURE : self::SUCCESS;

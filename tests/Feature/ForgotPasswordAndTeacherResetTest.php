@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\SchoolClass;
@@ -22,10 +23,15 @@ class ForgotPasswordAndTeacherResetTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $studentPkl;
 
     protected function setUp(): void
@@ -56,7 +62,7 @@ class ForgotPasswordAndTeacherResetTest extends TestCase
             'nip' => '198001012005011001',
         ]);
 
-        $major = \App\Models\Major::create([
+        $major = Major::create([
             'school_id' => $this->school->id,
             'name' => 'Rekayasa Perangkat Lunak',
             'code' => 'RPL',

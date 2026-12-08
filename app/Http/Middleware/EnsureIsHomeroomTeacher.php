@@ -14,13 +14,13 @@ class EnsureIsHomeroomTeacher
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return redirect()->route('login');
         }
 
         $user = Auth::user();
 
-        if (!$user->isWaliKelas()) {
+        if (! $user->isWaliKelas()) {
             abort(403, 'Akses ditolak: Halaman ini khusus diperuntukkan bagi Wali Kelas.');
         }
 

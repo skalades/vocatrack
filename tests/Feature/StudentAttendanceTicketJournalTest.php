@@ -22,9 +22,13 @@ class StudentAttendanceTicketJournalTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $spkl;
+
     protected Attendance $attendance;
 
     protected function setUp(): void

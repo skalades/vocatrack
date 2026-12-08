@@ -26,8 +26,11 @@ class TeacherPwaAndWebPushTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $teacherUser;
+
     private Student $student;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -175,7 +178,7 @@ class TeacherPwaAndWebPushTest extends TestCase
         $sosNotif = new EmergencyIncidentReportedNotification($incident);
         $this->assertContains(WebPushChannel::class, $sosNotif->via($this->teacherUser));
         $sosPayload = $sosNotif->toWebPush($this->teacherUser, $sosNotif)->toArray();
-        $this->assertStringContainsString('/guru/incidents?incident_id=' . $incident->id, $sosPayload['data']['url']);
+        $this->assertStringContainsString('/guru/incidents?incident_id='.$incident->id, $sosPayload['data']['url']);
         $this->assertTrue($sosPayload['requireInteraction']);
 
         $resetRequest = StudentPasswordResetRequest::create([
@@ -190,7 +193,7 @@ class TeacherPwaAndWebPushTest extends TestCase
         $resetPayload = $resetNotif->toWebPush($this->teacherUser, $resetNotif)->toArray();
         $this->assertStringContainsString('/guru/monitoring?q=0053333333', $resetPayload['data']['url']);
 
-        $testNotif = new TestWebPushNotification();
+        $testNotif = new TestWebPushNotification;
         $testPayload = $testNotif->toWebPush($this->teacherUser, $testNotif)->toArray();
         $this->assertSame('/guru/dashboard', $testPayload['data']['url']);
     }

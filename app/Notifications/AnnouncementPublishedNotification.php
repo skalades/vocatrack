@@ -30,10 +30,10 @@ class AnnouncementPublishedNotification extends Notification implements ShouldQu
         $prefix = $isUrgent ? '[Penting] ' : '';
 
         return $this->buildWebPushMessage(
-            title: $prefix . $this->announcement->title,
+            title: $prefix.$this->announcement->title,
             body: Str::limit(strip_tags((string) $this->announcement->content), 140),
             url: $this->resolveUrlForUser($notifiable),
-            tag: 'announcement-' . $this->announcement->id,
+            tag: 'announcement-'.$this->announcement->id,
             actionTitle: 'Baca Pengumuman',
             requireInteraction: $isUrgent
         );
@@ -43,7 +43,7 @@ class AnnouncementPublishedNotification extends Notification implements ShouldQu
     {
         return [
             'type' => 'announcement',
-            'title' => 'Pengumuman: ' . $this->announcement->title,
+            'title' => 'Pengumuman: '.$this->announcement->title,
             'message' => Str::limit(strip_tags((string) $this->announcement->content), 120),
             'announcement_id' => $this->announcement->id,
             'url' => $this->resolveUrlForUser($notifiable),

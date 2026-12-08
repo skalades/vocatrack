@@ -15,8 +15,11 @@ use Illuminate\Support\Str;
 class Smkn2GarutMasterStudentSeeder extends Seeder
 {
     private const CSV_RELATIVE_PATH = 'SSEDER/Master Siswa Belum Plotting SMKN 2 Garut.csv';
+
     private const SCHOOL_NPSN = '20209203';
+
     private const EMAIL_DOMAIN = 'smkn2garut.sch.id';
+
     private const ACADEMIC_YEAR = '2026/2027';
 
     private const MAJOR_NAMES = [
@@ -68,7 +71,7 @@ class Smkn2GarutMasterStudentSeeder extends Seeder
     public function run(): void
     {
         $csvPath = base_path(self::CSV_RELATIVE_PATH);
-        if (!is_file($csvPath)) {
+        if (! is_file($csvPath)) {
             if (isset($this->command)) {
                 $this->command->warn("⚠️ [Smkn2GarutMasterStudentSeeder] Berkas CSV tidak ditemukan: {$csvPath}");
             }
@@ -113,7 +116,7 @@ class Smkn2GarutMasterStudentSeeder extends Seeder
                 $major = Major::where('school_id', $school->id)->where('code', $code)->first();
             }
 
-            if (!$major) {
+            if (! $major) {
                 $major = Major::create([
                     'school_id' => $school->id,
                     'code' => $code,
@@ -170,7 +173,7 @@ class Smkn2GarutMasterStudentSeeder extends Seeder
                 continue;
             }
 
-            $email = 'siswa.' . $row['nis'] . '@' . self::EMAIL_DOMAIN;
+            $email = 'siswa.'.$row['nis'].'@'.self::EMAIL_DOMAIN;
             $gender = in_array(Str::upper($row['name']), self::FEMALE_STUDENTS, true) ? 'P' : 'L';
             $targetClass = $classesByName[$row['className']];
 

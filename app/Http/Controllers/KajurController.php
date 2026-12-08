@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Assessment;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\IncidentReport;
@@ -11,7 +10,6 @@ use App\Models\LearningObjective;
 use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\Profile;
-use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\SupervisionAssignment;
@@ -21,6 +19,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\JournalService;
+use App\Services\StudentPasswordService;
 use App\Services\SupervisionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -29,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class KajurController extends Controller
 {
@@ -39,10 +39,26 @@ class KajurController extends Controller
 
     protected function getHeadedMajor(): Major
     {
-        $major = Auth::user()->headedMajor();
-        abort_if(!$major || $major->school_id !== $this->getSchoolId(), 403, 'Akses ditolak: Anda belum terdaftar sebagai Kepala Program Keahlian yang valid.');
+        $schoolId = $this->getSchoolId();
+        $headedMajors = Auth::user()->teacher?->headedMajors()
+            ->where('school_id', $schoolId)
+            ->orderBy('name')
+            ->get() ?? collect();
 
-        return $major;
+        abort_if($headedMajors->isEmpty(), 403, 'Akses ditolak: Anda belum terdaftar sebagai Kepala Program Keahlian yang valid.');
+
+        $requestedMajorId = request()->integer('headed_major_id') ?: (int) session('kajur_active_major_id', 0);
+        $selected = $requestedMajorId > 0
+            ? ($headedMajors->firstWhere('id', $requestedMajorId) ?? $headedMajors->first())
+            : $headedMajors->first();
+
+        if ($requestedMajorId > 0 && $selected && (int) $selected->id === $requestedMajorId) {
+            session(['kajur_active_major_id' => $selected->id]);
+        }
+
+        view()->share('headedMajorsList', $headedMajors);
+
+        return $selected;
     }
 
     /**
@@ -96,11 +112,11 @@ class KajurController extends Controller
 
         // Siswa bimbingan pribadi (jika Kajur juga bertindak sebagai Guru Pembimbing)
         $myTeacherId = Auth::user()->teacher?->id;
-        $myMenteesCount = $myTeacherId 
+        $myMenteesCount = $myTeacherId
             ? StudentPkl::where('school_id', $schoolId)->where('teacher_id', $myTeacherId)->where('status', 'active')->count()
             : 0;
         $myPendingJournalsCount = $myTeacherId
-            ? Journal::where('school_id', $schoolId)->whereHas('studentPkl', fn($q) => $q->where('teacher_id', $myTeacherId))->where('status', 'review_guru')->count()
+            ? Journal::where('school_id', $schoolId)->whereHas('studentPkl', fn ($q) => $q->where('teacher_id', $myTeacherId))->where('status', 'review_guru')->count()
             : 0;
 
         // Insiden kendala kerja terbaru pada siswa jurusan
@@ -150,16 +166,16 @@ class KajurController extends Controller
 
         $query = $major->companies()
             ->withCount([
-                'studentPkls as active_students_count' => fn($q) => $q->where('school_id', $schoolId)->where('status', 'active'),
+                'studentPkls as active_students_count' => fn ($q) => $q->where('school_id', $schoolId)->where('status', 'active'),
             ])
             ->with('supervisors.user');
 
         if ($request->filled('search')) {
-            $search = '%' . trim($request->search) . '%';
+            $search = '%'.trim($request->search).'%';
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', $search)
-                  ->orWhere('contact_person', 'like', $search)
-                  ->orWhere('address', 'like', $search);
+                    ->orWhere('contact_person', 'like', $search)
+                    ->orWhere('address', 'like', $search);
             });
         }
 
@@ -258,7 +274,7 @@ class KajurController extends Controller
         $major = $this->getHeadedMajor();
 
         abort_if($company->school_id !== $schoolId, 403);
-        abort_if(!$company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
+        abort_if(! $company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
 
         $request->merge(Company::normalizeCoordinateInputs($request->input('latitude'), $request->input('longitude')));
 
@@ -313,7 +329,7 @@ class KajurController extends Controller
         $major = $this->getHeadedMajor();
 
         abort_if($company->school_id !== $schoolId, 403);
-        abort_if(!$company->majors()->where('majors.id', $major->id)->exists(), 403);
+        abort_if(! $company->majors()->where('majors.id', $major->id)->exists(), 403);
 
         $hasAssignedStudents = StudentPkl::where('school_id', $schoolId)
             ->where('company_id', $company->id)
@@ -354,24 +370,24 @@ class KajurController extends Controller
 
         if ($request->filled('status')) {
             if ($request->status === 'plotted') {
-                $query->whereHas('studentPkl', fn($q) => $q->where('status', 'active'));
+                $query->whereHas('studentPkl', fn ($q) => $q->where('status', 'active'));
             } elseif ($request->status === 'unplotted') {
-                $query->whereDoesntHave('studentPkl', fn($q) => $q->where('status', 'active'));
+                $query->whereDoesntHave('studentPkl', fn ($q) => $q->where('status', 'active'));
             }
         }
 
         if ($request->filled('teacher_id') && $request->teacher_id !== 'all') {
-            $query->whereHas('studentPkl', fn($q) => $q->where('teacher_id', $request->teacher_id));
+            $query->whereHas('studentPkl', fn ($q) => $q->where('teacher_id', $request->teacher_id));
         }
 
         if ($request->filled('search')) {
-            $search = '%' . trim($request->search) . '%';
+            $search = '%'.trim($request->search).'%';
             $query->where(function ($q) use ($search) {
-                $q->whereHas('user', fn($uq) => $uq->where('name', 'like', $search))
-                  ->orWhere('nisn', 'like', $search)
-                  ->orWhere('nis', 'like', $search)
-                  ->orWhereHas('studentPkl.company', fn($cq) => $cq->where('name', 'like', $search))
-                  ->orWhereHas('studentPkl.teacher.user', fn($tq) => $tq->where('name', 'like', $search));
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', $search))
+                    ->orWhere('nisn', 'like', $search)
+                    ->orWhere('nis', 'like', $search)
+                    ->orWhereHas('studentPkl.company', fn ($cq) => $cq->where('name', 'like', $search))
+                    ->orWhereHas('studentPkl.teacher.user', fn ($tq) => $tq->where('name', 'like', $search));
             });
         }
 
@@ -383,11 +399,11 @@ class KajurController extends Controller
 
         // Data pendukung untuk modal plotting
         $companies = $major->companies()->orderBy('name')->get();
-        $teachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId)->where('is_active', true))
+        $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('is_active', true))
             ->with('user')
-            ->withCount(['studentPkls as active_mentees_count' => fn($q) => $q->where('status', 'active')])
+            ->withCount(['studentPkls as active_mentees_count' => fn ($q) => $q->where('status', 'active')])
             ->get()
-            ->sortBy(fn($t) => mb_strtolower($t->user->name ?? ''))
+            ->sortBy(fn ($t) => mb_strtolower($t->user->name ?? ''))
             ->values();
 
         $myTeacherId = Auth::user()->teacher?->id;
@@ -410,7 +426,7 @@ class KajurController extends Controller
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
-        abort_if(!$major->classes()->where('id', $student->class_id)->exists(), 403, 'Siswa bukan berasal dari jurusan Anda.');
+        abort_if(! $major->classes()->where('id', $student->class_id)->exists(), 403, 'Siswa bukan berasal dari jurusan Anda.');
 
         $request->validate([
             'company_id' => [
@@ -419,7 +435,7 @@ class KajurController extends Controller
             ],
             'teacher_id' => [
                 'required',
-                Rule::exists('teachers', 'id')->where(fn($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
             ],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
@@ -444,7 +460,7 @@ class KajurController extends Controller
             ->get();
 
         // Backward-compatible update ketika Kajur mengganti DU/DI tunggal tanpa mengisi rentang tanggal rotasi baru
-        if (!$request->filled('start_date') && !$request->filled('end_date') && $existingPlacements->count() === 1) {
+        if (! $request->filled('start_date') && ! $request->filled('end_date') && $existingPlacements->count() === 1) {
             $existingPlacements->first()->update([
                 'company_id' => $request->company_id,
                 'teacher_id' => $request->teacher_id,
@@ -463,8 +479,9 @@ class KajurController extends Controller
                 );
                 if ($overlap) {
                     $overlapCompany = $overlap->company?->name ?? 'DU/DI lain';
+
                     return back()->withErrors([
-                        'company_id' => "Jadwal penempatan bertabrakan dengan penugasan di {$overlapCompany}. Atur tanggal mulai & selesai agar tidak tumpang tindih."
+                        'company_id' => "Jadwal penempatan bertabrakan dengan penugasan di {$overlapCompany}. Atur tanggal mulai & selesai agar tidak tumpang tindih.",
                     ]);
                 }
             }
@@ -507,7 +524,7 @@ class KajurController extends Controller
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user']);
 
         if ($request->filled('class_id')) {
-            $attendancesQuery->whereHas('studentPkl.student', fn($q) => $q->where('class_id', $request->class_id));
+            $attendancesQuery->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));
         }
 
         if ($request->filled('status')) {
@@ -515,11 +532,11 @@ class KajurController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%' . trim($request->search) . '%';
+            $search = '%'.trim($request->search).'%';
             $attendancesQuery->where(function ($q) use ($search) {
-                $q->whereHas('studentPkl.student.user', fn($uq) => $uq->where('name', 'like', $search))
-                  ->orWhereHas('studentPkl.student', fn($sq) => $sq->where('nisn', 'like', $search)->orWhere('nis', 'like', $search))
-                  ->orWhereHas('studentPkl.company', fn($cq) => $cq->where('name', 'like', $search));
+                $q->whereHas('studentPkl.student.user', fn ($uq) => $uq->where('name', 'like', $search))
+                    ->orWhereHas('studentPkl.student', fn ($sq) => $sq->where('nisn', 'like', $search)->orWhere('nis', 'like', $search))
+                    ->orWhereHas('studentPkl.company', fn ($cq) => $cq->where('name', 'like', $search));
             });
         }
 
@@ -538,7 +555,7 @@ class KajurController extends Controller
             ->whereIn('status', ['assigned', 'active'])
             ->with(['student.user', 'company'])
             ->get()
-            ->sortBy(fn($sp) => $sp->student?->user?->name ?? '')
+            ->sortBy(fn ($sp) => $sp->student?->user?->name ?? '')
             ->values();
 
         return view('kajur.attendance', compact(
@@ -595,10 +612,10 @@ class KajurController extends Controller
         $dateFormatted = Carbon::parse($request->date)->format('d/m/Y');
 
         if ($request->input('override_scope') === 'checkout') {
-            return back()->with('success', "Override absen pulang {$spkl->student->user->name} tanggal {$dateFormatted} berhasil dicatat (" . substr((string) $attendance->checkout_time, 0, 5) . ' WIB).');
+            return back()->with('success', "Override absen pulang {$spkl->student->user->name} tanggal {$dateFormatted} berhasil dicatat (".substr((string) $attendance->checkout_time, 0, 5).' WIB).');
         }
 
-        return back()->with('success', "Presensi {$spkl->student->user->name} tanggal {$dateFormatted} berhasil di-override menjadi " . strtoupper(str_replace('_', ' ', $attendance->status)) . ".");
+        return back()->with('success', "Presensi {$spkl->student->user->name} tanggal {$dateFormatted} berhasil di-override menjadi ".strtoupper(str_replace('_', ' ', $attendance->status)).'.');
     }
 
     /**
@@ -621,7 +638,7 @@ class KajurController extends Controller
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'photos', 'learningObjectives', 'approvals.approver']);
 
         if ($request->filled('class_id')) {
-            $query->whereHas('studentPkl.student', fn($q) => $q->where('class_id', $request->class_id));
+            $query->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));
         }
 
         if ($request->filled('status')) {
@@ -683,8 +700,9 @@ class KajurController extends Controller
         try {
             $journalService->overrideApproveByKajur($journal, Auth::user(), $validated['reason']);
             $studentName = $journal->studentPkl?->student?->user?->name ?? 'Siswa';
+
             return back()->with('success', "Override berhasil: jurnal {$studentName} telah disetujui final oleh Kajur.");
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return back()->withErrors($e->errors());
         }
     }
@@ -708,8 +726,9 @@ class KajurController extends Controller
 
         try {
             $result = $journalService->bulkOverrideApproveByKajur($validated['journal_ids'], Auth::user(), $validated['reason']);
+
             return back()->with('success', "Override massal selesai: {$result['processed']} jurnal disetujui final (Dilewati: {$result['skipped']}).");
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             return back()->withErrors($e->errors());
         }
     }
@@ -810,16 +829,16 @@ class KajurController extends Controller
 
     public function downloadSupervisionPdf(SupervisionVisit $supervisionVisit, SupervisionService $supervisionService)
     {
-        abort_if(!$supervisionService->canViewVisit(Auth::user(), $supervisionVisit), 403, 'Akses ditolak: Anda tidak memiliki wewenang mengunduh Berita Acara ini.');
+        abort_if(! $supervisionService->canViewVisit(Auth::user(), $supervisionVisit), 403, 'Akses ditolak: Anda tidak memiliki wewenang mengunduh Berita Acara ini.');
 
         try {
             $pdf = $supervisionService->generateBeritaAcaraPdf($supervisionVisit);
 
             return $pdf->download($supervisionService->buildBeritaAcaraFilename($supervisionVisit));
         } catch (\Throwable $e) {
-            Log::error("Download Berita Acara PDF Kajur gagal (Visit ID: {$supervisionVisit->id}): " . $e->getMessage(), ['exception' => $e]);
+            Log::error("Download Berita Acara PDF Kajur gagal (Visit ID: {$supervisionVisit->id}): ".$e->getMessage(), ['exception' => $e]);
 
-            return back()->with('error', 'Gagal mengunduh Berita Acara PDF: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengunduh Berita Acara PDF: '.$e->getMessage());
         }
     }
 
@@ -836,16 +855,16 @@ class KajurController extends Controller
 
         $query = StudentPkl::where('school_id', $schoolId)
             ->onlyAssessmentTargets($schoolId)
-            ->whereHas('student', fn($q) => $q->whereIn('class_id', $classIds))
+            ->whereHas('student', fn ($q) => $q->whereIn('class_id', $classIds))
             ->with(['student.user', 'student.schoolClass', 'company', 'teacher.user', 'assessment']);
 
         if ($request->filled('class_id')) {
-            $query->whereHas('student', fn($q) => $q->where('class_id', $request->class_id));
+            $query->whereHas('student', fn ($q) => $q->where('class_id', $request->class_id));
         }
 
         if ($request->get('export') === 'csv') {
             $records = (clone $query)->get();
-            $filename = 'rekap-nilai-pkl-' . strtolower($major->code) . '-' . date('Ymd-His') . '.csv';
+            $filename = 'rekap-nilai-pkl-'.strtolower($major->code).'-'.date('Ymd-His').'.csv';
 
             $headers = [
                 'Content-Type' => 'text/csv; charset=UTF-8',
@@ -855,7 +874,7 @@ class KajurController extends Controller
             $callback = function () use ($records) {
                 $file = fopen('php://output', 'w');
                 // UTF-8 BOM
-                fputs($file, "\xEF\xBB\xBF");
+                fwrite($file, "\xEF\xBB\xBF");
                 fputcsv($file, ['No', 'NISN', 'Nama Siswa', 'Kelas', 'Mitra DU/DI', 'Guru Pembimbing', 'Nilai DU/DI', 'Nilai Guru', 'Nilai Akhir', 'Status']);
 
                 foreach ($records as $idx => $r) {
@@ -974,9 +993,8 @@ class KajurController extends Controller
     /**
      * Reset kata sandi siswa jurusan oleh Kepala Jurusan.
      */
-    public function resetStudentPassword(Request $request, Student $student)
+    public function resetStudentPassword(Request $request, Student $student, StudentPasswordService $passwordService)
     {
-        $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
         abort_unless($major->classes()->where('id', $student->class_id)->exists(), 403, 'Siswa bukan berasal dari jurusan Anda.');
@@ -988,45 +1006,17 @@ class KajurController extends Controller
             'new_password.min' => 'Kata sandi baru minimal 8 karakter. Kosongkan untuk dibuatkan otomatis.',
         ]);
 
-        $user = $student->user;
-        $newPassword = $validated['new_password'] ?? \App\Services\TenantProvisioningService::generateTemporaryPassword();
-
-        DB::transaction(function () use ($user, $newPassword, $student) {
-            $user->update([
-                'password' => $newPassword,
-                'encrypted_password' => $newPassword,
-                'is_active' => true,
-                'must_change_password' => true,
-            ]);
-
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-            }
-
-            \App\Models\StudentPasswordResetRequest::where('student_id', $student->id)
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'completed',
-                    'notes' => "Direset oleh Kepala Jurusan " . Auth::user()->name . " pada " . now()->format('d/m/Y H:i'),
-                ]);
-
-            \App\Services\AuditLogService::log(
-                'password_reset',
-                'security',
-                "Kata sandi siswa ({$user->email}) direset oleh Kepala Jurusan " . Auth::user()->email . '.',
-                null,
-                Auth::user(),
-                null,
-                ['target_user_id' => $user->id, 'student_id' => $student->id]
-            );
-        });
+        $result = $passwordService->resetPassword(
+            student: $student,
+            actor: Auth::user(),
+            customPassword: $validated['new_password'] ?? null,
+            requirePasswordChange: true,
+            actorRoleLabel: 'Kepala Jurusan',
+            credentialContext: "Peserta Didik {$student->user->name}"
+        );
 
         return back()
-            ->with('success', "Kata sandi {$user->name} berhasil direset. Siswa wajib menggantinya saat login berikutnya.")
-            ->with('temporary_credential', [
-                'email' => $user->email,
-                'password' => $newPassword,
-                'context' => "Peserta Didik {$user->name}",
-            ]);
+            ->with('success', $result['success_message'])
+            ->with('temporary_credential', $result['credential_payload']);
     }
 }

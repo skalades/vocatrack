@@ -72,18 +72,20 @@ class KepsekController extends Controller
         $presentAttendances = (clone $scopedAttendancesQuery)->whereIn('status', Attendance::PRESENT_STATUSES)->count();
         $attendanceRate = $totalAttendances > 0 ? round(($presentAttendances / $totalAttendances) * 100, 1) : 100;
 
-        $todayAttendances = Attendance::where('school_id', $schoolId)
+        $todayStatusCounts = Attendance::where('school_id', $schoolId)
             ->forDate($todayStr)
             ->when($activeSpklIds->isNotEmpty(), fn ($q) => $q->whereIn('student_pkl_id', $activeSpklIds), fn ($q) => $q->whereRaw('1 = 0'))
-            ->get();
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        $todayHadir = $todayAttendances->where('status', 'hadir')->count();
-        $todayTerlambat = $todayAttendances->where('status', 'terlambat')->count();
-        $todayDinas = $todayAttendances->whereIn('status', ['dinas_luar', 'luar_kantor'])->count();
+        $todayHadir = (int) ($todayStatusCounts['hadir'] ?? 0);
+        $todayTerlambat = (int) ($todayStatusCounts['terlambat'] ?? 0);
+        $todayDinas = (int) ($todayStatusCounts['dinas_luar'] ?? 0) + (int) ($todayStatusCounts['luar_kantor'] ?? 0);
         $todayPresent = $todayHadir + $todayTerlambat + $todayDinas;
-        $todayIzinSakit = $todayAttendances->whereIn('status', ['izin', 'sakit'])->count();
-        $todayAlfa = $todayAttendances->where('status', 'alfa')->count();
-        $todayRecorded = $todayAttendances->count();
+        $todayIzinSakit = (int) ($todayStatusCounts['izin'] ?? 0) + (int) ($todayStatusCounts['sakit'] ?? 0);
+        $todayAlfa = (int) ($todayStatusCounts['alfa'] ?? 0);
+        $todayRecorded = (int) $todayStatusCounts->sum();
         $todayUnrecorded = max(0, $totalActivePkl - $todayRecorded);
         $todayRate = $totalActivePkl > 0 ? round(($todayPresent / $totalActivePkl) * 100, 1) : 0;
 
@@ -126,17 +128,21 @@ class KepsekController extends Controller
             $trendDates->push(Carbon::today()->subDays($i)->toDateString());
         }
 
-        $weeklyAttendances = (clone $scopedAttendancesQuery)
+        $weeklyCountsByDate = (clone $scopedAttendancesQuery)
             ->whereDate('date', '>=', Carbon::today()->subDays(6)->toDateString())
-            ->get();
+            ->selectRaw('DATE(date) as raw_date, status, COUNT(*) as total')
+            ->groupBy('raw_date', 'status')
+            ->get()
+            ->groupBy('raw_date');
 
-        $weeklyTrend = $trendDates->map(function ($date) use ($weeklyAttendances) {
-            $dayRecords = $weeklyAttendances->filter(fn ($a) => Carbon::parse($a->date)->toDateString() === $date);
-            $hadir = $dayRecords->where('status', 'hadir')->count();
-            $terlambat = $dayRecords->where('status', 'terlambat')->count();
-            $izin = $dayRecords->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count();
-            $alfa = $dayRecords->where('status', 'alfa')->count();
-            $total = $dayRecords->count();
+        $weeklyTrend = $trendDates->map(function ($date) use ($weeklyCountsByDate) {
+            $dayRows = $weeklyCountsByDate->get($date, collect());
+            $sumStatus = fn (array $statuses) => (int) $dayRows->whereIn('status', $statuses)->sum('total');
+            $hadir = $sumStatus(['hadir']);
+            $terlambat = $sumStatus(['terlambat']);
+            $izin = $sumStatus(['izin', 'sakit', 'dinas_luar', 'luar_kantor']);
+            $alfa = $sumStatus(['alfa']);
+            $total = (int) $dayRows->sum('total');
 
             return [
                 'raw_date' => $date,
@@ -422,7 +428,7 @@ class KepsekController extends Controller
         $callback = function () use ($rows, $daysInMonth) {
             $file = fopen('php://output', 'w');
             // UTF-8 BOM
-            fputs($file, "\xEF\xBB\xBF");
+            fwrite($file, "\xEF\xBB\xBF");
 
             $header = ['NISN', 'Nama Siswa', 'Grup Shift'];
             for ($d = 1; $d <= $daysInMonth; $d++) {
@@ -452,7 +458,7 @@ class KepsekController extends Controller
                 $row[] = $c['LK'];
                 $row[] = $c['A'];
                 $row[] = $item['scheduled_days'];
-                $row[] = $item['attendance_rate'] !== null ? ($item['attendance_rate'] . '%') : '-';
+                $row[] = $item['attendance_rate'] !== null ? ($item['attendance_rate'].'%') : '-';
 
                 fputcsv($file, $row);
             }
@@ -503,17 +509,17 @@ class KepsekController extends Controller
                 $dateStr = $dateObj->toDateString();
                 $record = $attMap[$d] ?? null;
 
-                $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id . ':' . $dateStr);
+                $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id.':'.$dateStr);
                 $daySchedule = $scheduleService->resolveDaySchedule($spkl, $dateObj, [
                     'is_school_holiday' => $holiday !== null,
                     'holiday_title' => $holiday?->title,
                     'assignments' => $rangePreload['assignments_by_spkl']->get($spkl->id, collect()),
                     'overrides' => $spkl->company_id
-                        ? $rangePreload['overrides_by_company_date']->get($spkl->company_id . ':' . $dateStr, collect())
+                        ? $rangePreload['overrides_by_company_date']->get($spkl->company_id.':'.$dateStr, collect())
                         : collect(),
                 ]);
 
-                $isOffDay = !$spkl->coversDate($dateObj) || !$daySchedule['is_work_day'] || $daySchedule['is_effective_holiday'];
+                $isOffDay = ! $spkl->coversDate($dateObj) || ! $daySchedule['is_work_day'] || $daySchedule['is_effective_holiday'];
                 $code = '-';
                 if ($record) {
                     $code = match ($record->status) {
@@ -535,7 +541,7 @@ class KepsekController extends Controller
 
                 $cells[$d] = [
                     'code' => $code,
-                    'is_off' => $isOffDay && !$record,
+                    'is_off' => $isOffDay && ! $record,
                     'attendance' => $record,
                 ];
             }

@@ -10,7 +10,6 @@ use App\Models\School;
 use App\Models\StaffMessage;
 use App\Models\Student;
 use App\Models\StudentMessage;
-use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +35,7 @@ class StorageQuotaService
         Attendance::where('school_id', $school->id)
             ->whereNotNull('checkin_photo_path')
             ->select('id', 'checkin_photo_path')
-            ->chunk(250, function ($attendances) use ($disk, &$totalBytes) {
+            ->chunk(250, function ($attendances) use (&$totalBytes) {
                 foreach ($attendances as $att) {
                     $totalBytes += $this->sensitiveFileSize($att->checkin_photo_path);
                 }
@@ -46,7 +45,7 @@ class StorageQuotaService
         AttendanceRequest::where('school_id', $school->id)
             ->whereNotNull('attachment_path')
             ->select('id', 'attachment_path')
-            ->chunk(250, function ($requests) use ($disk, &$totalBytes) {
+            ->chunk(250, function ($requests) use (&$totalBytes) {
                 foreach ($requests as $req) {
                     $totalBytes += $this->sensitiveFileSize($req->attachment_path);
                 }
@@ -56,12 +55,12 @@ class StorageQuotaService
         JournalPhoto::whereHas('journal', function ($q) use ($school) {
             $q->where('school_id', $school->id);
         })
-        ->select('id', 'photo_path')
-        ->chunk(250, function ($photos) use ($disk, &$totalBytes) {
-            foreach ($photos as $photo) {
-                $totalBytes += $this->sensitiveFileSize($photo->photo_path);
-            }
-        });
+            ->select('id', 'photo_path')
+            ->chunk(250, function ($photos) use (&$totalBytes) {
+                foreach ($photos as $photo) {
+                    $totalBytes += $this->sensitiveFileSize($photo->photo_path);
+                }
+            });
 
         // 4b. Student & Staff message attachments (chunked query)
         StudentMessage::where('school_id', $school->id)
@@ -103,7 +102,7 @@ class StorageQuotaService
             DB::table('schools')->where('id', $school->id)->update(['storage_used_bytes' => $totalBytes]);
             $school->storage_used_bytes = $totalBytes;
         } catch (\Throwable $e) {
-            Log::warning("[STORAGE QUOTA] Could not persist storage_used_bytes column for school {$school->id}: " . $e->getMessage());
+            Log::warning("[STORAGE QUOTA] Could not persist storage_used_bytes column for school {$school->id}: ".$e->getMessage());
         }
 
         Cache::put("school_storage_bytes_{$school->id}", $totalBytes, now()->addHours(6));
@@ -131,7 +130,7 @@ class StorageQuotaService
             $school->storage_used_bytes = $freshBytes;
             Cache::put("school_storage_bytes_{$school->id}", $freshBytes, now()->addHours(6));
         } catch (\Throwable $e) {
-            Log::warning("[STORAGE QUOTA] Could not increment storage_used_bytes for school {$school->id}: " . $e->getMessage());
+            Log::warning("[STORAGE QUOTA] Could not increment storage_used_bytes for school {$school->id}: ".$e->getMessage());
         }
     }
 
@@ -160,7 +159,7 @@ class StorageQuotaService
             $school->storage_used_bytes = $freshBytes;
             Cache::put("school_storage_bytes_{$school->id}", $freshBytes, now()->addHours(6));
         } catch (\Throwable $e) {
-            Log::warning("[STORAGE QUOTA] Could not decrement storage_used_bytes for school {$school->id}: " . $e->getMessage());
+            Log::warning("[STORAGE QUOTA] Could not decrement storage_used_bytes for school {$school->id}: ".$e->getMessage());
         }
     }
 

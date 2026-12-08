@@ -273,7 +273,7 @@ class GeologiPertambanganPklSeeder extends Seeder
         foreach ($teachersData as $key => $td) {
             $user = $this->findExistingTeacherUser($school->id, $td['email'], $td['base_name']);
 
-            if (!$user) {
+            if (! $user) {
                 $user = User::create([
                     'school_id' => $school->id,
                     'name' => $td['name'],
@@ -306,7 +306,7 @@ class GeologiPertambanganPklSeeder extends Seeder
         }
 
         // Tetapkan Kepala Jurusan (Kajur) GP jika belum ditetapkan
-        if (!$majorGp->head_teacher_id && isset($seededTeachers['HERDI'])) {
+        if (! $majorGp->head_teacher_id && isset($seededTeachers['HERDI'])) {
             $majorGp->update([
                 'head_teacher_id' => $seededTeachers['HERDI']->id,
             ]);
@@ -341,7 +341,7 @@ class GeologiPertambanganPklSeeder extends Seeder
 
         // 4. Periode PKL aktif
         $period = PklPeriod::where('school_id', $school->id)->where('is_active', true)->first();
-        if (!$period) {
+        if (! $period) {
             $period = PklPeriod::create([
                 'school_id' => $school->id,
                 'name' => 'PKL Eksplorasi & Industri Pertambangan TP 2026/2027',
@@ -624,7 +624,7 @@ class GeologiPertambanganPklSeeder extends Seeder
             $supervisor = $seededSupervisors[$st['company']] ?? null;
             $teacher = $seededTeachers[$st['teacher']] ?? null;
 
-            if (!$company || !$supervisor || !$teacher) {
+            if (! $company || ! $supervisor || ! $teacher) {
                 continue;
             }
 
@@ -706,12 +706,12 @@ class GeologiPertambanganPklSeeder extends Seeder
 
         if (isset($this->command)) {
             $majorGp->loadMissing('headTeacher.user');
-            $this->command->info("✅ [GeologiPertambanganPklSeeder] Berhasil menyinkronkan data GP SMKN 2 Garut:");
+            $this->command->info('✅ [GeologiPertambanganPklSeeder] Berhasil menyinkronkan data GP SMKN 2 Garut:');
             $this->command->info("   - Jurusan: {$majorGp->name} ({$majorGp->code})");
-            $this->command->info("   - Kepala Jurusan: " . ($majorGp->headTeacher?->user?->name ?? '-'));
-            $this->command->info("   - Kelas: XII GP 1 (Wali: Erika Silviani, S.T.) & XII GP 2 (Wali: Nisa Dwi Nuranti, S.Pd.)");
-            $this->command->info("   - Guru Pembimbing: " . count($seededTeachers) . " guru");
-            $this->command->info("   - Total Instansi / DU/DI: " . count($seededCompanies) . " perusahaan");
+            $this->command->info('   - Kepala Jurusan: '.($majorGp->headTeacher?->user?->name ?? '-'));
+            $this->command->info('   - Kelas: XII GP 1 (Wali: Erika Silviani, S.T.) & XII GP 2 (Wali: Nisa Dwi Nuranti, S.Pd.)');
+            $this->command->info('   - Guru Pembimbing: '.count($seededTeachers).' guru');
+            $this->command->info('   - Total Instansi / DU/DI: '.count($seededCompanies).' perusahaan');
             $this->command->info("   - Total Siswa & Plotting PKL: {$studentCounter} siswa aktif");
         }
     }

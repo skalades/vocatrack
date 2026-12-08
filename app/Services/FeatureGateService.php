@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\School;
-use App\Models\User;
 use Illuminate\Validation\ValidationException;
 
 class FeatureGateService
@@ -21,7 +20,7 @@ class FeatureGateService
      */
     public function authorizeFeature(School $school, string $feature, ?string $customMessage = null): void
     {
-        if (!$this->isFeatureEnabled($school, $feature)) {
+        if (! $this->isFeatureEnabled($school, $feature)) {
             $featureLabels = [
                 'certificate' => 'Penerbitan E-Sertifikat & Transkrip PKL',
                 'whatsapp_gateway' => 'Notifikasi WhatsApp Otomatis Gateway',

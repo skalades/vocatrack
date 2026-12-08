@@ -36,7 +36,7 @@ class BackupController extends Controller
 
             return back()->with('success', "Cadangan data platform {$backup['filename']} berhasil dibuat ({$backup['size_formatted']}).");
         } catch (\Throwable $e) {
-            return back()->with('error', "Gagal membuat cadangan basis data: " . $e->getMessage());
+            return back()->with('error', 'Gagal membuat cadangan basis data: '.$e->getMessage());
         }
     }
 
@@ -45,11 +45,12 @@ class BackupController extends Controller
         $safeFilename = basename($filename);
         $filePath = storage_path("app/backups/{$safeFilename}");
 
-        if (!File::exists($filePath)) {
+        if (! File::exists($filePath)) {
             return back()->with('error', "Berkas cadangan {$safeFilename} tidak ditemukan.");
         }
 
         AuditLogService::log('backup_download', 'system', "Berkas snapshot cadangan {$safeFilename} diunduh.");
+
         return response()->download($filePath);
     }
 
@@ -60,6 +61,7 @@ class BackupController extends Controller
 
         if ($deleted) {
             AuditLogService::log('backup_delete', 'system', "Berkas snapshot cadangan {$safeFilename} dihapus.");
+
             return back()->with('success', "Berkas cadangan {$safeFilename} berhasil dihapus.");
         }
 
@@ -80,7 +82,7 @@ class BackupController extends Controller
 
             return back()->with('success', "Basis data platform berhasil dipulihkan dari snapshot {$safeFilename} ({$res['tables_count']} tabel). Snapshot pengaman kondisi sebelumnya tersimpan sebagai {$res['safety_snapshot']}.");
         } catch (\Throwable $e) {
-            return back()->with('error', "Gagal memulihkan cadangan data: " . $e->getMessage());
+            return back()->with('error', 'Gagal memulihkan cadangan data: '.$e->getMessage());
         }
     }
 }

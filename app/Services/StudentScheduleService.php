@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\CompanyScheduleOverride;
 use App\Models\CompanyWorkGroup;
@@ -106,7 +107,7 @@ class StudentScheduleService
 
         $activeAssignment = $this->resolveActiveAssignment($spkl, $date, $preloadedAssignments);
         $activeGroup = $activeAssignment?->workGroup;
-        if ($activeGroup && !$activeGroup->is_active) {
+        if ($activeGroup && ! $activeGroup->is_active) {
             $activeGroup = null;
         }
 
@@ -114,7 +115,7 @@ class StudentScheduleService
             ? $activeGroup->effectiveWorksOnHolidays($company)
             : ($company ? $company->worksOnHolidays() : false);
 
-        $isEffectiveHoliday = $isCalendarHoliday && !$worksOnHolidays;
+        $isEffectiveHoliday = $isCalendarHoliday && ! $worksOnHolidays;
 
         $override = $this->resolveOverride($spkl, $dateString, $activeGroup, $preloadedOverrides);
         $workHours = $this->resolveWorkHours($spkl, $company, $activeGroup, $override, $date);
@@ -132,7 +133,7 @@ class StudentScheduleService
                 'is_calendar_holiday' => $isCalendarHoliday,
                 'holiday_title' => $holidayTitle,
                 'works_on_holidays' => $worksOnHolidays,
-                'schedule_source' => $scopePrefix . '_' . $override->override_type,
+                'schedule_source' => $scopePrefix.'_'.$override->override_type,
                 'schedule_reason' => $override->reason ?: ($isWorkDay ? 'Masuk Khusus / Tukar Shift' : 'Libur Khusus / Override'),
                 'is_override' => true,
                 'override' => $override,
@@ -171,7 +172,7 @@ class StudentScheduleService
                 'holiday_title' => $holidayTitle,
                 'works_on_holidays' => $worksOnHolidays,
                 'schedule_source' => 'group_pattern',
-                'schedule_reason' => $isWorkDay ? $activeGroup->name : 'Jadwal Off (' . $activeGroup->name . ')',
+                'schedule_reason' => $isWorkDay ? $activeGroup->name : 'Jadwal Off ('.$activeGroup->name.')',
                 'is_override' => false,
                 'override' => null,
                 'work_group' => $activeGroup,
@@ -207,7 +208,7 @@ class StudentScheduleService
      */
     public function isCrossDayWorkHours(?array $workHours): bool
     {
-        if (!$this->hasCompleteWorkHours($workHours)) {
+        if (! $this->hasCompleteWorkHours($workHours)) {
             return false;
         }
 
@@ -297,7 +298,7 @@ class StudentScheduleService
                 ->whereDate('override_date', '>=', $startStr)
                 ->whereDate('override_date', '<=', $endStr)
                 ->get()
-                ->groupBy(fn (CompanyScheduleOverride $o) => $o->company_id . ':' . $o->override_date->toDateString());
+                ->groupBy(fn (CompanyScheduleOverride $o) => $o->company_id.':'.$o->override_date->toDateString());
 
         $holidaysBySchoolDate = empty($schoolIds)
             ? collect()
@@ -306,7 +307,7 @@ class StudentScheduleService
                 ->whereDate('holiday_date', '>=', $startStr)
                 ->whereDate('holiday_date', '<=', $endStr)
                 ->get()
-                ->keyBy(fn (SchoolHoliday $h) => $h->school_id . ':' . $h->holiday_date->toDateString());
+                ->keyBy(fn (SchoolHoliday $h) => $h->school_id.':'.$h->holiday_date->toDateString());
 
         return [
             'assignments_by_spkl' => $assignmentsBySpkl,
@@ -319,7 +320,7 @@ class StudentScheduleService
      * Hitung ringkasan kehadiran & hari kerja efektif seorang siswa dalam rentang tanggal,
      * menghormati pola shift ganjil-genap, hari libur, rotasi, dan override.
      *
-     * @param  Collection<int, \App\Models\Attendance>  $attendances
+     * @param  Collection<int, Attendance>  $attendances
      * @param  array<string, mixed>  $rangePreload
      * @return array<string, mixed>
      */
@@ -365,10 +366,10 @@ class StudentScheduleService
                     $ctx['assignments'] = $assignments;
                 }
                 if ($overridesByCompanyDate !== null && $spkl->company_id) {
-                    $ctx['overrides'] = $overridesByCompanyDate->get($spkl->company_id . ':' . $dateStr, collect());
+                    $ctx['overrides'] = $overridesByCompanyDate->get($spkl->company_id.':'.$dateStr, collect());
                 }
                 if ($holidaysBySchoolDate !== null) {
-                    $h = $holidaysBySchoolDate->get($spkl->school_id . ':' . $dateStr);
+                    $h = $holidaysBySchoolDate->get($spkl->school_id.':'.$dateStr);
                     $ctx['is_school_holiday'] = $h !== null;
                     $ctx['holiday_title'] = $h?->title;
                 }
@@ -379,7 +380,7 @@ class StudentScheduleService
 
                     $isPastDay = $cursor->lt($today);
                     $isCountedToday = $cursor->equalTo($today) && (
-                        $att !== null || (!$daySchedule['is_cross_day'] && $now->greaterThanOrEqualTo(
+                        $att !== null || (! $daySchedule['is_cross_day'] && $now->greaterThanOrEqualTo(
                             $this->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
                         ))
                     );
@@ -528,6 +529,7 @@ class StudentScheduleService
                         if ($endDate === null || $itemStart->lte($endDate->copy()->startOfDay())) {
                             $item->delete();
                         }
+
                         continue;
                     }
 
@@ -558,9 +560,9 @@ class StudentScheduleService
     public function upsertOverride(Company $company, array $data, ?int $userId = null): CompanyScheduleOverride
     {
         $overrideDate = Carbon::parse($data['override_date'])->toDateString();
-        $workGroupId = !empty($data['work_group_id']) ? (int) $data['work_group_id'] : null;
-        $studentPklId = !empty($data['student_pkl_id']) ? (int) $data['student_pkl_id'] : null;
-        $targetWorkGroupId = !empty($data['target_work_group_id']) ? (int) $data['target_work_group_id'] : null;
+        $workGroupId = ! empty($data['work_group_id']) ? (int) $data['work_group_id'] : null;
+        $studentPklId = ! empty($data['student_pkl_id']) ? (int) $data['student_pkl_id'] : null;
+        $targetWorkGroupId = ! empty($data['target_work_group_id']) ? (int) $data['target_work_group_id'] : null;
 
         if ($studentPklId !== null) {
             // Override level siswa tidak digabung dengan filter group agar targetnya spesifik ke siswa
@@ -568,7 +570,7 @@ class StudentScheduleService
         }
 
         $customHours = null;
-        if (($data['override_type'] ?? 'off') === 'work' && !empty($data['override_hours'])) {
+        if (($data['override_type'] ?? 'off') === 'work' && ! empty($data['override_hours'])) {
             $customHours = Company::normalizeWorkHoursInput([
                 'checkin_start' => $data['checkin_start'] ?? null,
                 'checkin_late' => $data['checkin_late'] ?? null,
@@ -620,8 +622,8 @@ class StudentScheduleService
             ];
         }
 
-        $cacheKey = $schoolId . ':' . $dateString;
-        if (!array_key_exists($cacheKey, $this->holidayCache)) {
+        $cacheKey = $schoolId.':'.$dateString;
+        if (! array_key_exists($cacheKey, $this->holidayCache)) {
             $isHoliday = $this->holidayService->isHoliday($schoolId, $date);
             $this->holidayCache[$cacheKey] = $isHoliday
                 ? SchoolHoliday::withoutGlobalScopes()
@@ -688,9 +690,6 @@ class StudentScheduleService
         return $this->resolveOverride($spkl, $dateString, $activeGroup, $overrides);
     }
 
-    /**
-     * @param  mixed  $hours
-     */
     protected function hasCompleteWorkHours(mixed $hours): bool
     {
         return is_array($hours) && isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start']);
@@ -701,7 +700,7 @@ class StudentScheduleService
      */
     protected function getSchoolDefaultHours(int $schoolId): array
     {
-        if (!isset($this->schoolSettingsCache[$schoolId])) {
+        if (! isset($this->schoolSettingsCache[$schoolId])) {
             $settings = SchoolSetting::allForSchool($schoolId);
             $this->schoolSettingsCache[$schoolId] = [
                 'checkin_start' => $settings['checkin_start'] ?? '06:00:00',

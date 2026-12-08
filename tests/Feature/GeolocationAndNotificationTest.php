@@ -16,7 +16,6 @@ use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\GeolocationGuardService;
-use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -27,13 +26,21 @@ class GeolocationAndNotificationTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $dudiUser;
+
     protected Supervisor $supervisor;
+
     protected Company $company;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void
@@ -125,7 +132,7 @@ class GeolocationAndNotificationTest extends TestCase
 
     public function test_geolocation_guard_detects_mock_and_blocks_weak_accuracy(): void
     {
-        $service = new GeolocationGuardService();
+        $service = new GeolocationGuardService;
 
         // 1. Accuracy guard
         $accHigh = $service->validateAccuracy(15);
@@ -259,7 +266,7 @@ class GeolocationAndNotificationTest extends TestCase
 
     public function test_geolocation_guard_applies_bounded_accuracy_buffer_for_indoor_drift(): void
     {
-        $service = new GeolocationGuardService();
+        $service = new GeolocationGuardService;
 
         // ~111m di utara company (-6.200000 -> -6.199000), radius dasar 100m
         $withinBuffered = $service->evaluateCheckinLocation($this->company, [
@@ -289,7 +296,7 @@ class GeolocationAndNotificationTest extends TestCase
             'longitude' => null,
         ]);
 
-        $service = new GeolocationGuardService();
+        $service = new GeolocationGuardService;
 
         $this->expectException(ValidationException::class);
         try {

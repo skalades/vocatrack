@@ -70,7 +70,7 @@ class Smkn4BombanaStudentAndPlottingSeeder extends Seeder
                 ['user_id' => $user->id],
                 [
                     'gender' => $gender,
-                    'phone' => '0823456780' . str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
+                    'phone' => '0823456780'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
                     'address' => 'Kec. Kabaena Barat, Kabupaten Bombana, Sulawesi Tenggara',
                 ]
             );
@@ -89,7 +89,7 @@ class Smkn4BombanaStudentAndPlottingSeeder extends Seeder
             );
 
             $company = Company::where('school_id', $school->id)
-                ->where('name', 'like', '%' . $companyKeyword . '%')
+                ->where('name', 'like', '%'.$companyKeyword.'%')
                 ->firstOrFail();
 
             $supervisor = Supervisor::where('company_id', $company->id)->first();

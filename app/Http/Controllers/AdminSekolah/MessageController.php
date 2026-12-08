@@ -10,6 +10,7 @@ use App\Models\StudentMessage;
 use App\Models\StudentMessageSession;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
+use App\Services\DeviceService;
 use App\Services\StaffMessageService;
 use App\Services\StudentMessageService;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ class MessageController extends BaseAdminSekolahController
                         ->first()
                     : null;
 
-                if (!$selectedTeacher) {
+                if (! $selectedTeacher) {
                     return response()->json(['messages' => []]);
                 }
 
@@ -62,7 +63,7 @@ class MessageController extends BaseAdminSekolahController
                 ? StudentPkl::where('id', $spklId)->where('school_id', $schoolId)->first()
                 : null;
 
-            if (!$spkl) {
+            if (! $spkl) {
                 return response()->json(['messages' => []]);
             }
 
@@ -81,7 +82,7 @@ class MessageController extends BaseAdminSekolahController
             ]);
         }
 
-        $isMobileRequest = \App\Services\DeviceService::isAdminMobilePreview()
+        $isMobileRequest = DeviceService::isAdminMobilePreview()
             || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
 
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
@@ -107,7 +108,7 @@ class MessageController extends BaseAdminSekolahController
                     ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
                     ->with('user:id,name,email')
                     ->first();
-            } elseif (!$isMobileRequest && $staffThreads->isNotEmpty()) {
+            } elseif (! $isMobileRequest && $staffThreads->isNotEmpty()) {
                 $selectedTeacher = $staffThreads->first()->teacher;
             }
 
@@ -160,7 +161,7 @@ class MessageController extends BaseAdminSekolahController
                 ->where('school_id', $schoolId)
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
-        } elseif (!$isMobileRequest && $threads->isNotEmpty()) {
+        } elseif (! $isMobileRequest && $threads->isNotEmpty()) {
             $selectedSpkl = $threads->first()->spkl;
         }
 
@@ -186,7 +187,7 @@ class MessageController extends BaseAdminSekolahController
                     return $t;
                 })
             );
-            $teacherFilterId = !empty($filters['teacher_id']) ? (int) $filters['teacher_id'] : null;
+            $teacherFilterId = ! empty($filters['teacher_id']) ? (int) $filters['teacher_id'] : null;
             $stats['unread_messages'] = $this->messageService->countUnreadForAdmin($schoolId, $teacherFilterId);
             $studentUnreadTotal = $this->messageService->countUnreadForAdmin($schoolId);
         }
@@ -231,7 +232,7 @@ class MessageController extends BaseAdminSekolahController
         ]);
 
         $targetSession = null;
-        if (!empty($validated['session_id'])) {
+        if (! empty($validated['session_id'])) {
             $targetSession = StudentMessageSession::where('id', (int) $validated['session_id'])
                 ->where('student_pkl_id', $studentPkl->id)
                 ->first();
@@ -254,7 +255,7 @@ class MessageController extends BaseAdminSekolahController
             return response()->json([
                 'success' => true,
                 'notice' => 'Balasan Admin Sekolah berhasil dikirim ke siswa.',
-                'is_new_session' => !$hadActiveSession,
+                'is_new_session' => ! $hadActiveSession,
                 'session_id' => $message->session_id ? (int) $message->session_id : null,
                 'redirect_url' => route('adminsekolah.messages', ['spkl' => $studentPkl->id]),
                 'message' => (new StudentMessageSent($message))->broadcastWith(),

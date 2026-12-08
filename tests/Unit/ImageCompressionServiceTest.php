@@ -13,7 +13,7 @@ class ImageCompressionServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new ImageCompressionService();
+        $this->service = new ImageCompressionService;
     }
 
     public function test_compresses_large_image_and_resizes_dimensions(): void
@@ -56,7 +56,7 @@ class ImageCompressionServiceTest extends TestCase
         $png = ob_get_clean();
         imagedestroy($im);
 
-        $base64 = 'data:image/png;base64,' . base64_encode($png);
+        $base64 = 'data:image/png;base64,'.base64_encode($png);
 
         $result = $this->service->compressBase64($base64, 1280, 75);
 
@@ -69,7 +69,7 @@ class ImageCompressionServiceTest extends TestCase
 
     public function test_safely_preserves_unsupported_heic(): void
     {
-        $fakeHeicData = "RIFF\x00\x00\x00\x00ftypheic" . str_repeat('X', 500);
+        $fakeHeicData = "RIFF\x00\x00\x00\x00ftypheic".str_repeat('X', 500);
         $result = $this->service->compressBinary($fakeHeicData, 'heic', 'image/heic');
 
         $this->assertFalse($result['compressed']);

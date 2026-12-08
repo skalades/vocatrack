@@ -2,21 +2,17 @@
 
 namespace App\Services;
 
-use App\Models\Assessment;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\School;
-use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Models\StudentPkl;
-use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -27,7 +23,7 @@ class BackupService
     public function __construct()
     {
         $this->backupDir = storage_path('app/backups');
-        if (!File::exists($this->backupDir)) {
+        if (! File::exists($this->backupDir)) {
             File::makeDirectory($this->backupDir, 0755, true);
         }
     }
@@ -52,6 +48,7 @@ class BackupService
         'platform_settings',
         'users',
         'profiles',
+        'push_subscriptions',
         'majors',
         'learning_objectives',
         'classes',
@@ -60,11 +57,16 @@ class BackupService
         'major_teacher',
         'companies',
         'company_major',
+        'company_work_groups',
         'supervisors',
         'pkl_periods',
         'student_pkl',
+        'student_work_group_assignments',
+        'company_schedule_overrides',
+        'attendance_mass_overrides',
         'attendances',
         'attendance_requests',
+        'attendance_escalations',
         'journals',
         'journal_photos',
         'journal_learning_objective',
@@ -75,6 +77,7 @@ class BackupService
         'school_holidays',
         'incident_reports',
         'incident_followups',
+        'student_message_sessions',
         'student_messages',
         'staff_messages',
         'supervision_assignments',
@@ -111,7 +114,9 @@ class BackupService
     ];
 
     public const FORMAT_NAME = 'vokatrack-backup';
+
     public const FORMAT_VERSION = 2;
+
     public const FILE_EXTENSION = 'vtbak';
 
     protected const CHUNK_SIZE = 500;
@@ -126,7 +131,7 @@ class BackupService
     public function createDatabaseBackup(string $prefix = 'backup_vokatrack'): array
     {
         $timestamp = Carbon::now()->format('Ymd_His');
-        $filename = "{$prefix}_{$timestamp}_" . Str::lower(Str::random(6)) . '.' . self::FILE_EXTENSION;
+        $filename = "{$prefix}_{$timestamp}_".Str::lower(Str::random(6)).'.'.self::FILE_EXTENSION;
         $filePath = "{$this->backupDir}/{$filename}";
 
         $schema = DB::getSchemaBuilder();
@@ -150,7 +155,7 @@ class BackupService
                 'key_fingerprint' => $this->keyFingerprint(),
                 'tables' => $tables,
             ];
-            fwrite($handle, json_encode($header) . "\n");
+            fwrite($handle, json_encode($header)."\n");
 
             foreach ($tables as $table) {
                 $rowCounts[$table] = 0;
@@ -161,7 +166,7 @@ class BackupService
                     $rows = $chunk->map(fn ($item) => (array) $item)->all();
                     $rowCounts[$table] += count($rows);
                     $payload = json_encode(['t' => $table, 'r' => $rows], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
-                    fwrite($handle, Crypt::encryptString($payload) . "\n");
+                    fwrite($handle, Crypt::encryptString($payload)."\n");
                 });
             }
         } catch (\Throwable $e) {
@@ -177,7 +182,7 @@ class BackupService
             'filename' => $filename,
             'path' => $filePath,
             'size' => File::size($filePath),
-            'size_formatted' => round(File::size($filePath) / 1024, 2) . ' KB',
+            'size_formatted' => round(File::size($filePath) / 1024, 2).' KB',
             'created_at' => Carbon::now(),
             'tables_count' => count($tables),
             'row_counts' => $rowCounts,
@@ -195,12 +200,12 @@ class BackupService
         $safeFilename = basename($filename);
         $filePath = "{$this->backupDir}/{$safeFilename}";
 
-        if (!File::exists($filePath)) {
+        if (! File::exists($filePath)) {
             throw new \RuntimeException("Berkas cadangan {$safeFilename} tidak ditemukan.");
         }
 
         $extension = strtolower(pathinfo($safeFilename, PATHINFO_EXTENSION));
-        if (!in_array($extension, [self::FILE_EXTENSION, 'json'], true)) {
+        if (! in_array($extension, [self::FILE_EXTENSION, 'json'], true)) {
             throw new \RuntimeException("Berkas {$safeFilename} bukan snapshot database yang dapat dipulihkan.");
         }
 
@@ -238,7 +243,7 @@ class BackupService
 
                 $columnCache = [];
                 $insert = function (string $table, array $rows) use ($ordered, &$columnCache) {
-                    if (empty($rows) || !in_array($table, $ordered, true)) {
+                    if (empty($rows) || ! in_array($table, $ordered, true)) {
                         return;
                     }
                     // Abaikan kolom yang sudah tidak ada di skema saat ini.
@@ -258,7 +263,7 @@ class BackupService
                     }
                 }
 
-                if (!empty($preservedSuperAdmins)) {
+                if (! empty($preservedSuperAdmins)) {
                     DB::table('users')->where('role', 'super-admin')->delete();
                     foreach ($preservedSuperAdmins as $row) {
                         DB::table('users')
@@ -309,7 +314,7 @@ class BackupService
         }
 
         $header = $line !== false ? json_decode($line, true) : null;
-        if (!is_array($header) || ($header['format'] ?? null) !== self::FORMAT_NAME || !isset($header['tables']) || !is_array($header['tables'])) {
+        if (! is_array($header) || ($header['format'] ?? null) !== self::FORMAT_NAME || ! isset($header['tables']) || ! is_array($header['tables'])) {
             throw new \RuntimeException("Format berkas cadangan {$safeFilename} tidak valid.");
         }
 
@@ -346,7 +351,7 @@ class BackupService
                     throw new \RuntimeException("Berkas cadangan {$safeFilename} rusak pada baris {$lineNo}.");
                 }
 
-                if (!isset($chunk['t'], $chunk['r']) || !is_array($chunk['r']) || !isset($allowedTables[$chunk['t']])) {
+                if (! isset($chunk['t'], $chunk['r']) || ! is_array($chunk['r']) || ! isset($allowedTables[$chunk['t']])) {
                     throw new \RuntimeException("Berkas cadangan {$safeFilename} memuat data tidak valid pada baris {$lineNo}.");
                 }
 
@@ -364,14 +369,14 @@ class BackupService
     {
         $backupData = json_decode(File::get($filePath), true);
 
-        if (!is_array($backupData) || !isset($backupData['tables']) || !is_array($backupData['tables'])) {
+        if (! is_array($backupData) || ! isset($backupData['tables']) || ! is_array($backupData['tables'])) {
             throw new \RuntimeException("Format berkas cadangan {$safeFilename} tidak valid.");
         }
 
         $tables = $backupData['tables'];
 
         // Backup v1 memakai nama tabel keliru "school_classes" (tabel sebenarnya "classes").
-        if (isset($tables['school_classes']) && !isset($tables['classes'])) {
+        if (isset($tables['school_classes']) && ! isset($tables['classes'])) {
             $tables['classes'] = $tables['school_classes'];
         }
         unset($tables['school_classes']);
@@ -422,10 +427,10 @@ class BackupService
 
         foreach ($tables as $table) {
             $sequence = DB::selectOne('SELECT pg_get_serial_sequence(?, ?) AS seq', [$table, 'id'])?->seq;
-            if (!$sequence) {
+            if (! $sequence) {
                 continue;
             }
-            $quoted = '"' . str_replace('"', '""', $table) . '"';
+            $quoted = '"'.str_replace('"', '""', $table).'"';
             DB::statement(
                 "SELECT setval(?, COALESCE((SELECT MAX(id) FROM {$quoted}), 1), (SELECT MAX(id) FROM {$quoted}) IS NOT NULL)",
                 [$sequence]
@@ -436,7 +441,7 @@ class BackupService
     /**
      * Terapkan urutan deterministik untuk chunking (mendukung tabel tanpa kolom 'id', misal pivot table).
      */
-    protected function applyDeterministicOrder(\Illuminate\Database\Query\Builder $query, string $table): \Illuminate\Database\Query\Builder
+    protected function applyDeterministicOrder(Builder $query, string $table): Builder
     {
         $columns = Schema::getColumnListing($table);
 
@@ -444,10 +449,11 @@ class BackupService
             return $query->orderBy('id');
         }
 
-        if (!empty($columns)) {
+        if (! empty($columns)) {
             foreach ($columns as $column) {
                 $query->orderBy($column);
             }
+
             return $query;
         }
 
@@ -467,14 +473,14 @@ class BackupService
                 $backups[] = [
                     'filename' => $file->getFilename(),
                     'size' => $file->getSize(),
-                    'size_formatted' => round($file->getSize() / 1024, 2) . ' KB',
+                    'size_formatted' => round($file->getSize() / 1024, 2).' KB',
                     'created_at' => Carbon::createFromTimestamp($file->getMTime()),
                 ];
             }
         }
 
         // Sort latest first
-        usort($backups, fn($a, $b) => $b['created_at'] <=> $a['created_at']);
+        usort($backups, fn ($a, $b) => $b['created_at'] <=> $a['created_at']);
 
         return $backups;
     }
@@ -484,10 +490,11 @@ class BackupService
      */
     public function deleteBackup(string $filename): bool
     {
-        $filePath = "{$this->backupDir}/" . basename($filename);
+        $filePath = "{$this->backupDir}/".basename($filename);
         if (File::exists($filePath)) {
             return File::delete($filePath);
         }
+
         return false;
     }
 
@@ -496,7 +503,7 @@ class BackupService
      */
     public function exportSchoolDataArchive(School $school): string
     {
-        $tempDir = storage_path('app/temp_offboarding_' . $school->id . '_' . time());
+        $tempDir = storage_path('app/temp_offboarding_'.$school->id.'_'.time());
         File::makeDirectory($tempDir, 0755, true);
 
         // 1. School Metadata JSON
@@ -516,13 +523,13 @@ class BackupService
         fprintf($studentsFile, chr(0xEF).chr(0xBB).chr(0xBF)); // UTF-8 BOM
         fputcsv($studentsFile, ['NIS', 'NISN', 'Nama Siswa', 'Kelas', 'Jurusan', 'Email', 'Status']);
         Student::with(['class.major', 'user'])
-            ->whereHas('class', fn($q) => $q->where('school_id', $school->id))
+            ->whereHas('class', fn ($q) => $q->where('school_id', $school->id))
             ->chunk(500, function ($students) use ($studentsFile) {
                 foreach ($students as $s) {
                     fputcsv($studentsFile, [
                         $s->nis,
                         $s->nisn,
-                        $s->name,
+                        $s->user?->name ?? '-',
                         $s->class?->name ?? '-',
                         $s->class?->major?->name ?? '-',
                         $s->user?->email ?? '-',
@@ -594,10 +601,10 @@ class BackupService
         fclose($companiesFile);
 
         // 6. Zip everything into one archive
-        $zipFilename = 'arsip_offboarding_' . str_replace(' ', '_', strtolower($school->name)) . '_' . date('Ymd_His') . '.zip';
+        $zipFilename = 'arsip_offboarding_'.str_replace(' ', '_', strtolower($school->name)).'_'.date('Ymd_His').'.zip';
         $zipPath = "{$this->backupDir}/{$zipFilename}";
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
             $files = File::files($tempDir);
             foreach ($files as $file) {

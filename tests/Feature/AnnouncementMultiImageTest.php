@@ -18,7 +18,9 @@ class AnnouncementMultiImageTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $admin;
+
     private User $studentUser;
 
     protected function setUp(): void

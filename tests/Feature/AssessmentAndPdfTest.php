@@ -104,7 +104,7 @@ class AssessmentAndPdfTest extends TestCase
             'final_score' => 0.00,
         ]);
 
-        $service = new AssessmentService();
+        $service = new AssessmentService;
         $finalScore = $service->calculateFinalScore($assessment);
 
         $this->assertEquals(87.0, $finalScore);

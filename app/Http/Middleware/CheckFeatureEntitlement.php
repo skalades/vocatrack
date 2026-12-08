@@ -28,14 +28,14 @@ class CheckFeatureEntitlement
             }
 
             $school = $user->school;
-            if ($school && !$this->featureGateService->isFeatureEnabled($school, $feature)) {
+            if ($school && ! $this->featureGateService->isFeatureEnabled($school, $feature)) {
                 if ($request->expectsJson()) {
                     return response()->json([
                         'message' => "Akses ditolak: Fitur '{$feature}' tidak tersedia pada paket langganan sekolah Anda.",
                     ], 403);
                 }
 
-                return back()->with('error', "Fitur ini tidak tersedia pada paket langganan sekolah Anda. Silakan hubungi Super Administrator untuk peningkatan paket lisensi.");
+                return back()->with('error', 'Fitur ini tidak tersedia pada paket langganan sekolah Anda. Silakan hubungi Super Administrator untuk peningkatan paket lisensi.');
             }
         }
 

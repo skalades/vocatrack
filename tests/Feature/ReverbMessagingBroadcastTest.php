@@ -14,6 +14,7 @@ use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
@@ -22,14 +23,23 @@ class ReverbMessagingBroadcastTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private School $otherSchool;
+
     private User $adminUser;
+
     private User $otherAdminUser;
+
     private User $teacherUser;
+
     private User $otherTeacherUser;
+
     private User $studentUser;
+
     private User $dudiUser;
+
     private Teacher $teacher;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -188,10 +198,10 @@ class ReverbMessagingBroadcastTest extends TestCase
         Event::assertDispatched(StudentMessageSent::class, function (StudentMessageSent $event) {
             $channelNames = array_map(fn ($ch) => $ch->name, $event->broadcastOn());
 
-            return in_array('private-student-messages.spkl.' . $this->spkl->id, $channelNames, true)
-                && in_array('private-school-inbox.' . $this->school->id, $channelNames, true)
-                && in_array('private-teacher-inbox.' . $this->teacher->id, $channelNames, true)
-                && in_array('private-student-inbox.' . $this->studentUser->id, $channelNames, true)
+            return in_array('private-student-messages.spkl.'.$this->spkl->id, $channelNames, true)
+                && in_array('private-school-inbox.'.$this->school->id, $channelNames, true)
+                && in_array('private-teacher-inbox.'.$this->teacher->id, $channelNames, true)
+                && in_array('private-student-inbox.'.$this->studentUser->id, $channelNames, true)
                 && $event->broadcastAs() === 'student.message.sent';
         });
 
@@ -222,13 +232,13 @@ class ReverbMessagingBroadcastTest extends TestCase
             'broadcasting.connections.reverb.secret' => 'test-reverb-secret',
             'broadcasting.connections.reverb.app_id' => 'test-app-id',
         ]);
-        \Illuminate\Support\Facades\Broadcast::forgetDrivers();
+        Broadcast::forgetDrivers();
         require base_path('routes/channels.php');
 
-        $spklChannel = 'private-student-messages.spkl.' . $this->spkl->id;
-        $schoolInbox = 'private-school-inbox.' . $this->school->id;
-        $teacherInbox = 'private-teacher-inbox.' . $this->teacher->id;
-        $studentInbox = 'private-student-inbox.' . $this->studentUser->id;
+        $spklChannel = 'private-student-messages.spkl.'.$this->spkl->id;
+        $schoolInbox = 'private-school-inbox.'.$this->school->id;
+        $teacherInbox = 'private-teacher-inbox.'.$this->teacher->id;
+        $studentInbox = 'private-student-inbox.'.$this->studentUser->id;
 
         // Diizinkan: Siswa pemilik, Guru pembimbing terkait, Admin sekolah yang sama
         $this->actingAs($this->studentUser)->post('/broadcasting/auth', [

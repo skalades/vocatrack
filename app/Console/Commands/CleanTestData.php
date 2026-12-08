@@ -39,9 +39,9 @@ class CleanTestData extends Command
         $isDryRun = (bool) $this->option('dry-run');
         $isForce = (bool) $this->option('force');
 
-        $this->info("=== VokaTrack Data Cleanup Tool ===");
+        $this->info('=== VokaTrack Data Cleanup Tool ===');
         $this->line("Target Tanggal: <comment>{$date}</comment>");
-        $this->line("Filter Perusahaan: " . ($allCompanies ? "<error>SEMUA PERUSAHAAN (Termasuk yang sudah mulai)</error>" : "<info>Hanya DU/DI Belum Mulai (is_pkl_started = 0)</info>"));
+        $this->line('Filter Perusahaan: '.($allCompanies ? '<error>SEMUA PERUSAHAAN (Termasuk yang sudah mulai)</error>' : '<info>Hanya DU/DI Belum Mulai (is_pkl_started = 0)</info>'));
         if ($schoolId) {
             $this->line("Filter Sekolah: ID <comment>{$schoolId}</comment>");
         }
@@ -51,8 +51,8 @@ class CleanTestData extends Command
         if ($schoolId) {
             $attQuery->where('school_id', $schoolId);
         }
-        if (!$allCompanies) {
-            $attQuery->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+        if (! $allCompanies) {
+            $attQuery->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
         }
 
         // 2. Query Jurnal
@@ -60,8 +60,8 @@ class CleanTestData extends Command
         if ($schoolId) {
             $journalQuery->where('school_id', $schoolId);
         }
-        if (!$allCompanies) {
-            $journalQuery->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+        if (! $allCompanies) {
+            $journalQuery->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
         }
 
         // 3. Query Izin / Sakit
@@ -70,8 +70,8 @@ class CleanTestData extends Command
         if ($schoolId) {
             $reqQuery->where('school_id', $schoolId);
         }
-        if (!$allCompanies) {
-            $reqQuery->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+        if (! $allCompanies) {
+            $reqQuery->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
         }
 
         $attCount = (clone $attQuery)->count();
@@ -95,23 +95,26 @@ class CleanTestData extends Command
 
         if ($attCount === 0 && $journalCount === 0 && $reqCount === 0) {
             $this->info("Tidak ditemukan data uji coba pada tanggal {$date} dengan kriteria yang dipilih.");
+
             return Command::SUCCESS;
         }
 
         if ($isDryRun) {
-            $this->warn("[DRY RUN] Mode simulasi aktif. Tidak ada data yang dihapus dari database atau storage.");
+            $this->warn('[DRY RUN] Mode simulasi aktif. Tidak ada data yang dihapus dari database atau storage.');
+
             return Command::SUCCESS;
         }
 
-        if (!$isForce) {
-            if (!$this->confirm("Apakah Anda yakin ingin menghapus data di atas beserta berkas fisiknya?", false)) {
-                $this->warn("Operasi dibatalkan.");
+        if (! $isForce) {
+            if (! $this->confirm('Apakah Anda yakin ingin menghapus data di atas beserta berkas fisiknya?', false)) {
+                $this->warn('Operasi dibatalkan.');
+
                 return Command::FAILURE;
             }
         }
 
         $this->newLine();
-        $this->info("Memulai proses pembersihan...");
+        $this->info('Memulai proses pembersihan...');
 
         $deletedFiles = 0;
 
@@ -159,7 +162,7 @@ class CleanTestData extends Command
         });
 
         // Hitung ulang kuota storage sekolah yang terdampak
-        $schoolsToRecalculate = School::when($schoolId, fn($q) => $q->where('id', $schoolId))->get();
+        $schoolsToRecalculate = School::when($schoolId, fn ($q) => $q->where('id', $schoolId))->get();
         $quotaService = app(StorageQuotaService::class);
         foreach ($schoolsToRecalculate as $school) {
             $quotaService->calculateSchoolStorage($school);
@@ -168,8 +171,8 @@ class CleanTestData extends Command
 
         $this->info("✔ Berhasil menghapus {$attCount} presensi, {$journalCount} jurnal ({$photoCount} foto), dan {$reqCount} permohonan.");
         $this->info("✔ Berhasil menghapus {$deletedFiles} berkas foto fisik dari storage disk.");
-        $this->info("✔ Kuota penyimpanan sekolah telah disinkronkan kembali.");
-        $this->info("✔ Data siswa aktif PKL yang perusahaannya sudah mulai (is_pkl_started = 1) TETAP AMAN 100%.");
+        $this->info('✔ Kuota penyimpanan sekolah telah disinkronkan kembali.');
+        $this->info('✔ Data siswa aktif PKL yang perusahaannya sudah mulai (is_pkl_started = 1) TETAP AMAN 100%.');
 
         return Command::SUCCESS;
     }

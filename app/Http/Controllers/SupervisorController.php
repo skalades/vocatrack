@@ -6,6 +6,7 @@ use App\Models\Assessment;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Journal;
+use App\Models\SchoolSetting;
 use App\Models\StudentPkl;
 use App\Services\AnnouncementService;
 use App\Services\AssessmentService;
@@ -20,9 +21,10 @@ class SupervisorController extends Controller
     protected function getSupervisor()
     {
         $supervisor = Auth::user()->supervisor;
-        if (!$supervisor) {
+        if (! $supervisor) {
             abort(403, 'Profil pembimbing DU/DI tidak ditemukan.');
         }
+
         return $supervisor;
     }
 
@@ -131,6 +133,7 @@ class SupervisorController extends Controller
         $attendanceService->processRequest($attRequest, $request->action, $request->reviewer_notes, Auth::user());
 
         $actionText = ($request->action === 'approve') ? 'disetujui' : 'ditolak';
+
         return back()->with('success', "Permohonan penugasan dinas/WFH berhasil {$actionText}.");
     }
 
@@ -151,6 +154,7 @@ class SupervisorController extends Controller
         );
 
         $actionText = ($request->action === 'approve') ? 'disetujui' : 'ditolak';
+
         return back()->with('success', "Berhasil memproses massal: {$result['processed']} permohonan telah {$actionText} (Dilewati: {$result['skipped']}).");
     }
 
@@ -159,10 +163,10 @@ class SupervisorController extends Controller
         $supervisor = $this->getSupervisor();
         $studentPkls = StudentPkl::where('company_id', $supervisor->company_id)
             ->with([
-                'student.user', 
-                'student.class.major', 
+                'student.user',
+                'student.class.major',
                 'company',
-                'journals' => fn($q) => $q->orderBy('date', 'desc')->with(['photos', 'approvals.approver'])
+                'journals' => fn ($q) => $q->orderBy('date', 'desc')->with(['photos', 'approvals.approver']),
             ])
             ->get();
         $spklIds = $studentPkls->pluck('id');
@@ -184,9 +188,9 @@ class SupervisorController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('activity_description', 'like', "%{$search}%")
-                  ->orWhereHas('studentPkl.student.user', fn($u) => $u->where('name', 'like', "%{$search}%"));
+                    ->orWhereHas('studentPkl.student.user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -224,12 +228,14 @@ class SupervisorController extends Controller
         try {
             if ($request->action === 'approve') {
                 $journalService->approve($journal, Auth::user(), $request->notes);
+
                 return back()->with('success', 'Jurnal berhasil disetujui tingkat 1 (Diteruskan ke Guru Pembimbing).')->with('active_tab', $activeTab);
             } else {
                 if (empty($request->notes)) {
                     return back()->withErrors(['notes' => 'Catatan wajib diisi saat meminta revisi jurnal.'])->with('active_tab', $activeTab);
                 }
                 $journalService->requestRevision($journal, Auth::user(), $request->notes);
+
                 return back()->with('success', 'Catatan revisi jurnal berhasil dikirimkan ke siswa.')->with('active_tab', $activeTab);
             }
         } catch (\Exception $e) {
@@ -262,6 +268,7 @@ class SupervisorController extends Controller
             );
 
             $actionText = ($request->action === 'approve') ? 'disetujui' : 'diminta revisi';
+
             return back()->with('success', "Berhasil memproses massal: {$result['processed']} jurnal telah {$actionText} (Dilewati: {$result['skipped']}).")->with('active_tab', $activeTab);
         } catch (\Exception $e) {
             return back()->withErrors(['status' => $e->getMessage()])->with('active_tab', $activeTab);
@@ -278,8 +285,8 @@ class SupervisorController extends Controller
             ->values();
 
         $schoolId = $studentPkls->first()?->school_id;
-        $weightDudi = (float) ($schoolId ? \App\Models\SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_dudi')->value('value') ?? 60 : 60);
-        $weightGuru = (float) ($schoolId ? \App\Models\SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_guru')->value('value') ?? 40 : 40);
+        $weightDudi = (float) ($schoolId ? SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_dudi')->value('value') ?? 60 : 60);
+        $weightGuru = (float) ($schoolId ? SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_guru')->value('value') ?? 40 : 40);
 
         return view('dudi.assessments', compact('studentPkls', 'weightDudi', 'weightGuru'));
     }

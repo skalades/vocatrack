@@ -20,13 +20,13 @@ class ImpersonationService
         }
 
         // Cannot impersonate inactive account
-        if (!$target->is_active) {
+        if (! $target->is_active) {
             return false;
         }
 
         // 1. Super Admin: can impersonate any non-superadmin in any school
         if ($impersonator->hasRole('super-admin')) {
-            return !$target->hasRole('super-admin');
+            return ! $target->hasRole('super-admin');
         }
 
         // 2. Admin Sekolah: can only impersonate Guru, DU/DI, and Siswa in their own school
@@ -50,13 +50,13 @@ class ImpersonationService
         // sehingga tombol "Kembali" dan hak akses staf platform hilang.
         if ($this->isImpersonating()) {
             throw ValidationException::withMessages([
-                'impersonate' => 'Akhiri sesi impersonasi yang sedang berjalan terlebih dahulu sebelum masuk sebagai pengguna lain.'
+                'impersonate' => 'Akhiri sesi impersonasi yang sedang berjalan terlebih dahulu sebelum masuk sebagai pengguna lain.',
             ]);
         }
 
-        if (!$this->canImpersonate($impersonator, $target)) {
+        if (! $this->canImpersonate($impersonator, $target)) {
             throw ValidationException::withMessages([
-                'impersonate' => 'Akses ditolak: Anda tidak memiliki wewenang meng-impersonate pengguna ini.'
+                'impersonate' => 'Akses ditolak: Anda tidak memiliki wewenang meng-impersonate pengguna ini.',
             ]);
         }
 
@@ -88,9 +88,9 @@ class ImpersonationService
      */
     public function stopImpersonation(): User
     {
-        if (!$this->isImpersonating()) {
+        if (! $this->isImpersonating()) {
             throw ValidationException::withMessages([
-                'impersonate' => 'Sesi impersonasi aktif tidak ditemukan.'
+                'impersonate' => 'Sesi impersonasi aktif tidak ditemukan.',
             ]);
         }
 
@@ -128,7 +128,7 @@ class ImpersonationService
      */
     public function getImpersonator(): ?User
     {
-        if (!$this->isImpersonating()) {
+        if (! $this->isImpersonating()) {
             return null;
         }
 

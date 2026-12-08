@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
-use App\Models\SchoolClass;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Supervisor;
@@ -22,14 +22,23 @@ class TeacherDashboardAttendanceAuditTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected PklPeriod $period;
+
     protected Major $major;
+
     protected SchoolClass $class;
+
     protected Company $companyStarted;
+
     protected Company $companyNotStarted;
+
     protected Supervisor $supervisorA;
+
     protected Supervisor $supervisorB;
 
     protected function setUp(): void
@@ -133,7 +142,7 @@ class TeacherDashboardAttendanceAuditTest extends TestCase
         $user = User::create([
             'school_id' => $this->school->id,
             'name' => $name,
-            'email' => strtolower(str_replace(' ', '', $name)) . '@siswa.smkn2garut.sch.id',
+            'email' => strtolower(str_replace(' ', '', $name)).'@siswa.smkn2garut.sch.id',
             'password' => 'password123',
             'role' => 'siswa',
             'is_active' => true,

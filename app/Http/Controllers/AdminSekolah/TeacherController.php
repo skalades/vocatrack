@@ -29,7 +29,7 @@ class TeacherController extends BaseAdminSekolahController
         $search = trim((string) $request->query('search', ''));
         $selectedMajor = $request->query('major');
 
-        $query = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
+        $query = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user.profile', 'studentPkls.student.user', 'majors', 'headedMajors', 'homeroomClasses'])
             ->applyAdminFilters($search, $selectedMajor);
 
@@ -37,11 +37,11 @@ class TeacherController extends BaseAdminSekolahController
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
 
         // Exact DB metrics across the entire school (Scalable)
-        $totalTeachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();
+        $totalTeachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))->count();
         $totalPlotted = StudentPkl::where('school_id', $schoolId)->whereIn('status', ['assigned', 'active'])->count();
         $avgPlotted = $totalTeachers > 0 ? round($totalPlotted / $totalTeachers, 1) : 0;
-        $activeTeachersCount = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
-            ->whereHas('studentPkls', fn($q) => $q->whereIn('status', ['assigned', 'active']))
+        $activeTeachersCount = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+            ->whereHas('studentPkls', fn ($q) => $q->whereIn('status', ['assigned', 'active']))
             ->count();
 
         return view('adminsekolah.teachers', compact('teachers', 'totalTeachers', 'totalPlotted', 'avgPlotted', 'activeTeachersCount', 'majors', 'selectedMajor'));
@@ -126,7 +126,7 @@ class TeacherController extends BaseAdminSekolahController
 
     private function downloadSpreadsheet(object $export, string $baseName, ?string $format)
     {
-        $filename = $baseName . '_' . date('Ymd_His');
+        $filename = $baseName.'_'.date('Ymd_His');
 
         if ($format === 'csv') {
             return Excel::download($export, "{$filename}.csv", \Maatwebsite\Excel\Excel::CSV);
@@ -223,7 +223,7 @@ class TeacherController extends BaseAdminSekolahController
             'password' => $newPassword,
             'is_active' => true,
             'must_change_password' => $requirePasswordChange,
-            'skip_default_password_prompt' => !$requirePasswordChange,
+            'skip_default_password_prompt' => ! $requirePasswordChange,
         ]);
 
         if (config('session.driver') === 'database') {
@@ -233,7 +233,7 @@ class TeacherController extends BaseAdminSekolahController
         AuditLogService::log(
             'password_reset',
             'security',
-            "Kata sandi guru pembimbing ({$user->email}) direset oleh Admin Sekolah " . Auth::user()->email . '.'
+            "Kata sandi guru pembimbing ({$user->email}) direset oleh Admin Sekolah ".Auth::user()->email.'.'
         );
 
         $successMessage = $requirePasswordChange

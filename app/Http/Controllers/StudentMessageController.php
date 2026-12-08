@@ -8,6 +8,7 @@ use App\Events\StudentMessageSessionClosed;
 use App\Models\StudentMessage;
 use App\Models\StudentMessageSession;
 use App\Models\StudentPkl;
+use App\Services\DeviceService;
 use App\Services\StaffMessageService;
 use App\Services\StudentMessageService;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class StudentMessageController extends Controller
         $spkl = $this->resolveStudentPklForCurrentStudent();
 
         if (($request->wantsJson() || $request->ajax()) && $request->has('after_id')) {
-            if (!$spkl) {
+            if (! $spkl) {
                 return response()->json(['messages' => []]);
             }
 
@@ -63,11 +64,11 @@ class StudentMessageController extends Controller
             $sessions = $this->messageService->getSessionsForStudentPkl($spkl);
             $activeSession = $sessions->firstWhere('status', StudentMessageSession::STATUS_OPEN);
             $requestedSessionId = $request->integer('session');
-            $isStartingNew = $request->boolean('new') && !$activeSession;
+            $isStartingNew = $request->boolean('new') && ! $activeSession;
 
             if ($requestedSessionId > 0) {
                 $selectedSession = $sessions->firstWhere('id', $requestedSessionId);
-            } elseif (!$isStartingNew && $activeSession) {
+            } elseif (! $isStartingNew && $activeSession) {
                 $selectedSession = $activeSession;
             }
 
@@ -95,7 +96,7 @@ class StudentMessageController extends Controller
     public function studentStore(Request $request)
     {
         $spkl = $this->resolveStudentPklForCurrentStudent();
-        if (!$spkl) {
+        if (! $spkl) {
             $errMsg = 'Anda belum memiliki penugasan PKL aktif sehingga belum dapat mengirim pesan.';
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -124,7 +125,7 @@ class StudentMessageController extends Controller
         ]);
 
         $targetSession = null;
-        if (!empty($validated['session_id'])) {
+        if (! empty($validated['session_id'])) {
             $targetSession = StudentMessageSession::where('id', (int) $validated['session_id'])
                 ->where('student_pkl_id', $spkl->id)
                 ->first();
@@ -152,7 +153,7 @@ class StudentMessageController extends Controller
             return response()->json([
                 'success' => true,
                 'notice' => $flashMessage,
-                'is_new_session' => !$hadActiveSession,
+                'is_new_session' => ! $hadActiveSession,
                 'session_id' => $message->session_id ? (int) $message->session_id : null,
                 'redirect_url' => route('student.messages'),
                 'message' => (new StudentMessageSent($message))->broadcastWith(),
@@ -221,7 +222,7 @@ class StudentMessageController extends Controller
                 ? StudentPkl::where('id', $spklId)->where('teacher_id', $teacher->id)->first()
                 : null;
 
-            if (!$spkl) {
+            if (! $spkl) {
                 return response()->json(['messages' => []]);
             }
 
@@ -284,14 +285,14 @@ class StudentMessageController extends Controller
 
         $selectedSpklId = $request->integer('spkl');
         $selectedSpkl = null;
-        $isMobileView = \App\Services\DeviceService::isTeacherMobile();
+        $isMobileView = DeviceService::isTeacherMobile();
 
         if ($selectedSpklId > 0) {
             $selectedSpkl = StudentPkl::where('id', $selectedSpklId)
                 ->where('teacher_id', $teacher->id)
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
-        } elseif (!$isMobileView && $threads->isNotEmpty()) {
+        } elseif (! $isMobileView && $threads->isNotEmpty()) {
             $selectedSpkl = $threads->first()->spkl;
         }
 
@@ -364,7 +365,7 @@ class StudentMessageController extends Controller
         ]);
 
         $targetSession = null;
-        if (!empty($validated['session_id'])) {
+        if (! empty($validated['session_id'])) {
             $targetSession = StudentMessageSession::where('id', (int) $validated['session_id'])
                 ->where('student_pkl_id', $studentPkl->id)
                 ->first();
@@ -387,7 +388,7 @@ class StudentMessageController extends Controller
             return response()->json([
                 'success' => true,
                 'notice' => 'Balasan berhasil dikirim ke siswa.',
-                'is_new_session' => !$hadActiveSession,
+                'is_new_session' => ! $hadActiveSession,
                 'session_id' => $message->session_id ? (int) $message->session_id : null,
                 'redirect_url' => route('guru.messages', ['spkl' => $studentPkl->id]),
                 'message' => (new StudentMessageSent($message))->broadcastWith(),
@@ -499,7 +500,7 @@ class StudentMessageController extends Controller
     public function studentMarkRead()
     {
         $spkl = $this->resolveStudentPklForCurrentStudent();
-        if (!$spkl) {
+        if (! $spkl) {
             return response()->json(['success' => true, 'marked' => 0]);
         }
 
@@ -545,7 +546,7 @@ class StudentMessageController extends Controller
     protected function resolveStudentPklForCurrentStudent(): ?StudentPkl
     {
         $student = Auth::user()->student;
-        if (!$student) {
+        if (! $student) {
             return null;
         }
 

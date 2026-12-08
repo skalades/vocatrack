@@ -18,7 +18,7 @@ abstract class BaseAdminSekolahController extends Controller
      */
     protected function companyReturnContext(Request $request): array
     {
-        if (!$request->filled('_reopen_company_id')) {
+        if (! $request->filled('_reopen_company_id')) {
             return [];
         }
 

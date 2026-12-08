@@ -61,65 +61,62 @@
           data-push-status-url="{{ route('push-subscriptions.status') }}"
           data-push-test-url="{{ route('push-subscriptions.test') }}"
       @endif
-      class="h-full antialiased text-slate-800 bg-slate-50 {{ $isForestTheme ? 'selection:bg-[#C6F26B] selection:text-[#0B2B25]' : 'selection:bg-indigo-600 selection:text-white' }}">
+      class="h-full antialiased text-slate-800 bg-slate-50 selection:bg-lime-accent selection:text-forest">
     <div id="app-shell-root" class="min-h-full flex flex-col lg:flex-row">
 
         <!-- Mobile Drawer Backdrop -->
         <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs hidden lg:hidden opacity-0 transition-opacity duration-300"></div>
 
         <!-- Sidebar Navigation -->
-        <aside id="sidebar-menu" class="fixed inset-y-0 left-0 z-50 w-72 lg:w-64 {{ $isForestTheme ? 'bg-[#0B2B25]' : 'bg-[#090D16]' }} text-slate-300 flex-shrink-0 flex flex-col border-r border-slate-800/80 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen transition-transform duration-300 ease-out">
+        <aside id="sidebar-menu" class="fixed inset-y-0 left-0 z-50 w-72 lg:w-64 bg-forest text-slate-300 flex-shrink-0 flex flex-col border-r border-white/10 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen transition-transform duration-300 ease-out">
             
             <!-- Sidebar Header / Brand -->
-            <div class="h-16 flex items-center justify-between px-5 bg-slate-950/60 border-b border-slate-800/80">
+            <div class="h-16 flex items-center justify-between px-5 bg-forest-dark/70 border-b border-white/10">
                 <div class="flex items-center space-x-3">
-                    <div class="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-indigo-600/20 border border-slate-700/60 shrink-0">
+                    <div class="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-black/25 border border-white/15 shrink-0">
                         <img src="{{ $systemLogo ?? asset('images/logo.png') }}" alt="{{ $systemName ?? 'VokaTrack' }} Logo" class="w-full h-full object-contain">
                     </div>
                     <div>
                         <span class="text-white font-extrabold text-base tracking-tight leading-none block">{{ $systemName ?? 'VokaTrack' }}</span>
-                        <span class="text-[10px] text-indigo-400 font-bold tracking-wider uppercase block mt-1">{{ $systemTagline ?? 'Enterprise Cloud' }}</span>
+                        <span class="text-[10px] text-lime-accent font-bold tracking-wider uppercase block mt-1">{{ $systemTagline ?? 'Enterprise Cloud' }}</span>
                     </div>
                 </div>
 
                 <!-- Close Drawer Button for Mobile -->
-                <button id="sidebar-close-btn" type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+                <button id="sidebar-close-btn" type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
 
             <!-- School Context Banner -->
             @if(auth()->user()->school)
-                <div class="px-5 py-3.5 bg-slate-900/60 border-b border-slate-800/70 flex items-center space-x-3">
+                <div class="px-5 py-3.5 bg-forest-dark/45 border-b border-white/10 flex items-center space-x-3">
                     <div class="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-lime-accent"></span>
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-100 truncate">{{ auth()->user()->school->name }}</p>
-                        <p class="text-[10px] text-slate-400 font-mono tracking-tight">NPSN: {{ auth()->user()->school->npsn }}</p>
+                        <p class="text-[10px] text-[#A9C2B9] font-mono tracking-tight">NPSN: {{ auth()->user()->school->npsn }}</p>
                     </div>
                 </div>
             @elseif(auth()->user()->supervisor && auth()->user()->supervisor->company)
-                <div class="px-5 py-3.5 bg-slate-900/60 border-b border-slate-800/70 flex items-center space-x-3">
+                <div class="px-5 py-3.5 bg-forest-dark/45 border-b border-white/10 flex items-center space-x-3">
                     <div class="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-lime-accent"></span>
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-100 truncate">{{ auth()->user()->supervisor->company->name }}</p>
-                        <p class="text-[10px] text-indigo-400 font-mono tracking-tight uppercase">Mitra Industri DU/DI</p>
+                        <p class="text-[10px] text-lime-accent font-mono tracking-tight uppercase">Mitra Industri DU/DI</p>
                     </div>
                 </div>
             @elseif(auth()->user()->role === 'super-admin')
-                <div class="px-5 py-3.5 bg-slate-900/60 border-b border-slate-800/70 flex items-center space-x-3">
+                <div class="px-5 py-3.5 bg-forest-dark/45 border-b border-white/10 flex items-center space-x-3">
                     <div class="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-lime-accent"></span>
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-100 truncate">VokaTrack Multi-Tenant</p>
-                        <p class="text-[10px] text-indigo-400 font-mono tracking-tight uppercase">Platform Core Cloud</p>
+                        <p class="text-[10px] text-lime-accent font-mono tracking-tight uppercase">Platform Core Cloud</p>
                     </div>
                 </div>
             @endif
@@ -128,12 +125,8 @@
             <nav class="flex-1 px-3.5 py-4 space-y-1 overflow-y-auto custom-scrollbar">
                 @php
                     $role = auth()->user()->role;
-                    $activeClass = 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-bold shadow-md shadow-indigo-600/30 border-l-4 border-indigo-400';
-                    $inactiveClass = 'text-slate-300 hover:text-white hover:bg-slate-800/70 transition-all duration-150 group font-semibold';
-                    if ($isForestTheme) {
-                        $activeClass = 'bg-[#C6F26B] text-[#0B2B25] font-extrabold shadow-md shadow-black/20';
-                        $inactiveClass = 'text-[#A9C2B9] hover:text-white hover:bg-white/10 transition-all duration-150 group font-semibold';
-                    }
+                    $activeClass = 'bg-lime-accent text-forest font-extrabold shadow-md shadow-black/20';
+                    $inactiveClass = 'text-[#A9C2B9] hover:text-white hover:bg-white/10 transition-all duration-150 group font-semibold';
                 @endphp
 
                 <!-- Role-Based Navigation Submodules -->
@@ -151,15 +144,15 @@
             </nav>
 
             <!-- User Profile & Logout Footbar -->
-            <div class="p-3.5 border-t border-slate-800/80 bg-slate-950/60">
+            <div class="p-3.5 border-t border-white/10 bg-forest-dark/70">
                 <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0 flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs shadow-indigo-600/30">
-                            {{ substr(auth()->user()->name, 0, 1) }}
+                        <div class="w-9 h-9 rounded-xl bg-forest-surface text-lime-accent border border-lime-accent/30 flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs">
+                            {{ mb_substr(auth()->user()->name, 0, 1) }}
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</p>
-                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 mt-0.5">
+                            <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-lime-accent/15 text-lime-accent border border-lime-accent/30 mt-0.5">
                                 {{ strtoupper(str_replace('-', ' ', auth()->user()->role)) }}
                             </span>
                         </div>

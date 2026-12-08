@@ -35,7 +35,7 @@ class IncidentFollowupNotification extends Notification implements ShouldQueue
             title: $payload['title'],
             body: $payload['message'],
             url: $this->resolveUrlForUser($notifiable, true),
-            tag: 'incident-' . $this->report->id,
+            tag: 'incident-'.$this->report->id,
             actionTitle: 'Lihat Tindak Lanjut',
             requireInteraction: true
         );

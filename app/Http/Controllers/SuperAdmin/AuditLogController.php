@@ -30,13 +30,13 @@ class AuditLogController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('description', 'like', "%{$search}%")
-                  ->orWhere('ip_address', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($uq) use ($search) {
-                      $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('school', function ($sq) use ($search) {
-                      $sq->where('name', 'like', "%{$search}%")->orWhere('npsn', 'like', "%{$search}%");
-                  });
+                    ->orWhere('ip_address', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('school', function ($sq) use ($search) {
+                        $sq->where('name', 'like', "%{$search}%")->orWhere('npsn', 'like', "%{$search}%");
+                    });
             });
         }
 

@@ -16,7 +16,7 @@ class ParentMonitoringController extends Controller
     {
         $student = $service->findStudentByToken($token);
 
-        if (!$student) {
+        if (! $student) {
             return response()->view('public.parent-monitor', [
                 'status' => 'not_found',
                 'message' => 'Tautan monitoring tidak valid atau telah diperbarui. Silakan hubungi putra/putri Anda untuk mendapatkan tautan terbaru.',
@@ -48,7 +48,7 @@ class ParentMonitoringController extends Controller
         $user = Auth::user();
         $student = $user->student;
 
-        if (!$student) {
+        if (! $student) {
             abort(403, 'Anda tidak memiliki hak akses untuk memperbarui tautan ini.');
         }
 

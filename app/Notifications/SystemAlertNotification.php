@@ -3,8 +3,8 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -55,7 +55,7 @@ class SystemAlertNotification extends Notification implements ShouldQueue
     {
         return (new MailMessage)
             ->error()
-            ->subject('[VokaTrack] ' . $this->title)
+            ->subject('[VokaTrack] '.$this->title)
             ->line($this->message)
             ->action('Buka Panel Super Admin', $this->url);
     }
@@ -63,7 +63,7 @@ class SystemAlertNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'type' => 'system_' . $this->event,
+            'type' => 'system_'.$this->event,
             'title' => $this->title,
             'message' => $this->message,
             'url' => $this->url,

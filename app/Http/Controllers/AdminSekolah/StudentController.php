@@ -11,18 +11,18 @@ use App\Models\Profile;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Models\StudentPasswordResetRequest;
 use App\Models\StudentPkl;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\StudentPasswordService;
 use App\Services\SubscriptionService;
-use App\Services\TenantProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class StudentController extends BaseAdminSekolahController
@@ -30,22 +30,22 @@ class StudentController extends BaseAdminSekolahController
     public function students(Request $request)
     {
         $schoolId = $this->getSchoolId();
-        $query = Student::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
+        $query = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user.profile', 'class.major', 'activePkl.company']);
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
-                $q->whereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                  ->orWhere('nisn', 'like', "%{$search}%")
-                  ->orWhere('nis', 'like', "%{$search}%")
-                  ->orWhereHas('class', fn($cq) => $cq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('activePkl.teacher.user', fn($tq) => $tq->where('name', 'like', "%{$search}%"));
+                $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('nis', 'like', "%{$search}%")
+                    ->orWhereHas('class', fn ($cq) => $cq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('activePkl.teacher.user', fn ($tq) => $tq->where('name', 'like', "%{$search}%"));
             });
         }
 
         if ($majorId = $request->query('major_id')) {
             if ($majorId !== 'all') {
-                $query->whereHas('class', fn($cq) => $cq->where('major_id', $majorId));
+                $query->whereHas('class', fn ($cq) => $cq->where('major_id', $majorId));
             }
         }
 
@@ -60,7 +60,7 @@ class StudentController extends BaseAdminSekolahController
                 if ($companyId === 'unassigned') {
                     $query->whereDoesntHave('activePkl');
                 } else {
-                    $query->whereHas('activePkl', fn($pq) => $pq->where('company_id', $companyId));
+                    $query->whereHas('activePkl', fn ($pq) => $pq->where('company_id', $companyId));
                 }
             }
         }
@@ -76,7 +76,7 @@ class StudentController extends BaseAdminSekolahController
             ->get();
 
         // Exact DB metrics across the entire school (Scalable)
-        $totalStudents = Student::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();
+        $totalStudents = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))->count();
         $totalPlotted = StudentPkl::where('school_id', $schoolId)->whereIn('status', ['assigned', 'active'])->distinct('student_id')->count('student_id');
         $totalUnplotted = max(0, $totalStudents - $totalPlotted);
 
@@ -115,7 +115,7 @@ class StudentController extends BaseAdminSekolahController
                 } else {
                     $company = Company::where('school_id', $schoolId)->find($companyId);
                     if ($company) {
-                        $companyPart = '_' . Str::slug($company->name, '_');
+                        $companyPart = '_'.Str::slug($company->name, '_');
                     }
                 }
             }
@@ -186,8 +186,9 @@ class StudentController extends BaseAdminSekolahController
                     'nisn' => $request->nisn,
                 ]);
             });
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $msg = $e->validator->errors()->first('quota') ?: $e->getMessage();
+
             return back()->with('error', $msg)->withInput();
         }
 
@@ -227,7 +228,7 @@ class StudentController extends BaseAdminSekolahController
     {
         $schoolId = $this->getSchoolId();
         $user = $student->user;
-        abort_if(!$user || $user->school_id !== $schoolId, 403);
+        abort_if(! $user || $user->school_id !== $schoolId, 403);
 
         $password = $user->getVisibleStudentPassword(true);
 
@@ -238,7 +239,7 @@ class StudentController extends BaseAdminSekolahController
         ]);
     }
 
-    public function resetStudentPassword(Request $request, Student $student)
+    public function resetStudentPassword(Request $request, Student $student, StudentPasswordService $passwordService)
     {
         $schoolId = $this->getSchoolId();
         abort_if($student->user->school_id !== $schoolId, 403);
@@ -250,55 +251,22 @@ class StudentController extends BaseAdminSekolahController
             'new_password.min' => 'Kata sandi baru minimal 8 karakter. Kosongkan untuk dibuatkan otomatis.',
         ]);
 
-        $user = $student->user;
-        $newPassword = $validated['new_password'] ?? TenantProvisioningService::generateTemporaryPassword();
         $requirePasswordChange = $request->has('require_password_change')
             ? $request->boolean('require_password_change')
             : true;
 
-        DB::transaction(function () use ($user, $newPassword, $requirePasswordChange, $student, $schoolId) {
-            $user->update([
-                'password' => $newPassword,
-                'encrypted_password' => $newPassword,
-                'is_active' => true,
-                'must_change_password' => $requirePasswordChange,
-                'skip_default_password_prompt' => !$requirePasswordChange,
-            ]);
-
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-            }
-
-            StudentPasswordResetRequest::where('student_id', $student->id)
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'completed',
-                    'notes' => "Direset oleh Admin Sekolah " . Auth::user()->name . " pada " . now()->format('d/m/Y H:i'),
-                ]);
-
-            AuditLogService::log(
-                'password_reset',
-                'security',
-                "Kata sandi akun siswa ({$user->email}) direset oleh Admin Sekolah " . Auth::user()->email . '.',
-                null,
-                Auth::user(),
-                null,
-                ['target_user_id' => $user->id, 'student_id' => $student->id, 'school_id' => $schoolId]
-            );
-        });
-
-        $successMessage = $requirePasswordChange
-            ? "Kata sandi siswa {$user->name} berhasil direset. Siswa wajib menggantinya saat login berikutnya."
-            : "Kata sandi siswa {$user->name} berhasil direset. Siswa dapat langsung masuk tanpa wajib mengganti kata sandi.";
+        $result = $passwordService->resetPassword(
+            student: $student,
+            actor: Auth::user(),
+            customPassword: $validated['new_password'] ?? null,
+            requirePasswordChange: $requirePasswordChange,
+            actorRoleLabel: 'Admin Sekolah',
+            credentialContext: "Siswa {$student->user->name}"
+        );
 
         return back()
-            ->with('success', $successMessage)
-            ->with('temporary_credential', [
-                'email' => $user->email,
-                'password' => $newPassword,
-                'context' => "Siswa {$user->name}",
-                'require_password_change' => $requirePasswordChange,
-            ]);
+            ->with('success', $result['success_message'])
+            ->with('temporary_credential', $result['credential_payload']);
     }
 
     public function destroyStudent(Student $student)
@@ -332,7 +300,7 @@ class StudentController extends BaseAdminSekolahController
         ]);
 
         $file = $request->file('file');
-        $extension = $file->getClientOriginalExtension();
+        $extension = strtolower($file->getClientOriginalExtension());
 
         $rows = [];
         if (in_array($extension, ['csv', 'txt'])) {
@@ -353,7 +321,7 @@ class StudentController extends BaseAdminSekolahController
         } else {
             // Read Excel with Maatwebsite Excel
             $array = Excel::toArray([], $file);
-            if (!empty($array) && !empty($array[0])) {
+            if (! empty($array) && ! empty($array[0])) {
                 $sheet = $array[0];
                 for ($i = 1; $i < count($sheet); $i++) {
                     $r = $sheet[$i];
@@ -372,42 +340,52 @@ class StudentController extends BaseAdminSekolahController
 
         $school = School::find($schoolId);
         $quotaCheck = app(SubscriptionService::class)->canAddStudent($school, count($rows));
-        if (!$quotaCheck['allowed']) {
+        if (! $quotaCheck['allowed']) {
             return back()->with('error', $quotaCheck['message']);
         }
 
         $classId = $request->class_id;
         $imported = 0;
         $failed = [];
+        $defaultPasswordHash = Hash::make(User::DEFAULT_PASSWORD);
 
         foreach ($rows as $index => $row) {
             $rowNum = $index + 2;
 
             if (empty($row['nisn']) || empty($row['email'])) {
                 $failed[] = "Baris {$rowNum}: NISN atau Email kosong.";
+
+                continue;
+            }
+
+            if (! filter_var($row['email'], FILTER_VALIDATE_EMAIL)) {
+                $failed[] = "Baris {$rowNum}: Format Email '{$row['email']}' tidak valid.";
+
                 continue;
             }
 
             if (Student::where('nisn', $row['nisn'])->exists()) {
                 $failed[] = "Baris {$rowNum}: Duplikasi NISN '{$row['nisn']}'.";
+
                 continue;
             }
 
             if (User::where('email', $row['email'])->exists()) {
                 $failed[] = "Baris {$rowNum}: Duplikasi Email '{$row['email']}'.";
+
                 continue;
             }
 
             try {
-                DB::transaction(function () use ($school, $schoolId, $classId, $row) {
+                DB::transaction(function () use ($school, $schoolId, $classId, $row, $defaultPasswordHash) {
                     // Atomic quota enforcement with row lock per student insertion
                     app(SubscriptionService::class)->enforceQuotaWithLock($school, 1);
 
                     $user = User::create([
                         'school_id' => $schoolId,
                         'name' => $row['name'],
-                        'email' => $row['email'],
-                        'password' => Hash::make(User::DEFAULT_PASSWORD),
+                        'email' => strtolower($row['email']),
+                        'password' => $defaultPasswordHash,
                         'encrypted_password' => User::DEFAULT_PASSWORD,
                         'role' => 'siswa',
                         'is_active' => true,
@@ -426,16 +404,17 @@ class StudentController extends BaseAdminSekolahController
                     ]);
                 });
                 $imported++;
-            } catch (\Illuminate\Validation\ValidationException $e) {
-                $failed[] = "Baris {$rowNum}: " . ($e->validator->errors()->first('quota') ?: $e->getMessage());
+            } catch (ValidationException $e) {
+                $failed[] = "Baris {$rowNum}: ".($e->validator->errors()->first('quota') ?: $e->getMessage());
             } catch (\Exception $e) {
-                $failed[] = "Baris {$rowNum}: " . $e->getMessage();
+                $failed[] = "Baris {$rowNum}: ".$e->getMessage();
             }
         }
 
         $msg = "Impor selesai: {$imported} siswa berhasil diimpor.";
-        if (!empty($failed)) {
-            $msg .= " " . count($failed) . " baris gagal (lihat log di bawah).";
+        if (! empty($failed)) {
+            $msg .= ' '.count($failed).' baris gagal (lihat log di bawah).';
+
             return back()->with('success', $msg)->with('failedRows', $failed);
         }
 

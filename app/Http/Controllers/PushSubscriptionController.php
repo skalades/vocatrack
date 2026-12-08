@@ -95,14 +95,14 @@ class PushSubscriptionController extends Controller
 
             /** @var WebPushChannel $channel */
             $channel = app(WebPushChannel::class);
-            $reports = $channel->send($user, new TestWebPushNotification());
+            $reports = $channel->send($user, new TestWebPushNotification);
         } catch (\Throwable $e) {
             Log::error('[WEBPUSH TEST] Gagal mengirim notifikasi uji coba', [
                 'user_id' => $user->id,
                 'role' => $user->role,
                 'exception' => get_class($e),
                 'message' => $e->getMessage(),
-                'file' => $e->getFile() . ':' . $e->getLine(),
+                'file' => $e->getFile().':'.$e->getLine(),
             ]);
 
             [$errorCode, $friendlyMessage] = $this->classifyWebPushException($e);

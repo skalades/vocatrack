@@ -86,7 +86,7 @@ return [
                     'trim',
                     explode(',', (string) env(
                         'REVERB_ALLOWED_ORIGINS',
-                        (parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost') . ',127.0.0.1'
+                        (parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost').',127.0.0.1'
                     ))
                 ))),
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),

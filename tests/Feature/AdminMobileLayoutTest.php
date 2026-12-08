@@ -21,7 +21,7 @@ class AdminMobileLayoutTest extends TestCase
         $user = User::where('email', 'admin@smkn2garut.sch.id')->first()
             ?? User::where('role', 'admin-sekolah')->first();
 
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Admin sekolah user not seeded');
         }
 

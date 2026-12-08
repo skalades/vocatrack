@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\Journal;
@@ -15,7 +14,6 @@ use App\Models\StudentPkl;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,11 +22,17 @@ class BulkApprovalWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $dudiUser;
+
     protected Supervisor $supervisor;
+
     protected Company $company;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void

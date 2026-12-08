@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\WhatsAppGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -26,7 +27,7 @@ class AuthController extends Controller
             $user = Auth::user();
 
             // Verifikasi integritas status aktif akun sebelum redirect
-            if (!$user->is_active || (!$user->hasRole('super-admin') && (!$user->school || !$user->school->is_active))) {
+            if (! $user->is_active || (! $user->hasRole('super-admin') && (! $user->school || ! $user->school->is_active))) {
                 Auth::logout();
                 session()->invalidate();
                 session()->regenerateToken();
@@ -36,7 +37,7 @@ class AuthController extends Controller
                 ]);
             }
 
-            if (session('force_default_password_change') && $user->isUsingDefaultPassword() && !$user->skip_default_password_prompt) {
+            if (session('force_default_password_change') && $user->isUsingDefaultPassword() && ! $user->skip_default_password_prompt) {
                 return redirect()->route('password.first-login');
             }
 
@@ -74,7 +75,7 @@ class AuthController extends Controller
             $user = Auth::user();
 
             // Validasi akun aktif
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -85,8 +86,8 @@ class AuthController extends Controller
             }
 
             // Validasi sekolah aktif (khusus non super-admin)
-            if (!$user->hasRole('super-admin')) {
-                if (!$user->school || !$user->school->is_active) {
+            if (! $user->hasRole('super-admin')) {
+                if (! $user->school || ! $user->school->is_active) {
                     Auth::logout();
                     $request->session()->invalidate();
                     $request->session()->regenerateToken();
@@ -108,7 +109,7 @@ class AuthController extends Controller
 
             // Jika pengguna masih memakai kata sandi default sistem ('password'), wajibkan ubah sandi saat login pertama
             // kecuali jika admin secara eksplisit menonaktifkan kewajiban ganti sandi saat reset.
-            if ($credentials['password'] === User::DEFAULT_PASSWORD && !$user->skip_default_password_prompt) {
+            if ($credentials['password'] === User::DEFAULT_PASSWORD && ! $user->skip_default_password_prompt) {
                 $request->session()->put('force_default_password_change', true);
 
                 return redirect()->route('password.first-login');
@@ -132,6 +133,15 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
+        // Cegah Logout CSRF via subresource lintas situs (<img src="/logout"> / <iframe>)
+        if ($request->isMethod('GET')) {
+            $secFetchSite = strtolower((string) $request->header('Sec-Fetch-Site', ''));
+            $secFetchMode = strtolower((string) $request->header('Sec-Fetch-Mode', ''));
+            if ($secFetchSite === 'cross-site' || ($secFetchMode !== '' && $secFetchMode !== 'navigate')) {
+                return redirect()->route('login');
+            }
+        }
+
         if (Auth::check()) {
             $user = Auth::user();
             $pushEndpoint = trim((string) $request->input('push_endpoint', ''));
@@ -166,14 +176,14 @@ class AuthController extends Controller
 
         // Guru yang hanya ditugaskan sebagai Wali Kelas (belum membimbing PKL dan bukan Kajur) langsung masuk ke panel Wali Kelas
         if ($user->role === 'guru-pembimbing'
-            && !$user->isKajur()
+            && ! $user->isKajur()
             && $user->isWaliKelas()
-            && !($user->teacher?->studentPkls()->exists())) {
+            && ! ($user->teacher?->studentPkls()->exists())) {
             $targetRoute = 'walikelas.dashboard';
         }
 
         // Cegah redirect loop jika peran tidak dikenali
-        if (!$targetRoute) {
+        if (! $targetRoute) {
             Auth::logout();
             session()->invalidate();
             session()->regenerateToken();
@@ -199,9 +209,10 @@ class AuthController extends Controller
             ];
 
             $prefixes = $allowedPrefixes[$user->role] ?? [];
+            $intendedPath = (string) (parse_url($intendedUrl, PHP_URL_PATH) ?: $intendedUrl);
             $isValidIntended = false;
             foreach ($prefixes as $prefix) {
-                if (str_contains($intendedUrl, $prefix)) {
+                if (str_starts_with($intendedPath, $prefix)) {
                     $isValidIntended = true;
                     break;
                 }
@@ -220,7 +231,7 @@ class AuthController extends Controller
      */
     protected function throttleKey(string $identifier, string $ip): string
     {
-        return Str::transliterate(Str::lower($identifier) . '|' . $ip);
+        return Str::transliterate(Str::lower($identifier).'|'.$ip);
     }
 
     /**
@@ -243,10 +254,10 @@ class AuthController extends Controller
      */
     public function showFirstLoginPasswordForm(Request $request)
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
-        if (!$user->isUsingDefaultPassword()) {
+        if (! $user->isUsingDefaultPassword()) {
             $request->session()->forget('force_default_password_change');
 
             return $this->redirectBasedOnRole($user, true);
@@ -262,7 +273,7 @@ class AuthController extends Controller
      */
     public function updateFirstLoginPassword(Request $request)
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $validated = $request->validate([
@@ -296,7 +307,7 @@ class AuthController extends Controller
      */
     public function changePassword(Request $request)
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $validated = $request->validate([
@@ -369,13 +380,13 @@ class AuthController extends Controller
             'notification_preferences' => ['nullable', 'array'],
         ]);
 
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $wa = $validated['wa_number'] ?? null;
         if ($wa) {
-            $normalized = \App\Services\WhatsAppGatewayService::normalizePhoneNumber($wa);
-            if (!\App\Services\WhatsAppGatewayService::isValidIndonesianNumber($normalized)) {
+            $normalized = WhatsAppGatewayService::normalizePhoneNumber($wa);
+            if (! WhatsAppGatewayService::isValidIndonesianNumber($normalized)) {
                 return back()->withErrors(['wa_number' => 'Format nomor WhatsApp tidak valid. Gunakan format 08xx atau 628xx (minimal 10 digit).'])->withInput();
             }
             $wa = $normalized;
@@ -451,4 +462,3 @@ class AuthController extends Controller
         return Str::lower($trimmed);
     }
 }
-

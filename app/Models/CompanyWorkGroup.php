@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CompanyWorkGroup extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const SCHEDULE_TYPES = [
         'inherit' => 'Ikut Jadwal Perusahaan',
@@ -142,19 +142,19 @@ class CompanyWorkGroup extends Model
     {
         $excluded = Company::normalizeIsoWeekdays($this->excluded_weekdays ?? []);
         $excludedNote = '';
-        if (!empty($excluded) && in_array($this->schedule_type, ['odd_dates', 'even_dates', 'rolling'], true)) {
+        if (! empty($excluded) && in_array($this->schedule_type, ['odd_dates', 'even_dates', 'rolling'], true)) {
             $names = array_map(fn (int $d) => Company::DAY_NAMES_SHORT[$d] ?? (string) $d, $excluded);
-            $excludedNote = ' (Libur ' . implode(', ', $names) . ')';
+            $excludedNote = ' (Libur '.implode(', ', $names).')';
         }
 
         return match ($this->schedule_type) {
-            'odd_dates' => 'Tanggal Ganjil' . $excludedNote,
-            'even_dates' => 'Tanggal Genap' . $excludedNote,
-            'weekly' => 'Mingguan (' . implode(', ', array_map(
+            'odd_dates' => 'Tanggal Ganjil'.$excludedNote,
+            'even_dates' => 'Tanggal Genap'.$excludedNote,
+            'weekly' => 'Mingguan ('.implode(', ', array_map(
                 fn (int $d) => Company::DAY_NAMES_SHORT[$d] ?? (string) $d,
                 Company::normalizeIsoWeekdays($this->custom_work_days ?? [])
-            )) . ')',
-            'rolling' => 'Siklus ' . ($this->rolling_work_days ?? 1) . ' Kerja / ' . ($this->rolling_off_days ?? 1) . ' Libur' . $excludedNote,
+            )).')',
+            'rolling' => 'Siklus '.($this->rolling_work_days ?? 1).' Kerja / '.($this->rolling_off_days ?? 1).' Libur'.$excludedNote,
             default => 'Ikut Perusahaan',
         };
     }

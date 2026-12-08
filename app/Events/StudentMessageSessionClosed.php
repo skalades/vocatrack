@@ -33,19 +33,19 @@ class StudentMessageSessionClosed implements ShouldBroadcastNow
     {
         $spkl = $this->session->studentPkl;
         $channels = [
-            new PrivateChannel('student-messages.spkl.' . $this->session->student_pkl_id),
+            new PrivateChannel('student-messages.spkl.'.$this->session->student_pkl_id),
         ];
 
         if ($this->session->school_id) {
-            $channels[] = new PrivateChannel('school-inbox.' . $this->session->school_id);
+            $channels[] = new PrivateChannel('school-inbox.'.$this->session->school_id);
         }
 
         if ($spkl?->teacher_id) {
-            $channels[] = new PrivateChannel('teacher-inbox.' . $spkl->teacher_id);
+            $channels[] = new PrivateChannel('teacher-inbox.'.$spkl->teacher_id);
         }
 
         if ($spkl?->student?->user_id) {
-            $channels[] = new PrivateChannel('student-inbox.' . $spkl->student->user_id);
+            $channels[] = new PrivateChannel('student-inbox.'.$spkl->student->user_id);
         }
 
         return $channels;
@@ -78,9 +78,9 @@ class StudentMessageSessionClosed implements ShouldBroadcastNow
             'closed_by_role' => $session->closed_by_role,
             'closed_by_role_label' => $session->closed_by_role_label ?? 'Pengguna',
             'closed_at_label' => $closedAt->isoFormat('D MMM Y, HH:mm'),
-            'url_admin' => '/admin-sekolah/pesan?spkl=' . $session->student_pkl_id . '&session=' . $session->id,
-            'url_teacher' => '/guru/pesan?spkl=' . $session->student_pkl_id . '&session=' . $session->id,
-            'url_student' => '/siswa/pesan?session=' . $session->id,
+            'url_admin' => '/admin-sekolah/pesan?spkl='.$session->student_pkl_id.'&session='.$session->id,
+            'url_teacher' => '/guru/pesan?spkl='.$session->student_pkl_id.'&session='.$session->id,
+            'url_student' => '/siswa/pesan?session='.$session->id,
         ];
     }
 }

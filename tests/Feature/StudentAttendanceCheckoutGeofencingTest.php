@@ -8,12 +8,14 @@ use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -22,8 +24,11 @@ class StudentAttendanceCheckoutGeofencingTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected Company $company;
+
     protected StudentPkl $spkl;
+
     protected User $studentUser;
 
     protected function setUp(): void
@@ -262,12 +267,12 @@ class StudentAttendanceCheckoutGeofencingTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-18 16:30:00'));
 
-        \App\Models\SchoolSetting::create([
+        SchoolSetting::create([
             'school_id' => $this->school->id,
             'key' => 'feature_checkout_selfie',
             'value' => '0',
         ]);
-        \Illuminate\Support\Facades\Cache::forget(\App\Models\SchoolSetting::cacheKey((int) $this->school->id));
+        Cache::forget(SchoolSetting::cacheKey((int) $this->school->id));
 
         $attendance = Attendance::create([
             'school_id' => $this->school->id,
@@ -301,12 +306,12 @@ class StudentAttendanceCheckoutGeofencingTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-18 16:30:00'));
 
-        \App\Models\SchoolSetting::create([
+        SchoolSetting::create([
             'school_id' => $this->school->id,
             'key' => 'feature_checkout_selfie',
             'value' => '0',
         ]);
-        \Illuminate\Support\Facades\Cache::forget(\App\Models\SchoolSetting::cacheKey((int) $this->school->id));
+        Cache::forget(SchoolSetting::cacheKey((int) $this->school->id));
 
         Attendance::create([
             'school_id' => $this->school->id,

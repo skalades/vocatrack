@@ -11,7 +11,7 @@ trait HasMajorFilterScope
      */
     public function scopeForMajorOrCrossMajor(Builder $query, int|string|null $majorId): Builder
     {
-        if (!$majorId || $majorId === 'all') {
+        if (! $majorId || $majorId === 'all') {
             return $query;
         }
 
@@ -19,7 +19,7 @@ trait HasMajorFilterScope
 
         return $query->where(function (Builder $q) use ($targetMajorId) {
             $q->whereHas('majors', fn (Builder $mq) => $mq->where('majors.id', $targetMajorId))
-              ->orDoesntHave('majors');
+                ->orDoesntHave('majors');
         });
     }
 
@@ -28,7 +28,7 @@ trait HasMajorFilterScope
      */
     public function matchesMajorOrCrossMajor(int|string|null $majorId): bool
     {
-        if (!$majorId || $majorId === 'all') {
+        if (! $majorId || $majorId === 'all') {
             return true;
         }
 

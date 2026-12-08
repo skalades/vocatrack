@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\StudentLeaderboardService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,17 +23,29 @@ class StudentLeaderboardTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private School $otherSchool;
+
     private Company $companyA;
+
     private Company $companyB;
+
     private User $studentMe;
+
     private User $peerComplete;
+
     private User $peerPending;
+
     private User $peerOtherCompany;
+
     private User $otherSchoolStudent;
+
     private StudentPkl $spklMe;
+
     private StudentPkl $spklPeerComplete;
+
     private StudentPkl $spklPeerPending;
+
     private StudentPkl $spklOtherCompany;
 
     protected function setUp(): void
@@ -185,7 +198,7 @@ class StudentLeaderboardTest extends TestCase
         $student = Student::create([
             'user_id' => $user->id,
             'class_id' => $class->id,
-            'nisn' => '0099' . $nis,
+            'nisn' => '0099'.$nis,
             'nis' => $nis,
         ]);
 
@@ -211,66 +224,66 @@ class StudentLeaderboardTest extends TestCase
         try {
             $today = Carbon::today()->toDateString();
 
-        // Siti Rajin: sudah absen masuk (tepat waktu), sudah absen pulang, dan jurnal approved -> 10 + 5 + 10 + 3 = 28 poin
-        Attendance::create([
-            'school_id' => $this->school->id,
-            'student_pkl_id' => $this->spklPeerComplete->id,
-            'date' => $today,
-            'status' => 'hadir',
-            'checkin_time' => '07:45:00',
-            'checkout_time' => '16:05:00',
-        ]);
-        Journal::create([
-            'school_id' => $this->school->id,
-            'student_pkl_id' => $this->spklPeerComplete->id,
-            'date' => $today,
-            'activity_description' => 'Konfigurasi jaringan router kantor.',
-            'status' => 'approved',
-        ]);
+            // Siti Rajin: sudah absen masuk (tepat waktu), sudah absen pulang, dan jurnal approved -> 10 + 5 + 10 + 3 = 28 poin
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklPeerComplete->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:45:00',
+                'checkout_time' => '16:05:00',
+            ]);
+            Journal::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklPeerComplete->id,
+                'date' => $today,
+                'activity_description' => 'Konfigurasi jaringan router kantor.',
+                'status' => 'approved',
+            ]);
 
-        // Raka Pratama (saya): sudah absen masuk (tepat waktu), belum pulang, belum jurnal -> 10 poin
-        Attendance::create([
-            'school_id' => $this->school->id,
-            'student_pkl_id' => $this->spklMe->id,
-            'date' => $today,
-            'status' => 'hadir',
-            'checkin_time' => '07:50:00',
-        ]);
+            // Raka Pratama (saya): sudah absen masuk (tepat waktu), belum pulang, belum jurnal -> 10 poin
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklMe->id,
+                'date' => $today,
+                'status' => 'hadir',
+                'checkin_time' => '07:50:00',
+            ]);
 
-        // Budi Santai: belum absen masuk, belum pulang, belum jurnal -> 0 poin
+            // Budi Santai: belum absen masuk, belum pulang, belum jurnal -> 0 poin
 
-        // 1. Cek teaser di Beranda Siswa
-        $homeRes = $this->actingAs($this->studentMe)->get(route('student.home'));
-        $homeRes->assertOk();
-        $homeRes->assertSee('Leaderboard & Rekan DU/DI', false);
-        $homeRes->assertSee(route('student.leaderboard'), false);
-        $homeRes->assertSee('2/3'); // 2 dari 3 teman sudah absen masuk
+            // 1. Cek teaser di Beranda Siswa
+            $homeRes = $this->actingAs($this->studentMe)->get(route('student.home'));
+            $homeRes->assertOk();
+            $homeRes->assertSee('Leaderboard & Rekan DU/DI', false);
+            $homeRes->assertSee(route('student.leaderboard'), false);
+            $homeRes->assertSee('2/3'); // 2 dari 3 teman sudah absen masuk
 
-        // 2. Cek halaman Leaderboard (scope=company) & Tab Rekan Hari Ini
-        $res = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'rekan']));
-        $res->assertOk();
+            // 2. Cek halaman Leaderboard (scope=company) & Tab Rekan Hari Ini
+            $res = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'rekan']));
+            $res->assertOk();
 
-        // Menampilkan rekan satu perusahaan (PT Alpha Inovasi)
-        $res->assertSee('Siti Rajin');
-        $res->assertSee('Budi Santai');
-        $res->assertSee('Raka Pratama');
-        $res->assertSee('07.45');
-        $res->assertSee('16.05');
-        $res->assertSee('Lengkap 3/3');
-        $res->assertSee('Salin Pengingat');
+            // Menampilkan rekan satu perusahaan (PT Alpha Inovasi)
+            $res->assertSee('Siti Rajin');
+            $res->assertSee('Budi Santai');
+            $res->assertSee('Raka Pratama');
+            $res->assertSee('07.45');
+            $res->assertSee('16.05');
+            $res->assertSee('Lengkap 3/3');
+            $res->assertSee('Salin Pengingat');
 
-        // Tidak membocorkan siswa dari perusahaan berbeda (pada mode company) maupun sekolah lain
-        $res->assertDontSee('Dina Beda Kantor');
-        $res->assertDontSee('Siswa Sekolah Asing');
+            // Tidak membocorkan siswa dari perusahaan berbeda (pada mode company) maupun sekolah lain
+            $res->assertDontSee('Dina Beda Kantor');
+            $res->assertDontSee('Siswa Sekolah Asing');
 
-        // 3. Cek urutan peringkat: Siti Rajin (28 pt) #1, Raka Pratama (10 pt) #2, Budi Santai (0 pt) #3
-        $boardRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'leaderboard', 'scope' => 'company']));
-        $boardRes->assertOk();
-        $boardRes->assertSeeInOrder(['Siti Rajin', 'Raka Pratama', 'Budi Santai']);
-        $boardRes->assertSee('28');
-        $boardRes->assertSee('#2');
+            // 3. Cek urutan peringkat: Siti Rajin (28 pt) #1, Raka Pratama (10 pt) #2, Budi Santai (0 pt) #3
+            $boardRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'leaderboard', 'scope' => 'company']));
+            $boardRes->assertOk();
+            $boardRes->assertSeeInOrder(['Siti Rajin', 'Raka Pratama', 'Budi Santai']);
+            $boardRes->assertSee('28');
+            $boardRes->assertSee('#2');
 
-        // 4. Cek scope=school menampilkan siswa beda perusahaan dari sekolah yang sama, tapi tetap mengisolasi sekolah asing
+            // 4. Cek scope=school menampilkan siswa beda perusahaan dari sekolah yang sama, tapi tetap mengisolasi sekolah asing
             $schoolRes = $this->actingAs($this->studentMe)->get(route('student.leaderboard', ['tab' => 'leaderboard', 'scope' => 'school']));
             $schoolRes->assertOk();
             $schoolRes->assertSee('Dina Beda Kantor');
@@ -334,7 +347,7 @@ class StudentLeaderboardTest extends TestCase
                 'checkin_time' => '07:50:00',
             ]);
 
-            $service = app(\App\Services\StudentLeaderboardService::class);
+            $service = app(StudentLeaderboardService::class);
             $board = $service->getLeaderboard($this->spklMe, 'company', 'month');
 
             $budiEntry = $board['entries']->firstWhere('student_pkl_id', $this->spklPeerPending->id);

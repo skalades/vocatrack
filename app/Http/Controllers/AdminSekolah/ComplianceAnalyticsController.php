@@ -46,7 +46,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
     {
         $schoolId = $this->getSchoolId();
         $scope = (string) $request->query('scope', 'classes');
-        if (!in_array($scope, ['classes', 'teachers', 'companies'], true)) {
+        if (! in_array($scope, ['classes', 'teachers', 'companies'], true)) {
             $scope = 'classes';
         }
 
@@ -59,7 +59,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             'teacher_status',
         ]));
 
-        $dateLabel = $analytics['window']['start_str'] . '_sd_' . $analytics['window']['end_str'];
+        $dateLabel = $analytics['window']['start_str'].'_sd_'.$analytics['window']['end_str'];
         $filename = "Analitik_Kepatuhan_{$scope}_{$dateLabel}.csv";
 
         $headers = [
@@ -69,7 +69,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
 
         $callback = function () use ($scope, $analytics) {
             $file = fopen('php://output', 'w');
-            fputs($file, "\xEF\xBB\xBF");
+            fwrite($file, "\xEF\xBB\xBF");
 
             if ($scope === 'classes') {
                 fputcsv($file, [
@@ -100,12 +100,12 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
                         $row['started_students_count'],
                         $row['earliest_effective_start'] ?? '-',
                         $row['effective_work_days'],
-                        $row['attendance_rate'] !== null ? $row['attendance_rate'] . '%' : '-',
-                        $row['punctuality_rate'] !== null ? $row['punctuality_rate'] . '%' : '-',
-                        $row['journal_rate'] !== null ? $row['journal_rate'] . '%' : '-',
-                        $row['checkout_rate'] !== null ? $row['checkout_rate'] . '%' : '-',
+                        $row['attendance_rate'] !== null ? $row['attendance_rate'].'%' : '-',
+                        $row['punctuality_rate'] !== null ? $row['punctuality_rate'].'%' : '-',
+                        $row['journal_rate'] !== null ? $row['journal_rate'].'%' : '-',
+                        $row['checkout_rate'] !== null ? $row['checkout_rate'].'%' : '-',
                         $row['alfa_count'],
-                        $row['compliance_score'] !== null ? $row['compliance_score'] . '%' : 'Belum Mulai',
+                        $row['compliance_score'] !== null ? $row['compliance_score'].'%' : 'Belum Mulai',
                         $row['tier'],
                     ]);
                 }
@@ -138,14 +138,14 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
                         $row['started_students_count'],
                         $row['pending_journals'],
                         $row['reviewed_journals_window'],
-                        $row['journal_review_rate'] !== null ? $row['journal_review_rate'] . '%' : '-',
+                        $row['journal_review_rate'] !== null ? $row['journal_review_rate'].'%' : '-',
                         $row['pending_requests'],
                         $row['completed_supervision_targets'],
                         $row['assigned_supervision_targets'],
                         $row['supervision_visits_count'],
                         $row['open_incidents'],
                         $row['escalations_count'],
-                        $row['score'] !== null ? $row['score'] . '%' : '-',
+                        $row['score'] !== null ? $row['score'].'%' : '-',
                         $row['status_label'],
                     ]);
                 }
@@ -174,11 +174,11 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
                         $row['classes_list'],
                         $row['students_count'],
                         $row['effective_work_days'],
-                        $row['attendance_rate'] !== null ? $row['attendance_rate'] . '%' : '-',
-                        $row['punctuality_rate'] !== null ? $row['punctuality_rate'] . '%' : '-',
-                        $row['journal_rate'] !== null ? $row['journal_rate'] . '%' : '-',
+                        $row['attendance_rate'] !== null ? $row['attendance_rate'].'%' : '-',
+                        $row['punctuality_rate'] !== null ? $row['punctuality_rate'].'%' : '-',
+                        $row['journal_rate'] !== null ? $row['journal_rate'].'%' : '-',
                         $row['pending_dudi_journals'],
-                        $row['compliance_score'] !== null ? $row['compliance_score'] . '%' : '-',
+                        $row['compliance_score'] !== null ? $row['compliance_score'].'%' : '-',
                     ]);
                 }
             }
@@ -210,10 +210,10 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         ]));
 
         $majorLabel = 'Semua Jurusan';
-        if (!empty($analytics['major_id'])) {
+        if (! empty($analytics['major_id'])) {
             $major = Major::where('school_id', $schoolId)->find($analytics['major_id']);
             if ($major) {
-                $majorLabel = ($major->code ? $major->code . ' — ' : '') . $major->name;
+                $majorLabel = ($major->code ? $major->code.' — ' : '').$major->name;
             }
         }
 
@@ -234,7 +234,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         $kepsekName = $school?->getSetting('kepsek_name') ?: ($kepsekUser?->name ?? 'Kepala Sekolah');
         $kepsekNip = $school?->getSetting('kepsek_nip') ?: '-';
 
-        $dateLabel = $analytics['window']['start_str'] . '_sd_' . $analytics['window']['end_str'];
+        $dateLabel = $analytics['window']['start_str'].'_sd_'.$analytics['window']['end_str'];
         $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$dateLabel}.pdf";
 
         $pdf = Pdf::loadView('reports.compliance_analytics_pdf', array_merge($pdfAssets, [

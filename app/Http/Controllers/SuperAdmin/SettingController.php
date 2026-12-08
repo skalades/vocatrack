@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SuperAdmin\UpdatePlatformSettingRequest;
 use App\Models\PlatformSetting;
 use App\Services\AuditLogService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class SettingController extends Controller
@@ -40,7 +39,7 @@ class SettingController extends Controller
             // Token tidak pernah dikirim balik ke browser; hanya status tersimpan/tidak.
             'wa_api_token_set' => PlatformSetting::hasSecret('wa_api_token'),
             'wa_sender_phone' => PlatformSetting::get('wa_sender_phone', ''),
-            'demo_whatsapp_number' => \App\Http\Controllers\SuperAdmin\SchoolRequestController::demoWhatsappNumber(),
+            'demo_whatsapp_number' => SchoolRequestController::demoWhatsappNumber(),
         ];
 
         // Cloud Storage Settings
@@ -55,7 +54,7 @@ class SettingController extends Controller
             'php_version' => PHP_VERSION,
             'laravel_version' => app()->version(),
             'db_driver' => config('database.default'),
-            'db_name' => config('database.connections.' . config('database.default') . '.database'),
+            'db_name' => config('database.connections.'.config('database.default').'.database'),
             'app_env' => app()->environment(),
             'app_debug' => config('app.debug') ? 'Aktif (Warning)' : 'Nonaktif (Production Safe)',
             'cache_driver' => config('cache.default'),
@@ -137,7 +136,7 @@ class SettingController extends Controller
             }
 
             $file = $request->file('system_logo');
-            $filename = 'system_logo_' . time() . '.' . $file->getClientOriginalExtension();
+            $filename = 'system_logo_'.time().'.'.$file->getClientOriginalExtension();
             $path = $file->storeAs('branding', $filename, 'public');
 
             PlatformSetting::set('system_logo', $path);
@@ -149,7 +148,7 @@ class SettingController extends Controller
         AuditLogService::log(
             'settings_update',
             'settings',
-            "Pengaturan branding, gateway email & integrasi platform diperbarui oleh Super Admin."
+            'Pengaturan branding, gateway email & integrasi platform diperbarui oleh Super Admin.'
         );
 
         return back()->with('success', 'Pengaturan branding dan konfigurasi sistem berhasil diperbarui.');

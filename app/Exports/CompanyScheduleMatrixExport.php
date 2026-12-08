@@ -15,7 +15,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class CompanyScheduleMatrixExport implements FromArray, WithTitle, WithEvents, WithColumnFormatting
+class CompanyScheduleMatrixExport implements FromArray, WithColumnFormatting, WithEvents, WithTitle
 {
     /** @var array<string, string> */
     protected array $groupRgbMap = [
@@ -36,7 +36,7 @@ class CompanyScheduleMatrixExport implements FromArray, WithTitle, WithEvents, W
 
     public function title(): string
     {
-        return 'Jadwal ' . $this->monthStart->format('M Y');
+        return 'Jadwal '.$this->monthStart->format('M Y');
     }
 
     public function array(): array
@@ -44,8 +44,8 @@ class CompanyScheduleMatrixExport implements FromArray, WithTitle, WithEvents, W
         $rows = [];
         $days = $this->matrix['days'];
 
-        $rows[] = ['JADWAL PRAKTEK KERJA LAPANGAN DI ' . mb_strtoupper($this->company->name)];
-        $rows[] = ['BULAN : ' . mb_strtoupper($this->monthStart->locale('id')->isoFormat('MMMM Y'))];
+        $rows[] = ['JADWAL PRAKTEK KERJA LAPANGAN DI '.mb_strtoupper($this->company->name)];
+        $rows[] = ['BULAN : '.mb_strtoupper($this->monthStart->locale('id')->isoFormat('MMMM Y'))];
 
         $header = ['NO', 'NAMA SISWA', 'NISN', 'ASAL SEKOLAH / KELAS', 'GRUP SHIFT', 'HARI KERJA'];
         foreach ($days as $day) {
@@ -71,7 +71,7 @@ class CompanyScheduleMatrixExport implements FromArray, WithTitle, WithEvents, W
             ];
 
             foreach ($item['cells'] as $cell) {
-                if (!$cell['covers_placement']) {
+                if (! $cell['covers_placement']) {
                     $line[] = '-';
                 } elseif ($cell['is_work']) {
                     $line[] = '✓';

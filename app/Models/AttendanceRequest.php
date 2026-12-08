@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AttendanceRequest extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const FIELD_DUTY_TYPES = ['dinas_luar', 'luar_kantor'];
 
@@ -64,10 +64,10 @@ class AttendanceRequest extends Model
     {
         return $query->where(function ($q) {
             $q->whereIn('type', ['izin', 'sakit'])
-              ->orWhere(function ($sub) {
-                  $sub->whereIn('type', self::FIELD_DUTY_TYPES)
-                      ->whereHas('studentPkl.company', fn ($c) => $c->where('requires_industry_approval', false));
-              });
+                ->orWhere(function ($sub) {
+                    $sub->whereIn('type', self::FIELD_DUTY_TYPES)
+                        ->whereHas('studentPkl.company', fn ($c) => $c->where('requires_industry_approval', false));
+                });
         });
     }
 

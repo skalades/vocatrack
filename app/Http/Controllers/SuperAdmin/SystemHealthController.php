@@ -28,11 +28,11 @@ class SystemHealthController extends Controller
         // 3. System Storage Breakdown
         $storageStats = $this->storageQuotaService->getPlatformStorageStats();
 
-        // 4. Live Laravel Logs (recent 60 entries)
+        // 4. Live Laravel Logs (recent 40 entries — baca tail 128 KB terakhir agar bebas OOM pada log besar)
         $logPath = storage_path('logs/laravel.log');
         $logLines = [];
         if (File::exists($logPath)) {
-            $content = File::get($logPath);
+            $content = $this->readLogTail($logPath, 131072);
             $pattern = '/^\[(?<date>.*?)\]\s(?<env>\w+?)\.(?<level>\w+?):(?<message>.*?)(?=\n\[|\z)/ms';
             if (preg_match_all($pattern, $content, $matches, PREG_SET_ORDER)) {
                 $matches = array_reverse($matches);
@@ -49,7 +49,7 @@ class SystemHealthController extends Controller
         // Filter log level if requested
         if ($request->filled('log_level') && $request->log_level !== 'all') {
             $targetLevel = strtoupper($request->log_level);
-            $logLines = array_filter($logLines, fn($l) => $l['level'] === $targetLevel);
+            $logLines = array_filter($logLines, fn ($l) => $l['level'] === $targetLevel);
         }
 
         // Diagnostics
@@ -57,7 +57,7 @@ class SystemHealthController extends Controller
             'php_version' => PHP_VERSION,
             'laravel_version' => app()->version(),
             'db_driver' => config('database.default'),
-            'db_name' => config('database.connections.' . config('database.default') . '.database'),
+            'db_name' => config('database.connections.'.config('database.default').'.database'),
             'app_env' => app()->environment(),
             'app_debug' => config('app.debug') ? 'Aktif (Warning)' : 'Nonaktif (Production Safe)',
             'cache_driver' => config('cache.default'),
@@ -81,9 +81,10 @@ class SystemHealthController extends Controller
         try {
             Artisan::call('queue:retry', ['id' => [$id]]);
             AuditLogService::log('queue_retry', 'devops', "Job antrean #{$id} di-retry oleh Super Admin.");
+
             return back()->with('success', "Pekerjaan antrean #{$id} berhasil dimasukkan ulang ke antrean.");
         } catch (\Throwable $e) {
-            return back()->with('error', "Gagal me-retry job: " . $e->getMessage());
+            return back()->with('error', 'Gagal me-retry job: '.$e->getMessage());
         }
     }
 
@@ -91,14 +92,16 @@ class SystemHealthController extends Controller
     {
         DB::table('failed_jobs')->where('id', $id)->delete();
         AuditLogService::log('queue_delete', 'devops', "Failed job #{$id} dihapus dari daftar.");
+
         return back()->with('success', "Failed job #{$id} berhasil dihapus.");
     }
 
     public function flushFailedJobs()
     {
         DB::table('failed_jobs')->truncate();
-        AuditLogService::log('queue_flush', 'devops', "Seluruh riwayat failed jobs dibersihkan oleh Super Admin.");
-        return back()->with('success', "Seluruh antrean failed jobs berhasil dikosongkan.");
+        AuditLogService::log('queue_flush', 'devops', 'Seluruh riwayat failed jobs dibersihkan oleh Super Admin.');
+
+        return back()->with('success', 'Seluruh antrean failed jobs berhasil dikosongkan.');
     }
 
     public function clearSystemCache(Request $request)
@@ -120,9 +123,50 @@ class SystemHealthController extends Controller
             }
 
             AuditLogService::log('cache_cleared', 'system', "Pembersihan cache platform tipe ({$type}) dijalankan.");
+
             return back()->with('success', "Cache sistem ({$type}) berhasil dibersihkan.");
         } catch (\Throwable $e) {
-            return back()->with('error', "Gagal membersihkan cache: " . $e->getMessage());
+            return back()->with('error', 'Gagal membersihkan cache: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Baca maksimal $maxBytes terakhir dari berkas log agar tidak membebani RAM pada berkas log produksi berukuran besar.
+     */
+    protected function readLogTail(string $path, int $maxBytes = 131072): string
+    {
+        $size = @filesize($path);
+        if (! $size || $size <= 0) {
+            return '';
+        }
+
+        $fp = @fopen($path, 'rb');
+        if ($fp === false) {
+            return '';
+        }
+
+        try {
+            $readBytes = min($size, $maxBytes);
+            if ($size > $readBytes) {
+                fseek($fp, -$readBytes, SEEK_END);
+            }
+
+            $chunk = fread($fp, $readBytes);
+            if (! is_string($chunk) || $chunk === '') {
+                return '';
+            }
+
+            // Jika membaca dari tengah berkas, lompati potongan baris pertama sampai awal entri '[YYYY-'
+            if ($size > $readBytes) {
+                $firstEntryPos = strpos($chunk, "\n[");
+                if ($firstEntryPos !== false) {
+                    $chunk = substr($chunk, $firstEntryPos + 1);
+                }
+            }
+
+            return $chunk;
+        } finally {
+            fclose($fp);
         }
     }
 }

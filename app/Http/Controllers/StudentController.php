@@ -18,12 +18,15 @@ use App\Services\IncidentReportService;
 use App\Services\JournalService;
 use App\Services\SecureFileService;
 use App\Services\StorageQuotaService;
+use App\Services\StudentLeaderboardService;
+use App\Services\StudentScheduleService;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -37,7 +40,7 @@ class StudentController extends Controller
     protected function getStudentPkl(bool $mustBeActive = false): ?StudentPkl
     {
         $student = Auth::user()->student;
-        if (!$student) {
+        if (! $student) {
             abort(403, 'Profil siswa tidak ditemukan.');
         }
 
@@ -68,7 +71,7 @@ class StudentController extends Controller
     protected function getActiveSpkl(): StudentPkl
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             abort(403, 'Anda belum memiliki penugasan PKL aktif.');
         }
 
@@ -116,7 +119,7 @@ class StudentController extends Controller
                 ->whereDate('date', '<=', $monthEnd->toDateString())
                 ->get();
 
-            $scheduleService = app(\App\Services\StudentScheduleService::class);
+            $scheduleService = app(StudentScheduleService::class);
             $rangePreload = $scheduleService->preloadForRange(collect([$spkl]), $monthStart, $monthEnd);
             $scheduleSummary = $scheduleService->computeAttendanceSummary($spkl, $monthAttendances, $monthStart, $monthEnd, $rangePreload);
 
@@ -147,19 +150,21 @@ class StudentController extends Controller
         // Pengumuman belum dibaca untuk popup antrean beranda
         $unreadAnnouncements = $announcementService->getUnreadPopupPayloadsForUser(Auth::user());
 
-        $dayNumber = 27;
-        $currentWeek = 6;
+        $dayNumber = 0;
+        $currentWeek = 0;
         if ($spkl && $spkl->effective_start_date) {
             $startDate = $spkl->effective_start_date;
             $dayNumber = max(1, (int) $startDate->diffInDays(Carbon::today()) + 1);
             $currentWeek = max(1, (int) ceil($dayNumber / 7));
         }
 
-        $completedJournalsCount = $spkl ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count() : 18;
+        $completedJournalsCount = $spkl
+            ? Journal::where('student_pkl_id', $spkl->id)->whereIn('status', ['submitted', 'review_guru', 'approved'])->count()
+            : 0;
         $targetJournalsCount = max($completedJournalsCount, 20);
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
         $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
-        $leaderboardTeaser = app(\App\Services\StudentLeaderboardService::class)->getHomeTeaser($spkl);
+        $leaderboardTeaser = app(StudentLeaderboardService::class)->getHomeTeaser($spkl);
 
         return view('student.home', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'stats', 'announcements', 'unreadAnnouncements',
@@ -207,7 +212,7 @@ class StudentController extends Controller
 
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
         $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
-        $needsCheckin = !$todayAttendance || ($todayAttendance->isFieldDuty() && !$todayAttendance->checkin_time);
+        $needsCheckin = ! $todayAttendance || ($todayAttendance->isFieldDuty() && ! $todayAttendance->checkin_time);
         $mode = $request->query('mode', ($needsCheckin ? 'checkin' : ($request->has('checkout') ? 'checkout' : 'ticket')));
 
         return view('student.attendance', compact(
@@ -232,15 +237,16 @@ class StudentController extends Controller
     public function checkin(Request $request, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             return back()->withErrors(['time' => 'Anda tidak memiliki penugasan PKL aktif untuk melakukan presensi.']);
         }
 
-        if (!$spkl->isAttendanceOpenForDate()) {
-            $msg = 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Anda belum diwajibkan melakukan presensi.';
+        if (! $spkl->isAttendanceOpenForDate()) {
+            $msg = 'Pelaksanaan PKL di '.($spkl->company->name ?? 'perusahaan ini').' belum resmi dimulai. Anda belum diwajibkan melakukan presensi.';
             if ($request->wantsJson()) {
                 return response()->json(['message' => $msg, 'errors' => ['time' => [$msg]]], 422);
             }
+
             return back()->withErrors(['time' => $msg]);
         }
 
@@ -261,11 +267,11 @@ class StudentController extends Controller
             $isSchoolGeofenceCheckin = false;
         }
         if ($isSchoolGeofenceCheckin && $request->has('is_within_radius') && filter_var($request->input('is_within_radius'), FILTER_VALIDATE_BOOLEAN) === false) {
-            if (!$request->filled('reason') || strlen(trim($request->reason)) < 5) {
+            if (! $request->filled('reason') || strlen(trim($request->reason)) < 5) {
                 if ($request->wantsJson()) {
                     return response()->json([
                         'message' => 'Anda berada di luar radius lokasi penugasan DU/DI. Wajib menyertakan alasan penugasan luar radius.',
-                        'errors' => ['reason' => ['Anda berada di luar radius lokasi penugasan DU/DI. Wajib menyertakan alasan penugasan luar radius.']]
+                        'errors' => ['reason' => ['Anda berada di luar radius lokasi penugasan DU/DI. Wajib menyertakan alasan penugasan luar radius.']],
                     ], 422);
                 }
                 throw ValidationException::withMessages([
@@ -283,6 +289,7 @@ class StudentController extends Controller
                 if ($request->wantsJson()) {
                     return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
                 }
+
                 return back()->withErrors($e->errors());
             }
         }
@@ -311,6 +318,7 @@ class StudentController extends Controller
                     'data' => $attendance,
                 ]);
             }
+
             return back()->with('success', "Check-in berhasil tercatat! Status kehadiran: {$statusText}.");
         } catch (ValidationException $e) {
             // Check-in ditolak: hapus selfie yang sudah terunggah dan kembalikan kuotanya.
@@ -325,6 +333,7 @@ class StudentController extends Controller
                     'errors' => $e->errors(),
                 ], 422);
             }
+
             return back()->withErrors($e->errors());
         }
     }
@@ -332,15 +341,16 @@ class StudentController extends Controller
     public function checkout(Request $request, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             return back()->withErrors(['checkout' => 'Anda tidak memiliki penugasan PKL aktif.']);
         }
 
-        if (!$spkl->isAttendanceOpenForDate()) {
-            $msg = 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Anda belum diwajibkan melakukan presensi pulang.';
+        if (! $spkl->isAttendanceOpenForDate()) {
+            $msg = 'Pelaksanaan PKL di '.($spkl->company->name ?? 'perusahaan ini').' belum resmi dimulai. Anda belum diwajibkan melakukan presensi pulang.';
             if ($request->wantsJson()) {
                 return response()->json(['message' => $msg, 'errors' => ['checkout' => [$msg]]], 422);
             }
+
             return back()->withErrors(['checkout' => $msg]);
         }
 
@@ -362,11 +372,11 @@ class StudentController extends Controller
             $isSchoolGeofenceCheckout = false;
         }
         if ($isSchoolGeofenceCheckout && $request->has('is_within_radius') && filter_var($request->input('is_within_radius'), FILTER_VALIDATE_BOOLEAN) === false) {
-            if (!$request->filled('reason') || strlen(trim($request->reason)) < 5) {
+            if (! $request->filled('reason') || strlen(trim($request->reason)) < 5) {
                 if ($request->wantsJson()) {
                     return response()->json([
                         'message' => 'Anda berada di luar radius lokasi penugasan DU/DI saat absen pulang. Wajib menyertakan alasan penugasan luar radius.',
-                        'errors' => ['reason' => ['Anda berada di luar radius lokasi penugasan DU/DI saat absen pulang. Wajib menyertakan alasan penugasan luar radius.']]
+                        'errors' => ['reason' => ['Anda berada di luar radius lokasi penugasan DU/DI saat absen pulang. Wajib menyertakan alasan penugasan luar radius.']],
                     ], 422);
                 }
                 throw ValidationException::withMessages([
@@ -384,6 +394,7 @@ class StudentController extends Controller
                 if ($request->wantsJson()) {
                     return response()->json(['message' => $e->getMessage(), 'errors' => $e->errors()], 422);
                 }
+
                 return back()->withErrors($e->errors());
             }
         }
@@ -420,6 +431,7 @@ class StudentController extends Controller
                     'errors' => $e->errors(),
                 ], 422);
             }
+
             return back()->withErrors($e->errors());
         }
     }
@@ -433,19 +445,19 @@ class StudentController extends Controller
             throw ValidationException::withMessages(['photo' => 'Ukuran foto swafoto terlalu besar (maksimal 1MB). Silakan ambil ulang foto.']);
         }
 
-        if (!preg_match('/^data:image\/(\w+);base64,/', $base64Image, $typeMatch)) {
+        if (! preg_match('/^data:image\/(\w+);base64,/', $base64Image, $typeMatch)) {
             throw ValidationException::withMessages(['photo' => 'Format foto tidak valid. Gunakan format JPG, PNG, atau WEBP.']);
         }
 
         $rawType = strtolower($typeMatch[1]);
         $allowedMimeMap = [
             'jpeg' => 'jpg',
-            'jpg'  => 'jpg',
-            'png'  => 'png',
+            'jpg' => 'jpg',
+            'png' => 'png',
             'webp' => 'webp',
         ];
 
-        if (!isset($allowedMimeMap[$rawType])) {
+        if (! isset($allowedMimeMap[$rawType])) {
             throw ValidationException::withMessages(['photo' => 'Format foto tidak valid. Gunakan format JPG, PNG, atau WEBP.']);
         }
 
@@ -458,7 +470,7 @@ class StudentController extends Controller
 
         $realMimeMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
         $imageInfo = @getimagesizefromstring($imageData);
-        if ($imageInfo === false || !isset($realMimeMap[$imageInfo['mime'] ?? ''])) {
+        if ($imageInfo === false || ! isset($realMimeMap[$imageInfo['mime'] ?? ''])) {
             throw ValidationException::withMessages(['photo' => 'Data gambar swafoto rusak atau tidak valid.']);
         }
         $extension = $realMimeMap[$imageInfo['mime']];
@@ -468,11 +480,11 @@ class StudentController extends Controller
         }
 
         $fileSize = strlen($imageData);
-        if (!app(StorageQuotaService::class)->canUpload($spkl->school, $fileSize)) {
+        if (! app(StorageQuotaService::class)->canUpload($spkl->school, $fileSize)) {
             throw ValidationException::withMessages(['photo' => 'Kapasitas penyimpanan sekolah Anda telah penuh. Tidak dapat mengunggah foto swafoto. Hubungi admin sekolah.']);
         }
 
-        $fileName = 'schools/' . $spkl->school_id . '/' . $subfolder . '/' . date('Y') . '/' . Str::random(24) . '.' . $extension;
+        $fileName = 'schools/'.$spkl->school_id.'/'.$subfolder.'/'.date('Y').'/'.Str::random(24).'.'.$extension;
         app(SecureFileService::class)->putContents($fileName, $imageData);
         app(StorageQuotaService::class)->recordUpload($spkl->school, $fileSize);
 
@@ -489,7 +501,7 @@ class StudentController extends Controller
             'file',
             'max:15360',
             function ($attribute, $value, $fail) use ($label) {
-                if (!$value instanceof \Illuminate\Http\UploadedFile) {
+                if (! $value instanceof UploadedFile) {
                     return;
                 }
                 $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', 'avif'];
@@ -502,7 +514,7 @@ class StudentController extends Controller
                     || str_starts_with($mime, 'image/')
                     || in_array($mime, ['application/octet-stream', 'application/x-heic', 'image/heic', 'image/heif'], true);
 
-                if (!$isAllowed) {
+                if (! $isAllowed) {
                     $fail("Format {$label} harus berupa JPG, JPEG, PNG, WebP, atau HEIC/HEIF.");
                 }
             },
@@ -512,7 +524,7 @@ class StudentController extends Controller
     public function storeRequest(Request $request)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             return back()->withErrors(['request' => 'Anda tidak memiliki penugasan PKL aktif untuk mengajukan permohonan.']);
         }
 
@@ -540,13 +552,13 @@ class StudentController extends Controller
             $processedAttachment = $compression->compressUploadedFile($request->file('attachment'), 1400);
         }
 
-        if ($processedAttachment && !empty($processedAttachment['data'])) {
+        if ($processedAttachment && ! empty($processedAttachment['data'])) {
             $fileSize = (int) $processedAttachment['size'];
-            if (!app(StorageQuotaService::class)->canUpload($spkl->school, $fileSize)) {
+            if (! app(StorageQuotaService::class)->canUpload($spkl->school, $fileSize)) {
                 return back()->withErrors(['attachment' => 'Kapasitas penyimpanan sekolah Anda telah penuh. Tidak dapat mengunggah bukti lampiran. Hubungi admin sekolah.'])->withInput();
             }
 
-            $attachmentPath = 'schools/' . $spkl->school_id . '/requests/' . date('Y') . '/' . Str::random(32) . '.' . $processedAttachment['extension'];
+            $attachmentPath = 'schools/'.$spkl->school_id.'/requests/'.date('Y').'/'.Str::random(32).'.'.$processedAttachment['extension'];
             app(SecureFileService::class)->putContents($attachmentPath, $processedAttachment['data']);
             app(StorageQuotaService::class)->recordUpload($spkl->school, $fileSize);
         }
@@ -640,12 +652,12 @@ class StudentController extends Controller
 
             // Filter pencarian teks uraian kegiatan
             if ($request->filled('search')) {
-                $query->where('activity_description', 'like', '%' . trim($request->search) . '%');
+                $query->where('activity_description', 'like', '%'.trim($request->search).'%');
             }
 
             // Filter bulan (Format: YYYY-MM)
             if ($request->filled('month')) {
-                $query->where('date', 'like', $request->month . '%');
+                $query->where('date', 'like', $request->month.'%');
             }
 
             // Hitung total status untuk filter pills
@@ -709,13 +721,13 @@ class StudentController extends Controller
     public function storeJournal(Request $request, JournalService $journalService, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             return $this->journalErrorResponse($request, ['date' => 'Anda tidak memiliki penugasan PKL aktif untuk mengisi jurnal.']);
         }
 
-        if (!$spkl->isAttendanceOpenForDate()) {
+        if (! $spkl->isAttendanceOpenForDate()) {
             return $this->journalErrorResponse($request, [
-                'date' => 'Pelaksanaan PKL di ' . ($spkl->company->name ?? 'perusahaan ini') . ' belum resmi dimulai. Pengisian jurnal belum diwajibkan.'
+                'date' => 'Pelaksanaan PKL di '.($spkl->company->name ?? 'perusahaan ini').' belum resmi dimulai. Pengisian jurnal belum diwajibkan.',
             ]);
         }
 
@@ -739,7 +751,7 @@ class StudentController extends Controller
             // Bersihkan entri file yang tidak valid / kosong dari array photos (misal error UPLOAD_ERR_NO_FILE)
             if ($request->hasFile('photos')) {
                 $validFiles = array_filter((array) $request->file('photos'), function ($file) {
-                    return $file instanceof \Illuminate\Http\UploadedFile && $file->isValid();
+                    return $file instanceof UploadedFile && $file->isValid();
                 });
                 if (empty($validFiles)) {
                     $request->files->remove('photos');
@@ -780,16 +792,16 @@ class StudentController extends Controller
         $updateExisting = function (Journal $existing) use ($spkl, $targetDate, $request, $status, $requiresIndustry, $journalService, $attendanceService): Journal {
             $isRevision = $existing->status === 'revision';
             $hasApprovals = $existing->approvals()->where('status', 'approved')->exists();
-            if ($existing->status === 'approved' || ($requiresIndustry && $existing->status === 'review_guru') || (!$isRevision && $hasApprovals)) {
+            if ($existing->status === 'approved' || ($requiresIndustry && $existing->status === 'review_guru') || (! $isRevision && $hasApprovals)) {
                 throw ValidationException::withMessages([
                     'date' => 'Jurnal untuk tanggal ini sudah dalam tahap review pembimbing atau telah disetujui, sehingga tidak dapat disunting kembali.',
                 ]);
             }
 
             // Kelonggaran tanpa presensi masuk hari ini hanya berlaku untuk jurnal berstatus revisi
-            if (!$isRevision) {
+            if (! $isRevision) {
                 $eligibility = $journalService->evaluateStudentJournalEligibility($spkl, $targetDate, $attendanceService);
-                if (!$eligibility['allowed']) {
+                if (! $eligibility['allowed']) {
                     throw ValidationException::withMessages([
                         'attendance' => $eligibility['message'],
                     ]);
@@ -816,7 +828,7 @@ class StudentController extends Controller
                 }
 
                 $eligibility = $journalService->evaluateStudentJournalEligibility($spkl, $targetDate, $attendanceService);
-                if (!$eligibility['allowed']) {
+                if (! $eligibility['allowed']) {
                     throw ValidationException::withMessages([
                         'attendance' => $eligibility['message'],
                     ]);
@@ -830,7 +842,7 @@ class StudentController extends Controller
                         'activity_description' => $request->activity_description,
                         'status' => $status,
                     ]);
-                } catch (\Illuminate\Database\QueryException $e) {
+                } catch (QueryException $e) {
                     if (str_contains($e->getMessage(), 'UNIQUE') || str_contains($e->getMessage(), 'Integrity constraint violation')) {
                         $existing = Journal::where('student_pkl_id', $spkl->id)
                             ->forDate($targetDate)
@@ -858,39 +870,39 @@ class StudentController extends Controller
         if ($hasCompressed) {
             $compressedPhotos = array_filter((array) $request->input('compressed_photos'));
             foreach ($compressedPhotos as $base64Image) {
-                if (empty($base64Image) || !is_string($base64Image)) {
+                if (empty($base64Image) || ! is_string($base64Image)) {
                     continue;
                 }
 
                 $processed = $compression->compressBase64($base64Image);
-                if ($processed && !empty($processed['data'])) {
+                if ($processed && ! empty($processed['data'])) {
                     $photosToSave[] = $processed;
                     $totalSize += $processed['size'];
                 }
             }
         } elseif ($request->hasFile('photos')) {
             foreach ($request->file('photos') as $photo) {
-                if (!$photo->isValid()) {
+                if (! $photo->isValid()) {
                     continue;
                 }
 
                 $processed = $compression->compressUploadedFile($photo);
-                if (!empty($processed['data'])) {
+                if (! empty($processed['data'])) {
                     $photosToSave[] = $processed;
                     $totalSize += $processed['size'];
                 }
             }
         }
 
-        if (!empty($photosToSave)) {
-            if (!app(StorageQuotaService::class)->canUpload($spkl->school, $totalSize)) {
+        if (! empty($photosToSave)) {
+            if (! app(StorageQuotaService::class)->canUpload($spkl->school, $totalSize)) {
                 return $this->journalErrorResponse($request, [
                     'photos' => 'Kapasitas penyimpanan sekolah Anda telah penuh. Tidak dapat mengunggah foto jurnal. Hubungi admin sekolah.',
                 ]);
             }
 
             foreach ($photosToSave as $item) {
-                $fileName = 'schools/' . $spkl->school_id . '/journals/' . date('Y') . '/' . Str::random(32) . '.' . $item['extension'];
+                $fileName = 'schools/'.$spkl->school_id.'/journals/'.date('Y').'/'.Str::random(32).'.'.$item['extension'];
                 app(SecureFileService::class)->putContents($fileName, $item['data']);
                 JournalPhoto::create([
                     'journal_id' => $journal->id,
@@ -900,7 +912,7 @@ class StudentController extends Controller
             app(StorageQuotaService::class)->recordUpload($spkl->school, $totalSize);
         }
 
-        $msg = match($status) {
+        $msg = match ($status) {
             'draft' => 'Jurnal harian tersimpan sebagai draft.',
             'review_guru' => 'Jurnal berhasil diajukan langsung untuk review Guru Pembimbing!',
             default => 'Jurnal berhasil diajukan untuk review Pembimbing DU/DI!',
@@ -936,14 +948,14 @@ class StudentController extends Controller
     public function submitJournal(Journal $journal, JournalService $journalService, AttendanceService $attendanceService)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl || $journal->student_pkl_id !== $spkl->id) {
+        if (! $spkl || $journal->student_pkl_id !== $spkl->id) {
             abort(403);
         }
 
         return DB::transaction(function () use ($journal, $spkl, $journalService, $attendanceService) {
             $lockedJournal = Journal::where('id', $journal->id)->lockForUpdate()->firstOrFail();
 
-            if (!in_array($lockedJournal->status, ['draft', 'revision'], true)) {
+            if (! in_array($lockedJournal->status, ['draft', 'revision'], true)) {
                 return back()->with('error', 'Status jurnal saat ini tidak dapat disubmit ulang.');
             }
 
@@ -953,7 +965,7 @@ class StudentController extends Controller
                     $lockedJournal->date->toDateString(),
                     $attendanceService
                 );
-                if (!$eligibility['allowed']) {
+                if (! $eligibility['allowed']) {
                     return back()->with('error', $eligibility['message']);
                 }
             }
@@ -974,7 +986,7 @@ class StudentController extends Controller
     public function destroyJournal(Journal $journal)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl || $journal->student_pkl_id !== $spkl->id) {
+        if (! $spkl || $journal->student_pkl_id !== $spkl->id) {
             abort(403);
         }
 
@@ -1036,7 +1048,7 @@ class StudentController extends Controller
     public function downloadCertificate(CertificateService $certificateService)
     {
         $student = Auth::user()->student;
-        if (!$student) {
+        if (! $student) {
             abort(403);
         }
 
@@ -1050,18 +1062,18 @@ class StudentController extends Controller
 
             return $certificateService->getCachedPdfResponse($certificate, $filename);
         } catch (\Throwable $e) {
-            Log::error("Download sertifikat siswa gagal (User ID: " . Auth::id() . "): " . $e->getMessage(), [
+            Log::error('Download sertifikat siswa gagal (User ID: '.Auth::id().'): '.$e->getMessage(), [
                 'exception' => $e,
             ]);
 
-            return back()->with('error', 'Gagal mengunduh dokumen sertifikat: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengunduh dokumen sertifikat: '.$e->getMessage());
         }
     }
 
     public function storeIncident(Request $request, IncidentReportService $incidentService)
     {
         $spkl = $this->getStudentPkl(true);
-        if (!$spkl) {
+        if (! $spkl) {
             return back()->withErrors(['category' => 'Anda tidak memiliki penugasan PKL aktif untuk melaporkan kendala.']);
         }
 
@@ -1075,8 +1087,8 @@ class StudentController extends Controller
         }
 
         $validated = $request->validate([
-            'category' => ['required', 'in:' . implode(',', $allowedCategories)],
-            'urgency' => ['required', 'in:' . implode(',', $allowedUrgencies)],
+            'category' => ['required', 'in:'.implode(',', $allowedCategories)],
+            'urgency' => ['required', 'in:'.implode(',', $allowedUrgencies)],
             'subject' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'max:2000'],
             'attachment' => ['nullable', 'file', 'image', 'max:5120'], // max 5MB image
@@ -1088,8 +1100,8 @@ class StudentController extends Controller
         $incidentService->createReport($spkl, $validated, $request->file('attachment'));
 
         $isEmergency = in_array($validated['urgency'], ['high', 'critical']);
-        $msg = $isEmergency 
-            ? 'Laporan Darurat / SOS telah dikirimkan ke Guru Pembimbing dan Admin Sekolah untuk penanganan segera.' 
+        $msg = $isEmergency
+            ? 'Laporan Darurat / SOS telah dikirimkan ke Guru Pembimbing dan Admin Sekolah untuk penanganan segera.'
             : 'Laporan kendala Anda berhasil dikirimkan ke Guru Pembimbing.';
 
         return back()->with('success', $msg);
@@ -1098,7 +1110,7 @@ class StudentController extends Controller
     public function followupIncident(Request $request, IncidentReport $report, IncidentReportService $incidentService)
     {
         $spkl = $this->getStudentPkl(false);
-        if (!$spkl || $report->student_pkl_id !== $spkl->id) {
+        if (! $spkl || $report->student_pkl_id !== $spkl->id) {
             abort(403, 'Akses ditolak: Anda bukan pemilik laporan kendala ini.');
         }
 

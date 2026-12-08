@@ -20,7 +20,9 @@ class AdminStudentPasswordVisibilityTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $admin;
+
     private SchoolClass $class;
 
     protected function setUp(): void

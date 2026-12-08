@@ -10,7 +10,7 @@ class BackupRetentionPolicyTest extends TestCase
 {
     private function backupName(CarbonImmutable $t, string $suffix = 'abc123'): string
     {
-        return 'auto_backup_vokatrack_' . $t->format('Ymd_His') . "_{$suffix}.vtbak";
+        return 'auto_backup_vokatrack_'.$t->format('Ymd_His')."_{$suffix}.vtbak";
     }
 
     public function test_parses_timestamp_from_filename(): void

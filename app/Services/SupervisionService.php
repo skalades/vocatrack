@@ -40,7 +40,7 @@ class SupervisionService
                 ->whereHas('user', fn (Builder $q) => $q->where('school_id', $schoolId))
                 ->first();
 
-            if (!$teacher) {
+            if (! $teacher) {
                 throw ValidationException::withMessages([
                     'teacher_id' => 'Guru atau Kajur petugas monitoring tidak ditemukan pada sekolah ini.',
                 ]);
@@ -50,14 +50,14 @@ class SupervisionService
                 ->where('school_id', $schoolId)
                 ->first();
 
-            if (!$period) {
+            if (! $period) {
                 throw ValidationException::withMessages([
                     'pkl_period_id' => 'Periode PKL tidak valid untuk sekolah ini.',
                 ]);
             }
 
             $stage = $data['stage'];
-            if (!in_array($stage, self::PRIMARY_STAGES, true)) {
+            if (! in_array($stage, self::PRIMARY_STAGES, true)) {
                 throw ValidationException::withMessages([
                     'stage' => 'Tahap penugasan hanya mendukung Monitoring 1 atau Monitoring 2.',
                 ]);
@@ -168,7 +168,7 @@ class SupervisionService
             $assignment->items()->whereNull('completed_at')->delete();
 
             $deletedWhole = false;
-            if ($completedCount === 0 && !$assignment->visits()->exists()) {
+            if ($completedCount === 0 && ! $assignment->visits()->exists()) {
                 $assignment->delete();
                 $deletedWhole = true;
             }
@@ -192,7 +192,7 @@ class SupervisionService
             $periodId = (int) $data['pkl_period_id'];
             $stage = $data['stage'];
             $assignmentId = isset($data['supervision_assignment_id']) ? (int) $data['supervision_assignment_id'] : null;
-            $requestedStudentPklIds = !empty($data['student_pkl_ids']) && is_array($data['student_pkl_ids'])
+            $requestedStudentPklIds = ! empty($data['student_pkl_ids']) && is_array($data['student_pkl_ids'])
                 ? array_map('intval', $data['student_pkl_ids'])
                 : null;
 
@@ -296,7 +296,7 @@ class SupervisionService
 
             // Fallback bimbingan sendiri: siswa bimbingan guru ini yang TIDAK dialihkan ke guru lain pada tahap ini
             $ownStudents = collect();
-            if (!$assignmentId) {
+            if (! $assignmentId) {
                 $candidateOwn = StudentPkl::where('school_id', $schoolId)
                     ->where('teacher_id', $teacher->id)
                     ->where('company_id', $companyId)
@@ -401,7 +401,7 @@ class SupervisionService
             ])
             ->get();
 
-        return $items->groupBy(fn (SupervisionAssignmentStudent $item) => $item->supervision_assignment_id . ':' . $item->company_id)
+        return $items->groupBy(fn (SupervisionAssignmentStudent $item) => $item->supervision_assignment_id.':'.$item->company_id)
             ->map(function (Collection $group) {
                 /** @var SupervisionAssignmentStudent $first */
                 $first = $group->first();
@@ -558,11 +558,11 @@ class SupervisionService
             });
         }
 
-        if (!empty($filters['company_id'])) {
+        if (! empty($filters['company_id'])) {
             $query->where('company_id', $filters['company_id']);
         }
 
-        if (!empty($filters['stage'])) {
+        if (! empty($filters['stage'])) {
             $query->where('stage', $filters['stage']);
         }
 
@@ -594,15 +594,15 @@ class SupervisionService
             ->latest('visit_date')
             ->latest('id');
 
-        if (!empty($filters['company_id'])) {
+        if (! empty($filters['company_id'])) {
             $query->where('company_id', $filters['company_id']);
         }
 
-        if (!empty($filters['stage'])) {
+        if (! empty($filters['stage'])) {
             $query->where('stage', $filters['stage']);
         }
 
-        if (!empty($filters['teacher_id'])) {
+        if (! empty($filters['teacher_id'])) {
             $query->where('teacher_id', $filters['teacher_id']);
         }
 
@@ -619,15 +619,15 @@ class SupervisionService
             ->latest('visit_date')
             ->latest('id');
 
-        if (!empty($filters['teacher_id'])) {
+        if (! empty($filters['teacher_id'])) {
             $query->where('teacher_id', $filters['teacher_id']);
         }
 
-        if (!empty($filters['company_id'])) {
+        if (! empty($filters['company_id'])) {
             $query->where('company_id', $filters['company_id']);
         }
 
-        if (!empty($filters['stage'])) {
+        if (! empty($filters['stage'])) {
             $query->where('stage', $filters['stage']);
         }
 
@@ -662,19 +662,19 @@ class SupervisionService
             });
         }
 
-        if (!empty($filters['pkl_period_id'])) {
+        if (! empty($filters['pkl_period_id'])) {
             $query->where('pkl_period_id', $filters['pkl_period_id']);
         }
 
-        if (!empty($filters['stage'])) {
+        if (! empty($filters['stage'])) {
             $query->where('stage', $filters['stage']);
         }
 
-        if (!empty($filters['teacher_id'])) {
+        if (! empty($filters['teacher_id'])) {
             $query->where('teacher_id', $filters['teacher_id']);
         }
 
-        if (!empty($filters['company_id'])) {
+        if (! empty($filters['company_id'])) {
             $query->whereHas('items', fn (Builder $iq) => $iq->where('company_id', $filters['company_id']));
         }
 
@@ -751,7 +751,7 @@ class SupervisionService
             ->whereIn('company_id', $companies->pluck('id'))
             ->where(function (Builder $q) use ($teacher, $spklIds) {
                 $q->where('teacher_id', $teacher->id);
-                if (!empty($spklIds)) {
+                if (! empty($spklIds)) {
                     $q->orWhereHas('studentPkls', fn (Builder $sq) => $sq->whereIn('student_pkl.id', $spklIds));
                 }
             })
@@ -780,7 +780,7 @@ class SupervisionService
                 'done' => $done,
                 'done_count' => $doneCount,
                 'last_visit' => $visits->max('visit_date'),
-                'next_stage' => collect($supervisionStages)->first(fn ($label, $key) => !$done->contains($key)),
+                'next_stage' => collect($supervisionStages)->first(fn ($label, $key) => ! $done->contains($key)),
                 'assigned_handlers' => $companyPendingAssignments
                     ->mapWithKeys(fn ($item) => [$item->stage => $item->assignment?->teacher?->user?->name])
                     ->filter(),
@@ -809,7 +809,7 @@ class SupervisionService
         }
 
         $teacher = $user->teacher;
-        if (!$teacher) {
+        if (! $teacher) {
             return false;
         }
 
@@ -867,11 +867,11 @@ class SupervisionService
         }
 
         $fontDir = storage_path('fonts');
-        if (!file_exists($fontDir)) {
+        if (! file_exists($fontDir)) {
             @mkdir($fontDir, 0755, true);
         }
         $tempDir = storage_path('framework/cache');
-        if (!file_exists($tempDir)) {
+        if (! file_exists($tempDir)) {
             @mkdir($tempDir, 0755, true);
         }
 
@@ -912,9 +912,9 @@ class SupervisionService
             ->whereIn('status', ['assigned', 'active'])
             ->with('student.class');
 
-        if (!empty($data['student_pkl_ids']) && is_array($data['student_pkl_ids'])) {
+        if (! empty($data['student_pkl_ids']) && is_array($data['student_pkl_ids'])) {
             $query->whereIn('id', array_map('intval', $data['student_pkl_ids']));
-        } elseif (!empty($data['company_ids']) && is_array($data['company_ids'])) {
+        } elseif (! empty($data['company_ids']) && is_array($data['company_ids'])) {
             $query->whereIn('company_id', array_map('intval', $data['company_ids']));
         } else {
             return collect();
@@ -947,7 +947,7 @@ class SupervisionService
     {
         foreach ($assignmentIds as $id) {
             $assignment = SupervisionAssignment::find($id);
-            if ($assignment && !$assignment->items()->exists() && !$assignment->visits()->exists()) {
+            if ($assignment && ! $assignment->items()->exists() && ! $assignment->visits()->exists()) {
                 $assignment->delete();
             }
         }

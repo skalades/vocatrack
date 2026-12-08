@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -119,9 +120,9 @@ class Student extends Model
      * Mengambil penempatan PKL yang sedang aktif pada tanggal tertentu
      * (mendukung skenario multi-perusahaan dalam satu periode PKL).
      */
-    public function resolveActivePkl(?\Carbon\Carbon $date = null, array $relations = []): ?StudentPkl
+    public function resolveActivePkl(?Carbon $date = null, array $relations = []): ?StudentPkl
     {
-        $targetDate = $date ?? \Carbon\Carbon::today();
+        $targetDate = $date ?? Carbon::today();
         $query = $this->studentPkls()
             ->whereIn('status', ['assigned', 'active'])
             ->with(array_unique(array_merge(['pklPeriod', 'company'], $relations)))

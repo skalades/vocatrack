@@ -12,12 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         // Bersihkan tabel parsial jika migrasi sebelumnya gagal di tengah jalan pada MySQL
-        if (!Schema::hasTable('supervision_visit_students')) {
+        if (! Schema::hasTable('supervision_visit_students')) {
             Schema::dropIfExists('supervision_assignment_students');
             Schema::dropIfExists('supervision_assignments');
         }
 
-        if (!Schema::hasTable('supervision_assignments')) {
+        if (! Schema::hasTable('supervision_assignments')) {
             Schema::create('supervision_assignments', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('school_id')->constrained('schools', indexName: 'fk_spv_assign_school')->cascadeOnDelete();
@@ -35,7 +35,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('supervision_assignment_students')) {
+        if (! Schema::hasTable('supervision_assignment_students')) {
             Schema::create('supervision_assignment_students', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('supervision_assignment_id')
@@ -64,7 +64,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasColumn('supervision_visits', 'supervision_assignment_id')) {
+        if (! Schema::hasColumn('supervision_visits', 'supervision_assignment_id')) {
             Schema::table('supervision_visits', function (Blueprint $table) {
                 $table->foreignId('supervision_assignment_id')
                     ->nullable()
@@ -74,7 +74,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('supervision_visit_students')) {
+        if (! Schema::hasTable('supervision_visit_students')) {
             Schema::create('supervision_visit_students', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('supervision_visit_id')

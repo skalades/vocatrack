@@ -14,8 +14,11 @@ class TeacherSelfProfileTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $teacherUser;
+
     private Teacher $teacher;
+
     private User $studentUser;
 
     protected function setUp(): void

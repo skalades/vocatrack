@@ -26,11 +26,17 @@ class CompanyCustomScheduleTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $kajurUser;
+
     protected Major $major;
+
     protected Teacher $teacher;
+
     protected Student $student;
+
     protected PklPeriod $period;
 
     protected function setUp(): void

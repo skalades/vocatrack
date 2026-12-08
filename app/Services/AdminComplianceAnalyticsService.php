@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\AttendanceEscalation;
 use App\Models\AttendanceRequest;
+use App\Models\Company;
 use App\Models\IncidentReport;
 use App\Models\Journal;
 use App\Models\JournalApproval;
@@ -20,7 +21,9 @@ use Illuminate\Support\Collection;
 class AdminComplianceAnalyticsService
 {
     protected const PRESENT_STATUSES = ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'];
+
     protected const PHYSICAL_STATUSES = ['hadir', 'terlambat'];
+
     protected const LEAVE_STATUSES = ['izin', 'sakit'];
 
     public function __construct(
@@ -44,7 +47,7 @@ class AdminComplianceAnalyticsService
         $selectedPeriod = $this->resolveSelectedPeriod($periods, $filters['pkl_period_id'] ?? null);
         $window = $this->resolveDateWindow($filters, $selectedPeriod);
 
-        $majorId = (!empty($filters['major_id']) && $filters['major_id'] !== 'all')
+        $majorId = (! empty($filters['major_id']) && $filters['major_id'] !== 'all')
             ? (int) $filters['major_id']
             : null;
         $teacherStatusFilter = (string) ($filters['teacher_status'] ?? 'all');
@@ -109,7 +112,7 @@ class AdminComplianceAnalyticsService
             return null;
         }
 
-        if (!empty($periodParam) && is_numeric($periodParam)) {
+        if (! empty($periodParam) && is_numeric($periodParam)) {
             return $periods->firstWhere('id', (int) $periodParam);
         }
 
@@ -127,7 +130,7 @@ class AdminComplianceAnalyticsService
         $today = Carbon::today();
         $preset = (string) ($filters['range_preset'] ?? '30d');
 
-        if (!empty($filters['start_date']) && !empty($filters['end_date']) && $preset === 'custom') {
+        if (! empty($filters['start_date']) && ! empty($filters['end_date']) && $preset === 'custom') {
             $start = Carbon::parse($filters['start_date'])->startOfDay();
             $end = Carbon::parse($filters['end_date'])->startOfDay();
         } else {
@@ -273,8 +276,8 @@ class AdminComplianceAnalyticsService
             $effectiveStart = $spkl->effective_start_date?->copy()->startOfDay();
             $effectiveEnd = $spkl->effective_end_date?->copy()->startOfDay();
             $isStarted = $isCompanyStarted
-                && (!$effectiveStart || $effectiveStart->lte($rangeEnd))
-                && (!$effectiveEnd || $effectiveEnd->gte($rangeStart));
+                && (! $effectiveStart || $effectiveStart->lte($rangeEnd))
+                && (! $effectiveEnd || $effectiveEnd->gte($rangeStart));
 
             $attMap = $attendancesBySpkl->get($spkl->id, collect());
             $journalMap = $journalsBySpkl->get($spkl->id, collect());
@@ -300,9 +303,9 @@ class AdminComplianceAnalyticsService
                     $cursor = $evalStart->copy();
                     while ($cursor->lte($evalEnd)) {
                         $dateStr = $cursor->toDateString();
-                        $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id . ':' . $dateStr);
+                        $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id.':'.$dateStr);
                         $overrides = $spkl->company_id
-                            ? $rangePreload['overrides_by_company_date']->get($spkl->company_id . ':' . $dateStr, collect())
+                            ? $rangePreload['overrides_by_company_date']->get($spkl->company_id.':'.$dateStr, collect())
                             : collect();
 
                         $daySchedule = $this->scheduleService->resolveDaySchedule($spkl, $cursor, [
@@ -322,7 +325,7 @@ class AdminComplianceAnalyticsService
                                 $cursor->equalTo($today) && (
                                     $att !== null
                                     || $journal !== null
-                                    || (!$daySchedule['is_cross_day'] && $now->gte(
+                                    || (! $daySchedule['is_cross_day'] && $now->gte(
                                         $this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
                                     ))
                                 )
@@ -353,7 +356,7 @@ class AdminComplianceAnalyticsService
                                         }
 
                                         if (in_array($att->status, self::PHYSICAL_STATUSES, true)
-                                            && !empty($att->checkout_time)
+                                            && ! empty($att->checkout_time)
                                             && $att->checkout_time !== '00:00:00') {
                                             $checkoutDoneCount++;
                                         }
@@ -568,7 +571,7 @@ class AdminComplianceAnalyticsService
      */
     protected function buildCompanyAnalytics(int $schoolId, Collection $evaluatedPlacements, ?int $selectedPeriodId): Collection
     {
-        $grouped = $evaluatedPlacements->filter(fn (array $r) => !empty($r['company_id']))->groupBy('company_id');
+        $grouped = $evaluatedPlacements->filter(fn (array $r) => ! empty($r['company_id']))->groupBy('company_id');
         if ($grouped->isEmpty()) {
             return collect();
         }
@@ -586,7 +589,7 @@ class AdminComplianceAnalyticsService
                 ->groupBy(fn (Journal $j) => (int) ($j->studentPkl?->company_id ?? 0))
                 ->map->count();
 
-        $companies = \App\Models\Company::whereIn('id', $companyIds)->get()->keyBy('id');
+        $companies = Company::whereIn('id', $companyIds)->get()->keyBy('id');
 
         return $grouped->map(function (Collection $rows, int|string $companyId) use ($companies, $pendingDudiByCompany) {
             $company = $companies->get((int) $companyId);
@@ -661,7 +664,7 @@ class AdminComplianceAnalyticsService
 
         $teacherIds = $teachers->pluck('id')->all();
         $teacherUserIds = $teachers->pluck('user_id')->filter()->all();
-        $placementsByTeacher = $evaluatedPlacements->filter(fn (array $r) => !empty($r['teacher_id']))->groupBy('teacher_id');
+        $placementsByTeacher = $evaluatedPlacements->filter(fn (array $r) => ! empty($r['teacher_id']))->groupBy('teacher_id');
 
         // Ambil semua StudentPkl milik guru-guru ini pada periode terpilih untuk hitung backlog aksi guru
         $spklQuery = StudentPkl::where('school_id', $schoolId)
@@ -678,7 +681,7 @@ class AdminComplianceAnalyticsService
         $allSpklIds = $allTeacherSpkls->pluck('id')->all();
 
         $pendingJournalsByTeacher = array_fill_keys($teacherIds, 0);
-        if (!empty($allSpklIds)) {
+        if (! empty($allSpklIds)) {
             $candidatePendingJournals = Journal::whereIn('student_pkl_id', $allSpklIds)
                 ->whereIn('status', ['submitted', 'review_guru'])
                 ->get(['id', 'student_pkl_id', 'status']);
@@ -686,7 +689,7 @@ class AdminComplianceAnalyticsService
             foreach ($candidatePendingJournals as $journal) {
                 $requiresIndustry = $spklRequiresIndustryMap->get($journal->student_pkl_id, true);
                 $isReadyForTeacher = $journal->status === 'review_guru'
-                    || ($journal->status === 'submitted' && !$requiresIndustry);
+                    || ($journal->status === 'submitted' && ! $requiresIndustry);
 
                 if ($isReadyForTeacher) {
                     $tid = (int) ($spklToTeacherMap->get($journal->student_pkl_id) ?? 0);
@@ -715,14 +718,14 @@ class AdminComplianceAnalyticsService
 
         $pendingRequestsByTeacher = array_fill_keys($teacherIds, 0);
         $processedRequestsByTeacher = array_fill_keys($teacherIds, 0);
-        if (!empty($allSpklIds)) {
+        if (! empty($allSpklIds)) {
             $requests = AttendanceRequest::whereIn('student_pkl_id', $allSpklIds)
                 ->whereIn('type', self::LEAVE_STATUSES)
                 ->get(['student_pkl_id', 'status']);
 
             foreach ($requests as $req) {
                 $tid = (int) ($spklToTeacherMap->get($req->student_pkl_id) ?? 0);
-                if (!isset($pendingJournalsByTeacher[$tid])) {
+                if (! isset($pendingJournalsByTeacher[$tid])) {
                     continue;
                 }
                 if ($req->status === 'pending') {
@@ -743,7 +746,7 @@ class AdminComplianceAnalyticsService
         $completedTargetsByTeacher = array_fill_keys($teacherIds, 0);
         foreach ($assignmentItems as $item) {
             $tid = (int) ($item->assignment?->teacher_id ?? 0);
-            if (!isset($assignedTargetsByTeacher[$tid])) {
+            if (! isset($assignedTargetsByTeacher[$tid])) {
                 continue;
             }
             $assignedTargetsByTeacher[$tid]++;
@@ -761,12 +764,12 @@ class AdminComplianceAnalyticsService
 
         $openIncidentsByTeacher = array_fill_keys($teacherIds, 0);
         $resolvedIncidentsByTeacher = array_fill_keys($teacherIds, 0);
-        if (!empty($allSpklIds)) {
+        if (! empty($allSpklIds)) {
             $incidents = IncidentReport::whereIn('student_pkl_id', $allSpklIds)
                 ->get(['student_pkl_id', 'status']);
             foreach ($incidents as $inc) {
                 $tid = (int) ($spklToTeacherMap->get($inc->student_pkl_id) ?? 0);
-                if (!isset($openIncidentsByTeacher[$tid])) {
+                if (! isset($openIncidentsByTeacher[$tid])) {
                     continue;
                 }
                 if (in_array($inc->status, ['submitted', 'in_progress'], true)) {
@@ -870,7 +873,7 @@ class AdminComplianceAnalyticsService
                 'teacher_name' => $teacher->user?->name ?? 'Guru Pembimbing',
                 'teacher_nip' => $teacher->nip ?? '-',
                 'teacher_phone' => $phone ?? '-',
-                'teacher_wa_url' => $normalizedWa ? 'https://wa.me/' . $normalizedWa : null,
+                'teacher_wa_url' => $normalizedWa ? 'https://wa.me/'.$normalizedWa : null,
                 'majors_label' => $teacher->majors->pluck('code')->filter()->implode(', ') ?: '-',
                 'students_count' => $studentsCount,
                 'started_students_count' => $startedStudentsCount,
@@ -913,7 +916,7 @@ class AdminComplianceAnalyticsService
      */
     protected function computeTeacherComplianceScore(array $metrics): array
     {
-        if (!$metrics['has_active_workload']) {
+        if (! $metrics['has_active_workload']) {
             return [
                 'score' => null,
                 'status' => 'belum_aktif',

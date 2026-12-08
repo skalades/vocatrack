@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Journal;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,7 +20,7 @@ class TeacherMobileLayoutTest extends TestCase
     public function test_teacher_can_switch_to_dedicated_mobile_layout(): void
     {
         $user = User::where('role', 'guru-pembimbing')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Guru pembimbing user not seeded');
         }
 
@@ -113,7 +114,7 @@ class TeacherMobileLayoutTest extends TestCase
     public function test_teacher_auto_detects_mobile_user_agent(): void
     {
         $user = User::where('role', 'guru-pembimbing')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Guru pembimbing user not seeded');
         }
 
@@ -139,7 +140,7 @@ class TeacherMobileLayoutTest extends TestCase
             ->whereHas('teacher.homeroomClasses')
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Wali kelas user not seeded');
         }
 
@@ -182,27 +183,27 @@ class TeacherMobileLayoutTest extends TestCase
             ->whereHas('teacher.studentPkls')
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Guru pembimbing with placements not seeded');
         }
 
         $spkl = $user->teacher->studentPkls()->first();
 
-        \App\Models\Journal::create([
+        Journal::create([
             'school_id' => $spkl->school_id,
             'student_pkl_id' => $spkl->id,
             'date' => now()->subDays(3)->toDateString(),
             'activity_description' => 'Membuat laporan PKL harian uji coba #1',
             'status' => 'review_guru',
         ]);
-        \App\Models\Journal::create([
+        Journal::create([
             'school_id' => $spkl->school_id,
             'student_pkl_id' => $spkl->id,
             'date' => now()->subDays(2)->toDateString(),
             'activity_description' => 'Membuat laporan PKL harian uji coba #2',
             'status' => 'approved',
         ]);
-        \App\Models\Journal::create([
+        Journal::create([
             'school_id' => $spkl->school_id,
             'student_pkl_id' => $spkl->id,
             'date' => now()->subDay()->toDateString(),
@@ -215,8 +216,8 @@ class TeacherMobileLayoutTest extends TestCase
 
         // Hero header must display non-zero stats forwarded from controller (not 0/0 Jurnal)
         $response->assertDontSee('/0 Jurnal', false);
-        $expectedApproved = \App\Models\Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->where('status', 'approved')->count();
-        $expectedTotal = \App\Models\Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->count();
+        $expectedApproved = Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->where('status', 'approved')->count();
+        $expectedTotal = Journal::whereIn('student_pkl_id', $user->teacher->studentPkls()->pluck('id'))->count();
         $this->assertGreaterThanOrEqual(3, $expectedTotal);
         $this->assertGreaterThanOrEqual(1, $expectedApproved);
 

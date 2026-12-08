@@ -36,7 +36,7 @@ class SettingController extends BaseAdminSekolahController
         $school = School::findOrFail($schoolId);
 
         if (round((float) $request->weight_dudi + (float) $request->weight_guru, 2) !== 100.0) {
-            return back()->withErrors(['weight_dudi' => 'Total persentase bobot penilaian DU/DI dan Guru Pembimbing harus tepat 100% (saat ini: ' . ((float) $request->weight_dudi + (float) $request->weight_guru) . '%).'])->withInput();
+            return back()->withErrors(['weight_dudi' => 'Total persentase bobot penilaian DU/DI dan Guru Pembimbing harus tepat 100% (saat ini: '.((float) $request->weight_dudi + (float) $request->weight_guru).'%).'])->withInput();
         }
 
         $schoolData = [
@@ -53,7 +53,7 @@ class SettingController extends BaseAdminSekolahController
         } elseif ($request->hasFile('school_logo')) {
             $file = $request->file('school_logo');
             $fileSize = $file->getSize();
-            if (!app(StorageQuotaService::class)->canUpload($school, $fileSize)) {
+            if (! app(StorageQuotaService::class)->canUpload($school, $fileSize)) {
                 return back()->with('error', 'Kapasitas penyimpanan sekolah Anda telah penuh. Tidak dapat mengunggah logo baru.')->withInput();
             }
 
@@ -62,7 +62,7 @@ class SettingController extends BaseAdminSekolahController
                 Storage::disk('public')->delete($school->logo_path);
                 app(StorageQuotaService::class)->recordDeletion($school, $oldSize);
             }
-            $filename = 'logo_' . time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
+            $filename = 'logo_'.time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
             $path = $file->storeAs("schools/{$schoolId}/logo", $filename, 'public');
             app(StorageQuotaService::class)->recordUpload($school, $fileSize);
             $schoolData['logo_path'] = $path;
@@ -101,7 +101,7 @@ class SettingController extends BaseAdminSekolahController
         $school = School::findOrFail($schoolId);
 
         $currentState = $school->isTestModeActive();
-        $newState = !$currentState;
+        $newState = ! $currentState;
 
         SchoolSetting::updateOrCreate(
             ['school_id' => $schoolId, 'key' => 'stress_test_mode'],
@@ -117,7 +117,7 @@ class SettingController extends BaseAdminSekolahController
 
         Cache::forget(SchoolSetting::cacheKey($schoolId));
 
-        $msg = $newState 
+        $msg = $newState
             ? 'Mode Simulasi & Uji Coba berhasil DIAKTIFKAN. Siswa di DU/DI belum mulai kini dapat presensi bebas radius.'
             : 'Mode Simulasi & Uji Coba telah DINONAKTIFKAN. Seluruh aturan jam dan geofencing kembali normal.';
 
@@ -140,11 +140,11 @@ class SettingController extends BaseAdminSekolahController
 
         $attQuery = Attendance::where('school_id', $schoolId)
             ->forDate($date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
 
         $journalQuery = Journal::where('school_id', $schoolId)
             ->forDate($date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
 
         $journalIds = (clone $journalQuery)->pluck('id');
         $photoCount = JournalPhoto::whereIn('journal_id', $journalIds)->count();
@@ -152,7 +152,7 @@ class SettingController extends BaseAdminSekolahController
         $reqCount = AttendanceRequest::where('school_id', $schoolId)
             ->whereDate('start_date', '<=', $date)
             ->whereDate('end_date', '>=', $date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false))
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false))
             ->count();
 
         return response()->json([
@@ -173,16 +173,16 @@ class SettingController extends BaseAdminSekolahController
 
         $attQuery = Attendance::where('school_id', $schoolId)
             ->forDate($date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
 
         $journalQuery = Journal::where('school_id', $schoolId)
             ->forDate($date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
 
         $reqQuery = AttendanceRequest::where('school_id', $schoolId)
             ->whereDate('start_date', '<=', $date)
             ->whereDate('end_date', '>=', $date)
-            ->whereHas('studentPkl.company', fn($cq) => $cq->where('is_pkl_started', false));
+            ->whereHas('studentPkl.company', fn ($cq) => $cq->where('is_pkl_started', false));
 
         $attCount = (clone $attQuery)->count();
         $journalCount = (clone $journalQuery)->count();
@@ -192,19 +192,23 @@ class SettingController extends BaseAdminSekolahController
 
         $deletedFiles = 0;
         $deleteFileHelper = function (?string $path) use (&$deletedFiles) {
-            if (empty($path)) return;
+            if (empty($path)) {
+                return;
+            }
             try {
                 if (Storage::disk('local')->exists($path)) {
                     Storage::disk('local')->delete($path);
                     $deletedFiles++;
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
             try {
                 if (Storage::disk('public')->exists($path)) {
                     Storage::disk('public')->delete($path);
                     $deletedFiles++;
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
         };
 
         // Hapus fisik foto presensi

@@ -23,19 +23,33 @@ class WaliKelasWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $waliUser;
+
     protected Teacher $waliTeacher;
+
     protected User $otherTeacherUser;
+
     protected Teacher $otherTeacher;
+
     protected Major $majorRpl;
+
     protected SchoolClass $classRpl1;
+
     protected SchoolClass $classRpl2;
+
     protected PklPeriod $period;
+
     protected Company $company;
+
     protected Student $studentRpl1;
+
     protected Student $studentRpl2;
+
     protected StudentPkl $spklRpl1;
+
     protected StudentPkl $spklRpl2;
 
     protected function setUp(): void

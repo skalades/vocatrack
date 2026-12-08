@@ -105,7 +105,7 @@ class SubscriptionPlanSeeder extends Seeder
         $schools = School::all();
         foreach ($schools as $school) {
             $activeSub = $school->activeSubscription();
-            if (!$activeSub || $activeSub->status !== 'trial') {
+            if (! $activeSub || $activeSub->status !== 'trial') {
                 // If there were previous non-trial subscriptions, delete or supersede with demo package
                 $school->subscriptions()->delete();
 

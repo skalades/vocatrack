@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SuperAdmin\StoreBroadcastRequest;
 use App\Models\PlatformAnnouncement;
 use App\Services\AuditLogService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class BroadcastController extends Controller
@@ -66,7 +65,7 @@ class BroadcastController extends Controller
 
     public function toggleBroadcast(PlatformAnnouncement $broadcast)
     {
-        $broadcast->update(['is_active' => !$broadcast->is_active]);
+        $broadcast->update(['is_active' => ! $broadcast->is_active]);
 
         $status = $broadcast->is_active ? 'diaktifkan' : 'dinonaktifkan';
 

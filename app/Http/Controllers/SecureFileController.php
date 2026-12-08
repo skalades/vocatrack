@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Journal;
 use App\Models\JournalPhoto;
+use App\Models\StaffMessage;
 use App\Models\StudentPkl;
 use App\Services\ParentMonitoringService;
 use App\Services\SecureFileService;
@@ -25,7 +26,7 @@ class SecureFileController extends Controller
 
         [$model, $path, $spkl] = $resolved;
 
-        $allowed = $type === 'pesan-guru' && $model instanceof \App\Models\StaffMessage
+        $allowed = $type === 'pesan-guru' && $model instanceof StaffMessage
             ? $this->files->canAccessStaffMessage(Auth::user(), $model)
             : ($spkl !== null && $this->files->canAccess(Auth::user(), $spkl, $type));
 
@@ -53,7 +54,7 @@ class SecureFileController extends Controller
         $spkl = $journal ? StudentPkl::withoutGlobalScopes()->find($journal->student_pkl_id) : null;
 
         abort_if(
-            !$journalPhoto || !$journalPhoto->photo_path || !$spkl || (int) $spkl->student_id !== (int) $student->id,
+            ! $journalPhoto || ! $journalPhoto->photo_path || ! $spkl || (int) $spkl->student_id !== (int) $student->id,
             404,
             'Berkas tidak ditemukan.'
         );

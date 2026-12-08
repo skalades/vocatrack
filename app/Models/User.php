@@ -2,19 +2,20 @@
 
 namespace App\Models;
 
+use App\Services\WhatsAppGatewayService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, HasPushSubscriptions;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     public const DEFAULT_PASSWORD = 'password';
 
@@ -53,7 +54,8 @@ class User extends Authenticatable
     public function getFormattedWaNumberAttribute(): ?string
     {
         $phone = $this->wa_number ?: ($this->profile?->phone ?? null);
-        return \App\Services\WhatsAppGatewayService::normalizePhoneNumber($phone);
+
+        return WhatsAppGatewayService::normalizePhoneNumber($phone);
     }
 
     /**
@@ -133,6 +135,7 @@ class User extends Authenticatable
         if (is_array($roles)) {
             return in_array($this->role, $roles, true);
         }
+
         return $this->role === $roles;
     }
 

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\ImpersonationService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ImpersonationController extends Controller

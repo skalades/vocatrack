@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -25,18 +26,20 @@ class ScheduledBackupAndMonitoringTest extends TestCase
     use RefreshDatabase;
 
     protected string $backupDir;
+
     protected User $superAdmin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->backupDir = storage_path('framework/testing/backups_' . uniqid());
+        $this->backupDir = storage_path('framework/testing/backups_'.uniqid());
         File::ensureDirectoryExists($this->backupDir);
 
         // Arahkan BackupService ke direktori sementara agar tidak menyentuh cadangan asli.
         $dir = $this->backupDir;
-        $this->app->instance(BackupService::class, new class($dir) extends BackupService {
+        $this->app->instance(BackupService::class, new class($dir) extends BackupService
+        {
             public function __construct(string $dir)
             {
                 $this->backupDir = $dir;
@@ -102,11 +105,11 @@ class ScheduledBackupAndMonitoringTest extends TestCase
 
     public function test_local_retention_removes_only_old_automatic_backups(): void
     {
-        $old = 'auto_backup_vokatrack_' . now()->subDays(10)->format('Ymd_His') . '_abc123.vtbak';
-        $recent = 'auto_backup_vokatrack_' . now()->subDays(2)->format('Ymd_His') . '_def456.vtbak';
-        $manual = 'backup_vokatrack_' . now()->subDays(30)->format('Ymd_His') . '_ghi789.vtbak';
-        $safety = 'pre_restore_safety_' . now()->subDays(30)->format('Ymd_His') . '_jkl012.vtbak';
-        $oldDeploy = 'pre_deploy_vokatrack_' . now()->subDays(10)->format('Ymd_His') . '_mno345.vtbak';
+        $old = 'auto_backup_vokatrack_'.now()->subDays(10)->format('Ymd_His').'_abc123.vtbak';
+        $recent = 'auto_backup_vokatrack_'.now()->subDays(2)->format('Ymd_His').'_def456.vtbak';
+        $manual = 'backup_vokatrack_'.now()->subDays(30)->format('Ymd_His').'_ghi789.vtbak';
+        $safety = 'pre_restore_safety_'.now()->subDays(30)->format('Ymd_His').'_jkl012.vtbak';
+        $oldDeploy = 'pre_deploy_vokatrack_'.now()->subDays(10)->format('Ymd_His').'_mno345.vtbak';
         foreach ([$old, $recent, $manual, $safety, $oldDeploy] as $f) {
             File::put("{$this->backupDir}/{$f}", 'x');
         }
@@ -126,7 +129,7 @@ class ScheduledBackupAndMonitoringTest extends TestCase
         $names = [];
         // 120 hari cadangan harian di off-site.
         for ($i = 1; $i <= 120; $i++) {
-            $name = 'auto_backup_vokatrack_' . now()->subDays($i)->format('Ymd') . '_020000_r' . $i . '.vtbak';
+            $name = 'auto_backup_vokatrack_'.now()->subDays($i)->format('Ymd').'_020000_r'.$i.'.vtbak';
             $disk->put("vokatrack/database/{$name}", 'x');
             $names[] = $name;
         }
@@ -149,7 +152,8 @@ class ScheduledBackupAndMonitoringTest extends TestCase
     {
         Notification::fake();
 
-        $this->app->instance(BackupService::class, new class extends BackupService {
+        $this->app->instance(BackupService::class, new class extends BackupService
+        {
             public function __construct() {}
 
             public function createDatabaseBackup(string $prefix = 'backup_vokatrack'): array
@@ -186,7 +190,7 @@ class ScheduledBackupAndMonitoringTest extends TestCase
         Notification::assertNothingSent();
 
         DB::table('failed_jobs')->insert([
-            'uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'uuid' => (string) Str::uuid(),
             'connection' => 'database', 'queue' => 'default',
             'payload' => '{}', 'exception' => 'Boom',
             'failed_at' => now()->subMinutes(5),

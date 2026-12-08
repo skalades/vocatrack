@@ -38,7 +38,7 @@ class CertificateController extends BaseAdminSekolahController
     public function generateCertificate(Request $request, CertificateService $certificateService)
     {
         $school = Auth::user()->school;
-        if ($school && !$school->hasFeature('certificate')) {
+        if ($school && ! $school->hasFeature('certificate')) {
             return back()->with('error', 'Fitur penerbitan E-Sertifikat tidak aktif pada paket langganan sekolah Anda. Silakan tingkatkan paket lisensi ke paket Pro/Enterprise.');
         }
 
@@ -56,7 +56,7 @@ class CertificateController extends BaseAdminSekolahController
     public function generateBatchCertificates(Request $request, CertificateService $certificateService)
     {
         $school = Auth::user()->school;
-        if ($school && !$school->hasFeature('certificate')) {
+        if ($school && ! $school->hasFeature('certificate')) {
             return back()->with('error', 'Fitur penerbitan E-Sertifikat tidak aktif pada paket langganan sekolah Anda. Silakan tingkatkan paket lisensi ke paket Pro/Enterprise.');
         }
 
@@ -80,11 +80,11 @@ class CertificateController extends BaseAdminSekolahController
 
             return $certificateService->getCachedPdfResponse($certificate, $filename);
         } catch (\Throwable $e) {
-            Log::error("Download E-Sertifikat gagal (ID: {$certificate->id}): " . $e->getMessage(), [
+            Log::error("Download E-Sertifikat gagal (ID: {$certificate->id}): ".$e->getMessage(), [
                 'exception' => $e,
             ]);
 
-            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF E-Sertifikat: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF E-Sertifikat: '.$e->getMessage());
         }
     }
 }

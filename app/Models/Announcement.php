@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Traits\BelongsToSchool;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Announcement extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $fillable = [
         'school_id',
@@ -155,7 +154,7 @@ class Announcement extends Model
     {
         $query->where(function (Builder $sub) use ($column, $allowedIds) {
             $sub->whereNull($column);
-            if (!empty($allowedIds)) {
+            if (! empty($allowedIds)) {
                 $sub->orWhereIn($column, $allowedIds);
             }
         });
@@ -169,7 +168,7 @@ class Announcement extends Model
     public function getAllImagePathsAttribute(): array
     {
         $paths = is_array($this->image_paths) ? $this->image_paths : [];
-        if (empty($paths) && !empty($this->image_path)) {
+        if (empty($paths) && ! empty($this->image_path)) {
             $paths = [$this->image_path];
         }
 
@@ -187,7 +186,7 @@ class Announcement extends Model
     public function getImageUrlsAttribute(): array
     {
         return array_map(
-            fn (string $path) => asset('storage/' . $path),
+            fn (string $path) => asset('storage/'.$path),
             $this->all_image_paths
         );
     }

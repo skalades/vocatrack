@@ -19,10 +19,15 @@ class TenantLifecycleTest extends TestCase
     use RefreshDatabase;
 
     protected User $superAdmin;
+
     protected User $schoolAdmin;
+
     protected School $school;
+
     protected SubscriptionPlan $trialPlan;
+
     protected SubscriptionPlan $proPlan;
+
     protected SubscriptionPlan $semesterPlan;
 
     protected function setUp(): void

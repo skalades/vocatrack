@@ -2,6 +2,7 @@
 
 namespace App\Channels;
 
+use App\Models\SchoolSetting;
 use App\Services\WhatsAppGatewayService;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
@@ -17,15 +18,16 @@ class WhatsAppChannel
      */
     public function send(object $notifiable, Notification $notification): void
     {
-        if (!method_exists($notification, 'toWhatsApp')) {
+        if (! method_exists($notification, 'toWhatsApp')) {
             return;
         }
 
         $waNumber = $notifiable->formatted_wa_number ?? $notifiable->wa_number ?? $notifiable->profile?->phone ?? null;
         if (blank($waNumber)) {
-            $name = $notifiable->name ?? 'User #' . ($notifiable->id ?? 'unknown');
+            $name = $notifiable->name ?? 'User #'.($notifiable->id ?? 'unknown');
             $role = $notifiable->role ?? 'unknown';
             Log::warning("[WhatsAppChannel] Dilewati: {$name} (Role: {$role}) belum memiliki nomor WhatsApp/telepon valid.");
+
             return;
         }
 
@@ -37,13 +39,14 @@ class WhatsAppChannel
             ?? null;
 
         if ($schoolId) {
-            $settings = \App\Models\SchoolSetting::allForSchool((int) $schoolId);
+            $settings = SchoolSetting::allForSchool((int) $schoolId);
             $isWaEnabled = isset($settings['feature_whatsapp'])
                 ? filter_var($settings['feature_whatsapp'], FILTER_VALIDATE_BOOLEAN)
                 : true;
 
-            if (!$isWaEnabled) {
+            if (! $isWaEnabled) {
                 Log::info("[WhatsAppChannel] Notifikasi ke {$waNumber} dilewati karena fitur WhatsApp Gateway dinonaktifkan untuk sekolah #{$schoolId}.");
+
                 return;
             }
         }
@@ -54,8 +57,9 @@ class WhatsAppChannel
                 ? $notification->getNotificationType()
                 : 'general';
 
-            if (!$notifiable->wantsWhatsAppNotification($type)) {
+            if (! $notifiable->wantsWhatsAppNotification($type)) {
                 Log::info("[WhatsAppChannel] Notifikasi ke {$waNumber} diabaikan sesuai preferensi pengguna tipe: {$type}.");
+
                 return;
             }
         }
@@ -63,12 +67,13 @@ class WhatsAppChannel
         $message = $notification->toWhatsApp($notifiable);
         if (blank($message)) {
             Log::warning("[WhatsAppChannel] Konten teks pesan WhatsApp kosong untuk user #{$notifiable->id}.");
+
             return;
         }
 
         $sent = $this->gateway->sendMessage($waNumber, $message);
-        if (!$sent) {
-            Log::warning("[WhatsAppChannel] Gagal mengirim pesan notifikasi ke nomor {$waNumber} (User: " . ($notifiable->name ?? $notifiable->id) . ").");
+        if (! $sent) {
+            Log::warning("[WhatsAppChannel] Gagal mengirim pesan notifikasi ke nomor {$waNumber} (User: ".($notifiable->name ?? $notifiable->id).').');
         }
     }
 }

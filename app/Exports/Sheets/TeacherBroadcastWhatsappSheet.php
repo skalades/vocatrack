@@ -11,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class TeacherBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEvents
+class TeacherBroadcastWhatsappSheet implements FromCollection, WithEvents, WithTitle
 {
     public function __construct(
         protected Collection $teachers,
@@ -61,15 +61,15 @@ class TeacherBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEv
             }
 
             $waMessage = "Yth. Bapak/Ibu {$name},\n\n"
-                       . "Berikut adalah informasi akses akun resmi Anda sebagai Guru Pembimbing PKL pada sistem VokaTrack:\n\n"
-                       . "🔐 INFORMASI LOGIN GURU:\n"
-                       . "• Portal Login: {$loginUrl}\n"
-                       . "• Username / NIP: {$nip}\n"
-                       . "• Email Akun: {$email}\n"
-                       . "• Password Default: password\n"
-                       . "• Jurusan Binaan: {$majorsStr}\n\n"
-                       . "Melalui portal ini, Bapak/Ibu dapat memantau presensi harian siswa, memvalidasi jurnal mingguan, mencatat supervisi kunjungan industri, dan menginput penilaian akhir PKL.\n\n"
-                       . "Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.";
+                       ."Berikut adalah informasi akses akun resmi Anda sebagai Guru Pembimbing PKL pada sistem VokaTrack:\n\n"
+                       ."🔐 INFORMASI LOGIN GURU:\n"
+                       ."• Portal Login: {$loginUrl}\n"
+                       ."• Username / NIP: {$nip}\n"
+                       ."• Email Akun: {$email}\n"
+                       ."• Password Default: password\n"
+                       ."• Jurusan Binaan: {$majorsStr}\n\n"
+                       ."Melalui portal ini, Bapak/Ibu dapat memantau presensi harian siswa, memvalidasi jurnal mingguan, mencatat supervisi kunjungan industri, dan menginput penilaian akhir PKL.\n\n"
+                       .'Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.';
 
             $rows->push([
                 $no++,

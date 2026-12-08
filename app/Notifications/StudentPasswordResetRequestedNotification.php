@@ -27,11 +27,11 @@ class StudentPasswordResetRequestedNotification extends Notification implements 
     {
         $channels = ['database'];
 
-        if (!empty($notifiable->email)) {
+        if (! empty($notifiable->email)) {
             $channels[] = 'mail';
         }
 
-        if (!empty($notifiable->wa_number)) {
+        if (! empty($notifiable->wa_number)) {
             $channels[] = WhatsAppChannel::class;
         }
 
@@ -47,7 +47,7 @@ class StudentPasswordResetRequestedNotification extends Notification implements 
             title: $payload['title'],
             body: $payload['message'],
             url: $this->resolveUrlForUser($notifiable, true),
-            tag: 'pw-reset-' . $this->resetRequest->id,
+            tag: 'pw-reset-'.$this->resetRequest->id,
             actionTitle: $isAdmin ? 'Buka Data Siswa' : 'Buka Monitoring'
         );
     }
@@ -79,12 +79,12 @@ class StudentPasswordResetRequestedNotification extends Notification implements 
         $url = $this->resolveUrlForUser($notifiable);
 
         return "🔐 *[VokaTrack — Permohonan Reset Sandi Siswa]*\n\n"
-            . "Halo Bapak/Ibu {$notifiable->name},\n"
-            . "Siswa mengajukan permohonan reset kata sandi:\n"
-            . "• Nama: *{$studentName}*\n"
-            . "• NISN: {$nisn}\n"
-            . "• Email: {$this->resetRequest->email}\n\n"
-            . "Silakan lakukan reset sandi melalui tautan portal berikut:\n{$url}";
+            ."Halo Bapak/Ibu {$notifiable->name},\n"
+            ."Siswa mengajukan permohonan reset kata sandi:\n"
+            ."• Nama: *{$studentName}*\n"
+            ."• NISN: {$nisn}\n"
+            ."• Email: {$this->resetRequest->email}\n\n"
+            ."Silakan lakukan reset sandi melalui tautan portal berikut:\n{$url}";
     }
 
     public function toArray(object $notifiable): array
@@ -110,14 +110,14 @@ class StudentPasswordResetRequestedNotification extends Notification implements 
 
         if (($notifiable->role ?? null) === 'admin-sekolah') {
             if ($relative) {
-                return '/admin-sekolah/students' . ($nisn !== '' ? '?search=' . urlencode($nisn) : '');
+                return '/admin-sekolah/students'.($nisn !== '' ? '?search='.urlencode($nisn) : '');
             }
 
             return route('adminsekolah.students', $nisn !== '' ? ['search' => $nisn] : []);
         }
 
         if ($relative) {
-            return '/guru/monitoring' . ($nisn !== '' ? '?q=' . urlencode($nisn) : '');
+            return '/guru/monitoring'.($nisn !== '' ? '?q='.urlencode($nisn) : '');
         }
 
         return route('guru.monitoring', $nisn !== '' ? ['q' => $nisn] : []);

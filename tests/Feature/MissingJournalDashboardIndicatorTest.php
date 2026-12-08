@@ -22,15 +22,25 @@ class MissingJournalDashboardIndicatorTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $kajurUser;
+
     private Teacher $kajurTeacher;
+
     private User $teacherUser;
+
     private Teacher $teacher;
+
     private Major $majorRpl;
+
     private Major $majorTkj;
+
     private SchoolClass $classRpl;
+
     private SchoolClass $classTkj;
+
     private Company $company;
+
     private PklPeriod $period;
 
     protected function setUp(): void
@@ -126,7 +136,7 @@ class MissingJournalDashboardIndicatorTest extends TestCase
         $studentUser = User::create([
             'school_id' => $this->school->id,
             'name' => $name,
-            'email' => strtolower(str_replace(' ', '.', $name)) . '.' . $nisn . '@student.test',
+            'email' => strtolower(str_replace(' ', '.', $name)).'.'.$nisn.'@student.test',
             'password' => bcrypt('password123'),
             'role' => 'siswa',
             'is_active' => true,

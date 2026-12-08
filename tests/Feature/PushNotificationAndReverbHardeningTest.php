@@ -19,11 +19,9 @@ use App\Models\StudentPasswordResetRequest;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
-use App\Notifications\AnnouncementPublishedNotification;
 use App\Notifications\EmergencyIncidentReportedNotification;
 use App\Notifications\IncidentFollowupNotification;
 use App\Notifications\JournalStatusUpdatedNotification;
-use App\Notifications\RequestStatusUpdatedNotification;
 use App\Notifications\StaffMessageReceivedNotification;
 use App\Notifications\StudentMessageReceivedNotification;
 use App\Notifications\StudentPasswordResetRequestedNotification;
@@ -38,11 +36,17 @@ class PushNotificationAndReverbHardeningTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private User $adminUser;
+
     private User $teacherUser;
+
     private User $studentUser;
+
     private Teacher $teacher;
+
     private Student $student;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -370,8 +374,8 @@ class PushNotificationAndReverbHardeningTest extends TestCase
             ->assertOk();
 
         $entityKeys = collect($notifRes->json('notifications'))->pluck('entity_key')->all();
-        $this->assertContains('student:' . $studentMsg->id, $entityKeys);
-        $this->assertContains('staff:' . $staffMsg->id, $entityKeys);
+        $this->assertContains('student:'.$studentMsg->id, $entityKeys);
+        $this->assertContains('staff:'.$staffMsg->id, $entityKeys);
 
         // 3. Reconnect catch-up (?after_id=) hanya mengembalikan pesan lebih baru
         $this->actingAs($this->studentUser)

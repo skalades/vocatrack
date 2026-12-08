@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 class PwaManifestService
 {
     private const PWA_ICON_SUBDIR = 'branding/pwa';
+
     private const DEFAULT_MASKABLE_BG = [241, 244, 236]; // #F1F4EC (senada background_color manifest)
 
     /**
@@ -106,7 +107,7 @@ class PwaManifestService
                 json_encode($adminManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
             );
         } catch (\Throwable $e) {
-            Log::warning('PwaManifestService: Gagal sinkronisasi PWA manifest: ' . $e->getMessage());
+            Log::warning('PwaManifestService: Gagal sinkronisasi PWA manifest: '.$e->getMessage());
         }
     }
 
@@ -186,7 +187,7 @@ class PwaManifestService
             return null;
         }
 
-        $baseName = pathinfo($customLogoPath, PATHINFO_FILENAME) . '.png';
+        $baseName = pathinfo($customLogoPath, PATHINFO_FILENAME).'.png';
         $targets = [
             ['folder' => '192', 'size' => 192, 'purpose' => 'any', 'fill' => null, 'scale' => 1.0],
             ['folder' => '512', 'size' => 512, 'purpose' => 'any', 'fill' => null, 'scale' => 1.0],
@@ -208,7 +209,7 @@ class PwaManifestService
                     return null;
                 }
 
-                $storagePath = self::PWA_ICON_SUBDIR . '/' . $target['folder'] . '/' . $baseName;
+                $storagePath = self::PWA_ICON_SUBDIR.'/'.$target['folder'].'/'.$baseName;
                 Storage::disk('public')->put($storagePath, $pngBytes);
 
                 $icons[] = [
@@ -285,7 +286,7 @@ class PwaManifestService
     {
         $disk = Storage::disk('public');
         foreach (['192', '512', 'maskable-512'] as $folder) {
-            $dir = self::PWA_ICON_SUBDIR . '/' . $folder;
+            $dir = self::PWA_ICON_SUBDIR.'/'.$folder;
             if (! $disk->exists($dir)) {
                 continue;
             }
@@ -299,10 +300,10 @@ class PwaManifestService
 
     protected function storageRelativeUrl(string $storagePath): string
     {
-        $path = parse_url(asset('storage/' . ltrim($storagePath, '/')), PHP_URL_PATH)
-            ?: ('/storage/' . ltrim($storagePath, '/'));
+        $path = parse_url(asset('storage/'.ltrim($storagePath, '/')), PHP_URL_PATH)
+            ?: ('/storage/'.ltrim($storagePath, '/'));
 
-        return str_starts_with($path, '/') ? $path : '/' . $path;
+        return str_starts_with($path, '/') ? $path : '/'.$path;
     }
 
     /**

@@ -9,13 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('majors', function (Blueprint $table) {
-            if (!Schema::hasColumn('majors', 'head_teacher_id')) {
+            if (! Schema::hasColumn('majors', 'head_teacher_id')) {
                 $table->foreignId('head_teacher_id')->nullable()->constrained('teachers')->nullOnDelete();
             }
         });
 
         Schema::table('companies', function (Blueprint $table) {
-            if (!Schema::hasColumn('companies', 'created_by_user_id')) {
+            if (! Schema::hasColumn('companies', 'created_by_user_id')) {
                 $table->foreignId('created_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             }
         });

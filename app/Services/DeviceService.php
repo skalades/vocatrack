@@ -14,7 +14,7 @@ class DeviceService
     public static function teacherLayout(): string
     {
         $request = request();
-        if (!$request) {
+        if (! $request) {
             return 'layouts.app';
         }
 
@@ -22,10 +22,12 @@ class DeviceService
         $queryMode = $request->query('view');
         if ($queryMode === 'mobile') {
             session(['teacher_view_mode' => 'mobile']);
+
             return 'layouts.teacher-mobile';
         }
         if ($queryMode === 'desktop') {
             session(['teacher_view_mode' => 'desktop']);
+
             return 'layouts.app';
         }
 
@@ -65,13 +67,14 @@ class DeviceService
     public static function adminViewMode(): string
     {
         $request = request();
-        if (!$request) {
+        if (! $request) {
             return 'auto';
         }
 
         $queryMode = $request->query('view');
         if (in_array($queryMode, ['mobile', 'desktop', 'auto'], true)) {
             session(['admin_view_mode' => $queryMode]);
+
             return $queryMode;
         }
 

@@ -31,7 +31,7 @@ class SubscriptionLifecycleNotification extends Notification implements ShouldQu
     {
         $channels = ['database'];
 
-        if (!empty($notifiable->email)) {
+        if (! empty($notifiable->email)) {
             $channels[] = 'mail';
         }
 
@@ -40,7 +40,7 @@ class SubscriptionLifecycleNotification extends Notification implements ShouldQu
 
     public function getNotificationType(): string
     {
-        return 'subscription_' . $this->event;
+        return 'subscription_'.$this->event;
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -55,7 +55,7 @@ class SubscriptionLifecycleNotification extends Notification implements ShouldQu
     public function toArray(object $notifiable): array
     {
         return [
-            'type' => 'subscription_' . $this->event,
+            'type' => 'subscription_'.$this->event,
             'title' => $this->title,
             'message' => $this->message,
             'school_id' => $this->school->id,

@@ -7,7 +7,7 @@ use App\Http\Requests\SuperAdmin\StorePlanRequest;
 use App\Http\Requests\SuperAdmin\UpdatePlanRequest;
 use App\Models\SchoolSubscription;
 use App\Models\SubscriptionPlan;
-use Illuminate\Http\Request;
+use Database\Seeders\SubscriptionPlanSeeder;
 use Illuminate\Support\Str;
 
 class PlanController extends Controller
@@ -15,7 +15,7 @@ class PlanController extends Controller
     public function plans()
     {
         if (SubscriptionPlan::count() === 0) {
-            (new \Database\Seeders\SubscriptionPlanSeeder())->run();
+            (new SubscriptionPlanSeeder)->run();
         }
 
         $plans = SubscriptionPlan::withCount('subscriptions')->get();
@@ -99,6 +99,7 @@ class PlanController extends Controller
         }
 
         $plan->delete();
+
         return back()->with('success', "Paket {$plan->name} berhasil dihapus.");
     }
 }

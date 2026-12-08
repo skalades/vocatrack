@@ -61,7 +61,7 @@ class PasswordResetController extends Controller
                 ->latest()
                 ->first();
 
-            if (!$recentRequest) {
+            if (! $recentRequest) {
                 $resetRequest = StudentPasswordResetRequest::create([
                     'school_id' => $user->school_id,
                     'student_id' => $student->id,

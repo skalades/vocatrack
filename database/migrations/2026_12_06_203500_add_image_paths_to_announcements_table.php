@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasColumn('announcements', 'image_paths')) {
+        if (! Schema::hasColumn('announcements', 'image_paths')) {
             Schema::table('announcements', function (Blueprint $table) {
                 $table->json('image_paths')->nullable()->after('image_path');
             });

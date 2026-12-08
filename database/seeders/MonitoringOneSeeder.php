@@ -59,7 +59,7 @@ class MonitoringOneSeeder extends Seeder
             ->first()
             ?? PklPeriod::where('school_id', $school->id)->latest('id')->first();
 
-        if (!$activePeriod) {
+        if (! $activePeriod) {
             return ['visits' => 0, 'students' => 0];
         }
 
@@ -96,7 +96,7 @@ class MonitoringOneSeeder extends Seeder
             ->whereIn('status', ['assigned', 'active'])
             ->whereNotNull('company_id')
             ->whereNotNull('teacher_id')
-            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('id', $excludedIds))
+            ->when(! empty($excludedIds), fn ($q) => $q->whereNotIn('id', $excludedIds))
             ->with(['company', 'teacher.user', 'student.user', 'student.class.major'])
             ->get();
 
@@ -123,8 +123,8 @@ class MonitoringOneSeeder extends Seeder
             $delegatedGroups = $byCompany->take(2);
             if ($delegatedGroups->isNotEmpty()) {
                 $firstAdvisorIds = $delegatedGroups->flatten(1)->pluck('teacher_id')->unique()->all();
-                $officer = $teachers->first(fn (Teacher $t) => $t->headedMajors->isNotEmpty() && !in_array($t->id, $firstAdvisorIds, true))
-                    ?? $teachers->first(fn (Teacher $t) => !in_array($t->id, $firstAdvisorIds, true))
+                $officer = $teachers->first(fn (Teacher $t) => $t->headedMajors->isNotEmpty() && ! in_array($t->id, $firstAdvisorIds, true))
+                    ?? $teachers->first(fn (Teacher $t) => ! in_array($t->id, $firstAdvisorIds, true))
                     ?? $teachers->first();
 
                 $assignment = SupervisionAssignment::create([

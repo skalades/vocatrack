@@ -4,9 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\Company;
-use App\Models\Journal;
 use App\Models\School;
-use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\User;
@@ -20,12 +18,19 @@ class AdminSekolahTestModeWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminSekolah;
+
     protected Company $unstartedCompany;
+
     protected Company $startedCompany;
+
     protected StudentPkl $spklTest;
+
     protected StudentPkl $spklReal;
+
     protected User $studentUserTest;
+
     protected User $studentUserReal;
 
     protected function setUp(): void

@@ -11,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class StudentBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEvents
+class StudentBroadcastWhatsappSheet implements FromCollection, WithEvents, WithTitle
 {
     public function __construct(
         protected Collection $students,
@@ -55,23 +55,23 @@ class StudentBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEv
             $majorName = $student->class?->major?->name ?? '-';
             $className = $student->class?->name ?? '-';
             $companyName = $student->activePkl?->company?->name;
-            $companyLine = $companyName ? "• Tempat PKL: {$companyName}\n" : "";
+            $companyLine = $companyName ? "• Tempat PKL: {$companyName}\n" : '';
             $teacherName = $student->activePkl?->teacher?->user?->name;
-            $teacherLine = $teacherName ? "• Guru Pembimbing: {$teacherName}\n" : "";
+            $teacherLine = $teacherName ? "• Guru Pembimbing: {$teacherName}\n" : '';
             $parentUrl = route('parent.monitor', ['token' => $student->parent_token]);
 
             $waMessage = "Halo {$name}, berikut adalah informasi akses sistem VokaTrack PKL Anda:\n\n"
-                       . "🔐 AKSES LOGIN SISWA:\n"
-                       . "• URL Login: {$loginUrl}\n"
-                       . "• Username / NISN: {$nisn}\n"
-                       . "• Password Default: password\n"
-                       . "• Jurusan / Kelas: {$majorName} / {$className}\n"
-                       . $companyLine
-                       . $teacherLine . "\n"
-                       . "👨‍👩‍👦 TAUTAN MONITORING ORANG TUA:\n"
-                       . "• URL Portal Ortu: {$parentUrl}\n"
-                       . "(Orang tua dapat memantau presensi, jurnal harian, dan penempatan PKL tanpa perlu login)\n\n"
-                       . "Catatan: Segera masuk ke aplikasi dan perbarui kata sandi Anda di menu Profil demi keamanan akun.";
+                       ."🔐 AKSES LOGIN SISWA:\n"
+                       ."• URL Login: {$loginUrl}\n"
+                       ."• Username / NISN: {$nisn}\n"
+                       ."• Password Default: password\n"
+                       ."• Jurusan / Kelas: {$majorName} / {$className}\n"
+                       .$companyLine
+                       .$teacherLine."\n"
+                       ."👨‍👩‍👦 TAUTAN MONITORING ORANG TUA:\n"
+                       ."• URL Portal Ortu: {$parentUrl}\n"
+                       ."(Orang tua dapat memantau presensi, jurnal harian, dan penempatan PKL tanpa perlu login)\n\n"
+                       .'Catatan: Segera masuk ke aplikasi dan perbarui kata sandi Anda di menu Profil demi keamanan akun.';
 
             $rows->push([
                 $no++,
@@ -179,7 +179,7 @@ class StudentBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEv
                     $sheet->getStyle("B{$row}")->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
                     $sheet->getStyle("C{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_TOP);
                     $sheet->getStyle("D{$row}")->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
-                    
+
                     // Column E: Wrap text and top aligned with soft green tint
                     $sheet->getStyle("E{$row}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
                     $sheet->getStyle("E{$row}")->applyFromArray([

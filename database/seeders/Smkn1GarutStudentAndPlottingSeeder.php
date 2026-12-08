@@ -440,7 +440,7 @@ class Smkn1GarutStudentAndPlottingSeeder extends Seeder
 
             // E. Temukan Perusahaan / Tempat PKL
             $company = Company::where('school_id', $school->id)
-                ->where('name', 'like', '%' . $s['company_keyword'] . '%')
+                ->where('name', 'like', '%'.$s['company_keyword'].'%')
                 ->firstOrFail();
 
             // F. Temukan Supervisor DUDI

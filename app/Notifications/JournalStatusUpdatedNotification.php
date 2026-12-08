@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Journal;
 use App\Notifications\Concerns\SendsWebPush;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -26,7 +27,7 @@ class JournalStatusUpdatedNotification extends Notification implements ShouldQue
     {
         $channels = ['database'];
 
-        if (!empty($notifiable->email) && (!method_exists($notifiable, 'wantsMailNotification') || $notifiable->wantsMailNotification('journal_status'))) {
+        if (! empty($notifiable->email) && (! method_exists($notifiable, 'wantsMailNotification') || $notifiable->wantsMailNotification('journal_status'))) {
             $channels[] = 'mail';
         }
 
@@ -41,7 +42,7 @@ class JournalStatusUpdatedNotification extends Notification implements ShouldQue
             title: $payload['title'],
             body: $payload['message'],
             url: $payload['url'],
-            tag: 'journal-' . $this->journal->id,
+            tag: 'journal-'.$this->journal->id,
             actionTitle: 'Lihat Jurnal',
             requireInteraction: $this->status === 'revision'
         );
@@ -54,7 +55,7 @@ class JournalStatusUpdatedNotification extends Notification implements ShouldQue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $dateStr = \Carbon\Carbon::parse($this->journal->date)->format('d M Y');
+        $dateStr = Carbon::parse($this->journal->date)->format('d M Y');
         $statusLabel = match ($this->status) {
             'approved' => 'Disetujui',
             'revision' => 'Perlu Revisi',
@@ -81,8 +82,8 @@ class JournalStatusUpdatedNotification extends Notification implements ShouldQue
             'revision' => 'Memerlukan Revisi / Perbaikan',
         ];
 
-        $title = 'Status Jurnal: ' . ($statusLabels[$this->status] ?? ucfirst($this->status));
-        $dateStr = \Carbon\Carbon::parse($this->journal->date)->format('d M Y');
+        $title = 'Status Jurnal: '.($statusLabels[$this->status] ?? ucfirst($this->status));
+        $dateStr = Carbon::parse($this->journal->date)->format('d M Y');
         $message = $this->status === 'revision' && $this->notes
             ? "Catatan: \"{$this->notes}\""
             : "Jurnal kegiatan tanggal {$dateStr} telah diverifikasi.";

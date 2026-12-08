@@ -61,6 +61,7 @@ class StudentArchiveController extends BaseAdminSekolahController
             if ($e instanceof \PDOException) {
                 throw $e;
             }
+
             return back()->with('error', $e->getMessage());
         }
 
@@ -88,7 +89,7 @@ class StudentArchiveController extends BaseAdminSekolahController
         ]);
 
         $targetStudent = null;
-        if (!empty($validated['student_id'])) {
+        if (! empty($validated['student_id'])) {
             $targetStudent = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
                 ->with(['user', 'class.major'])
                 ->findOrFail($validated['student_id']);
@@ -108,6 +109,7 @@ class StudentArchiveController extends BaseAdminSekolahController
             if ($e instanceof \PDOException) {
                 throw $e;
             }
+
             return back()->with('error', $e->getMessage());
         }
 
@@ -122,10 +124,10 @@ class StudentArchiveController extends BaseAdminSekolahController
         );
 
         $msg = "Import ZIP selesai untuk {$summary['student_name']}: "
-            . ($summary['attendances_created'] + $summary['attendances_updated']) . " presensi diproses "
-            . "({$summary['attendances_alfa_replaced']} menggantikan alfa), "
-            . ($summary['journals_created'] + $summary['journals_updated']) . " jurnal, "
-            . "{$summary['files_restored']} file foto dipulihkan.";
+            .($summary['attendances_created'] + $summary['attendances_updated']).' presensi diproses '
+            ."({$summary['attendances_alfa_replaced']} menggantikan alfa), "
+            .($summary['journals_created'] + $summary['journals_updated']).' jurnal, '
+            ."{$summary['files_restored']} file foto dipulihkan.";
 
         return back()->with('success', $msg)->with('import_summary', $summary);
     }

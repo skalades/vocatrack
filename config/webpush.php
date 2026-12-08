@@ -9,7 +9,7 @@ return [
      * Wajib stabil dan tidak berubah setelah pengguna berlangganan notifikasi.
      */
     'vapid' => [
-        'subject' => env('VAPID_SUBJECT', env('MAIL_FROM_ADDRESS') ? 'mailto:' . env('MAIL_FROM_ADDRESS') : env('APP_URL', 'https://vokatrack.local')),
+        'subject' => env('VAPID_SUBJECT', env('MAIL_FROM_ADDRESS') ? 'mailto:'.env('MAIL_FROM_ADDRESS') : env('APP_URL', 'https://vokatrack.local')),
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),
         'pem_file' => env('VAPID_PEM_FILE'),

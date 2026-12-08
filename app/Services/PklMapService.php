@@ -2,15 +2,12 @@
 
 namespace App\Services;
 
-use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\IncidentReport;
 use App\Models\Major;
 use App\Models\SchoolClass;
-use App\Models\SchoolSetting;
 use App\Models\StudentPkl;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
 
 class PklMapService
 {
@@ -34,12 +31,12 @@ class PklMapService
         $companyQuery = Company::where('school_id', $schoolId);
 
         // Pencarian nama perusahaan atau alamat
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = trim($filters['search']);
             $companyQuery->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%")
-                  ->orWhere('contact_person', 'like', "%{$search}%");
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhere('contact_person', 'like', "%{$search}%");
             });
         }
 
@@ -62,8 +59,8 @@ class PklMapService
         ])->get();
 
         // Ambil ID semua studentPkl untuk query insiden/SOS terbuka sekaligus (Mencegah N+1)
-        $allSpklIds = $companies->flatMap(fn($c) => $c->studentPkls->pluck('id'))->unique()->values()->all();
-        $allActiveSpkls = $companies->flatMap(fn($c) => $c->studentPkls);
+        $allSpklIds = $companies->flatMap(fn ($c) => $c->studentPkls->pluck('id'))->unique()->values()->all();
+        $allActiveSpkls = $companies->flatMap(fn ($c) => $c->studentPkls);
         $schedulePreload = $scheduleService->preloadForPlacements($allActiveSpkls, $dateObj);
 
         $openIncidentsMap = IncidentReport::where('school_id', $schoolId)
@@ -82,36 +79,37 @@ class PklMapService
         $grayCount = 0;
 
         foreach ($companies as $company) {
-            $hasCoords = !is_null($company->latitude) && !is_null($company->longitude)
+            $hasCoords = ! is_null($company->latitude) && ! is_null($company->longitude)
                 && ($company->latitude != 0 || $company->longitude != 0);
 
             // Filter siswa berdasarkan rentang tanggal aktif penempatan, Jurusan, dan Rombel
             $spkls = $company->studentPkls->filter(fn (StudentPkl $s) => $s->coversDate($dateObj));
 
-            if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
-                $spkls = $spkls->filter(fn($s) => $s->student?->class?->major_id == $filters['major_id']);
+            if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+                $spkls = $spkls->filter(fn ($s) => $s->student?->class?->major_id == $filters['major_id']);
             }
 
-            if (!empty($filters['class_id']) && $filters['class_id'] !== 'all') {
-                $spkls = $spkls->filter(fn($s) => $s->student?->class_id == $filters['class_id']);
+            if (! empty($filters['class_id']) && $filters['class_id'] !== 'all') {
+                $spkls = $spkls->filter(fn ($s) => $s->student?->class_id == $filters['class_id']);
             }
 
             // Jika ada filter aktif dan perusahaan tidak memiliki siswa yang cocok, lewati
-            $hasActiveFilter = (!empty($filters['major_id']) && $filters['major_id'] !== 'all')
-                || (!empty($filters['class_id']) && $filters['class_id'] !== 'all')
+            $hasActiveFilter = (! empty($filters['major_id']) && $filters['major_id'] !== 'all')
+                || (! empty($filters['class_id']) && $filters['class_id'] !== 'all')
                 || ($teacherId && ($filters['scope'] ?? 'bimbingan') === 'bimbingan');
 
             if ($hasActiveFilter && $spkls->isEmpty()) {
                 continue;
             }
 
-            if (!$hasCoords) {
+            if (! $hasCoords) {
                 $unmappedCompanies[] = [
                     'id' => $company->id,
                     'name' => $company->name,
                     'address' => $company->address,
                     'student_count' => $spkls->count(),
                 ];
+
                 continue;
             }
 
@@ -161,9 +159,9 @@ class PklMapService
                 } else {
                     $checkinTime = '-';
                     $isWithinRadius = null;
-                    if (!$company->is_pkl_started) {
+                    if (! $company->is_pkl_started) {
                         $status = 'belum_mulai';
-                    } elseif ($isStudentHoliday || !$isStudentWorkDay) {
+                    } elseif ($isStudentHoliday || ! $isStudentWorkDay) {
                         $status = 'libur';
                     } elseif ($isPast) {
                         $status = 'alfa';
@@ -205,13 +203,13 @@ class PklMapService
                 $pinDetail = 'Tidak ada penugasan siswa aktif di industri ini.';
                 $pinColor = '#94a3b8'; // Slate-400
                 $grayCount++;
-            } elseif (!$company->is_pkl_started) {
+            } elseif (! $company->is_pkl_started) {
                 $pinStatus = 'gray';
                 $pinLabel = 'PKL Belum Dimulai';
                 $pinDetail = "{$totalStudents} Siswa (Jadwal PKL Belum Dimulai).";
                 $pinColor = '#94a3b8'; // Slate-400
                 $grayCount++;
-            } elseif ($liburCount === $totalStudents && !$companyHasOpenIncident) {
+            } elseif ($liburCount === $totalStudents && ! $companyHasOpenIncident) {
                 $pinStatus = 'gray';
                 $pinLabel = 'Hari Libur / Off';
                 $pinDetail = "{$totalStudents} Siswa (Libur Sekolah / Jadwal Off DU/DI).";
@@ -221,8 +219,12 @@ class PklMapService
                 $pinStatus = 'red';
                 $pinLabel = 'Kritis / Ada Kendala';
                 $reasons = [];
-                if ($alfaCount > 0) $reasons[] = "{$alfaCount} Siswa Alfa";
-                if ($companyHasOpenIncident) $reasons[] = count($incidentSubjects) . " Kendala/SOS Terbuka";
+                if ($alfaCount > 0) {
+                    $reasons[] = "{$alfaCount} Siswa Alfa";
+                }
+                if ($companyHasOpenIncident) {
+                    $reasons[] = count($incidentSubjects).' Kendala/SOS Terbuka';
+                }
                 $pinDetail = implode(' & ', $reasons);
                 $pinColor = '#ef4444'; // Rose-500
                 $redCount++;
@@ -230,9 +232,15 @@ class PklMapService
                 $pinStatus = 'yellow';
                 $pinLabel = 'Perlu Perhatian';
                 $reasons = [];
-                if ($terlambatCount > 0) $reasons[] = "{$terlambatCount} Terlambat";
-                if ($izinSakitCount > 0) $reasons[] = "{$izinSakitCount} Izin/Sakit";
-                if ($belumAbsenCount > 0) $reasons[] = "{$belumAbsenCount} Belum Presensi";
+                if ($terlambatCount > 0) {
+                    $reasons[] = "{$terlambatCount} Terlambat";
+                }
+                if ($izinSakitCount > 0) {
+                    $reasons[] = "{$izinSakitCount} Izin/Sakit";
+                }
+                if ($belumAbsenCount > 0) {
+                    $reasons[] = "{$belumAbsenCount} Belum Presensi";
+                }
                 $pinDetail = implode(', ', $reasons);
                 $pinColor = '#f59e0b'; // Amber-500
                 $yellowCount++;
@@ -245,7 +253,7 @@ class PklMapService
             }
 
             // Filter status pin jika diminta
-            if (!empty($filters['status_filter']) && $filters['status_filter'] !== 'all') {
+            if (! empty($filters['status_filter']) && $filters['status_filter'] !== 'all') {
                 if ($filters['status_filter'] !== $pinStatus) {
                     continue;
                 }

@@ -16,6 +16,7 @@ use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\StudentMessageReceivedNotification;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -26,15 +27,25 @@ class StudentMessagingAndSosDisableTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private School $otherSchool;
+
     private User $adminUser;
+
     private User $otherAdminUser;
+
     private User $teacherUser;
+
     private User $otherTeacherUser;
+
     private User $studentUser;
+
     private User $dudiUser;
+
     private Teacher $teacher;
+
     private Teacher $otherTeacher;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void
@@ -237,7 +248,7 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $this->assertNotNull($message->attachment_path);
 
         // Guru pembimbing & admin sekolah menerima notifikasi in-app secara real-time (tanpa queue), DU/DI tidak menerima sama sekali
-        $this->assertFalse(is_subclass_of(StudentMessageReceivedNotification::class, \Illuminate\Contracts\Queue\ShouldQueue::class));
+        $this->assertFalse(is_subclass_of(StudentMessageReceivedNotification::class, ShouldQueue::class));
         $this->assertSame(1, $this->teacherUser->unreadNotifications()->count());
         $this->assertSame(1, $this->adminUser->unreadNotifications()->count());
         $this->assertSame(0, $this->dudiUser->unreadNotifications()->count());
@@ -317,7 +328,7 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $companyPage = $this->actingAs($this->adminUser)->get($editCompanyUrl);
         $companyPage->assertOk();
         $companyPage->assertSee('PT Teknologi Nusantara');
-        $companyPage->assertSee('const reopenCompanyId = "' . $this->spkl->company_id . '"', false);
+        $companyPage->assertSee('const reopenCompanyId = "'.$this->spkl->company_id.'"', false);
 
         $this->actingAs($this->adminUser)->post(route('adminsekolah.messages.reply', $this->spkl), [
             'body' => 'Dari Admin Sekolah: jadwal shift sore sudah kami catat di sistem.',
@@ -470,6 +481,6 @@ class StudentMessagingAndSosDisableTest extends TestCase
         $this->actingAs($unassignedUser)->postJson(route('student.messages.store'), [
             'body' => 'Halo, saya belum di-plot PKL.',
         ])->assertStatus(422)
-          ->assertJsonPath('success', false);
+            ->assertJsonPath('success', false);
     }
 }

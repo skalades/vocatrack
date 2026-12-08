@@ -32,15 +32,25 @@ class AdminMassAttendanceOverrideTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Major $majorRpl;
+
     protected Major $majorTkj;
+
     protected SchoolClass $classRpl;
+
     protected SchoolClass $classTkj;
+
     protected Company $companyRegular;
+
     protected Company $companyShift;
+
     protected PklPeriod $period;
 
     protected function setUp(): void
@@ -148,7 +158,7 @@ class AdminMassAttendanceOverrideTest extends TestCase
         $user = User::create([
             'school_id' => $this->school->id,
             'name' => $name,
-            'email' => 'siswa_' . $nis . '@overridetest.sch.id',
+            'email' => 'siswa_'.$nis.'@overridetest.sch.id',
             'password' => bcrypt('password'),
             'role' => 'siswa',
             'is_active' => true,
@@ -160,7 +170,7 @@ class AdminMassAttendanceOverrideTest extends TestCase
             'school_id' => $this->school->id,
             'class_id' => $class->id,
             'nis' => $nis,
-            'nisn' => '9900' . $nis,
+            'nisn' => '9900'.$nis,
         ]);
 
         return StudentPkl::create([

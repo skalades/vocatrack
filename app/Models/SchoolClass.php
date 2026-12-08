@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SchoolClass extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $table = 'classes';
 
@@ -58,7 +58,7 @@ class SchoolClass extends Model
     public function generateNextClassName(): ?string
     {
         $nextGrade = $this->getNextGradeLevel();
-        if (!$nextGrade) {
+        if (! $nextGrade) {
             return null;
         }
 
@@ -66,7 +66,7 @@ class SchoolClass extends Model
 
         // Gunakan regex penggantian batas kata agar tidak salah mengganti bagian nama lain
         // Misal mengganti "XII" dengan "XIII", atau "XI" dengan "XII"
-        $pattern = '/\b' . preg_quote($currentGrade, '/') . '\b/';
+        $pattern = '/\b'.preg_quote($currentGrade, '/').'\b/';
         if (preg_match($pattern, $this->name)) {
             return preg_replace($pattern, $nextGrade, $this->name, 1);
         }

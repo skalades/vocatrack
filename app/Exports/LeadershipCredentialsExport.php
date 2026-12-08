@@ -19,7 +19,9 @@ class LeadershipCredentialsExport implements WithMultipleSheets
     use Exportable;
 
     public const ROLE_ALL = 'all';
+
     public const ROLE_KAJUR = 'kajur';
+
     public const ROLE_WALIKELAS = 'walikelas';
 
     public function __construct(
@@ -45,7 +47,7 @@ class LeadershipCredentialsExport implements WithMultipleSheets
         $meta = [
             'school_name' => $schoolName,
             'major_name' => $majorFilterName,
-            'downloaded_at' => now()->translatedFormat('d F Y, H:i') . ' WIB',
+            'downloaded_at' => now()->translatedFormat('d F Y, H:i').' WIB',
         ];
 
         $sheets = [];
@@ -68,7 +70,7 @@ class LeadershipCredentialsExport implements WithMultipleSheets
     protected function resolveFilteredMajorId(): ?int
     {
         $major = $this->filters['major'] ?? null;
-        if (!$major || in_array($major, ['all', 'lintas'], true) || !is_numeric($major)) {
+        if (! $major || in_array($major, ['all', 'lintas'], true) || ! is_numeric($major)) {
             return null;
         }
 

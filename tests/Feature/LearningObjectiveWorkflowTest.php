@@ -25,20 +25,35 @@ class LearningObjectiveWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $kajurUser;
+
     protected Teacher $kajurTeacher;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Major $majorGp;
+
     protected Major $majorPspt;
+
     protected SchoolClass $classGp;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $studentPkl;
+
     protected Company $company;
+
     protected User $supervisorUser;
+
     protected Supervisor $supervisor;
+
     protected PklPeriod $period;
 
     protected function setUp(): void

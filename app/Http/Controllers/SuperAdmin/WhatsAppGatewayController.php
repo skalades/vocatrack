@@ -8,7 +8,6 @@ use App\Services\WhatsAppGatewayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class WhatsAppGatewayController extends Controller
 {
@@ -16,18 +15,21 @@ class WhatsAppGatewayController extends Controller
     {
         $rawUrl = config('services.whatsapp.url', 'http://127.0.0.1:3005/send-message');
         $parsed = parse_url($rawUrl);
-        if (!empty($parsed['host'])) {
+        if (! empty($parsed['host'])) {
             $scheme = $parsed['scheme'] ?? 'http';
-            $port = !empty($parsed['port']) ? ':' . $parsed['port'] : '';
+            $port = ! empty($parsed['port']) ? ':'.$parsed['port'] : '';
+
             return "{$scheme}://{$parsed['host']}{$port}";
         }
+
         return 'http://127.0.0.1:3005';
     }
 
     public function index(Request $request)
     {
-        $token = config('services.whatsapp.token', 'vokatrack-secret-key-2026');
+        $token = (string) config('services.whatsapp.token', '');
         $provider = config('services.whatsapp.provider', 'custom');
+        $headers = $token !== '' ? ['Authorization' => "Bearer {$token}"] : [];
 
         $isServiceRunning = false;
         $connectionStatus = 'offline';
@@ -46,7 +48,7 @@ class WhatsAppGatewayController extends Controller
 
         foreach ($tryUrls as $url) {
             try {
-                $response = Http::timeout(3)->get("{$url}/status");
+                $response = Http::timeout(3)->withHeaders($headers)->get("{$url}/status");
                 if ($response->successful()) {
                     $isServiceRunning = true;
                     $activeBaseUrl = $url;
@@ -56,19 +58,20 @@ class WhatsAppGatewayController extends Controller
                     $error = $data['error'] ?? null;
 
                     try {
-                        $qrResponse = Http::timeout(3)->get("{$url}/qr-data");
+                        $qrResponse = Http::timeout(3)->withHeaders($headers)->get("{$url}/qr-data");
                         if ($qrResponse->successful() && $qrResponse->json('qr')) {
                             $qrCodeDataUrl = $qrResponse->json('qr');
                             if ($connectionStatus !== 'connected') {
                                 $connectionStatus = 'waiting_scan';
                             }
                         }
-                    } catch (\Throwable $e) {}
+                    } catch (\Throwable $e) {
+                    }
 
                     break;
                 }
             } catch (\Throwable $e) {
-                $error = 'Service gateway lokal tidak merespons: ' . $e->getMessage();
+                $error = 'Service gateway lokal tidak merespons: '.$e->getMessage();
             }
         }
 
@@ -85,6 +88,8 @@ class WhatsAppGatewayController extends Controller
 
     public function ajaxStatus(): JsonResponse
     {
+        $token = (string) config('services.whatsapp.token', '');
+        $headers = $token !== '' ? ['Authorization' => "Bearer {$token}"] : [];
         $configuredBaseUrl = $this->getGatewayBaseUrl();
         $tryUrls = array_unique([
             $configuredBaseUrl,
@@ -94,21 +99,22 @@ class WhatsAppGatewayController extends Controller
 
         foreach ($tryUrls as $url) {
             try {
-                $response = Http::timeout(3)->get("{$url}/status");
+                $response = Http::timeout(3)->withHeaders($headers)->get("{$url}/status");
                 if ($response->successful()) {
                     $data = $response->json();
                     $status = $data['status'] ?? 'connecting';
                     $qr = null;
 
                     try {
-                        $qrRes = Http::timeout(3)->get("{$url}/qr-data");
+                        $qrRes = Http::timeout(3)->withHeaders($headers)->get("{$url}/qr-data");
                         if ($qrRes->successful() && $qrRes->json('qr')) {
                             $qr = $qrRes->json('qr');
                             if ($status !== 'connected') {
                                 $status = 'waiting_scan';
                             }
                         }
-                    } catch (\Throwable $e) {}
+                    } catch (\Throwable $e) {
+                    }
 
                     return response()->json([
                         'running' => true,
@@ -117,7 +123,8 @@ class WhatsAppGatewayController extends Controller
                         'qr' => $qr,
                     ]);
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
         }
 
         return response()->json([
@@ -146,6 +153,7 @@ class WhatsAppGatewayController extends Controller
                 'system',
                 "Super Admin mengirim pesan uji coba WhatsApp ke {$phone}."
             );
+
             return back()->with('success', "Pesan uji coba berhasil dikirim ke nomor {$phone}!");
         }
 
@@ -155,14 +163,16 @@ class WhatsAppGatewayController extends Controller
     public function logout()
     {
         $baseUrl = $this->getGatewayBaseUrl();
-        $token = config('services.whatsapp.token', 'vokatrack-secret-key-2026');
+        $token = (string) config('services.whatsapp.token', '');
+        $headers = $token !== '' ? ['Authorization' => "Bearer {$token}"] : [];
         try {
             Http::timeout(5)
-                ->withHeaders(['Authorization' => "Bearer {$token}"])
+                ->withHeaders($headers)
                 ->post("{$baseUrl}/logout");
+
             return back()->with('success', 'Sesi WhatsApp berhasil diputus. Silakan scan QR ulang.');
         } catch (\Throwable $e) {
-            return back()->withErrors(['whatsapp' => 'Gagal memutus sesi WhatsApp: ' . $e->getMessage()]);
+            return back()->withErrors(['whatsapp' => 'Gagal memutus sesi WhatsApp: '.$e->getMessage()]);
         }
     }
 }

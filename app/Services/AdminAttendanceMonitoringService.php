@@ -78,7 +78,7 @@ class AdminAttendanceMonitoringService
      */
     public function getDailyMonitoringPdfData(int $schoolId, array $filters = []): array
     {
-        if (!isset($filters['compliance']) || $filters['compliance'] === '') {
+        if (! isset($filters['compliance']) || $filters['compliance'] === '') {
             $filters['compliance'] = 'needs_attention';
         }
 
@@ -98,10 +98,11 @@ class AdminAttendanceMonitoringService
             }
             $nameA = mb_strtolower($allByMajor->get($a)->first()['major_name'] ?? '');
             $nameB = mb_strtolower($allByMajor->get($b)->first()['major_name'] ?? '');
+
             return strcmp($nameA, $nameB);
         })->values();
 
-        $hasSpecificMajor = !empty($filters['major_id']) && $filters['major_id'] !== 'all';
+        $hasSpecificMajor = ! empty($filters['major_id']) && $filters['major_id'] !== 'all';
 
         $majorSummary = collect();
         $majorGroups = collect();
@@ -162,7 +163,7 @@ class AdminAttendanceMonitoringService
      */
     protected function collectEvaluatedMonitoring(int $schoolId, array $filters = []): array
     {
-        $date = !empty($filters['date']) ? Carbon::parse($filters['date']) : Carbon::today();
+        $date = ! empty($filters['date']) ? Carbon::parse($filters['date']) : Carbon::today();
         $dateString = $date->toDateString();
         $isSchoolHoliday = $this->holidayService->isHoliday($schoolId, $date);
         $compliance = (string) ($filters['compliance'] ?? 'all');
@@ -177,21 +178,21 @@ class AdminAttendanceMonitoringService
                 'pklPeriod',
             ]);
 
-        if (!empty($filters['major_id']) && $filters['major_id'] !== 'all') {
+        if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
             $majorId = (int) $filters['major_id'];
             $query->whereHas('student.class', fn ($q) => $q->where('major_id', $majorId));
         }
 
-        if (!empty($filters['company_id']) && $filters['company_id'] !== 'all') {
+        if (! empty($filters['company_id']) && $filters['company_id'] !== 'all') {
             $query->where('company_id', (int) $filters['company_id']);
         }
 
-        if (!empty($filters['teacher_id']) && $filters['teacher_id'] !== 'all') {
+        if (! empty($filters['teacher_id']) && $filters['teacher_id'] !== 'all') {
             $query->where('teacher_id', (int) $filters['teacher_id']);
         }
 
-        if (!empty($filters['search'])) {
-            $search = '%' . trim((string) $filters['search']) . '%';
+        if (! empty($filters['search'])) {
+            $search = '%'.trim((string) $filters['search']).'%';
             $query->where(function ($q) use ($search) {
                 $q->whereHas('student.user', fn ($sq) => $sq->where('name', 'like', $search))
                     ->orWhereHas('student', fn ($sq) => $sq->where('nisn', 'like', $search)->orWhere('nis', 'like', $search))
@@ -343,7 +344,7 @@ class AdminAttendanceMonitoringService
         ]);
 
         $teacherUser = $spkl->teacher?->user;
-        if (!$teacherUser) {
+        if (! $teacherUser) {
             throw ValidationException::withMessages([
                 'student_pkl_id' => 'Siswa ini belum memiliki Guru Pembimbing yang ditugaskan.',
             ]);
@@ -427,29 +428,29 @@ class AdminAttendanceMonitoringService
         $workHours = $schedule['work_hours'] ?? null;
 
         $isLeaveStatus = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
-        $isApprovedLeave = $isLeaveStatus || (!$attendance && $approvedRequest !== null);
+        $isApprovedLeave = $isLeaveStatus || (! $attendance && $approvedRequest !== null);
 
         $exemptReason = null;
-        if (!$isCompanyStarted) {
+        if (! $isCompanyStarted) {
             $exemptReason = 'PKL Belum Mulai';
         } elseif ($isEffectiveHoliday) {
             $exemptReason = 'Libur Sekolah';
-        } elseif (!$isWorkDay) {
-            $exemptReason = $schedule['work_group'] ? 'Off Shift (' . $schedule['work_group']->name . ')' : 'Hari Off DU/DI';
+        } elseif (! $isWorkDay) {
+            $exemptReason = $schedule['work_group'] ? 'Off Shift ('.$schedule['work_group']->name.')' : 'Hari Off DU/DI';
         } elseif ($isApprovedLeave) {
             $leaveType = $attendance?->status ?? $approvedRequest?->type ?? 'izin';
-            $exemptReason = 'Izin / ' . Str::title(str_replace('_', ' ', $leaveType));
+            $exemptReason = 'Izin / '.Str::title(str_replace('_', ' ', $leaveType));
         }
 
         $isExempt = $exemptReason !== null;
 
-        $missingCheckin = !$isExempt && (!$attendance || $attendance->status === 'alfa');
-        $hasValidCheckout = $attendance && !empty($attendance->checkout_time) && $attendance->checkout_time !== '00:00:00';
-        $missingCheckout = !$isExempt
+        $missingCheckin = ! $isExempt && (! $attendance || $attendance->status === 'alfa');
+        $hasValidCheckout = $attendance && ! empty($attendance->checkout_time) && $attendance->checkout_time !== '00:00:00';
+        $missingCheckout = ! $isExempt
             && $attendance
             && in_array($attendance->status, ['hadir', 'terlambat'], true)
-            && !$hasValidCheckout;
-        $missingJournal = !$isExempt && !$journal;
+            && ! $hasValidCheckout;
+        $missingJournal = ! $isExempt && ! $journal;
 
         $missingTypes = [];
         if ($missingCheckin) {
@@ -462,8 +463,8 @@ class AdminAttendanceMonitoringService
             $missingTypes[] = 'journal';
         }
 
-        $needsAttention = !$isExempt && !empty($missingTypes);
-        $isComplete = !$isExempt && empty($missingTypes);
+        $needsAttention = ! $isExempt && ! empty($missingTypes);
+        $isComplete = ! $isExempt && empty($missingTypes);
 
         $attentionScore = ($missingCheckin ? 4 : 0) + ($missingCheckout ? 2 : 0) + ($missingJournal ? 1 : 0);
 
@@ -476,20 +477,20 @@ class AdminAttendanceMonitoringService
             $missingTypes
         );
 
-        $waMessage = "Yth. Bapak/Ibu " . ($teacherUser?->name ?? 'Guru Pembimbing') . ", mohon bantuannya mengingatkan siswa bimbingan:\n"
-            . "- Nama: " . ($studentUser?->name ?? '-') . " (" . ($class?->name ?? '-') . " / " . ($major?->name ?? '-') . ")\n"
-            . "- DU/DI: " . ($company?->name ?? '-') . "\n"
-            . "- Tanggal: {$dateString}\n"
-            . "- Status: " . (!empty($missingLabels) ? implode(', ', $missingLabels) : 'Perlu pengecekan kepatuhan') . "\n"
-            . ($studentPhone ? "- Kontak Siswa: {$studentPhone}" : '');
+        $waMessage = 'Yth. Bapak/Ibu '.($teacherUser?->name ?? 'Guru Pembimbing').", mohon bantuannya mengingatkan siswa bimbingan:\n"
+            .'- Nama: '.($studentUser?->name ?? '-').' ('.($class?->name ?? '-').' / '.($major?->name ?? '-').")\n"
+            .'- DU/DI: '.($company?->name ?? '-')."\n"
+            ."- Tanggal: {$dateString}\n"
+            .'- Status: '.(! empty($missingLabels) ? implode(', ', $missingLabels) : 'Perlu pengecekan kepatuhan')."\n"
+            .($studentPhone ? "- Kontak Siswa: {$studentPhone}" : '');
 
         $teacherWaUrl = $normalizedTeacherWa
-            ? 'https://wa.me/' . $normalizedTeacherWa . '?text=' . rawurlencode($waMessage)
+            ? 'https://wa.me/'.$normalizedTeacherWa.'?text='.rawurlencode($waMessage)
             : null;
 
         $checkinStatusLabel = match (true) {
-            $attendance && $attendance->status === 'hadir' => 'Hadir (' . substr((string) $attendance->checkin_time, 0, 5) . ')',
-            $attendance && $attendance->status === 'terlambat' => 'Terlambat (' . substr((string) $attendance->checkin_time, 0, 5) . ')',
+            $attendance && $attendance->status === 'hadir' => 'Hadir ('.substr((string) $attendance->checkin_time, 0, 5).')',
+            $attendance && $attendance->status === 'terlambat' => 'Terlambat ('.substr((string) $attendance->checkin_time, 0, 5).')',
             $attendance && $attendance->status === 'alfa' => 'Alfa',
             $isApprovedLeave => $exemptReason,
             $isExempt => $exemptReason,
@@ -497,7 +498,7 @@ class AdminAttendanceMonitoringService
         };
 
         $checkoutStatusLabel = match (true) {
-            $hasValidCheckout => 'Sudah Pulang (' . substr((string) $attendance->checkout_time, 0, 5) . ')',
+            $hasValidCheckout => 'Sudah Pulang ('.substr((string) $attendance->checkout_time, 0, 5).')',
             $missingCheckout => 'Belum Absen Pulang',
             $missingCheckin => 'Menunggu Masuk',
             $isExempt => $exemptReason,
@@ -505,7 +506,7 @@ class AdminAttendanceMonitoringService
         };
 
         $journalStatusLabel = match (true) {
-            $journal !== null => 'Sudah Isi (' . Str::title(str_replace('_', ' ', $journal->status)) . ')',
+            $journal !== null => 'Sudah Isi ('.Str::title(str_replace('_', ' ', $journal->status)).')',
             $isExempt => $exemptReason,
             default => 'Belum Isi Jurnal',
         };
@@ -532,7 +533,7 @@ class AdminAttendanceMonitoringService
             'company_phone' => $company?->phone ?? '-',
             'company_work_days' => $company?->work_days_label ?? '-',
             'company_work_hours' => $workHours
-                ? substr((string) ($workHours['checkin_start'] ?? '06:00'), 0, 5) . ' - ' . substr((string) ($workHours['checkout_start'] ?? '16:00'), 0, 5)
+                ? substr((string) ($workHours['checkin_start'] ?? '06:00'), 0, 5).' - '.substr((string) ($workHours['checkout_start'] ?? '16:00'), 0, 5)
                 : '-',
             'teacher_id' => $spkl->teacher_id,
             'teacher_name' => $teacherUser?->name ?? 'Belum Ditugaskan',
@@ -608,7 +609,7 @@ class AdminAttendanceMonitoringService
      */
     protected function resolveStaffOverrideInfo(?Attendance $attendance): array
     {
-        if (!$attendance) {
+        if (! $attendance) {
             return [
                 'is_staff_overridden' => false,
                 'actor_role' => null,
@@ -630,7 +631,7 @@ class AdminAttendanceMonitoringService
             foreach ($segments as $segment) {
                 $isKajurSeg = str_starts_with($segment, '[OVERRIDE KAJUR');
                 $isGuruSeg = str_starts_with($segment, '[OVERRIDE GURU');
-                if (!$isKajurSeg && !$isGuruSeg) {
+                if (! $isKajurSeg && ! $isGuruSeg) {
                     continue;
                 }
 
@@ -643,7 +644,7 @@ class AdminAttendanceMonitoringService
                 }
 
                 if (preg_match('/^\[OVERRIDE (?:KAJUR|GURU)(?:\s*-\s*(MASUK|PULANG))?:\s*([^\]]+)\]/i', $segment, $m)) {
-                    if (!empty($m[1])) {
+                    if (! empty($m[1])) {
                         $scopes[] = strtoupper($m[1]) === 'PULANG' ? 'Pulang' : 'Masuk';
                     }
                     $parsedName = trim($m[2]);
@@ -677,7 +678,7 @@ class AdminAttendanceMonitoringService
         }
 
         $isStaffOverridden = $hasKajurTag || $hasGuruTag || $checkinByStaff || $checkoutByStaff;
-        if (!$isStaffOverridden) {
+        if (! $isStaffOverridden) {
             return [
                 'is_staff_overridden' => false,
                 'actor_role' => null,
@@ -696,7 +697,7 @@ class AdminAttendanceMonitoringService
         }
 
         $uniqueNames = array_values(array_unique(array_filter($parsedActorNames)));
-        $actorName = !empty($uniqueNames) ? implode(', ', $uniqueNames) : $actorRole;
+        $actorName = ! empty($uniqueNames) ? implode(', ', $uniqueNames) : $actorRole;
 
         $uniqueScopes = array_values(array_unique($scopes));
         if (in_array('Masuk', $uniqueScopes, true) && in_array('Pulang', $uniqueScopes, true)) {
@@ -712,7 +713,7 @@ class AdminAttendanceMonitoringService
             'actor_role' => $actorRole,
             'actor_name' => $actorName,
             'scope_label' => $scopeLabel,
-            'notes' => !empty($staffSegments) ? implode(' | ', $staffSegments) : null,
+            'notes' => ! empty($staffSegments) ? implode(' | ', $staffSegments) : null,
         ];
     }
 }

@@ -27,10 +27,15 @@ class SuperAdminCriticalFixesTest extends TestCase
     use RefreshDatabase;
 
     protected User $superAdmin;
+
     protected SubscriptionPlan $trialPlan;
+
     protected SubscriptionPlan $proPlan;
+
     protected SubscriptionPlan $basicPlan;
+
     protected School $school;
+
     protected User $schoolAdmin;
 
     protected function setUp(): void
@@ -174,9 +179,9 @@ class SuperAdminCriticalFixesTest extends TestCase
             $this->assertTrue(Hash::check('secret-super-2', $superAdmin->password));
             $this->assertDatabaseHas('schools', ['npsn' => '20209201']);
         } finally {
-            File::delete(storage_path('app/backups/' . $backup['filename']));
+            File::delete(storage_path('app/backups/'.$backup['filename']));
             if (isset($result['safety_snapshot'])) {
-                File::delete(storage_path('app/backups/' . $result['safety_snapshot']));
+                File::delete(storage_path('app/backups/'.$result['safety_snapshot']));
             }
         }
     }

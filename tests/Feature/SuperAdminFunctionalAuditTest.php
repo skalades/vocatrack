@@ -2,18 +2,25 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LandingController;
 use App\Models\Invoice;
+use App\Models\Major;
+use App\Models\PlatformAnnouncement;
 use App\Models\PlatformSetting;
 use App\Models\School;
-use App\Models\SchoolSubscription;
-use App\Models\Student;
+use App\Models\SchoolClass;
+use App\Models\SchoolRequest;
 use App\Models\SubscriptionPlan;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\SubscriptionService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SuperAdminFunctionalAuditTest extends TestCase
@@ -21,9 +28,13 @@ class SuperAdminFunctionalAuditTest extends TestCase
     use RefreshDatabase;
 
     protected User $superAdmin;
+
     protected SubscriptionPlan $trialPlan;
+
     protected SubscriptionPlan $proPlan;
+
     protected School $school1;
+
     protected School $school2;
 
     protected function setUp(): void
@@ -217,7 +228,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
         $this->assertEquals('trial', $sub->status);
         $this->assertEquals(0, (float) $sub->price_paid);
         $this->assertEquals(SubscriptionService::TRIAL_DAYS, Carbon::today()->diffInDays($sub->end_date));
-        $this->assertEquals(7, SubscriptionService::TRIAL_DAYS, "Trial demo berlangsung 7 hari");
+        $this->assertEquals(7, SubscriptionService::TRIAL_DAYS, 'Trial demo berlangsung 7 hari');
 
         // Verify trial invoice created
         $invoice = Invoice::where('school_id', $newSchool->id)->first();
@@ -460,8 +471,8 @@ class SuperAdminFunctionalAuditTest extends TestCase
     public function test_system_health_and_devops_monitoring(): void
     {
         // Insert dummy failed job
-        \Illuminate\Support\Facades\DB::table('failed_jobs')->insert([
-            'uuid' => (string) \Illuminate\Support\Str::uuid(),
+        DB::table('failed_jobs')->insert([
+            'uuid' => (string) Str::uuid(),
             'connection' => 'database',
             'queue' => 'default',
             'payload' => '{}',
@@ -469,7 +480,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'failed_at' => now(),
         ]);
 
-        $jobId = \Illuminate\Support\Facades\DB::table('failed_jobs')->value('id');
+        $jobId = DB::table('failed_jobs')->value('id');
 
         $response = $this->actingAs($this->superAdmin)->get(route('superadmin.system-health'));
         $response->assertStatus(200);
@@ -533,7 +544,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'is_active' => true,
         ]);
 
-        $announcement = \App\Models\PlatformAnnouncement::first();
+        $announcement = PlatformAnnouncement::first();
 
         // View broadcasts list
         $listResponse = $this->actingAs($this->superAdmin)->get(route('superadmin.broadcasts'));
@@ -561,13 +572,13 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'notes' => 'Ingin mencoba sistem PKL online untuk 200 siswa.',
         ];
 
-        if (\App\Http\Controllers\LandingController::ENABLED) {
+        if (LandingController::ENABLED) {
             $pubResponse = $this->post(route('public.request-demo'), $payload);
             $pubResponse->assertSessionHas('success');
         } else {
             $this->post(route('public.request-demo'), $payload)->assertNotFound();
-            \App\Models\SchoolRequest::create(array_merge(
-                \Illuminate\Support\Arr::only($payload, ['npsn', 'school_name', 'contact_name', 'email', 'phone', 'notes']),
+            SchoolRequest::create(array_merge(
+                Arr::only($payload, ['npsn', 'school_name', 'contact_name', 'email', 'phone', 'notes']),
                 ['estimated_students' => 200, 'status' => 'pending']
             ));
         }
@@ -578,7 +589,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $req = \App\Models\SchoolRequest::first();
+        $req = SchoolRequest::first();
 
         // 2. Superadmin view pipeline
         $viewResponse = $this->actingAs($this->superAdmin)->get(route('superadmin.school-requests'));
@@ -653,7 +664,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
      */
     public function test_school_users_tab_displays_wali_kelas_and_kajur_counts(): void
     {
-        $guruUser = \App\Models\User::create([
+        $guruUser = User::create([
             'school_id' => $this->school1->id,
             'name' => 'Guru Wali',
             'email' => 'guruwali@smk1.sch.id',
@@ -661,9 +672,9 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        $teacher = \App\Models\Teacher::create(['user_id' => $guruUser->id, 'nip' => '19900101']);
+        $teacher = Teacher::create(['user_id' => $guruUser->id, 'nip' => '19900101']);
 
-        $major = \App\Models\Major::create([
+        $major = Major::create([
             'school_id' => $this->school1->id,
             'head_teacher_id' => $teacher->id,
             'code' => 'RPL',
@@ -671,7 +682,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
         ]);
 
         // Satu guru mengampu 2 kelas: dihitung 1 akun Wali Kelas (distinct)
-        \App\Models\SchoolClass::create([
+        SchoolClass::create([
             'school_id' => $this->school1->id,
             'major_id' => $major->id,
             'homeroom_teacher_id' => $teacher->id,
@@ -679,7 +690,7 @@ class SuperAdminFunctionalAuditTest extends TestCase
             'grade_level' => 'XI',
             'academic_year' => '2026/2027',
         ]);
-        \App\Models\SchoolClass::create([
+        SchoolClass::create([
             'school_id' => $this->school1->id,
             'major_id' => $major->id,
             'homeroom_teacher_id' => $teacher->id,

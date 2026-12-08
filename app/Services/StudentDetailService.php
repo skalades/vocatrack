@@ -24,7 +24,7 @@ class StudentDetailService
      */
     public function canViewStudent(User $user, Student $student, string $context): bool
     {
-        if (!$user->school_id || !$student->user || (int) $student->user->school_id !== (int) $user->school_id) {
+        if (! $user->school_id || ! $student->user || (int) $student->user->school_id !== (int) $user->school_id) {
             return false;
         }
 
@@ -101,14 +101,14 @@ class StudentDetailService
             : $placements->pluck('id')->all();
 
         $monthFilter = trim((string) ($filters['month'] ?? ''));
-        if ($monthFilter !== '' && !preg_match('/^\d{4}-\d{2}$/', $monthFilter)) {
+        if ($monthFilter !== '' && ! preg_match('/^\d{4}-\d{2}$/', $monthFilter)) {
             $monthFilter = '';
         }
 
         $statusFilter = trim((string) ($filters['status'] ?? ''));
         $journalStatusFilter = trim((string) ($filters['journal_status'] ?? ''));
         $activeTab = trim((string) ($filters['tab'] ?? 'presensi'));
-        if (!in_array($activeTab, ['presensi', 'jurnal', 'penempatan', 'lainnya'], true)) {
+        if (! in_array($activeTab, ['presensi', 'jurnal', 'penempatan', 'lainnya'], true)) {
             $activeTab = 'presensi';
         }
 
@@ -134,7 +134,7 @@ class StudentDetailService
             }
             if ($statusFilter !== '' && $statusFilter !== 'all') {
                 if ($statusFilter === 'with_photo') {
-                    return !empty($att->checkin_photo_path) || !empty($att->checkout_photo_path);
+                    return ! empty($att->checkin_photo_path) || ! empty($att->checkout_photo_path);
                 }
                 if ($statusFilter === 'outside_radius') {
                     return $att->is_within_radius === false || $att->is_checkout_within_radius === false;
@@ -142,8 +142,10 @@ class StudentDetailService
                 if ($statusFilter === 'izin_sakit') {
                     return in_array($att->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
                 }
+
                 return $att->status === $statusFilter;
             }
+
             return true;
         })->values();
 
@@ -185,8 +187,10 @@ class StudentDetailService
                 if ($journalStatusFilter === 'revision') {
                     return in_array($j->status, ['revision', 'rejected'], true);
                 }
+
                 return $j->status === $journalStatusFilter;
             }
+
             return true;
         })->values();
 
@@ -288,8 +292,8 @@ class StudentDetailService
         $total = $attendances->count();
 
         $presentTotal = $hadir + $terlambat + $dinasLuar + $luarKantor;
-        $checkinPhotos = $attendances->filter(fn (Attendance $a) => !empty($a->checkin_photo_path))->count();
-        $checkoutPhotos = $attendances->filter(fn (Attendance $a) => !empty($a->checkout_photo_path))->count();
+        $checkinPhotos = $attendances->filter(fn (Attendance $a) => ! empty($a->checkin_photo_path))->count();
+        $checkoutPhotos = $attendances->filter(fn (Attendance $a) => ! empty($a->checkout_photo_path))->count();
         $missingCheckout = $attendances->filter(
             fn (Attendance $a) => $a->isPresentForJournal() && empty($a->checkout_time)
         )->count();

@@ -23,6 +23,12 @@ use App\Services\AttendanceService;
 use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class CompanyWorkGroupScheduleTest extends TestCase
@@ -30,17 +36,29 @@ class CompanyWorkGroupScheduleTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $kajurUser;
+
     protected User $dudiUser;
+
     protected User $studentUserA;
+
     protected User $studentUserB;
+
     protected Major $major;
+
     protected Major $otherMajor;
+
     protected Teacher $teacher;
+
     protected Company $company;
+
     protected StudentPkl $spklA;
+
     protected StudentPkl $spklB;
+
     protected PklPeriod $period;
 
     protected function setUp(): void
@@ -502,7 +520,7 @@ class CompanyWorkGroupScheduleTest extends TestCase
         $earlyRejected = false;
         try {
             $attendanceService->recordCheckOut($this->spklA, []);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $earlyRejected = true;
         }
         $this->assertTrue($earlyRejected, 'Check-out sebelum 06:00 pada shift malam harus ditolak.');
@@ -635,14 +653,14 @@ class CompanyWorkGroupScheduleTest extends TestCase
         $this->assertStringContainsString('spreadsheetml', (string) $exportResponse->headers->get('content-type'));
 
         // 2. Bangun file Excel berformat mirip gambar (judul GROUP A / GROUP B + sel berwarna tanpa teks)
-        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setCellValue('A1', 'JADWAL PRAKTEK KERJA LAPANGAN');
         $sheet->setCellValue('A2', 'BULAN : DESEMBER 2026');
         $sheet->setCellValue('A3', 'NAMA');
         $sheet->setCellValue('B3', 'ASAL SEKOLAH');
         for ($d = 1; $d <= 31; $d++) {
-            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(2 + $d);
+            $col = Coordinate::stringFromColumnIndex(2 + $d);
             $sheet->setCellValue("{$col}3", $d);
         }
 
@@ -660,34 +678,35 @@ class CompanyWorkGroupScheduleTest extends TestCase
 
         $sundays = [6, 13, 20, 27];
         for ($d = 1; $d <= 31; $d++) {
-            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(2 + $d);
+            $col = Coordinate::stringFromColumnIndex(2 + $d);
             if (in_array($d, $sundays, true)) {
                 foreach ([4, 5, 6, 7] as $r) {
                     $sheet->getStyle("{$col}{$r}")->getFill()
-                        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                        ->setFillType(Fill::FILL_SOLID)
                         ->getStartColor()->setRGB('FF6B6B');
                 }
+
                 continue;
             }
 
             if ($d % 2 === 1 || $d === 2) {
                 $sheet->getStyle("{$col}5")->getFill()
-                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('8EA9DB');
             }
             if ($d % 2 === 0) {
                 $sheet->getStyle("{$col}7")->getFill()
-                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('F4B084');
             }
         }
 
-        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_matrix_import_' . uniqid() . '.xlsx';
-        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $tmpPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'test_matrix_import_'.uniqid().'.xlsx';
+        $writer = new Xlsx($spreadsheet);
         $writer->save($tmpPath);
 
         try {
-            $uploaded = new \Illuminate\Http\UploadedFile(
+            $uploaded = new UploadedFile(
                 $tmpPath,
                 'jadwal_desember_2026.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

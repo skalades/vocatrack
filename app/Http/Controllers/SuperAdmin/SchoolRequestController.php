@@ -11,16 +11,15 @@ use App\Models\School;
 use App\Models\SchoolRequest;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Notifications\DemoRequestSubmittedNotification;
 use App\Services\AuditLogService;
 use App\Services\SubscriptionService;
-use App\Notifications\DemoRequestSubmittedNotification;
 use App\Services\TenantProvisioningService;
-use Illuminate\Support\Facades\Notification;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
 class SchoolRequestController extends Controller
 {
@@ -43,10 +42,10 @@ class SchoolRequestController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('school_name', 'like', "%{$search}%")
-                  ->orWhere('npsn', 'like', "%{$search}%")
-                  ->orWhere('contact_name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('npsn', 'like', "%{$search}%")
+                    ->orWhere('contact_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
@@ -152,7 +151,7 @@ class SchoolRequestController extends Controller
     {
         abort_unless(LandingController::ENABLED, 404);
 
-        $demoUrl = route('landing') . '#demo';
+        $demoUrl = route('landing').'#demo';
         $success = 'Terima kasih! Permohonan demo berhasil dikirim. Tim VokaTrack akan menghubungi Anda melalui kontak yang terdaftar.';
 
         // Honeypot anti-bot: kolom tersembunyi yang tidak pernah diisi manusia.
@@ -227,21 +226,21 @@ class SchoolRequestController extends Controller
     {
         $digits = preg_replace('/\D+/', '', self::demoWhatsappNumber());
         if (str_starts_with($digits, '0')) {
-            $digits = '62' . substr($digits, 1);
+            $digits = '62'.substr($digits, 1);
         }
 
         $lines = array_filter([
             'Halo tim VokaTrack, saya ingin mengajukan demo.',
             '',
-            'Sekolah: ' . $data['school_name'],
-            'NPSN: ' . $data['npsn'],
-            'Penanggung jawab: ' . $data['contact_name'],
-            'WhatsApp: ' . $data['phone'],
-            'Email: ' . $data['email'],
-            !empty($data['estimated_students']) ? 'Perkiraan siswa PKL: ' . $data['estimated_students'] : null,
-            !empty($data['notes']) ? 'Catatan: ' . $data['notes'] : null,
+            'Sekolah: '.$data['school_name'],
+            'NPSN: '.$data['npsn'],
+            'Penanggung jawab: '.$data['contact_name'],
+            'WhatsApp: '.$data['phone'],
+            'Email: '.$data['email'],
+            ! empty($data['estimated_students']) ? 'Perkiraan siswa PKL: '.$data['estimated_students'] : null,
+            ! empty($data['notes']) ? 'Catatan: '.$data['notes'] : null,
         ], fn ($line) => $line !== null);
 
-        return 'https://wa.me/' . $digits . '?text=' . rawurlencode(implode("\n", $lines));
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode(implode("\n", $lines));
     }
 }

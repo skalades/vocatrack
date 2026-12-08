@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class IncidentReport extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $fillable = [
         'school_id',
@@ -44,7 +45,7 @@ class IncidentReport extends Model
         return $this->belongsTo(StudentPkl::class);
     }
 
-    public function student(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
+    public function student(): HasOneThrough
     {
         return $this->hasOneThrough(
             Student::class,
@@ -56,7 +57,7 @@ class IncidentReport extends Model
         );
     }
 
-    public function company(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
+    public function company(): HasOneThrough
     {
         return $this->hasOneThrough(
             Company::class,

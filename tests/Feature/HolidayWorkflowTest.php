@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Console\Commands\EvaluateDailyAbsence;
-use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\PklPeriod;
@@ -14,7 +12,6 @@ use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
-use App\Services\HolidayService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -24,6 +21,7 @@ class HolidayWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
 
     protected function setUp(): void

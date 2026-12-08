@@ -10,10 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class AttendanceMassOverride extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const SCOPE_CHECKIN = 'checkin';
+
     public const SCOPE_CHECKOUT = 'checkout';
+
     public const SCOPE_FULL = 'full';
 
     public const SCOPE_LABELS = [

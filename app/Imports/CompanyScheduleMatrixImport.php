@@ -8,6 +8,7 @@ use App\Models\CompanyWorkGroup;
 use App\Models\StudentPkl;
 use App\Services\StudentScheduleService;
 use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -41,8 +42,8 @@ class CompanyScheduleMatrixImport
         $sheet = $spreadsheet->getActiveSheet();
 
         $layout = $this->detectMatrixLayout($sheet, $monthStart->daysInMonth);
-        if (!$layout) {
-            throw new \InvalidArgumentException('Format matriks Excel tidak dikenali. Pastikan terdapat kolom NAMA dan kolom tanggal 1 s.d. ' . $monthStart->daysInMonth . '.');
+        if (! $layout) {
+            throw new \InvalidArgumentException('Format matriks Excel tidak dikenali. Pastikan terdapat kolom NAMA dan kolom tanggal 1 s.d. '.$monthStart->daysInMonth.'.');
         }
 
         $placements = StudentPkl::withoutGlobalScopes()
@@ -92,6 +93,7 @@ class CompanyScheduleMatrixImport
             // Deteksi baris judul grup seperti "GROUP A", "GROUP B", "SHIFT PAGI"
             if ($this->looksLikeGroupHeading($sheet, $row, $rawName, $layout['day_cols'])) {
                 $currentSectionGroup = $rawName;
+
                 continue;
             }
 
@@ -103,8 +105,9 @@ class CompanyScheduleMatrixImport
                 $spkl = $byName[$norm] ?? $this->fuzzyMatchPlacement($norm, $byName);
             }
 
-            if (!$spkl) {
+            if (! $spkl) {
                 $unmatchedNames[] = $rawName;
+
                 continue;
             }
 
@@ -129,7 +132,7 @@ class CompanyScheduleMatrixImport
                 $groupKey = mb_strtolower(trim($groupName));
                 $group = $existingGroups->get($groupKey);
 
-                if (!$group && $autoCreateGroups) {
+                if (! $group && $autoCreateGroups) {
                     $inferredType = $this->inferScheduleType($dayStatuses, $monthStart);
                     $color = $colorPalette[$existingGroups->count() % count($colorPalette)];
                     $group = CompanyWorkGroup::create([
@@ -147,7 +150,7 @@ class CompanyScheduleMatrixImport
 
                 if ($group) {
                     $activeAtStart = $this->scheduleService->resolveActiveAssignment($spkl, $monthStart);
-                    if (!$activeAtStart || (int) $activeAtStart->work_group_id !== (int) $group->id) {
+                    if (! $activeAtStart || (int) $activeAtStart->work_group_id !== (int) $group->id) {
                         $this->scheduleService->assignWorkGroup(
                             $spkl,
                             $group,
@@ -206,7 +209,7 @@ class CompanyScheduleMatrixImport
     protected function detectMatrixLayout(Worksheet $sheet, int $daysInMonth): ?array
     {
         $maxScanRows = min(20, $sheet->getHighestRow());
-        $highestColIdx = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+        $highestColIdx = Coordinate::columnIndexFromString($sheet->getHighestColumn());
 
         for ($row = 1; $row <= $maxScanRows; $row++) {
             $nameCol = null;
@@ -226,7 +229,7 @@ class CompanyScheduleMatrixImport
                     $groupCol = $col;
                 } elseif (ctype_digit($val)) {
                     $num = (int) $val;
-                    if ($num >= 1 && $num <= 31 && !isset($dayCols[$num])) {
+                    if ($num >= 1 && $num <= 31 && ! isset($dayCols[$num])) {
                         $dayCols[$num] = $col;
                     }
                 }
@@ -256,7 +259,7 @@ class CompanyScheduleMatrixImport
     protected function looksLikeGroupHeading(Worksheet $sheet, int $row, string $rawName, array $dayCols): bool
     {
         $upper = mb_strtoupper($rawName);
-        if (!preg_match('/^(GROUP|GRUP|SHIFT)\b/', $upper)) {
+        if (! preg_match('/^(GROUP|GRUP|SHIFT)\b/', $upper)) {
             return false;
         }
 

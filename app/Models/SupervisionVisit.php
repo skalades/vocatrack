@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SupervisionVisit extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     public const ACTIVE_STAGES = [
         'monitoring_1' => 'Monitoring 1 (Bulan Ke-1)',

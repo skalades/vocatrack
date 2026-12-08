@@ -5,12 +5,14 @@ namespace App\Notifications;
 use App\Channels\WhatsAppChannel;
 use App\Models\AttendanceEscalation;
 use App\Notifications\Concerns\SendsWebPush;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushMessage;
 
-class AttendanceEscalationNotification extends Notification
+class AttendanceEscalationNotification extends Notification implements ShouldQueue
 {
-    use SendsWebPush;
+    use Queueable, SendsWebPush;
 
     public function __construct(
         public AttendanceEscalation $escalation
@@ -36,7 +38,7 @@ class AttendanceEscalationNotification extends Notification
             title: $payload['title'],
             body: $payload['message'],
             url: $payload['url'],
-            tag: 'escalation-' . $this->escalation->student_pkl_id . '-' . $this->escalation->date->toDateString(),
+            tag: 'escalation-'.$this->escalation->student_pkl_id.'-'.$this->escalation->date->toDateString(),
             actionTitle: 'Buka Monitoring',
             requireInteraction: true
         );
@@ -62,19 +64,19 @@ class AttendanceEscalationNotification extends Notification
         $adminName = $this->escalation->escalatedBy?->name ?? 'Admin Sekolah';
 
         $text = "🔔 *[VokaTrack — Pengingat Kepatuhan Siswa PKL]*\n"
-            . "Yth. Bapak/Ibu Guru Pembimbing,\n\n"
-            . "Mohon bantuannya untuk mengingatkan siswa bimbingan berikut:\n"
-            . "• *Siswa:* {$studentName} ({$className} - {$majorName})\n"
-            . "• *Kontak Siswa:* {$studentPhone}\n"
-            . "• *DU/DI:* {$companyName}\n"
-            . "• *Tanggal:* {$dateLabel}\n"
-            . "• *Status:* {$missingText}\n";
+            ."Yth. Bapak/Ibu Guru Pembimbing,\n\n"
+            ."Mohon bantuannya untuk mengingatkan siswa bimbingan berikut:\n"
+            ."• *Siswa:* {$studentName} ({$className} - {$majorName})\n"
+            ."• *Kontak Siswa:* {$studentPhone}\n"
+            ."• *DU/DI:* {$companyName}\n"
+            ."• *Tanggal:* {$dateLabel}\n"
+            ."• *Status:* {$missingText}\n";
 
-        if (!empty($this->escalation->note)) {
+        if (! empty($this->escalation->note)) {
             $text .= "• *Catatan Admin ({$adminName}):* {$this->escalation->note}\n";
         }
 
-        $text .= "\nSilakan cek detailnya di: " . route('guru.monitoring', ['date' => $this->escalation->date->toDateString()]);
+        $text .= "\nSilakan cek detailnya di: ".route('guru.monitoring', ['date' => $this->escalation->date->toDateString()]);
 
         return $text;
     }
@@ -94,7 +96,7 @@ class AttendanceEscalationNotification extends Notification
         $companyName = $spkl?->company?->name ?? 'DU/DI';
         $dateStr = $this->escalation->date->toDateString();
         $missingText = implode(', ', $this->escalation->missing_labels);
-        $notePart = !empty($this->escalation->note) ? " — Catatan: \"{$this->escalation->note}\"" : '';
+        $notePart = ! empty($this->escalation->note) ? " — Catatan: \"{$this->escalation->note}\"" : '';
 
         return [
             'type' => 'attendance_escalation',

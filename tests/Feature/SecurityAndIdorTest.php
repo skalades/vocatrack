@@ -21,17 +21,29 @@ class SecurityAndIdorTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUserA;
+
     protected Teacher $teacherA;
+
     protected User $teacherUserB;
+
     protected Teacher $teacherB;
+
     protected Company $companyA;
+
     protected User $superUserA;
+
     protected Supervisor $supervisorA;
+
     protected Company $companyB;
+
     protected User $superUserB;
+
     protected Supervisor $supervisorB;
+
     protected StudentPkl $spklA;
+
     protected AttendanceRequest $requestA;
 
     protected function setUp(): void
@@ -210,6 +222,7 @@ class SecurityAndIdorTest extends TestCase
         $response->assertNotFound();
         $this->assertTrue(password_verify('password', $this->spklA->student->user->fresh()->password));
     }
+
     public function test_teacher_cannot_process_request_of_another_teachers_student(): void
     {
         // Teacher B tries to approve Student A's attendance request (mentored by Teacher A)
@@ -271,7 +284,7 @@ class SecurityAndIdorTest extends TestCase
         $this->companyA->update(['is_pkl_started' => true]);
 
         // Attempting to send a malicious php or exe base64 string
-        $maliciousBase64 = 'data:image/php;base64,' . base64_encode('<?php echo "exploit";');
+        $maliciousBase64 = 'data:image/php;base64,'.base64_encode('<?php echo "exploit";');
 
         $response = $this->actingAs($studentUser)->post(
             route('student.checkin'),

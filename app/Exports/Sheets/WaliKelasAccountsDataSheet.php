@@ -11,7 +11,7 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class WaliKelasAccountsDataSheet implements FromCollection, WithTitle, WithEvents, WithColumnFormatting
+class WaliKelasAccountsDataSheet implements FromCollection, WithColumnFormatting, WithEvents, WithTitle
 {
     use AppliesVokaTrackAccountSheet;
 

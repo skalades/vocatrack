@@ -47,7 +47,7 @@ class RunScheduledBackup extends Command
                 $this->info("[BACKUP] Terunggah ke disk '{$disk}': {$offsitePath}/{$backup['filename']}");
             }
 
-            if (!$this->option('no-prune')) {
+            if (! $this->option('no-prune')) {
                 foreach ((array) config('backup.managed_prefixes', [$autoPrefix]) as $managed) {
                     $this->pruneLocal($backups->backupDirectory(), $managed);
                     if (filled($disk)) {
@@ -79,7 +79,7 @@ class RunScheduledBackup extends Command
         AuditLogService::log(
             'backup_scheduled',
             'system',
-            "Cadangan otomatis {$backup['filename']} ({$backup['size_formatted']}) dibuat" . ($uploaded ? " dan diunggah ke '{$disk}'." : ' (lokal saja).')
+            "Cadangan otomatis {$backup['filename']} ({$backup['size_formatted']}) dibuat".($uploaded ? " dan diunggah ke '{$disk}'." : ' (lokal saja).')
         );
 
         $this->info('[BACKUP] Selesai.');
@@ -119,7 +119,7 @@ class RunScheduledBackup extends Command
 
         foreach (File::files($directory) as $file) {
             $name = $file->getFilename();
-            if (!str_starts_with($name, $autoPrefix . '_')) {
+            if (! str_starts_with($name, $autoPrefix.'_')) {
                 continue;
             }
             $ts = BackupRetentionPolicy::timestampFromFilename($name);
@@ -137,7 +137,7 @@ class RunScheduledBackup extends Command
 
         $files = array_values(array_filter(
             $storage->files($path),
-            fn ($file) => str_starts_with(basename($file), $autoPrefix . '_')
+            fn ($file) => str_starts_with(basename($file), $autoPrefix.'_')
         ));
 
         $toDelete = BackupRetentionPolicy::fromConfig()->filesToDelete($files);
@@ -145,7 +145,7 @@ class RunScheduledBackup extends Command
             $storage->delete($toDelete);
         }
 
-        $this->line("[BACKUP] Retensi off-site {$autoPrefix}: " . count($toDelete) . ' berkas lama dihapus, ' . (count($files) - count($toDelete)) . ' dipertahankan.');
+        $this->line("[BACKUP] Retensi off-site {$autoPrefix}: ".count($toDelete).' berkas lama dihapus, '.(count($files) - count($toDelete)).' dipertahankan.');
     }
 
     protected function recordStatus(string $status, ?string $filename, bool $uploaded, ?string $error): void

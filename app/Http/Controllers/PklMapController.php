@@ -51,7 +51,7 @@ class PklMapController extends Controller
     {
         $schoolId = $this->getSchoolId();
         $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
 
         $filters = [
             'date' => $request->get('date', now()->toDateString()),

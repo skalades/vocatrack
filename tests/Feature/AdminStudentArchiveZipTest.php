@@ -29,15 +29,25 @@ class AdminStudentArchiveZipTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected StudentPkl $placement;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Major $major;
+
     protected Company $company;
+
     protected PklPeriod $period;
+
     protected LearningObjective $lo;
 
     protected function setUp(): void
@@ -217,7 +227,7 @@ class AdminStudentArchiveZipTest extends TestCase
         $response->assertOk();
 
         $zipPath = $response->baseResponse->getFile()->getPathname();
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         $this->assertTrue($zip->open($zipPath) === true);
 
         $manifest = json_decode($zip->getFromName('manifest.json'), true);
@@ -235,8 +245,8 @@ class AdminStudentArchiveZipTest extends TestCase
     public function test_admin_can_import_zip_overwriting_alfa_and_auto_matching_nis(): void
     {
         // Build source ZIP archive resembling old-server export for NIS 2026001
-        $zipPath = tempnam(sys_get_temp_dir(), 'test_import_') . '.zip';
-        $zip = new ZipArchive();
+        $zipPath = tempnam(sys_get_temp_dir(), 'test_import_').'.zip';
+        $zip = new ZipArchive;
         $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         $manifest = [

@@ -35,7 +35,7 @@ class StudentMessageReceivedNotification extends Notification
             title: $payload['title'],
             body: $payload['message'],
             url: $payload['relative_url'] ?? $payload['url'],
-            tag: 'student-message-' . $this->studentMessage->student_pkl_id,
+            tag: 'student-message-'.$this->studentMessage->student_pkl_id,
             actionTitle: 'Buka Pesan',
             requireInteraction: false
         );
@@ -68,7 +68,7 @@ class StudentMessageReceivedNotification extends Notification
             $title = "Pesan Siswa: {$studentName}";
             $message = "{$prefix}{$snippet}";
             $url = route('adminsekolah.messages', ['spkl' => $spklId]);
-            $relativeUrl = '/admin-sekolah/pesan?spkl=' . $spklId;
+            $relativeUrl = '/admin-sekolah/pesan?spkl='.$spklId;
             $color = 'indigo';
         } else {
             $prefix = $templateLabel ? "[{$templateLabel}] " : '';
@@ -80,7 +80,7 @@ class StudentMessageReceivedNotification extends Notification
                 $message = "{$prefix}{$snippet}";
             }
             $url = route('guru.messages', ['spkl' => $spklId]);
-            $relativeUrl = '/guru/pesan?spkl=' . $spklId;
+            $relativeUrl = '/guru/pesan?spkl='.$spklId;
             $color = 'emerald';
         }
 

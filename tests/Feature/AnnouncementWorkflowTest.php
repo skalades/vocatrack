@@ -345,6 +345,7 @@ class AnnouncementWorkflowTest extends TestCase
 
         Notification::assertSentTo($assignedTeacherUser, AnnouncementPublishedNotification::class, function ($notification) use ($assignedTeacherUser) {
             $payload = $notification->toArray($assignedTeacherUser);
+
             return $payload['url'] === '/guru/announcements';
         });
         Notification::assertNotSentTo($studentUser, AnnouncementPublishedNotification::class);

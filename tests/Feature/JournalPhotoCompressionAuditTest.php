@@ -26,7 +26,9 @@ class JournalPhotoCompressionAuditTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $studentUser;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void
@@ -187,7 +189,7 @@ class JournalPhotoCompressionAuditTest extends TestCase
         $jpg = ob_get_clean();
         imagedestroy($im);
 
-        $base64 = 'data:image/jpeg;base64,' . base64_encode($jpg);
+        $base64 = 'data:image/jpeg;base64,'.base64_encode($jpg);
 
         $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
             'date' => Carbon::today()->toDateString(),

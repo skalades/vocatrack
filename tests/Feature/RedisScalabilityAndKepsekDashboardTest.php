@@ -23,6 +23,7 @@ class RedisScalabilityAndKepsekDashboardTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $kepsekUser;
 
     protected function setUp(): void

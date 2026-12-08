@@ -16,8 +16,8 @@ class DashboardController extends BaseAdminSekolahController
     public function dashboard()
     {
         $schoolId = $this->getSchoolId();
-        $totalStudents = Student::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();
-        $totalTeachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))->count();
+        $totalStudents = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))->count();
+        $totalTeachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))->count();
         $totalCompanies = Company::where('school_id', $schoolId)->count();
         $activePkl = StudentPkl::where('school_id', $schoolId)->where('status', 'active')->count();
         $unplottedStudents = max(0, $totalStudents - $activePkl);

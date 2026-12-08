@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Assessment;
-use App\Models\Certificate;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\PklPeriod;
@@ -15,7 +14,6 @@ use App\Models\SupervisionVisit;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\CertificateService;
-use App\Services\SupervisionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,12 +22,19 @@ class SupervisionAndCertificateTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected Company $company;
+
     protected PklPeriod $period;
+
     protected StudentPkl $studentPkl;
 
     protected function setUp(): void

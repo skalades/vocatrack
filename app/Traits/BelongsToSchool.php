@@ -2,8 +2,8 @@
 
 namespace App\Traits;
 
-use App\Scopes\SchoolScope;
 use App\Models\School;
+use App\Scopes\SchoolScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 

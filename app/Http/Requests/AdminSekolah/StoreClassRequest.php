@@ -21,7 +21,7 @@ class StoreClassRequest extends FormRequest
             'major_id' => ['required', Rule::exists('majors', 'id')->where('school_id', $schoolId)],
             'homeroom_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
             ],
             'name' => [
                 'required', 'string', 'max:50',

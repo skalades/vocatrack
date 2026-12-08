@@ -2,7 +2,7 @@
 <html lang="id" class="h-full bg-slate-200">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <x-reverb-meta />
     <title>{{ $title ?? 'VokaTrack Siswa — Portal PKL' }}</title>
@@ -56,10 +56,10 @@
       data-push-status-url="{{ route('push-subscriptions.status') }}"
       data-push-test-url="{{ route('push-subscriptions.test') }}"
       data-app-timezone="{{ config('app.timezone') }}"
-      class="min-h-screen bg-slate-200/80 antialiased selection:bg-[#C6F26B] selection:text-[#0B2B25] flex justify-center">
+      class="min-h-screen bg-slate-200/80 antialiased selection:bg-lime-accent selection:text-forest flex justify-center">
 
     <!-- Mobile App Container (Viewport 390px - 420px, Centered on desktop) -->
-    <div data-student-shell class="w-full max-w-[420px] min-h-screen flex flex-col bg-[#F1F4EC] text-[#10211D] relative shadow-2xl overflow-x-hidden pb-24">
+    <div data-student-shell class="w-full max-w-[420px] min-h-screen flex flex-col bg-cream-bg text-[#10211D] relative shadow-2xl overflow-x-hidden pb-24">
 
         <!-- Sticky Impersonation Warning Header for Mobile -->
         @if(app(\App\Services\ImpersonationService::class)->isImpersonating())
@@ -83,7 +83,7 @@
 
         <!-- Sticky Generic Header for Secondary Pages (Profile, Announcements, Incidents) -->
         @if(!request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']))
-            <header class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-[#0B2B25] text-white shadow-sm">
+            <header class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-forest text-white shadow-sm">
                 <div class="flex items-center space-x-3">
                     <a href="{{ route('student.home') }}" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">

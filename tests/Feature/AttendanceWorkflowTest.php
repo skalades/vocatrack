@@ -102,7 +102,7 @@ class AttendanceWorkflowTest extends TestCase
 
     public function test_haversine_distance_calculation(): void
     {
-        $service = new AttendanceService();
+        $service = new AttendanceService;
 
         // Distance between Monas (-6.175392, 106.827153) and Bundaran HI (-6.195034, 106.823038) ~ 2.2 km
         $distance = $service->calculateHaversineDistance(-6.175392, 106.827153, -6.195034, 106.823038);
@@ -117,7 +117,7 @@ class AttendanceWorkflowTest extends TestCase
 
         try {
             $env = $this->setupEnvironment();
-            $service = new AttendanceService();
+            $service = new AttendanceService;
 
             // 1. Within radius (same exact coordinates)
             $attendance = $service->recordCheckIn($env['spkl'], [

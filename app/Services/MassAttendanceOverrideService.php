@@ -111,8 +111,8 @@ class MassAttendanceOverrideService
                                 ? $evaluation['schedule']['work_group']->name
                                 : 'Reguler';
                             if ($workHours) {
-                                $shiftText .= ' (' . substr((string) ($workHours['checkin_start'] ?? '07:30'), 0, 5)
-                                    . '-' . substr((string) ($workHours['checkout_start'] ?? '16:00'), 0, 5) . ')';
+                                $shiftText .= ' ('.substr((string) ($workHours['checkin_start'] ?? '07:30'), 0, 5)
+                                    .'-'.substr((string) ($workHours['checkout_start'] ?? '16:00'), 0, 5).')';
                             }
 
                             $sampleStudents[] = [
@@ -249,10 +249,11 @@ class MassAttendanceOverrideService
                             $context['schedule_preload']
                         );
 
-                        if (!$evaluation['eligible']) {
+                        if (! $evaluation['eligible']) {
                             $skippedCount++;
                             $reasonKey = $evaluation['skip_reason'];
                             $breakdown[$reasonKey] = ($breakdown[$reasonKey] ?? 0) + 1;
+
                             continue;
                         }
 
@@ -295,7 +296,7 @@ class MassAttendanceOverrideService
                         } elseif ($action === 'override_checkout') {
                             $effectiveCheckout = $customCheckout ?? $defaultCheckout;
                             if (
-                                !$isCrossDay
+                                ! $isCrossDay
                                 && $existing?->checkin_time !== null
                                 && $effectiveCheckout < $existing->checkin_time
                             ) {
@@ -318,7 +319,7 @@ class MassAttendanceOverrideService
                             // override_full (belum absen / alfa -> masuk + pulang sekaligus)
                             $effectiveCheckin = $customCheckin ?? $defaultCheckin;
                             $effectiveCheckout = $customCheckout ?? $defaultCheckout;
-                            if (!$isCrossDay && $effectiveCheckout < $effectiveCheckin) {
+                            if (! $isCrossDay && $effectiveCheckout < $effectiveCheckin) {
                                 $effectiveCheckout = $effectiveCheckin;
                             }
 
@@ -469,7 +470,7 @@ class MassAttendanceOverrideService
                 $attId = $item['attendance_id'] ?? null;
                 /** @var ?Attendance $attendance */
                 $attendance = $attId ? $attendances->get($attId) : null;
-                if (!$attendance) {
+                if (! $attendance) {
                     continue;
                 }
 
@@ -478,12 +479,14 @@ class MassAttendanceOverrideService
 
                 if ($wasCreated) {
                     // Jangan hapus jika siswa sudah sempat merekam foto selfie (misal checkout asli) setelah override masuk
-                    if (!empty($attendance->checkin_photo_path) || !empty($attendance->checkout_photo_path)) {
+                    if (! empty($attendance->checkin_photo_path) || ! empty($attendance->checkout_photo_path)) {
                         $preserved++;
+
                         continue;
                     }
                     $attendance->delete();
                     $deleted++;
+
                     continue;
                 }
 
@@ -504,7 +507,7 @@ class MassAttendanceOverrideService
                     ];
 
                     // Jika setelah override masuk siswa melakukan checkout mandiri dengan foto, pertahankan data checkoutnya
-                    if (($item['action'] ?? null) === 'override_checkin' && !empty($attendance->checkout_photo_path)) {
+                    if (($item['action'] ?? null) === 'override_checkin' && ! empty($attendance->checkout_photo_path)) {
                         unset(
                             $restorePayload['checkout_time'],
                             $restorePayload['is_checkout_within_radius'],
@@ -531,7 +534,7 @@ class MassAttendanceOverrideService
             AuditLogService::log(
                 'attendance_mass_override_revoke',
                 'attendance',
-                "Admin Sekolah {$adminName} membatalkan override massal ({$lockedBatch->scope_label}) tanggal {$dateString}. Dihapus: {$deleted}, Dipulihkan: {$restored}, Dipertahankan: {$preserved}." . ($cleanReason !== '' ? " Alasan: {$cleanReason}" : ''),
+                "Admin Sekolah {$adminName} membatalkan override massal ({$lockedBatch->scope_label}) tanggal {$dateString}. Dihapus: {$deleted}, Dipulihkan: {$restored}, Dipertahankan: {$preserved}.".($cleanReason !== '' ? " Alasan: {$cleanReason}" : ''),
                 $school,
                 $admin,
                 ['mass_override_id' => $lockedBatch->id, 'affected_count' => $lockedBatch->affected_count],
@@ -581,12 +584,12 @@ class MassAttendanceOverrideService
         ?AttendanceRequest $approvedRequest,
         array $schedulePreload
     ): array {
-        if (!$spkl->coversDate($carbonDate)) {
+        if (! $spkl->coversDate($carbonDate)) {
             return ['eligible' => false, 'action' => null, 'skip_reason' => 'outside_period', 'schedule' => null];
         }
 
         $company = $spkl->company;
-        if (!$company || !$company->is_pkl_started) {
+        if (! $company || ! $company->is_pkl_started) {
             return ['eligible' => false, 'action' => null, 'skip_reason' => 'pkl_not_started', 'schedule' => null];
         }
 
@@ -596,7 +599,7 @@ class MassAttendanceOverrideService
             'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
         ]);
 
-        if (!empty($schedule['is_effective_holiday'])) {
+        if (! empty($schedule['is_effective_holiday'])) {
             return ['eligible' => false, 'action' => null, 'skip_reason' => 'holiday', 'schedule' => $schedule];
         }
 
@@ -606,12 +609,12 @@ class MassAttendanceOverrideService
 
         // Hormati siswa yang memang sedang izin, sakit, atau dinas luar/luar kantor
         $isLeaveOrFieldDuty = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
-        if ($isLeaveOrFieldDuty || (!$attendance && $approvedRequest !== null)) {
+        if ($isLeaveOrFieldDuty || (! $attendance && $approvedRequest !== null)) {
             return ['eligible' => false, 'action' => null, 'skip_reason' => 'on_leave', 'schedule' => $schedule];
         }
 
         $hasValidCheckout = $attendance
-            && !empty($attendance->checkout_time)
+            && ! empty($attendance->checkout_time)
             && $attendance->checkout_time !== '00:00:00';
         $isCheckedIn = $attendance && in_array($attendance->status, ['hadir', 'terlambat'], true);
 
@@ -624,7 +627,7 @@ class MassAttendanceOverrideService
         }
 
         if ($scope === AttendanceMassOverride::SCOPE_CHECKOUT) {
-            if (!$isCheckedIn) {
+            if (! $isCheckedIn) {
                 return ['eligible' => false, 'action' => null, 'skip_reason' => 'missing_checkin', 'schedule' => $schedule];
             }
             if ($hasValidCheckout) {
@@ -639,7 +642,7 @@ class MassAttendanceOverrideService
             return ['eligible' => false, 'action' => null, 'skip_reason' => 'already_recorded', 'schedule' => $schedule];
         }
 
-        if ($isCheckedIn && !$hasValidCheckout) {
+        if ($isCheckedIn && ! $hasValidCheckout) {
             // Sudah absen masuk normal -> lengkapi pulangnya saja tanpa merusak jam/foto masuk asli
             return ['eligible' => true, 'action' => 'override_checkout', 'skip_reason' => null, 'schedule' => $schedule];
         }
@@ -733,7 +736,7 @@ class MassAttendanceOverrideService
     protected function resolveValidatedScope(?string $scope): string
     {
         $valid = array_keys(AttendanceMassOverride::SCOPE_LABELS);
-        if (!$scope || !in_array($scope, $valid, true)) {
+        if (! $scope || ! in_array($scope, $valid, true)) {
             throw ValidationException::withMessages([
                 'scope' => 'Cakupan override massal tidak valid.',
             ]);
@@ -782,13 +785,13 @@ class MassAttendanceOverrideService
 
     protected function normalizeScheduleTime(?string $value, string $fallback): string
     {
-        if (!$value) {
+        if (! $value) {
             return $fallback;
         }
 
         $trimmed = trim($value);
         if (strlen($trimmed) === 5) {
-            return $trimmed . ':00';
+            return $trimmed.':00';
         }
 
         return strlen($trimmed) >= 8 ? substr($trimmed, 0, 8) : $fallback;
@@ -834,7 +837,7 @@ class MassAttendanceOverrideService
     protected function mergeOverrideNotes(?string $existingNotes, string $overrideTag, string $scope): string
     {
         $base = trim($overrideTag);
-        if (!is_string($existingNotes) || trim($existingNotes) === '') {
+        if (! is_string($existingNotes) || trim($existingNotes) === '') {
             return $base;
         }
 
@@ -848,9 +851,9 @@ class MassAttendanceOverrideService
         }
 
         if ($scope === 'checkout') {
-            return implode(' | ', $segments) . ' | ' . $base;
+            return implode(' | ', $segments).' | '.$base;
         }
 
-        return $base . ' | ' . implode(' | ', $segments);
+        return $base.' | '.implode(' | ', $segments);
     }
 }

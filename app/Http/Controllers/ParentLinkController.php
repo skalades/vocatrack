@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Major;
-use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Teacher;
+use App\Models\User;
 use App\Services\ParentMonitoringService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,22 +47,7 @@ class ParentLinkController extends Controller
         $filterOptions = $this->parentService->getFilterOptions($schoolId);
 
         $query = $this->parentService->getStudentsQuery($schoolId, $filters);
-
-        // Ringkasan KPI Skalabel
-        $baseStatQuery = $this->parentService->getStudentsQuery($schoolId, [
-            'major_id' => $filters['major_id'],
-            'class_id' => $filters['class_id'],
-        ]);
-
-        $stats = [
-            'total' => (clone $baseStatQuery)->count(),
-            'has_token' => (clone $baseStatQuery)->whereNotNull('parent_token')->where('parent_token', '!=', '')->count(),
-            'missing_token' => (clone $baseStatQuery)->where(function ($q) {
-                $q->whereNull('parent_token')->orWhere('parent_token', '');
-            })->count(),
-            'active_portal' => (clone $baseStatQuery)->where('is_parent_portal_active', true)->whereNotNull('parent_token')->where('parent_token', '!=', '')->count(),
-            'inactive_portal' => (clone $baseStatQuery)->where('is_parent_portal_active', false)->count(),
-        ];
+        $stats = $this->computeStats($schoolId, $filters);
 
         $students = $query->latest('students.id')->paginate(20)->withQueryString();
 
@@ -113,6 +98,7 @@ class ParentLinkController extends Controller
         }
 
         $verb = $force ? 'diperbarui / dibuat ulang' : 'dibuat';
+
         return back()->with('success', "Berhasil! Sebanyak {$count} tautan monitoring orang tua siswa telah {$verb}.");
     }
 
@@ -137,6 +123,7 @@ class ParentLinkController extends Controller
         );
 
         $statusText = $isActive ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal monitoring orang tua untuk {$count} siswa berhasil {$statusText}.");
     }
 
@@ -180,13 +167,13 @@ class ParentLinkController extends Controller
         $schoolId = $this->getSchoolId();
         abort_if($student->user->school_id !== $schoolId, 403, 'Akses ditolak.');
 
-        $newState = !$student->is_parent_portal_active;
+        $newState = ! $student->is_parent_portal_active;
         $this->parentService->togglePortal($student, $newState);
 
         $msg = $newState ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal orang tua untuk {$student->user->name} berhasil {$msg}.");
     }
-
 
     /**
      * -------------------------------------------------------------
@@ -201,7 +188,7 @@ class ParentLinkController extends Controller
     {
         $schoolId = $this->getSchoolId();
         $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
 
         $filters = [
             'scope' => $request->get('scope', 'bimbingan'), // bimbingan | all
@@ -216,23 +203,7 @@ class ParentLinkController extends Controller
 
         $teacherId = $filters['scope'] === 'bimbingan' ? $teacher->id : null;
         $query = $this->parentService->getStudentsQuery($schoolId, $filters, $teacherId);
-
-        // Ringkasan KPI Skalabel
-        $baseStatQuery = $this->parentService->getStudentsQuery($schoolId, [
-            'scope' => $filters['scope'],
-            'major_id' => $filters['major_id'],
-            'class_id' => $filters['class_id'],
-        ], $teacherId);
-
-        $stats = [
-            'total' => (clone $baseStatQuery)->count(),
-            'has_token' => (clone $baseStatQuery)->whereNotNull('parent_token')->where('parent_token', '!=', '')->count(),
-            'missing_token' => (clone $baseStatQuery)->where(function ($q) {
-                $q->whereNull('parent_token')->orWhere('parent_token', '');
-            })->count(),
-            'active_portal' => (clone $baseStatQuery)->where('is_parent_portal_active', true)->whereNotNull('parent_token')->where('parent_token', '!=', '')->count(),
-            'inactive_portal' => (clone $baseStatQuery)->where('is_parent_portal_active', false)->count(),
-        ];
+        $stats = $this->computeStats($schoolId, $filters, $teacherId);
 
         $students = $query->latest('students.id')->paginate(20)->withQueryString();
 
@@ -254,7 +225,7 @@ class ParentLinkController extends Controller
     {
         $schoolId = $this->getSchoolId();
         $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
 
         $request->validate([
             'mode' => ['required', 'in:selected,filter'],
@@ -267,7 +238,9 @@ class ParentLinkController extends Controller
         ]);
 
         $force = (bool) $request->input('force_regenerate', false);
-        $teacherId = $request->input('scope', 'bimbingan') === 'bimbingan' ? $teacher->id : null;
+        $allowAllScope = $request->input('scope', 'bimbingan') === 'all'
+            && $this->canGuruMutateAcrossScope(Auth::user(), $teacher);
+        $teacherId = $allowAllScope ? null : $teacher->id;
 
         if ($request->input('mode') === 'selected') {
             $count = $this->parentService->batchGenerateTokens(
@@ -291,6 +264,7 @@ class ParentLinkController extends Controller
         }
 
         $verb = $force ? 'diperbarui / dibuat ulang' : 'dibuat';
+
         return back()->with('success', "Berhasil! Sebanyak {$count} tautan monitoring orang tua siswa telah {$verb}.");
     }
 
@@ -301,7 +275,7 @@ class ParentLinkController extends Controller
     {
         $schoolId = $this->getSchoolId();
         $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
 
         $request->validate([
             'student_ids' => ['required', 'array'],
@@ -311,7 +285,9 @@ class ParentLinkController extends Controller
         ]);
 
         $isActive = (bool) $request->input('is_active');
-        $teacherId = $request->input('scope', 'bimbingan') === 'bimbingan' ? $teacher->id : null;
+        $allowAllScope = $request->input('scope', 'bimbingan') === 'all'
+            && $this->canGuruMutateAcrossScope(Auth::user(), $teacher);
+        $teacherId = $allowAllScope ? null : $teacher->id;
 
         $count = $this->parentService->batchTogglePortal(
             $request->input('student_ids'),
@@ -321,6 +297,7 @@ class ParentLinkController extends Controller
         );
 
         $statusText = $isActive ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal monitoring orang tua untuk {$count} siswa berhasil {$statusText}.");
     }
 
@@ -331,7 +308,7 @@ class ParentLinkController extends Controller
     {
         $schoolId = $this->getSchoolId();
         $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
 
         $filters = [
             'scope' => $request->get('scope', 'bimbingan'),
@@ -354,11 +331,13 @@ class ParentLinkController extends Controller
     public function guruRegenerateSingle(Student $student)
     {
         $schoolId = $this->getSchoolId();
-        $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        $user = Auth::user();
+        $teacher = $user->teacher;
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
         abort_if($student->user->school_id !== $schoolId, 403, 'Akses ditolak.');
+        abort_unless($this->canGuruMutateStudent($user, $teacher, $student), 403, 'Akses ditolak: Anda hanya dapat memperbarui tautan siswa bimbingan Anda.');
 
-        $newToken = $this->parentService->regenerateToken($student);
+        $this->parentService->regenerateToken($student);
 
         return back()->with('success', "Tautan monitoring orang tua untuk {$student->user->name} berhasil diperbarui.");
     }
@@ -369,15 +348,28 @@ class ParentLinkController extends Controller
     public function guruToggleSingle(Request $request, Student $student)
     {
         $schoolId = $this->getSchoolId();
-        $teacher = Auth::user()->teacher;
-        abort_if(!$teacher, 403, 'Profil guru tidak ditemukan.');
+        $user = Auth::user();
+        $teacher = $user->teacher;
+        abort_if(! $teacher, 403, 'Profil guru tidak ditemukan.');
         abort_if($student->user->school_id !== $schoolId, 403, 'Akses ditolak.');
+        abort_unless($this->canGuruMutateStudent($user, $teacher, $student), 403, 'Akses ditolak: Anda hanya dapat mengubah status portal siswa bimbingan Anda.');
 
-        $newState = !$student->is_parent_portal_active;
+        $newState = ! $student->is_parent_portal_active;
         $this->parentService->togglePortal($student, $newState);
 
         $msg = $newState ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal orang tua untuk {$student->user->name} berhasil {$msg}.");
+    }
+
+    protected function canGuruMutateAcrossScope(User $user, Teacher $teacher): bool
+    {
+        return (bool) $teacher->is_wakasek || $user->isKajur() || $user->isWaliKelas();
+    }
+
+    protected function canGuruMutateStudent(User $user, Teacher $teacher, Student $student): bool
+    {
+        return $user->can('manageParentLink', $student);
     }
 
     protected function computeStats(int $schoolId, array $filters, ?int $teacherId = null, ?array $allowedClassIds = null): array
@@ -404,7 +396,6 @@ class ParentLinkController extends Controller
      * BAGIAN WALI KELAS
      * -------------------------------------------------------------
      */
-
     public function walikelasIndex(Request $request)
     {
         $schoolId = $this->getSchoolId();
@@ -476,6 +467,7 @@ class ParentLinkController extends Controller
         }
 
         $verb = $force ? 'diperbarui / dibuat ulang' : 'dibuat';
+
         return back()->with('success', "Berhasil! Sebanyak {$count} tautan monitoring orang tua siswa telah {$verb}.");
     }
 
@@ -501,6 +493,7 @@ class ParentLinkController extends Controller
         );
 
         $statusText = $isActive ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal monitoring orang tua untuk {$count} siswa berhasil {$statusText}.");
     }
 
@@ -539,10 +532,11 @@ class ParentLinkController extends Controller
         $classIds = Auth::user()->homeroom_class_ids;
         abort_unless($student->user->school_id === $schoolId && in_array((int) $student->class_id, $classIds, true), 403, 'Akses ditolak.');
 
-        $newState = !$student->is_parent_portal_active;
+        $newState = ! $student->is_parent_portal_active;
         $this->parentService->togglePortal($student, $newState);
 
         $msg = $newState ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akses portal orang tua untuk {$student->user->name} berhasil {$msg}.");
     }
 }

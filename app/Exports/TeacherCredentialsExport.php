@@ -26,7 +26,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
         $schoolName = $school?->name ?? 'Sekolah';
 
         $majorFilterName = 'Semua Jurusan';
-        if (!empty($this->filters['major']) && $this->filters['major'] !== 'all') {
+        if (! empty($this->filters['major']) && $this->filters['major'] !== 'all') {
             if ($this->filters['major'] === 'lintas') {
                 $majorFilterName = 'Lintas Jurusan';
             } else {
@@ -37,7 +37,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
             }
         }
 
-        $query = Teacher::whereHas('user', fn($q) => $q->where('school_id', $this->schoolId))
+        $query = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $this->schoolId))
             ->with(['user.profile', 'majors', 'headedMajors', 'studentPkls'])
             ->applyAdminFilters($this->filters['search'] ?? null, $this->filters['major'] ?? null);
 
@@ -46,7 +46,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
         $meta = [
             'school_name' => $schoolName,
             'major_name' => $majorFilterName,
-            'downloaded_at' => now()->translatedFormat('d F Y, H:i') . ' WIB',
+            'downloaded_at' => now()->translatedFormat('d F Y, H:i').' WIB',
         ];
 
         $sheets = [
@@ -60,7 +60,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
         ];
 
         // 1. If filtered specifically by major
-        if (!empty($this->filters['major']) && $this->filters['major'] !== 'all') {
+        if (! empty($this->filters['major']) && $this->filters['major'] !== 'all') {
             if ($this->filters['major'] === 'lintas') {
                 $title = self::sanitizeSheetTitle('Lintas Jurusan', $usedTitles);
                 $sheets[] = new MajorTeachersSheet(null, $teachers, $title, $meta);
@@ -72,6 +72,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
                     $sheets[] = new MajorTeachersSheet($selectedMajor, $teachers, $title, $meta);
                 }
             }
+
             return $sheets;
         }
 
@@ -120,7 +121,7 @@ class TeacherCredentialsExport implements WithMultipleSheets
         while (in_array(mb_strtolower($finalTitle), $usedTitles, true)) {
             $suffix = " ({$counter})";
             $allowedBaseLength = 31 - mb_strlen($suffix);
-            $finalTitle = mb_substr($base, 0, max(1, $allowedBaseLength)) . $suffix;
+            $finalTitle = mb_substr($base, 0, max(1, $allowedBaseLength)).$suffix;
             $counter++;
         }
 

@@ -45,10 +45,10 @@ class CompanyController extends BaseAdminSekolahController
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('contact_person', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%")
-                  ->orWhereHas('studentPkls.teacher.user', fn($tq) => $tq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('studentPkls.student.user', fn($sq) => $sq->where('name', 'like', "%{$search}%"));
+                    ->orWhere('contact_person', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhereHas('studentPkls.teacher.user', fn ($tq) => $tq->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('studentPkls.student.user', fn ($sq) => $sq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -57,18 +57,18 @@ class CompanyController extends BaseAdminSekolahController
             if ($selectedMajor === 'lintas') {
                 $query->doesntHave('majors');
             } else {
-                $query->whereHas('majors', fn($q) => $q->where('majors.id', $selectedMajor));
+                $query->whereHas('majors', fn ($q) => $q->where('majors.id', $selectedMajor));
             }
         }
 
         $companies = $query->latest()->paginate(10)->withQueryString();
         $reopenCompanyId = session('reopen_company_id') ?? $request->old('_reopen_company_id') ?? $request->query('edit_company');
         $reopenCompanyTab = session('reopen_company_tab') ?? $request->old('_reopen_company_tab') ?? $request->query('tab', 'tab-profile');
-        if (!in_array($reopenCompanyTab, ['tab-profile', 'tab-students', 'tab-teachers', 'tab-mentors'], true)) {
+        if (! in_array($reopenCompanyTab, ['tab-profile', 'tab-students', 'tab-teachers', 'tab-mentors'], true)) {
             $reopenCompanyTab = 'tab-profile';
         }
         $reopenCompany = null;
-        if ($reopenCompanyId && !$companies->contains('id', (int) $reopenCompanyId)) {
+        if ($reopenCompanyId && ! $companies->contains('id', (int) $reopenCompanyId)) {
             $reopenCompany = Company::where('school_id', $schoolId)
                 ->withCount('workGroups')
                 ->with($relations)
@@ -80,7 +80,7 @@ class CompanyController extends BaseAdminSekolahController
             ->orderBy('name')
             ->get();
         $majors = Major::where('school_id', $schoolId)->orderBy('name')->get();
-        $allTeachers = Teacher::whereHas('user', fn($q) => $q->where('school_id', $schoolId))
+        $allTeachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user.profile', 'majors'])
             ->get()
             ->sortBy('user.name')
@@ -242,7 +242,7 @@ class CompanyController extends BaseAdminSekolahController
         });
 
         return back()->with(array_merge(
-            ['success' => 'Mentor DU/DI berhasil ditambahkan untuk ' . $company->name],
+            ['success' => 'Mentor DU/DI berhasil ditambahkan untuk '.$company->name],
             $this->companyReturnContext($request)
         ));
     }
@@ -291,7 +291,7 @@ class CompanyController extends BaseAdminSekolahController
         });
 
         return back()->with(array_merge(
-            ['success' => 'Data mentor DU/DI ' . $request->name . ' berhasil diperbarui.'],
+            ['success' => 'Data mentor DU/DI '.$request->name.' berhasil diperbarui.'],
             $this->companyReturnContext($request)
         ));
     }
@@ -306,7 +306,7 @@ class CompanyController extends BaseAdminSekolahController
         $replacementId = $request->input('replacement_supervisor_id');
         $confirmDetach = $request->boolean('confirm_detach') || $replacementId === 'detach';
 
-        if ($hasStudents && !$replacementId && !$confirmDetach) {
+        if ($hasStudents && ! $replacementId && ! $confirmDetach) {
             return back()
                 ->withErrors(['supervisor' => 'Mentor tidak dapat dihapus karena masih ditugaskan pada siswa PKL aktif. Silakan pilih mentor pengganti atau lepas penugasan terlebih dahulu.'])
                 ->with($this->companyReturnContext($request));

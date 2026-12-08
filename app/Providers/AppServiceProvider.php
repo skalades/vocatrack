@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\PlatformSetting;
+use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Carbon\Carbon::setLocale('id');
+        Carbon::setLocale('id');
 
         // Prevent N+1 queries during development and automated tests
         Model::preventLazyLoading(! $this->app->isProduction());
@@ -59,7 +60,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $host = PlatformSetting::get('mail_host');
-        if (!$host) {
+        if (! $host) {
             return;
         }
 
@@ -179,4 +180,3 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 }
-

@@ -63,7 +63,7 @@ class PdfReportAssetService
         $trimmed = $this->trimOuterPadding($resolved['bytes'], $resolved['mime']);
 
         return [
-            'data_uri' => 'data:' . $trimmed['mime'] . ';base64,' . base64_encode($trimmed['bytes']),
+            'data_uri' => 'data:'.$trimmed['mime'].';base64,'.base64_encode($trimmed['bytes']),
             'width' => $trimmed['width'],
             'height' => $trimmed['height'],
             'has_custom_logo' => $resolved['has_custom_logo'],
@@ -98,7 +98,7 @@ class PdfReportAssetService
     public function publicImageDataUri(string $relativePath): ?string
     {
         $fullPath = public_path(ltrim($relativePath, '/'));
-        if (!is_file($fullPath)) {
+        if (! is_file($fullPath)) {
             return null;
         }
 
@@ -109,7 +109,7 @@ class PdfReportAssetService
 
         $mime = $this->detectMime($fullPath, $bytes);
 
-        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
     }
 
     /**
@@ -161,7 +161,7 @@ class PdfReportAssetService
         $origW = $info[0] ?? 0;
         $origH = $info[1] ?? 0;
 
-        if (!extension_loaded('gd') || $origW < 24 || $origH < 24 || str_contains($mime, 'svg')) {
+        if (! extension_loaded('gd') || $origW < 24 || $origH < 24 || str_contains($mime, 'svg')) {
             return [
                 'bytes' => $bytes,
                 'mime' => $mime,
@@ -171,7 +171,7 @@ class PdfReportAssetService
         }
 
         $src = @imagecreatefromstring($bytes);
-        if (!$src) {
+        if (! $src) {
             return [
                 'bytes' => $bytes,
                 'mime' => $mime,
@@ -187,9 +187,9 @@ class PdfReportAssetService
         $step = ($w > 800 || $h > 800) ? 2 : 1;
 
         $hasTransparentCorners = $this->cornersAreTransparent($src, $w, $h);
-        $hasWhiteCorners = !$hasTransparentCorners && $this->cornersAreNearWhite($src, $w, $h);
+        $hasWhiteCorners = ! $hasTransparentCorners && $this->cornersAreNearWhite($src, $w, $h);
 
-        if (!$hasTransparentCorners && !$hasWhiteCorners) {
+        if (! $hasTransparentCorners && ! $hasWhiteCorners) {
             imagedestroy($src);
 
             return [
@@ -217,7 +217,7 @@ class PdfReportAssetService
                     ? ($alpha >= 120)
                     : ($alpha >= 120 || ($r >= 246 && $g >= 246 && $b >= 246));
 
-                if (!$isEmpty) {
+                if (! $isEmpty) {
                     if ($x < $minX) {
                         $minX = $x;
                     }
@@ -342,7 +342,7 @@ class PdfReportAssetService
     protected function detectMime(string $path, string $bytes): string
     {
         $info = @getimagesizefromstring($bytes);
-        if (!empty($info['mime'])) {
+        if (! empty($info['mime'])) {
             return $info['mime'];
         }
 

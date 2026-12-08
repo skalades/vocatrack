@@ -115,16 +115,16 @@ class SupervisionController extends BaseAdminSekolahController
 
     public function downloadBeritaAcaraPdf(SupervisionVisit $supervisionVisit, SupervisionService $supervisionService)
     {
-        abort_if(!$supervisionService->canViewVisit(Auth::user(), $supervisionVisit), 403, 'Akses ditolak.');
+        abort_if(! $supervisionService->canViewVisit(Auth::user(), $supervisionVisit), 403, 'Akses ditolak.');
 
         try {
             $pdf = $supervisionService->generateBeritaAcaraPdf($supervisionVisit);
 
             return $pdf->download($supervisionService->buildBeritaAcaraFilename($supervisionVisit));
         } catch (\Throwable $e) {
-            Log::error("Download Berita Acara PDF gagal (Visit ID: {$supervisionVisit->id}): " . $e->getMessage(), ['exception' => $e]);
+            Log::error("Download Berita Acara PDF gagal (Visit ID: {$supervisionVisit->id}): ".$e->getMessage(), ['exception' => $e]);
 
-            return back()->with('error', 'Gagal mengunduh Berita Acara PDF: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengunduh Berita Acara PDF: '.$e->getMessage());
         }
     }
 }

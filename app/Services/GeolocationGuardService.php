@@ -32,7 +32,7 @@ class GeolocationGuardService
             return false;
         }
 
-        return !($lat === 0.0 && $lng === 0.0);
+        return ! ($lat === 0.0 && $lng === 0.0);
     }
 
     /**
@@ -60,6 +60,7 @@ class GeolocationGuardService
              cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * (sin($dLon / 2) ** 2);
 
         $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
         return $earthRadius * $c;
     }
 
@@ -80,7 +81,7 @@ class GeolocationGuardService
             return [
                 'level' => 'weak',
                 'is_blocked' => true,
-                'message' => "Sinyal GPS tidak akurat (±{$accuracyMeters} meter, batas toleransi maksimal: " . self::MAX_ACCURACY_THRESHOLD_METERS . "m). Silakan melangkah ke area terbuka untuk kalibrasi sinyal satelit.",
+                'message' => "Sinyal GPS tidak akurat (±{$accuracyMeters} meter, batas toleransi maksimal: ".self::MAX_ACCURACY_THRESHOLD_METERS.'m). Silakan melangkah ke area terbuka untuk kalibrasi sinyal satelit.',
             ];
         }
 
@@ -105,23 +106,25 @@ class GeolocationGuardService
     public function detectMockLocation(array $data, ?string $userAgent = null): bool
     {
         // 1. Explicit client flag (supported by client anti-spoof guard or Android WebView/Cordova wrappers)
-        if (!empty($data['is_mocked']) || !empty($data['is_mock_detected'])) {
+        if (! empty($data['is_mocked']) || ! empty($data['is_mock_detected'])) {
             Log::warning('[GeolocationGuard] Mock location flagged by client', [
                 'latitude' => $data['latitude'] ?? null,
                 'longitude' => $data['longitude'] ?? null,
                 'accuracy' => $data['accuracy'] ?? null,
                 'user_agent' => $userAgent,
             ]);
+
             return true;
         }
 
         // 2. Suspicious 0-meter or negative accuracy with non-zero lat/lng (typical fake GPS app artifact)
-        if (isset($data['accuracy']) && (float) $data['accuracy'] <= 0.0 && !empty($data['latitude'])) {
+        if (isset($data['accuracy']) && (float) $data['accuracy'] <= 0.0 && ! empty($data['latitude'])) {
             Log::warning('[GeolocationGuard] Mock location detected via zero or negative accuracy', [
                 'accuracy' => $data['accuracy'],
                 'latitude' => $data['latitude'] ?? null,
                 'longitude' => $data['longitude'] ?? null,
             ]);
+
             return true;
         }
 
@@ -130,12 +133,14 @@ class GeolocationGuardService
             Log::warning('[GeolocationGuard] Mock location detected via implausible accuracy', [
                 'accuracy' => $data['accuracy'],
             ]);
+
             return true;
         }
 
         // 4. Null Island coordinates (0.0, 0.0)
         if (isset($data['latitude'], $data['longitude']) && (float) $data['latitude'] === 0.0 && (float) $data['longitude'] === 0.0) {
             Log::warning('[GeolocationGuard] Mock location detected via Null Island coordinates (0,0)');
+
             return true;
         }
 
@@ -152,6 +157,7 @@ class GeolocationGuardService
                         'keyword' => $keyword,
                         'user_agent' => $userAgent,
                     ]);
+
                     return true;
                 }
             }
@@ -178,13 +184,13 @@ class GeolocationGuardService
             $companyLat = $company->latitude !== null ? (float) $company->latitude : null;
             $companyLng = $company->longitude !== null ? (float) $company->longitude : null;
 
-            if (!$this->hasValidCoordinates($companyLat, $companyLng)) {
+            if (! $this->hasValidCoordinates($companyLat, $companyLng)) {
                 throw ValidationException::withMessages([
                     'location' => 'Titik koordinat GPS lokasi DU/DI belum dikonfigurasi dengan benar oleh sekolah. Hubungi admin sekolah atau guru pembimbing Anda.',
                 ]);
             }
 
-            if (!isset($data['latitude']) || !isset($data['longitude']) || !is_numeric($data['latitude']) || !is_numeric($data['longitude'])) {
+            if (! isset($data['latitude']) || ! isset($data['longitude']) || ! is_numeric($data['latitude']) || ! is_numeric($data['longitude'])) {
                 throw ValidationException::withMessages([
                     'location' => 'Data koordinat GPS perangkat diperlukan untuk presensi di DU/DI ini.',
                 ]);

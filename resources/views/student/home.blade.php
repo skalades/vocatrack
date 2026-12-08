@@ -3,16 +3,15 @@
 @section('title', 'Beranda Presensi — VokaTrack Siswa')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
 <style>
     .leaflet-control-attribution { display: none !important; }
     .custom-company-pin, .custom-student-pin { background: transparent !important; border: none !important; }</style>
 @endpush
 
 @php
-    $studentName = auth()->user()->name ?? 'Raka Pratama';
+    $studentName = auth()->user()->name ?? 'Siswa PKL';
     $nameParts = explode(' ', trim($studentName));
-    $initials = strtoupper(substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : ''));
+    $initials = mb_strtoupper(mb_substr($nameParts[0], 0, 1) . (isset($nameParts[1]) ? mb_substr($nameParts[1], 0, 1) : ''));
     $firstName = $nameParts[0];
     $className = $student->class->name ?? 'Kelas Siswa';
     $companyName = $spkl->company->name ?? 'PT Mitra Industri';
@@ -618,7 +617,7 @@
 <x-student.announcement-modal />
 
 @push('scripts')
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
+<x-leaflet-assets />
 <script>
     // Live Clock updater
     function updateLiveClock() {

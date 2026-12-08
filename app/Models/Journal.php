@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Support\Facades\DB;
 
 class Journal extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $fillable = [
         'school_id',
@@ -41,7 +43,7 @@ class Journal extends Model
         return $this->belongsTo(StudentPkl::class);
     }
 
-    public function student(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
+    public function student(): HasOneThrough
     {
         return $this->hasOneThrough(
             Student::class,
@@ -84,7 +86,7 @@ class Journal extends Model
      */
     public function scopeForDate($query, string $date)
     {
-        return \Illuminate\Support\Facades\DB::getDriverName() === 'sqlite'
+        return DB::getDriverName() === 'sqlite'
             ? $query->whereDate('date', $date)
             : $query->where('date', $date);
     }

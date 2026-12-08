@@ -60,7 +60,7 @@ class HolidayService
             'title' => $data['title'],
             'holiday_date' => $data['holiday_date'],
             'description' => $data['description'] ?? null,
-            'is_national' => !empty($data['is_national']),
+            'is_national' => ! empty($data['is_national']),
         ]);
     }
 

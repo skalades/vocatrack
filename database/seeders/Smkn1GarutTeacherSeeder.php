@@ -172,7 +172,7 @@ class Smkn1GarutTeacherSeeder extends Seeder
                 ->pluck('id')
                 ->toArray();
 
-            if (!empty($majorIds)) {
+            if (! empty($majorIds)) {
                 $teacher->majors()->syncWithoutDetaching($majorIds);
             }
         }

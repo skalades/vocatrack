@@ -20,9 +20,13 @@ class TeacherStudentsPageTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected SchoolClass $class;
+
     protected PklPeriod $period;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
 
     protected function setUp(): void

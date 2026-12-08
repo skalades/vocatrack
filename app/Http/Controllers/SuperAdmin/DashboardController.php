@@ -40,6 +40,7 @@ class DashboardController extends Controller
             ->map(function (School $school) {
                 $sub = $school->activeSubscription();
                 $stage = $this->lifecycle->stage($school, $sub);
+
                 return compact('school', 'sub', 'stage');
             })
             ->filter(fn ($row) => $row['sub'] && (

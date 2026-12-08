@@ -14,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class MajorTeachersSheet implements FromCollection, WithTitle, WithEvents, WithColumnFormatting
+class MajorTeachersSheet implements FromCollection, WithColumnFormatting, WithEvents, WithTitle
 {
     public function __construct(
         protected ?Major $major,
@@ -35,7 +35,7 @@ class MajorTeachersSheet implements FromCollection, WithTitle, WithEvents, WithC
 
         // Row 1: Judul Banner
         if ($this->major) {
-            $rows->push(['DAFTAR GURU PEMBIMBING PKL — JURUSAN ' . mb_strtoupper($this->major->name)]);
+            $rows->push(['DAFTAR GURU PEMBIMBING PKL — JURUSAN '.mb_strtoupper($this->major->name)]);
         } else {
             $rows->push(['DAFTAR GURU PEMBIMBING PKL — LINTAS JURUSAN']);
         }
@@ -93,7 +93,7 @@ class MajorTeachersSheet implements FromCollection, WithTitle, WithEvents, WithC
             }
 
             $defaultPassword = 'password';
-            $studentCount = $teacher->studentPkls ? $teacher->studentPkls->count() . ' Siswa' : '0 Siswa';
+            $studentCount = $teacher->studentPkls ? $teacher->studentPkls->count().' Siswa' : '0 Siswa';
             $status = ($user && $user->is_active) ? 'Aktif' : 'Nonaktif';
             $phone = $user?->profile?->phone ?? '-';
 

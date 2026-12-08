@@ -51,7 +51,7 @@ class PlacementTransferService
             $targetCompany = Company::where('school_id', $source->school_id)
                 ->find($data['target_company_id']);
 
-            if (!$targetCompany) {
+            if (! $targetCompany) {
                 throw ValidationException::withMessages([
                     'target_company_id' => 'Perusahaan tujuan tidak ditemukan.',
                 ]);
@@ -93,8 +93,8 @@ class PlacementTransferService
             if ($overlap) {
                 $overlapCompany = $overlap->company?->name ?? 'DU/DI lain';
                 $overlapRange = ($overlap->effective_start_date?->format('d M Y') ?? '?')
-                    . ' - '
-                    . ($overlap->effective_end_date?->format('d M Y') ?? '?');
+                    .' - '
+                    .($overlap->effective_end_date?->format('d M Y') ?? '?');
 
                 throw ValidationException::withMessages([
                     'start_date' => "Jadwal penempatan baru bertabrakan dengan penempatan lain di {$overlapCompany} ({$overlapRange}).",
@@ -106,8 +106,8 @@ class PlacementTransferService
                 'student_id' => $source->student_id,
                 'company_id' => $targetCompany->id,
                 'pkl_period_id' => $source->pkl_period_id,
-                'teacher_id' => !empty($data['teacher_id']) ? (int) $data['teacher_id'] : $source->teacher_id,
-                'supervisor_id' => !empty($data['supervisor_id']) ? (int) $data['supervisor_id'] : null,
+                'teacher_id' => ! empty($data['teacher_id']) ? (int) $data['teacher_id'] : $source->teacher_id,
+                'supervisor_id' => ! empty($data['supervisor_id']) ? (int) $data['supervisor_id'] : null,
                 'start_date' => $transferStart->toDateString(),
                 'end_date' => $newEndDate,
                 'status' => 'active',
@@ -149,13 +149,14 @@ class PlacementTransferService
         Carbon $transferStart,
         ?string $requestedEndDate
     ): ?string {
-        if (!empty($requestedEndDate)) {
+        if (! empty($requestedEndDate)) {
             $parsedEnd = Carbon::parse($requestedEndDate)->startOfDay();
             if ($parsedEnd->lt($transferStart)) {
                 throw ValidationException::withMessages([
                     'end_date' => 'Tanggal selesai di DU/DI baru tidak boleh lebih awal dari tanggal mulai.',
                 ]);
             }
+
             return $parsedEnd->toDateString();
         }
 

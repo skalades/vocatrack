@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('classes', function (Blueprint $table) {
-            if (!Schema::hasColumn('classes', 'homeroom_teacher_id')) {
+            if (! Schema::hasColumn('classes', 'homeroom_teacher_id')) {
                 $table->foreignId('homeroom_teacher_id')
                     ->nullable()
                     ->after('major_id')

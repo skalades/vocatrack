@@ -36,17 +36,29 @@ class P1DataSafetyAndPrivacyTest extends TestCase
     private const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
     protected School $school;
+
     protected SchoolClass $class;
+
     protected Company $company;
+
     protected Company $otherCompany;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected User $otherStudentUser;
+
     protected Student $otherStudent;
+
     protected User $teacherUser;
+
     protected User $dudiUser;
+
     protected User $otherDudiUser;
+
     protected StudentPkl $spkl;
+
     protected StudentPkl $otherSpkl;
 
     protected array $createdBackups = [];
@@ -153,7 +165,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
     {
         return User::create([
             'school_id' => $this->school->id,
-            'name' => $name ?? ucfirst($role) . ' ' . $email,
+            'name' => $name ?? ucfirst($role).' '.$email,
             'email' => $email,
             'password' => bcrypt('password'),
             'role' => $role,
@@ -211,7 +223,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $this->assertSame('SMK Negeri Uji', School::find($this->school->id)->name);
         $this->assertSame('XII TKJ 1', DB::table('classes')->where('id', $this->class->id)->value('name'));
         $this->assertTrue(DB::table('journal_photos')->where('id', $photo->id)->exists());
-        $this->assertFileExists(storage_path('app/backups/' . $result['safety_snapshot']));
+        $this->assertFileExists(storage_path('app/backups/'.$result['safety_snapshot']));
     }
 
     public function test_restore_rejects_backup_encrypted_with_different_key_without_touching_data(): void
@@ -223,7 +235,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $lines = file($backup['path']);
         $header = json_decode($lines[0], true);
         $header['key_fingerprint'] = 'ffffffffffffffff';
-        $lines[0] = json_encode($header) . "\n";
+        $lines[0] = json_encode($header)."\n";
         file_put_contents($backup['path'], implode('', $lines));
 
         $this->school->update(['name' => 'DATA SAAT INI']);
@@ -255,7 +267,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
             }
         }
 
-        File::put(storage_path('app/backups/' . $filename), json_encode([
+        File::put(storage_path('app/backups/'.$filename), json_encode([
             'app' => 'VokaTrack Cloud',
             'version' => '1.3.0',
             'tables' => $tables,
@@ -309,7 +321,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
             'latitude' => -7.2,
             'longitude' => 107.9,
             'accuracy' => 10,
-            'photo' => 'data:image/png;base64,' . self::TINY_PNG,
+            'photo' => 'data:image/png;base64,'.self::TINY_PNG,
         ])->assertOk();
 
         $attendance = Attendance::withoutGlobalScopes()->where('student_pkl_id', $this->spkl->id)->firstOrFail();
@@ -339,7 +351,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $this->actingAs($this->studentUser)->post(route('student.attendance.checkin'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/jpeg;base64,' . base64_encode('<html><script>alert(1)</script></html>'),
+            'photo' => 'data:image/jpeg;base64,'.base64_encode('<html><script>alert(1)</script></html>'),
         ])->assertSessionHasErrors(['photo']);
 
         $this->assertSame(0, Attendance::withoutGlobalScopes()->count());
@@ -353,7 +365,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $this->actingAs($this->studentUser)->post(route('student.attendance.checkin'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/jpeg;base64,' . str_repeat('A', 1500 * 1024),
+            'photo' => 'data:image/jpeg;base64,'.str_repeat('A', 1500 * 1024),
         ])->assertSessionHasErrors(['photo']);
 
         $this->assertSame(0, Attendance::withoutGlobalScopes()->count());
@@ -365,13 +377,13 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         Carbon::setTestNow(Carbon::today()->setTime(7, 15));
 
         // Header PNG kecil yang mengklaim 4000x4000 piksel (hanya header IHDR yang dibaca server).
-        $ihdr = pack('N', 4000) . pack('N', 4000) . "\x08\x02\x00\x00\x00";
-        $png = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $ihdr . pack('N', crc32('IHDR' . $ihdr));
+        $ihdr = pack('N', 4000).pack('N', 4000)."\x08\x02\x00\x00\x00";
+        $png = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr));
 
         $this->actingAs($this->studentUser)->post(route('student.attendance.checkin'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/png;base64,' . base64_encode($png),
+            'photo' => 'data:image/png;base64,'.base64_encode($png),
         ])->assertSessionHasErrors(['photo']);
 
         $this->assertSame(0, Attendance::withoutGlobalScopes()->count());
@@ -395,7 +407,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
             'latitude' => -7.2,
             'longitude' => 107.9,
             'accuracy' => 10,
-            'photo' => 'data:image/png;base64,' . self::TINY_PNG,
+            'photo' => 'data:image/png;base64,'.self::TINY_PNG,
             'checkout_notes' => 'Pulang kerja',
         ])->assertOk();
 
@@ -436,7 +448,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $this->actingAs($this->studentUser)->post(route('student.checkout'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/jpeg;base64,' . base64_encode('<html><script>alert(1)</script></html>'),
+            'photo' => 'data:image/jpeg;base64,'.base64_encode('<html><script>alert(1)</script></html>'),
         ])->assertSessionHasErrors(['photo']);
 
         $attendance->refresh();
@@ -460,7 +472,7 @@ class P1DataSafetyAndPrivacyTest extends TestCase
         $this->actingAs($this->studentUser)->post(route('student.checkout'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/jpeg;base64,' . str_repeat('A', 1500 * 1024),
+            'photo' => 'data:image/jpeg;base64,'.str_repeat('A', 1500 * 1024),
         ])->assertSessionHasErrors(['photo']);
 
         $attendance->refresh();
@@ -481,13 +493,13 @@ class P1DataSafetyAndPrivacyTest extends TestCase
             'is_within_radius' => true,
         ]);
 
-        $ihdr = pack('N', 4000) . pack('N', 4000) . "\x08\x02\x00\x00\x00";
-        $png = "\x89PNG\r\n\x1a\n" . pack('N', 13) . 'IHDR' . $ihdr . pack('N', crc32('IHDR' . $ihdr));
+        $ihdr = pack('N', 4000).pack('N', 4000)."\x08\x02\x00\x00\x00";
+        $png = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr));
 
         $this->actingAs($this->studentUser)->post(route('student.checkout'), [
             'latitude' => -7.2,
             'longitude' => 107.9,
-            'photo' => 'data:image/png;base64,' . base64_encode($png),
+            'photo' => 'data:image/png;base64,'.base64_encode($png),
         ])->assertSessionHasErrors(['photo']);
 
         $attendance->refresh();

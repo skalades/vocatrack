@@ -33,7 +33,7 @@ class Smkn4BombanaTrialSeeder extends Seeder
     {
         // Paket trial harus sudah ada. Jalankan seeder paket lebih dulu bila belum
         // (sebelum sekolah ini dibuat, agar tidak ikut diberi trial "mundur 2 hari").
-        if (!SubscriptionPlan::where('code', 'trial-14d')->exists()) {
+        if (! SubscriptionPlan::where('code', 'trial-14d')->exists()) {
             $this->call(SubscriptionPlanSeeder::class);
         }
         $trialPlan = SubscriptionPlan::where('code', 'trial-14d')->firstOrFail();
@@ -118,7 +118,7 @@ class Smkn4BombanaTrialSeeder extends Seeder
         );
 
         // 5. Langganan Trial 7 Hari (mulai hari ini). Idempoten: lewati bila sekolah sudah punya periode.
-        if (!$school->subscriptions()->exists()) {
+        if (! $school->subscriptions()->exists()) {
             app(SubscriptionService::class)->subscribeSchool(
                 $school,
                 $trialPlan,
@@ -126,7 +126,7 @@ class Smkn4BombanaTrialSeeder extends Seeder
                 null, // kuota siswa mengikuti paket trial (50)
                 0,
                 'trial',
-                "Paket Trial Evaluasi Sistem (" . SubscriptionService::TRIAL_DAYS . " Hari) — Tenant {$school->name}"
+                'Paket Trial Evaluasi Sistem ('.SubscriptionService::TRIAL_DAYS." Hari) — Tenant {$school->name}"
             );
         }
     }

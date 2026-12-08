@@ -26,7 +26,7 @@ class JournalService
             if ($approver->hasRole('pembimbing-dudi')) {
                 if ($lockedJournal->status !== 'submitted') {
                     throw ValidationException::withMessages([
-                        'status' => 'Status jurnal saat ini tidak valid untuk review DU/DI (mungkin sudah disetujui atau sedang direvisi).'
+                        'status' => 'Status jurnal saat ini tidak valid untuk review DU/DI (mungkin sudah disetujui atau sedang direvisi).',
                     ]);
                 }
                 $nextStatus = 'review_guru';
@@ -35,11 +35,11 @@ class JournalService
                 $requiresIndustry = $lockedJournal->studentPkl?->company?->requires_industry_approval ?? true;
                 $allowedStatuses = $requiresIndustry ? ['review_guru'] : ['submitted', 'review_guru'];
 
-                if (!in_array($lockedJournal->status, $allowedStatuses)) {
+                if (! in_array($lockedJournal->status, $allowedStatuses)) {
                     throw ValidationException::withMessages([
                         'status' => $requiresIndustry
                             ? 'Jurnal harus disetujui Pembimbing DU/DI terlebih dahulu sebelum dapat disetujui Guru.'
-                            : 'Status jurnal saat ini tidak valid untuk disetujui Guru (status saat ini: ' . $lockedJournal->status . ').'
+                            : 'Status jurnal saat ini tidak valid untuk disetujui Guru (status saat ini: '.$lockedJournal->status.').',
                     ]);
                 }
                 $nextStatus = 'approved';
@@ -71,7 +71,7 @@ class JournalService
 
     public function requestRevision(Journal $journal, User $reviewer, string $notes): Journal
     {
-        if (!$reviewer->hasRole(['pembimbing-dudi', 'guru-pembimbing'])) {
+        if (! $reviewer->hasRole(['pembimbing-dudi', 'guru-pembimbing'])) {
             throw ValidationException::withMessages(['role' => 'Pengguna tidak memiliki wewenang meminta revisi jurnal.']);
         }
 
@@ -83,9 +83,9 @@ class JournalService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (!in_array($lockedJournal->status, ['submitted', 'review_guru'])) {
+            if (! in_array($lockedJournal->status, ['submitted', 'review_guru'])) {
                 throw ValidationException::withMessages([
-                    'status' => 'Jurnal dengan status ini tidak dapat diminta revisi (status saat ini: ' . $lockedJournal->status . ').'
+                    'status' => 'Jurnal dengan status ini tidak dapat diminta revisi (status saat ini: '.$lockedJournal->status.').',
                 ]);
             }
 
@@ -115,7 +115,7 @@ class JournalService
      */
     public function bulkProcess(array $journalIds, string $action, ?string $notes, User $user): array
     {
-        if (!in_array($action, ['approve', 'revision'])) {
+        if (! in_array($action, ['approve', 'revision'])) {
             throw ValidationException::withMessages(['action' => 'Aksi bulk tidak valid.']);
         }
 
@@ -126,14 +126,14 @@ class JournalService
         $isDudi = $user->hasRole('pembimbing-dudi');
         $isGuru = $user->hasRole('guru-pembimbing');
 
-        if (!$isDudi && !$isGuru) {
+        if (! $isDudi && ! $isGuru) {
             throw ValidationException::withMessages(['role' => 'Pengguna tidak memiliki wewenang approval jurnal.']);
         }
 
         $processed = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($journalIds, $action, $notes, $user, $isDudi, $isGuru, &$processed, &$skipped) {
+        DB::transaction(function () use ($journalIds, $action, $notes, $user, $isDudi, &$processed, &$skipped) {
             $journals = Journal::whereIn('id', $journalIds)
                 ->with('studentPkl')
                 ->lockForUpdate()
@@ -143,27 +143,31 @@ class JournalService
                 // Verify ownership / tenant assignment
                 if ($isDudi) {
                     $supervisor = $user->supervisor;
-                    if (!$supervisor || $journal->studentPkl->company_id !== $supervisor->company_id) {
+                    if (! $supervisor || $journal->studentPkl->company_id !== $supervisor->company_id) {
                         $skipped++;
+
                         continue;
                     }
                     if ($journal->status !== 'submitted') {
                         $skipped++;
+
                         continue;
                     }
                     $nextStatus = ($action === 'approve') ? 'review_guru' : 'revision';
                     $roleLevel = 'pembimbing-dudi';
                 } else { // Guru
                     $teacher = $user->teacher;
-                    if (!$teacher || $journal->studentPkl->teacher_id !== $teacher->id) {
+                    if (! $teacher || $journal->studentPkl->teacher_id !== $teacher->id) {
                         $skipped++;
+
                         continue;
                     }
                     $requiresIndustry = $journal->studentPkl?->company?->requires_industry_approval ?? true;
                     $allowedStatuses = $requiresIndustry ? ['review_guru'] : ['submitted', 'review_guru'];
 
-                    if (!in_array($journal->status, $allowedStatuses)) {
+                    if (! in_array($journal->status, $allowedStatuses)) {
                         $skipped++;
+
                         continue;
                     }
                     $nextStatus = ($action === 'approve') ? 'approved' : 'revision';
@@ -210,7 +214,7 @@ class JournalService
             ]);
         }
 
-        if (!$kajur->isKajur()) {
+        if (! $kajur->isKajur()) {
             throw ValidationException::withMessages([
                 'role' => 'Hanya Kepala Jurusan yang dapat melakukan override persetujuan jurnal.',
             ]);
@@ -223,7 +227,7 @@ class JournalService
                 ->firstOrFail();
 
             $studentMajorId = (int) ($lockedJournal->studentPkl?->student?->schoolClass?->major_id ?? 0);
-            if ((int) $lockedJournal->school_id !== (int) $kajur->school_id || !$kajur->teacher?->isMajorHead($studentMajorId)) {
+            if ((int) $lockedJournal->school_id !== (int) $kajur->school_id || ! $kajur->teacher?->isMajorHead($studentMajorId)) {
                 throw ValidationException::withMessages([
                     'role' => 'Akses ditolak: jurnal bukan milik siswa dari jurusan yang Anda kepalai.',
                 ]);
@@ -241,7 +245,7 @@ class JournalService
                 ]);
             }
 
-            $formattedNote = '[Override Kajur] ' . $reason;
+            $formattedNote = '[Override Kajur] '.$reason;
             $this->applyKajurOverrideApproval($lockedJournal, $kajur, $reason, $formattedNote, false);
 
             return $lockedJournal;
@@ -260,7 +264,7 @@ class JournalService
             ]);
         }
 
-        if (!$kajur->isKajur()) {
+        if (! $kajur->isKajur()) {
             throw ValidationException::withMessages([
                 'role' => 'Hanya Kepala Jurusan yang dapat melakukan override persetujuan jurnal.',
             ]);
@@ -268,7 +272,7 @@ class JournalService
 
         $processed = 0;
         $skipped = 0;
-        $formattedNote = '[Override Kajur] ' . $reason;
+        $formattedNote = '[Override Kajur] '.$reason;
 
         DB::transaction(function () use ($journalIds, $kajur, $reason, $formattedNote, &$processed, &$skipped) {
             $journals = Journal::whereIn('id', $journalIds)
@@ -280,10 +284,11 @@ class JournalService
                 $studentMajorId = (int) ($journal->studentPkl?->student?->schoolClass?->major_id ?? 0);
                 if (
                     (int) $journal->school_id !== (int) $kajur->school_id
-                    || !$kajur->teacher?->isMajorHead($studentMajorId)
-                    || !in_array($journal->status, ['submitted', 'review_guru', 'revision'], true)
+                    || ! $kajur->teacher?->isMajorHead($studentMajorId)
+                    || ! in_array($journal->status, ['submitted', 'review_guru', 'revision'], true)
                 ) {
                     $skipped++;
+
                     continue;
                 }
 
@@ -354,7 +359,7 @@ class JournalService
             ->first();
 
         // Mendukung shift lintas hari yang check-in-nya dimulai kemarin dan masih aktif hari ini
-        if (!$attendance && $targetDate === $todayStr) {
+        if (! $attendance && $targetDate === $todayStr) {
             $attendanceService ??= app(AttendanceService::class);
             $activeDisplay = $attendanceService->findActiveAttendanceForDisplay($spkl);
             if ($activeDisplay && $activeDisplay->isPresentForJournal()) {
@@ -362,7 +367,7 @@ class JournalService
             }
         }
 
-        if (!$attendance) {
+        if (! $attendance) {
             $message = $targetDate === $todayStr
                 ? 'Anda belum melakukan presensi masuk hari ini. Silakan lakukan presensi masuk terlebih dahulu sebelum mengisi jurnal.'
                 : 'Anda tidak memiliki catatan presensi masuk pada tanggal tersebut, sehingga tidak dapat mengisi jurnal harian.';
@@ -375,7 +380,7 @@ class JournalService
             ];
         }
 
-        if (!$attendance->isPresentForJournal()) {
+        if (! $attendance->isPresentForJournal()) {
             $message = match ($attendance->status) {
                 'izin' => 'Anda tercatat Izin pada tanggal tersebut, sehingga tidak perlu mengisi jurnal harian.',
                 'sakit' => 'Anda tercatat Sakit pada tanggal tersebut, sehingga tidak perlu mengisi jurnal harian.',
@@ -502,6 +507,7 @@ class JournalService
 
             if ($hasSubmitted) {
                 $filledCount++;
+
                 continue;
             }
 
@@ -520,7 +526,7 @@ class JournalService
                 'attendance_status' => $attendance->status,
                 'checkin_time' => $attendance->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : null,
                 'checkout_time' => $attendance->checkout_time ? substr((string) $attendance->checkout_time, 0, 5) : null,
-                'has_checked_out' => !empty($attendance->checkout_time),
+                'has_checked_out' => ! empty($attendance->checkout_time),
                 'has_draft' => $hasDraft,
             ]);
         }

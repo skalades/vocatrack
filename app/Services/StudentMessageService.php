@@ -131,7 +131,7 @@ class StudentMessageService
         try {
             broadcast(new StudentMessageSessionClosed($session))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Broadcast tutup sesi #' . $session->id . ' gagal: ' . $e->getMessage(), [
+            Log::warning('[STUDENT MESSAGE] Broadcast tutup sesi #'.$session->id.' gagal: '.$e->getMessage(), [
                 'session_id' => $session->id,
                 'student_pkl_id' => $session->student_pkl_id,
             ]);
@@ -182,7 +182,7 @@ class StudentMessageService
         if ($attachment) {
             if ($spkl->school_id) {
                 $spkl->loadMissing('school');
-                if ($spkl->school && !app(StorageQuotaService::class)->canUpload($spkl->school, (int) $attachment->getSize())) {
+                if ($spkl->school && ! app(StorageQuotaService::class)->canUpload($spkl->school, (int) $attachment->getSize())) {
                     throw ValidationException::withMessages([
                         'attachment' => 'Kuota penyimpanan sekolah sudah penuh. Hapus berkas lama atau hubungi Admin Sekolah sebelum melampirkan foto.',
                     ]);
@@ -214,10 +214,10 @@ class StudentMessageService
             ]);
 
             $sessionUpdates = ['last_message_at' => $now];
-            if (!$session->category && $validTemplateKey) {
+            if (! $session->category && $validTemplateKey) {
                 $sessionUpdates['category'] = $validTemplateKey;
             }
-            if (!$session->subject && $cleanSubject) {
+            if (! $session->subject && $cleanSubject) {
                 $sessionUpdates['subject'] = Str::limit($cleanSubject, 140, '');
             }
             $session->forceFill($sessionUpdates)->save();
@@ -243,7 +243,7 @@ class StudentMessageService
         try {
             broadcast(new StudentMessageSent($message))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #' . $message->id . ': ' . $e->getMessage(), [
+            Log::warning('[STUDENT MESSAGE] Broadcast Reverb gagal untuk pesan #'.$message->id.': '.$e->getMessage(), [
                 'student_message_id' => $message->id,
                 'student_pkl_id' => $spkl->id,
             ]);
@@ -252,7 +252,7 @@ class StudentMessageService
         try {
             $this->notifyRecipients($message, $spkl, $sender);
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #' . $message->id . ': ' . $e->getMessage(), [
+            Log::warning('[STUDENT MESSAGE] Gagal mengirim notifikasi pesan #'.$message->id.': '.$e->getMessage(), [
                 'student_message_id' => $message->id,
                 'student_pkl_id' => $spkl->id,
             ]);
@@ -309,7 +309,7 @@ class StudentMessageService
                 studentUserId: $studentUserId,
             ))->toOthers();
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Broadcast hapus pesan #' . $messageId . ' gagal: ' . $e->getMessage());
+            Log::warning('[STUDENT MESSAGE] Broadcast hapus pesan #'.$messageId.' gagal: '.$e->getMessage());
         }
     }
 
@@ -323,19 +323,19 @@ class StudentMessageService
         UploadedFile $attachment,
         SecureFileService $secureFiles
     ): array {
-        $dir = 'schools/' . $spkl->school_id . '/messages/' . date('Y');
+        $dir = 'schools/'.$spkl->school_id.'/messages/'.date('Y');
 
         try {
             $compressed = app(ImageCompressionService::class)->compressUploadedFile($attachment);
-            if (!empty($compressed['data'])) {
+            if (! empty($compressed['data'])) {
                 $ext = strtolower($compressed['extension'] ?: 'jpg');
-                $path = $dir . '/' . Str::random(32) . '.' . $ext;
+                $path = $dir.'/'.Str::random(32).'.'.$ext;
                 $secureFiles->putContents($path, $compressed['data']);
 
                 return [$path, (int) ($compressed['size'] ?? strlen($compressed['data']))];
             }
         } catch (\Throwable $e) {
-            Log::warning('[STUDENT MESSAGE] Fallback simpan lampiran tanpa kompresi: ' . $e->getMessage());
+            Log::warning('[STUDENT MESSAGE] Fallback simpan lampiran tanpa kompresi: '.$e->getMessage());
         }
 
         $path = $secureFiles->storeUploadedFile($attachment, $dir);
@@ -408,12 +408,12 @@ class StudentMessageService
 
     public function countUnreadForStudent(?StudentPkl $spkl): int
     {
-        if (!$spkl) {
+        if (! $spkl) {
             return 0;
         }
 
-        $key = 'student:' . $spkl->id;
-        if (!array_key_exists($key, self::$unreadMemo)) {
+        $key = 'student:'.$spkl->id;
+        if (! array_key_exists($key, self::$unreadMemo)) {
             self::$unreadMemo[$key] = StudentMessage::where('student_pkl_id', $spkl->id)
                 ->where('sender_role', '!=', 'siswa')
                 ->whereNull('read_by_student_at')
@@ -425,12 +425,12 @@ class StudentMessageService
 
     public function countUnreadForTeacher(?Teacher $teacher): int
     {
-        if (!$teacher) {
+        if (! $teacher) {
             return 0;
         }
 
-        $key = 'teacher:' . $teacher->id;
-        if (!array_key_exists($key, self::$unreadMemo)) {
+        $key = 'teacher:'.$teacher->id;
+        if (! array_key_exists($key, self::$unreadMemo)) {
             $spklIds = $teacher->studentPkls()->pluck('id');
             self::$unreadMemo[$key] = $spklIds->isEmpty()
                 ? 0
@@ -445,12 +445,12 @@ class StudentMessageService
 
     public function countUnreadForAdmin(?int $schoolId, ?int $teacherId = null): int
     {
-        if (!$schoolId) {
+        if (! $schoolId) {
             return 0;
         }
 
-        $key = 'admin:' . $schoolId . ':' . ($teacherId ?? 'all');
-        if (!array_key_exists($key, self::$unreadMemo)) {
+        $key = 'admin:'.$schoolId.':'.($teacherId ?? 'all');
+        if (! array_key_exists($key, self::$unreadMemo)) {
             $query = StudentMessage::where('school_id', $schoolId)
                 ->where('sender_role', 'siswa')
                 ->whereNull('read_by_admin_at');
@@ -500,7 +500,7 @@ class StudentMessageService
     public function getInboxForSchool(int $schoolId, array $filters = [], int $perPage = 20): array
     {
         $teacherSpklIds = null;
-        if (!empty($filters['teacher_id'])) {
+        if (! empty($filters['teacher_id'])) {
             $teacherSpklIds = StudentPkl::where('school_id', $schoolId)
                 ->where('teacher_id', (int) $filters['teacher_id'])
                 ->pluck('id');
@@ -582,7 +582,7 @@ class StudentMessageService
         $stats = [
             'total_threads' => $threadSummaries->count(),
             'unread_messages' => (int) $threadSummaries->sum('unread_count'),
-            'waiting_reply' => $threadSummaries->filter(fn ($row) => ($latestRoleMap->get($row->student_pkl_id) ?? null) === 'siswa' && !$isThreadClosed((int) $row->student_pkl_id))->count(),
+            'waiting_reply' => $threadSummaries->filter(fn ($row) => ($latestRoleMap->get($row->student_pkl_id) ?? null) === 'siswa' && ! $isThreadClosed((int) $row->student_pkl_id))->count(),
             'total_messages' => (int) $threadSummaries->sum('total_messages'),
             'active_sessions' => $threadSummaries->count() - $closedThreadsCount,
             'closed_sessions' => $closedThreadsCount,
@@ -591,7 +591,7 @@ class StudentMessageService
         // 2. Terapkan filter di level SQL / ID sebelum menghydrate detail thread
         $candidateIds = $allSpklIds;
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             if ($filters['status'] === 'unread') {
                 $candidateIds = $threadSummaries
                     ->filter(fn ($r) => (int) $r->unread_count > 0)
@@ -600,13 +600,13 @@ class StudentMessageService
                     ->values();
             } elseif ($filters['status'] === 'waiting') {
                 $candidateIds = $threadSummaries
-                    ->filter(fn ($r) => ($latestRoleMap->get($r->student_pkl_id) ?? null) === 'siswa' && !$isThreadClosed((int) $r->student_pkl_id))
+                    ->filter(fn ($r) => ($latestRoleMap->get($r->student_pkl_id) ?? null) === 'siswa' && ! $isThreadClosed((int) $r->student_pkl_id))
                     ->pluck('student_pkl_id')
                     ->map(fn ($id) => (int) $id)
                     ->values();
             } elseif (in_array($filters['status'], ['active', 'open'], true)) {
                 $candidateIds = $threadSummaries
-                    ->filter(fn ($r) => !$isThreadClosed((int) $r->student_pkl_id))
+                    ->filter(fn ($r) => ! $isThreadClosed((int) $r->student_pkl_id))
                     ->pluck('student_pkl_id')
                     ->map(fn ($id) => (int) $id)
                     ->values();
@@ -619,7 +619,7 @@ class StudentMessageService
             }
         }
 
-        if (!empty($filters['template']) && $candidateIds->isNotEmpty()) {
+        if (! empty($filters['template']) && $candidateIds->isNotEmpty()) {
             $tpl = (string) $filters['template'];
             $candidateIds = StudentMessage::whereIn('student_pkl_id', $candidateIds)
                 ->where('template_key', $tpl)
@@ -629,9 +629,9 @@ class StudentMessageService
                 ->values();
         }
 
-        if (!empty($filters['search']) && $candidateIds->isNotEmpty()) {
+        if (! empty($filters['search']) && $candidateIds->isNotEmpty()) {
             $needle = trim((string) $filters['search']);
-            $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $needle) . '%';
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $needle).'%';
 
             $matchedBySpkl = StudentPkl::whereIn('id', $candidateIds)
                 ->where(function (Builder $q) use ($like) {
@@ -640,8 +640,8 @@ class StudentMessageService
                             ->orWhereHas('user', fn (Builder $uq) => $uq->where('name', 'like', $like))
                             ->orWhereHas('class', fn (Builder $cq) => $cq->where('name', 'like', $like));
                     })
-                    ->orWhereHas('company', fn (Builder $cq) => $cq->where('name', 'like', $like))
-                    ->orWhereHas('teacher.user', fn (Builder $tq) => $tq->where('name', 'like', $like));
+                        ->orWhereHas('company', fn (Builder $cq) => $cq->where('name', 'like', $like))
+                        ->orWhereHas('teacher.user', fn (Builder $tq) => $tq->where('name', 'like', $like));
                 })
                 ->pluck('id');
 
@@ -710,7 +710,7 @@ class StudentMessageService
         $items = $pageSummaries->map(function ($row) use ($spklMap, $messageMap, $latestSessionMap) {
             $spkl = $spklMap->get($row->student_pkl_id);
             $latest = $messageMap->get($row->latest_message_id);
-            if (!$spkl || !$latest) {
+            if (! $spkl || ! $latest) {
                 return null;
             }
 
@@ -723,12 +723,12 @@ class StudentMessageService
                 'spkl' => $spkl,
                 'latest_message' => $latest,
                 'latest_session' => $latestSession,
-                'has_open_session' => !$isClosed,
+                'has_open_session' => ! $isClosed,
                 'latest_template_key' => $latestSession?->category ?? $templateMsg?->template_key,
                 'latest_template_meta' => $latestSession?->category_meta ?? $templateMsg?->template_meta,
                 'unread_count' => (int) $row->unread_count,
                 'total_messages' => (int) $row->total_messages,
-                'is_waiting_reply' => $latest->sender_role === 'siswa' && !$isClosed,
+                'is_waiting_reply' => $latest->sender_role === 'siswa' && ! $isClosed,
                 'last_activity_at' => $latest->created_at,
             ];
         })->filter()->values();
@@ -776,7 +776,7 @@ class StudentMessageService
      */
     public function markBellNotificationsReadForThread(?User $user, StudentPkl $spkl): void
     {
-        if (!$user) {
+        if (! $user) {
             return;
         }
 
@@ -806,13 +806,13 @@ class StudentMessageService
         $notification = new StudentMessageReceivedNotification($message);
 
         $sendSafe = static function (?User $recipient) use ($notification, $sender, $message): void {
-            if (!$recipient || (int) $recipient->id === (int) $sender->id) {
+            if (! $recipient || (int) $recipient->id === (int) $sender->id) {
                 return;
             }
             try {
                 $recipient->notify($notification);
             } catch (\Throwable $e) {
-                Log::warning("[STUDENT MESSAGE] Gagal mengirim notifikasi ke User #{$recipient->id} untuk pesan #{$message->id}: " . $e->getMessage());
+                Log::warning("[STUDENT MESSAGE] Gagal mengirim notifikasi ke User #{$recipient->id} untuk pesan #{$message->id}: ".$e->getMessage());
             }
         };
 

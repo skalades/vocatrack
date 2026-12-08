@@ -141,7 +141,7 @@ class Smkn1GarutAssessmentSeeder extends Seeder
 
         foreach ($evaluationsData as $eval) {
             $user = User::where('email', $eval['email'])->first();
-            if (!$user || !$user->student) {
+            if (! $user || ! $user->student) {
                 continue;
             }
 
@@ -149,7 +149,7 @@ class Smkn1GarutAssessmentSeeder extends Seeder
                 ->where('school_id', $school->id)
                 ->first();
 
-            if (!$spkl) {
+            if (! $spkl) {
                 continue;
             }
 

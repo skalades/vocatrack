@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Exports\Sheets\CompanyStudentsSheet;
+use App\Exports\Sheets\MajorTeachersSheet;
+use App\Exports\StudentCredentialsExport;
+use App\Exports\TeacherCredentialsExport;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Major;
@@ -12,10 +16,12 @@ use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPkl;
+use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -24,9 +30,13 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected Major $major;
+
     protected SchoolClass $class;
+
     protected PklPeriod $period;
 
     protected function setUp(): void
@@ -334,7 +344,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $this->assertNotNull($user);
         $this->assertEquals('pembimbing-dudi', $user->role);
 
-        $supervisor = \App\Models\Supervisor::where('user_id', $user->id)->first();
+        $supervisor = Supervisor::where('user_id', $user->id)->first();
         $this->assertNotNull($supervisor);
         $this->assertEquals($company->id, $supervisor->company_id);
 
@@ -492,11 +502,11 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Mentor A',
             'email' => 'mentora@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'pembimbing-dudi',
             'is_active' => true,
         ]);
-        $sup1 = \App\Models\Supervisor::create([
+        $sup1 = Supervisor::create([
             'user_id' => $user1->id,
             'company_id' => $company->id,
             'position' => 'Senior Developer',
@@ -506,11 +516,11 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Mentor B',
             'email' => 'mentorb@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'pembimbing-dudi',
             'is_active' => true,
         ]);
-        $sup2 = \App\Models\Supervisor::create([
+        $sup2 = Supervisor::create([
             'user_id' => $user2->id,
             'company_id' => $company->id,
             'position' => 'Tech Lead',
@@ -541,11 +551,11 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Guru Penguji',
             'email' => 'gurupenguji@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        $teacher = \App\Models\Teacher::create([
+        $teacher = Teacher::create([
             'user_id' => $teacherUser->id,
             'nip' => '9988776655',
         ]);
@@ -554,18 +564,18 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Siswa Binaan',
             'email' => 'siswabinaan@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'siswa',
             'is_active' => true,
         ]);
-        $student = \App\Models\Student::create([
+        $student = Student::create([
             'user_id' => $studentUser->id,
             'class_id' => $this->class->id,
             'nis' => '1001',
             'nisn' => '7766554433',
         ]);
 
-        $studentPkl = \App\Models\StudentPkl::create([
+        $studentPkl = StudentPkl::create([
             'school_id' => $this->school->id,
             'student_id' => $student->id,
             'company_id' => $company->id,
@@ -608,43 +618,43 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Guru Pertama',
             'email' => 'guru1@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        $teacher1 = \App\Models\Teacher::create(['user_id' => $teacherUser1->id, 'nip' => '111111']);
+        $teacher1 = Teacher::create(['user_id' => $teacherUser1->id, 'nip' => '111111']);
 
         $teacherUser2 = User::create([
             'school_id' => $this->school->id,
             'name' => 'Guru Kedua',
             'email' => 'guru2@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        $teacher2 = \App\Models\Teacher::create(['user_id' => $teacherUser2->id, 'nip' => '222222']);
+        $teacher2 = Teacher::create(['user_id' => $teacherUser2->id, 'nip' => '222222']);
 
         $supUser = User::create([
             'school_id' => $this->school->id,
             'name' => 'Mentor Utama',
             'email' => 'mentorutama@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'pembimbing-dudi',
             'is_active' => true,
         ]);
-        $sup = \App\Models\Supervisor::create(['user_id' => $supUser->id, 'company_id' => $company->id, 'position' => 'Supervisor']);
+        $sup = Supervisor::create(['user_id' => $supUser->id, 'company_id' => $company->id, 'position' => 'Supervisor']);
 
         $stUser = User::create([
             'school_id' => $this->school->id,
             'name' => 'Siswa Kreatif',
             'email' => 'siswakreatif@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'siswa',
             'is_active' => true,
         ]);
-        $st = \App\Models\Student::create(['user_id' => $stUser->id, 'class_id' => $this->class->id, 'nis' => '1002', 'nisn' => '5544332211']);
+        $st = Student::create(['user_id' => $stUser->id, 'class_id' => $this->class->id, 'nis' => '1002', 'nisn' => '5544332211']);
 
-        $studentPkl = \App\Models\StudentPkl::create([
+        $studentPkl = StudentPkl::create([
             'school_id' => $this->school->id,
             'student_id' => $st->id,
             'company_id' => $company->id,
@@ -694,7 +704,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Ahmad RPL',
             'email' => 'ahmad.rpl@test.sch.id',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'siswa',
             'is_active' => true,
         ]);
@@ -710,7 +720,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Budi TKJ',
             'email' => 'budi.tkj@test.sch.id',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'siswa',
             'is_active' => true,
         ]);
@@ -758,7 +768,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $otherSchool->id,
             'name' => 'Other Admin',
             'email' => 'otheradmin@luar.sch.id',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'admin-sekolah',
             'is_active' => true,
         ]);
@@ -869,12 +879,12 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         ]);
 
         // 1. Export sheets directly without company filter
-        $export = new \App\Exports\StudentCredentialsExport($this->school->id);
+        $export = new StudentCredentialsExport($this->school->id);
         $sheets = $export->sheets();
 
         // Must have: Master Sheet + WA Broadcast + Comp 1 + Comp 2 + Belum Ditempatkan
         $this->assertCount(5, $sheets);
-        $titles = array_map(fn($s) => $s->title(), $sheets);
+        $titles = array_map(fn ($s) => $s->title(), $sheets);
         $this->assertContains('Data Akun Siswa', $titles);
         $this->assertContains('Format Siap Kirim WA', $titles);
         $this->assertContains('PT Solusi Teknologi Digital', $titles);
@@ -882,33 +892,33 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $this->assertContains('Belum Ditempatkan', $titles);
 
         // Verify company sheet content
-        $comp1Sheet = collect($sheets)->first(fn($s) => $s->title() === 'PT Solusi Teknologi Digital');
-        $this->assertInstanceOf(\App\Exports\Sheets\CompanyStudentsSheet::class, $comp1Sheet);
+        $comp1Sheet = collect($sheets)->first(fn ($s) => $s->title() === 'PT Solusi Teknologi Digital');
+        $this->assertInstanceOf(CompanyStudentsSheet::class, $comp1Sheet);
         $rowsComp1 = $comp1Sheet->collection();
-        $this->assertTrue($rowsComp1->contains(fn($r) => in_array('Siswa Comp 1', (array) $r)));
-        $this->assertFalse($rowsComp1->contains(fn($r) => in_array('Siswa Comp 2', (array) $r)));
+        $this->assertTrue($rowsComp1->contains(fn ($r) => in_array('Siswa Comp 1', (array) $r)));
+        $this->assertFalse($rowsComp1->contains(fn ($r) => in_array('Siswa Comp 2', (array) $r)));
 
         // Verify Belum Ditempatkan sheet content
-        $unassignedSheet = collect($sheets)->first(fn($s) => $s->title() === 'Belum Ditempatkan');
-        $this->assertInstanceOf(\App\Exports\Sheets\CompanyStudentsSheet::class, $unassignedSheet);
+        $unassignedSheet = collect($sheets)->first(fn ($s) => $s->title() === 'Belum Ditempatkan');
+        $this->assertInstanceOf(CompanyStudentsSheet::class, $unassignedSheet);
         $rowsUnassigned = $unassignedSheet->collection();
-        $this->assertTrue($rowsUnassigned->contains(fn($r) => in_array('Siswa Belum Diplot', (array) $r)));
-        $this->assertFalse($rowsUnassigned->contains(fn($r) => in_array('Siswa Comp 1', (array) $r)));
+        $this->assertTrue($rowsUnassigned->contains(fn ($r) => in_array('Siswa Belum Diplot', (array) $r)));
+        $this->assertFalse($rowsUnassigned->contains(fn ($r) => in_array('Siswa Comp 1', (array) $r)));
 
         // 2. Export filtered specifically by Company 1
-        $exportComp1 = new \App\Exports\StudentCredentialsExport($this->school->id, ['company_id' => $comp1->id]);
+        $exportComp1 = new StudentCredentialsExport($this->school->id, ['company_id' => $comp1->id]);
         $sheetsComp1 = $exportComp1->sheets();
         $this->assertCount(3, $sheetsComp1); // Master + WA + Comp 1
-        $titlesComp1 = array_map(fn($s) => $s->title(), $sheetsComp1);
+        $titlesComp1 = array_map(fn ($s) => $s->title(), $sheetsComp1);
         $this->assertContains('PT Solusi Teknologi Digital', $titlesComp1);
         $this->assertNotContains('PT Mitra Kreatif Studio Tech', $titlesComp1);
         $this->assertNotContains('Belum Ditempatkan', $titlesComp1);
 
         // 3. Export filtered by unassigned
-        $exportUnassigned = new \App\Exports\StudentCredentialsExport($this->school->id, ['company_id' => 'unassigned']);
+        $exportUnassigned = new StudentCredentialsExport($this->school->id, ['company_id' => 'unassigned']);
         $sheetsUnassigned = $exportUnassigned->sheets();
         $this->assertCount(3, $sheetsUnassigned); // Master + WA + Belum Ditempatkan
-        $titlesUnassigned = array_map(fn($s) => $s->title(), $sheetsUnassigned);
+        $titlesUnassigned = array_map(fn ($s) => $s->title(), $sheetsUnassigned);
         $this->assertContains('Belum Ditempatkan', $titlesUnassigned);
         $this->assertNotContains('PT Solusi Teknologi Digital', $titlesUnassigned);
 
@@ -929,7 +939,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $usedTitles = ['data akun siswa', 'format siap kirim wa'];
 
         // Test forbidden characters
-        $title1 = \App\Exports\StudentCredentialsExport::sanitizeSheetTitle('PT [Inovasi] / Tech : Super * (CV)', $usedTitles);
+        $title1 = StudentCredentialsExport::sanitizeSheetTitle('PT [Inovasi] / Tech : Super * (CV)', $usedTitles);
         $this->assertStringNotContainsString('/', $title1);
         $this->assertStringNotContainsString('[', $title1);
         $this->assertStringNotContainsString(']', $title1);
@@ -938,11 +948,11 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
 
         // Test length limit (max 31 characters)
         $veryLongTitle = 'PT Perusahaan Multinasional Sangat Panjang Sekali Sekali Banget';
-        $title2 = \App\Exports\StudentCredentialsExport::sanitizeSheetTitle($veryLongTitle, $usedTitles);
+        $title2 = StudentCredentialsExport::sanitizeSheetTitle($veryLongTitle, $usedTitles);
         $this->assertLessThanOrEqual(31, mb_strlen($title2));
 
         // Test collision handling
-        $title3 = \App\Exports\StudentCredentialsExport::sanitizeSheetTitle($veryLongTitle, $usedTitles);
+        $title3 = StudentCredentialsExport::sanitizeSheetTitle($veryLongTitle, $usedTitles);
         $this->assertLessThanOrEqual(31, mb_strlen($title3));
         $this->assertNotEquals($title2, $title3);
         $this->assertStringEndsWith('(2)', $title3);
@@ -1001,12 +1011,12 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $t4 = Teacher::create(['user_id' => $u4->id, 'nip' => '199004042020042004']);
 
         // 1. Export all teachers
-        $export = new \App\Exports\TeacherCredentialsExport($this->school->id);
+        $export = new TeacherCredentialsExport($this->school->id);
         $sheets = $export->sheets();
 
         // Must contain: Data Akun Guru + Format Siap Kirim WA + RPL + TKJ + Lintas Jurusan (total 5 sheets)
         $this->assertCount(5, $sheets);
-        $titles = array_map(fn($s) => $s->title(), $sheets);
+        $titles = array_map(fn ($s) => $s->title(), $sheets);
         $this->assertContains('Data Akun Guru', $titles);
         $this->assertContains('Format Siap Kirim WA', $titles);
         $this->assertContains('RPL - Rekayasa Perangkat Lunak', $titles);
@@ -1014,35 +1024,35 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $this->assertContains('Lintas Jurusan', $titles);
 
         // Verify RPL Sheet content: Teacher 1 & 3, NOT Teacher 2 & 4
-        $rplSheet = collect($sheets)->first(fn($s) => $s->title() === 'RPL - Rekayasa Perangkat Lunak');
-        $this->assertInstanceOf(\App\Exports\Sheets\MajorTeachersSheet::class, $rplSheet);
+        $rplSheet = collect($sheets)->first(fn ($s) => $s->title() === 'RPL - Rekayasa Perangkat Lunak');
+        $this->assertInstanceOf(MajorTeachersSheet::class, $rplSheet);
         $rplRows = $rplSheet->collection();
-        $this->assertTrue($rplRows->contains(fn($r) => in_array('Guru RPL Murni', (array) $r)));
-        $this->assertTrue($rplRows->contains(fn($r) => in_array('Guru Dua Jurusan', (array) $r)));
-        $this->assertFalse($rplRows->contains(fn($r) => in_array('Guru TKJ Murni', (array) $r)));
-        $this->assertFalse($rplRows->contains(fn($r) => in_array('Guru Lintas Jurusan', (array) $r)));
+        $this->assertTrue($rplRows->contains(fn ($r) => in_array('Guru RPL Murni', (array) $r)));
+        $this->assertTrue($rplRows->contains(fn ($r) => in_array('Guru Dua Jurusan', (array) $r)));
+        $this->assertFalse($rplRows->contains(fn ($r) => in_array('Guru TKJ Murni', (array) $r)));
+        $this->assertFalse($rplRows->contains(fn ($r) => in_array('Guru Lintas Jurusan', (array) $r)));
 
         // Verify Lintas Sheet content: Teacher 4 only
-        $lintasSheet = collect($sheets)->first(fn($s) => $s->title() === 'Lintas Jurusan');
-        $this->assertInstanceOf(\App\Exports\Sheets\MajorTeachersSheet::class, $lintasSheet);
+        $lintasSheet = collect($sheets)->first(fn ($s) => $s->title() === 'Lintas Jurusan');
+        $this->assertInstanceOf(MajorTeachersSheet::class, $lintasSheet);
         $lintasRows = $lintasSheet->collection();
-        $this->assertTrue($lintasRows->contains(fn($r) => in_array('Guru Lintas Jurusan', (array) $r)));
-        $this->assertFalse($lintasRows->contains(fn($r) => in_array('Guru RPL Murni', (array) $r)));
+        $this->assertTrue($lintasRows->contains(fn ($r) => in_array('Guru Lintas Jurusan', (array) $r)));
+        $this->assertFalse($lintasRows->contains(fn ($r) => in_array('Guru RPL Murni', (array) $r)));
 
         // 2. Export filtered specifically by RPL
-        $exportRpl = new \App\Exports\TeacherCredentialsExport($this->school->id, ['major' => $majorRpl->id]);
+        $exportRpl = new TeacherCredentialsExport($this->school->id, ['major' => $majorRpl->id]);
         $sheetsRpl = $exportRpl->sheets();
         $this->assertCount(3, $sheetsRpl); // Master + WA + RPL
-        $titlesRpl = array_map(fn($s) => $s->title(), $sheetsRpl);
+        $titlesRpl = array_map(fn ($s) => $s->title(), $sheetsRpl);
         $this->assertContains('RPL - Rekayasa Perangkat Lunak', $titlesRpl);
         $this->assertNotContains('TKJ - Teknik Komputer Jaringan', $titlesRpl);
         $this->assertNotContains('Lintas Jurusan', $titlesRpl);
 
         // 3. Export filtered specifically by Lintas Jurusan
-        $exportLintas = new \App\Exports\TeacherCredentialsExport($this->school->id, ['major' => 'lintas']);
+        $exportLintas = new TeacherCredentialsExport($this->school->id, ['major' => 'lintas']);
         $sheetsLintas = $exportLintas->sheets();
         $this->assertCount(3, $sheetsLintas); // Master + WA + Lintas Jurusan
-        $titlesLintas = array_map(fn($s) => $s->title(), $sheetsLintas);
+        $titlesLintas = array_map(fn ($s) => $s->title(), $sheetsLintas);
         $this->assertContains('Lintas Jurusan', $titlesLintas);
         $this->assertNotContains('RPL - Rekayasa Perangkat Lunak', $titlesLintas);
 
@@ -1098,7 +1108,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Nisa Pembimbing',
             'email' => 'nisa.pembimbing@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
@@ -1108,7 +1118,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Garnita Rizky Amelia',
             'email' => 'garnita.rizky@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
@@ -1118,18 +1128,18 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
             'school_id' => $this->school->id,
             'name' => 'Shandi Senjaya',
             'email' => 'shandi@test.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password'),
+            'password' => Hash::make('password'),
             'role' => 'siswa',
             'is_active' => true,
         ]);
-        $student = \App\Models\Student::create([
+        $student = Student::create([
             'user_id' => $stUser->id,
             'class_id' => $this->class->id,
             'nis' => '2425',
             'nisn' => '242510284',
         ]);
 
-        $studentPkl = \App\Models\StudentPkl::create([
+        $studentPkl = StudentPkl::create([
             'school_id' => $this->school->id,
             'student_id' => $student->id,
             'company_id' => $company->id,
@@ -1169,7 +1179,7 @@ class AdminCrudAndSecurityEnhancementTest extends TestCase
         $html = $followResponse->getContent();
         $this->assertStringContainsString('PT Telkom Akses Test', $html);
         $this->assertStringContainsString('Garnita Rizky Amelia', $html);
-        $this->assertStringContainsString('const reopenCompanyId = ' . $company->id . ';', $html);
+        $this->assertStringContainsString('const reopenCompanyId = '.$company->id.';', $html);
         $this->assertStringContainsString('const reopenCompanyTab = "tab-students";', $html);
     }
 }

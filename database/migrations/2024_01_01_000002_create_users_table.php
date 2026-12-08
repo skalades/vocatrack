@@ -20,7 +20,7 @@ return new class extends Migration
                 'kepala-sekolah',
                 'guru-pembimbing',
                 'pembimbing-dudi',
-                'siswa'
+                'siswa',
             ]);
             $table->boolean('is_active')->default(true);
             $table->rememberToken();

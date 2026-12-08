@@ -51,6 +51,7 @@ class SchoolSubscription extends Model
     public function daysRemaining(): int
     {
         $today = Carbon::today();
+
         return (int) $today->diffInDays($this->end_date, false);
     }
 
@@ -80,6 +81,7 @@ class SchoolSubscription extends Model
             if ($this->daysRemaining() >= -7) {
                 return 'grace_period';
             }
+
             return 'expired';
         }
 
@@ -99,6 +101,7 @@ class SchoolSubscription extends Model
         if ($this->price_paid <= 0) {
             return 'Gratis / Trial';
         }
-        return 'Rp ' . number_format($this->price_paid, 0, ',', '.');
+
+        return 'Rp '.number_format($this->price_paid, 0, ',', '.');
     }
 }

@@ -36,19 +36,19 @@ class StudentMessageSent implements ShouldBroadcastNow
     {
         $spkl = $this->studentMessage->studentPkl;
         $channels = [
-            new PrivateChannel('student-messages.spkl.' . $this->studentMessage->student_pkl_id),
+            new PrivateChannel('student-messages.spkl.'.$this->studentMessage->student_pkl_id),
         ];
 
         if ($this->studentMessage->school_id) {
-            $channels[] = new PrivateChannel('school-inbox.' . $this->studentMessage->school_id);
+            $channels[] = new PrivateChannel('school-inbox.'.$this->studentMessage->school_id);
         }
 
         if ($spkl?->teacher_id) {
-            $channels[] = new PrivateChannel('teacher-inbox.' . $spkl->teacher_id);
+            $channels[] = new PrivateChannel('teacher-inbox.'.$spkl->teacher_id);
         }
 
         if ($spkl?->student?->user_id) {
-            $channels[] = new PrivateChannel('student-inbox.' . $spkl->student->user_id);
+            $channels[] = new PrivateChannel('student-inbox.'.$spkl->student->user_id);
         }
 
         return $channels;
@@ -101,8 +101,8 @@ class StudentMessageSent implements ShouldBroadcastNow
             'created_at_date_label' => $createdAt->isToday()
                 ? 'Hari ini'
                 : ($createdAt->isYesterday() ? 'Kemarin' : $createdAt->isoFormat('D MMM Y')),
-            'url_admin' => '/admin-sekolah/pesan?spkl=' . $msg->student_pkl_id,
-            'url_teacher' => '/guru/pesan?spkl=' . $msg->student_pkl_id,
+            'url_admin' => '/admin-sekolah/pesan?spkl='.$msg->student_pkl_id,
+            'url_teacher' => '/guru/pesan?spkl='.$msg->student_pkl_id,
             'url_student' => '/siswa/pesan',
         ];
     }

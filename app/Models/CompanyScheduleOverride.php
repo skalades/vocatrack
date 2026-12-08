@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CompanyScheduleOverride extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $fillable = [
         'school_id',
@@ -63,11 +63,11 @@ class CompanyScheduleOverride extends Model
     public function getTargetLabelAttribute(): string
     {
         if ($this->student_pkl_id) {
-            return $this->studentPkl?->student?->user?->name ?? 'Siswa #' . $this->student_pkl_id;
+            return $this->studentPkl?->student?->user?->name ?? 'Siswa #'.$this->student_pkl_id;
         }
 
         if ($this->work_group_id) {
-            return 'Grup: ' . ($this->workGroup?->name ?? 'Grup #' . $this->work_group_id);
+            return 'Grup: '.($this->workGroup?->name ?? 'Grup #'.$this->work_group_id);
         }
 
         return 'Semua Siswa DU/DI';

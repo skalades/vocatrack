@@ -36,13 +36,13 @@ class SyncPwaBranding extends Command
         if ($hasCustom) {
             $this->line("  ✓ Logo kustom superadmin terdeteksi: {$customLogo}");
         } else {
-            $this->line("  ℹ Menggunakan logo default sistem: images/logo.png");
+            $this->line('  ℹ Menggunakan logo default sistem: images/logo.png');
         }
         $this->line("  ✓ URL Logo aktif: {$logoUrl}");
 
         PlatformSetting::syncPwaManifest();
 
-        $this->info("✓ Manifest PWA Siswa (manifest.webmanifest), Guru (manifest-guru.webmanifest), & Admin (manifest-admin.webmanifest) berhasil disinkronkan.");
+        $this->info('✓ Manifest PWA Siswa (manifest.webmanifest), Guru (manifest-guru.webmanifest), & Admin (manifest-admin.webmanifest) berhasil disinkronkan.');
 
         return self::SUCCESS;
     }

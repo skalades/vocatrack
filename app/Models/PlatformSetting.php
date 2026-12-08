@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Services\PwaManifestService;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,18 +22,64 @@ class PlatformSetting extends Model
     ];
 
     /**
+     * In-memory memoization per container lifecycle untuk mencegah ratusan round-trip Cache/Redis
+     * saat View::composer('*', ...) merender puluhan komponen Blade dalam satu request.
+     */
+    protected static array $runtimeCache = [];
+
+    protected static ?int $runtimeAppId = null;
+
+    protected static function booted(): void
+    {
+        $flush = static function (): void {
+            static::flushRuntimeCache();
+        };
+
+        static::saved($flush);
+        static::deleted($flush);
+    }
+
+    public static function flushRuntimeCache(): void
+    {
+        static::$runtimeCache = [];
+    }
+
+    protected static function syncRuntimeScope(): void
+    {
+        $currentAppId = spl_object_id(app());
+        if (static::$runtimeAppId !== $currentAppId) {
+            static::$runtimeAppId = $currentAppId;
+            static::$runtimeCache = [];
+        }
+    }
+
+    /**
      * Retrieve a setting by its key with cache fallback.
      */
     public static function get(string $key, $default = null)
     {
+        static::syncRuntimeScope();
+        $memoKey = "val:{$key}";
+
+        if (array_key_exists($memoKey, static::$runtimeCache)) {
+            $cached = static::$runtimeCache[$memoKey];
+
+            return $cached !== null ? $cached : $default;
+        }
+
         try {
-            return Cache::rememberForever("platform_setting_{$key}", function () use ($key, $default) {
-                if (!Schema::hasTable('platform_settings')) {
-                    return $default;
+            $resolved = Cache::rememberForever("platform_setting_{$key}", function () use ($key) {
+                if (! Schema::hasTable('platform_settings')) {
+                    return null;
                 }
                 $setting = static::where('key', $key)->first();
-                return $setting ? $setting->value : $default;
+
+                return $setting ? $setting->value : null;
             });
+
+            static::$runtimeCache[$memoKey] = $resolved;
+
+            return $resolved !== null ? $resolved : $default;
         } catch (\Throwable) {
             return $default;
         }
@@ -49,7 +96,8 @@ class PlatformSetting extends Model
         );
 
         Cache::forget("platform_setting_{$key}");
-        Cache::forget("platform_system_logo_url");
+        Cache::forget('platform_system_logo_url');
+        static::flushRuntimeCache();
 
         if (in_array($key, ['system_logo', 'platform_name', 'platform_tagline'])) {
             static::syncPwaManifest();
@@ -101,10 +149,12 @@ class PlatformSetting extends Model
     {
         try {
             static::where('key', $key)->delete();
-        } catch (\Throwable) {}
+        } catch (\Throwable) {
+        }
 
         Cache::forget("platform_setting_{$key}");
-        Cache::forget("platform_system_logo_url");
+        Cache::forget('platform_system_logo_url');
+        static::flushRuntimeCache();
 
         if (in_array($key, ['system_logo', 'platform_name', 'platform_tagline'])) {
             static::syncPwaManifest();
@@ -116,17 +166,25 @@ class PlatformSetting extends Model
      */
     public static function getLogoUrl(): string
     {
+        static::syncRuntimeScope();
+        if (isset(static::$runtimeCache['logo_url'])) {
+            return static::$runtimeCache['logo_url'];
+        }
+
         try {
-            return Cache::rememberForever("platform_system_logo_url", function () {
-                if (!Schema::hasTable('platform_settings')) {
+            $url = Cache::rememberForever('platform_system_logo_url', function () {
+                if (! Schema::hasTable('platform_settings')) {
                     return asset('images/logo.png');
                 }
                 $logoPath = static::where('key', 'system_logo')->value('value');
                 if ($logoPath && Storage::disk('public')->exists($logoPath)) {
-                    return asset('storage/' . $logoPath);
+                    return asset('storage/'.$logoPath);
                 }
+
                 return asset('images/logo.png');
             });
+
+            return static::$runtimeCache['logo_url'] = $url;
         } catch (\Throwable) {
             return asset('images/logo.png');
         }
@@ -139,7 +197,7 @@ class PlatformSetting extends Model
     {
         $path = parse_url(static::getLogoUrl(), PHP_URL_PATH) ?: '/images/logo.png';
 
-        return str_starts_with($path, '/') ? $path : '/' . $path;
+        return str_starts_with($path, '/') ? $path : '/'.$path;
     }
 
     /**
@@ -148,6 +206,6 @@ class PlatformSetting extends Model
      */
     public static function syncPwaManifest(): void
     {
-        app(\App\Services\PwaManifestService::class)->sync();
+        app(PwaManifestService::class)->sync();
     }
 }

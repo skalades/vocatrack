@@ -14,8 +14,11 @@ class TeacherPasswordResetTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $admin;
+
     protected User $guruUser;
+
     protected Teacher $teacher;
 
     protected function setUp(): void

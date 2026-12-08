@@ -7,7 +7,7 @@
 | **Versi Dokumen** | 1.1.0 |
 | **Dokumen Acuan** | [PRD-sistem-pkl-smk.md](file:///c:/Users/skala/OneDrive/Documents/project/pkl/PRD-sistem-pkl-smk.md) |
 | **Arsitektur** | Single Database Scoped Multi-Tenancy |
-| **Framework & Engine** | Laravel 11 (PHP 8.2+), MySQL 8.0, Livewire 3, Tailwind CSS |
+| **Framework & Engine** | Laravel 12 (PHP 8.2+), MySQL 8.0, Blade Components & Vite, Tailwind CSS v4 |
 
 ---
 

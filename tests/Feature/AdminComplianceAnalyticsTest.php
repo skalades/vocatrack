@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\SupervisionAssignment;
 use App\Models\SupervisionAssignmentStudent;
+use App\Models\SupervisionVisit;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AdminComplianceAnalyticsService;
@@ -28,18 +29,31 @@ class AdminComplianceAnalyticsTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected PklPeriod $period;
+
     protected Major $majorRpl;
+
     protected SchoolClass $classCompliantA;
+
     protected SchoolClass $classLateStartB;
+
     protected SchoolClass $classLowD;
+
     protected SchoolClass $classNotStartedC;
+
     protected Teacher $teacherCompliant;
+
     protected Teacher $teacherPassive;
+
     protected Teacher $teacherIdle;
+
     protected Company $companyEarly;
+
     protected Company $companyMidStart;
+
     protected Company $companyNotStarted;
 
     protected function setUp(): void
@@ -237,12 +251,12 @@ class AdminComplianceAnalyticsTest extends TestCase
             'school_id' => $this->school->id,
             'name' => $name,
             'email' => $email,
-            'wa_number' => '0812' . $nip,
+            'wa_number' => '0812'.$nip,
             'password' => bcrypt('password'),
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        Profile::create(['user_id' => $user->id, 'gender' => 'L', 'phone' => '0812' . $nip]);
+        Profile::create(['user_id' => $user->id, 'gender' => 'L', 'phone' => '0812'.$nip]);
 
         return Teacher::create(['user_id' => $user->id, 'nip' => $nip]);
     }
@@ -267,8 +281,8 @@ class AdminComplianceAnalyticsTest extends TestCase
         $student = Student::create([
             'user_id' => $user->id,
             'class_id' => $class->id,
-            'nis' => '20' . $nisSuffix,
-            'nisn' => '0088770' . $nisSuffix,
+            'nis' => '20'.$nisSuffix,
+            'nisn' => '0088770'.$nisSuffix,
         ]);
 
         return StudentPkl::create([
@@ -310,7 +324,7 @@ class AdminComplianceAnalyticsTest extends TestCase
                 'approver_id' => $teacherApprover->id,
                 'role_level' => 'guru-pembimbing',
                 'status' => 'approved',
-                'created_at' => Carbon::parse($date . ' 17:00:00'),
+                'created_at' => Carbon::parse($date.' 17:00:00'),
             ]);
         }
     }
@@ -468,7 +482,7 @@ class AdminComplianceAnalyticsTest extends TestCase
         // Siswa sudah dipindah ke Guru Patuh, namun Kajur sebelumnya sempat mereview jurnal & melakukan kunjungan supervisi (0/0 target)
         $spklReassigned = $this->makePlacement('Siswa Pindahan Kajur', '199', $this->classCompliantA, $this->companyEarly, $this->teacherCompliant);
         $this->recordPresentAndJournal($spklReassigned, '2026-11-23', 'approved', $kajurBebas->user);
-        \App\Models\SupervisionVisit::create([
+        SupervisionVisit::create([
             'school_id' => $this->school->id,
             'pkl_period_id' => $this->period->id,
             'teacher_id' => $kajurBebas->id,

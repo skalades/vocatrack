@@ -9,7 +9,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 
-class WaliKelasBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEvents
+class WaliKelasBroadcastWhatsappSheet implements FromCollection, WithEvents, WithTitle
 {
     use AppliesVokaTrackAccountSheet;
 
@@ -49,15 +49,15 @@ class WaliKelasBroadcastWhatsappSheet implements FromCollection, WithTitle, With
             $classNames = $teacher->homeroomClasses->pluck('name')->filter()->implode(', ') ?: '-';
 
             $waMessage = "Yth. Bapak/Ibu {$name},\n\n"
-                . "Berikut adalah informasi akses akun resmi Anda sebagai Wali Kelas pada sistem VokaTrack:\n\n"
-                . "🔐 INFORMASI LOGIN WALI KELAS:\n"
-                . "• Portal Login: {$loginUrl}\n"
-                . "• Username / NIP: {$nip}\n"
-                . "• Email Akun: {$email}\n"
-                . "• Password Default: password\n"
-                . "• Rombel Ampuan: {$classNames}\n\n"
-                . "Melalui panel Wali Kelas, Bapak/Ibu dapat memantau presensi, jurnal PKL, kendala lapangan, rekap nilai rapor PKL, serta membagikan tautan monitoring ke orang tua siswa.\n\n"
-                . "Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.";
+                ."Berikut adalah informasi akses akun resmi Anda sebagai Wali Kelas pada sistem VokaTrack:\n\n"
+                ."🔐 INFORMASI LOGIN WALI KELAS:\n"
+                ."• Portal Login: {$loginUrl}\n"
+                ."• Username / NIP: {$nip}\n"
+                ."• Email Akun: {$email}\n"
+                ."• Password Default: password\n"
+                ."• Rombel Ampuan: {$classNames}\n\n"
+                ."Melalui panel Wali Kelas, Bapak/Ibu dapat memantau presensi, jurnal PKL, kendala lapangan, rekap nilai rapor PKL, serta membagikan tautan monitoring ke orang tua siswa.\n\n"
+                .'Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.';
 
             $rows->push([
                 $no++,

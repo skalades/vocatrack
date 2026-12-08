@@ -5,15 +5,17 @@ namespace App\Exports\Sheets;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class StudentAccountsDataSheet implements FromCollection, WithTitle, WithEvents, WithColumnFormatting
+class StudentAccountsDataSheet extends StringValueBinder implements FromCollection, WithColumnFormatting, WithCustomValueBinder, WithEvents, WithTitle
 {
     public function __construct(
         protected Collection $students,
@@ -196,7 +198,7 @@ class StudentAccountsDataSheet implements FromCollection, WithTitle, WithEvents,
                 if ($this->students->count() > 0) {
                     for ($row = 5; $row <= $totalRows; $row++) {
                         $sheet->getRowDimension($row)->setRowHeight(24);
-                        
+
                         $isOdd = ($row % 2 !== 0);
                         $bgColor = $isOdd ? 'F8FAFC' : 'FFFFFF';
 

@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\Company;
-use App\Models\StudentPkl;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
+use App\Models\Company;
 use App\Models\SchoolSetting;
+use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\RequestStatusUpdatedNotification;
-use App\Services\AuditLogService;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -46,7 +46,7 @@ class AttendanceService
         $isMockDetected = $isTestStudent ? false : $geoEval['is_mock_detected'];
 
         // Enforce reason when outside radius (or guide to Dinas Luar request)
-        if ($effectiveGps && !$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+        if ($effectiveGps && ! $isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
             $distFormatted = number_format((int) round($geoEval['distance_meters'] ?? 0), 0, ',', '.');
             $radiusFormatted = number_format((int) ($company?->radius_meters ?? 100), 0, ',', '.');
 
@@ -61,8 +61,8 @@ class AttendanceService
         $workHours = $daySchedule['work_hours'];
         $shiftWindow = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $workHours);
 
-        if (!$isTestStudent && !$isFieldDuty && $now->lessThan($shiftWindow['start'])) {
-            throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul ' . substr($workHours['checkin_start'], 0, 5) . ' WIB.']);
+        if (! $isTestStudent && ! $isFieldDuty && $now->lessThan($shiftWindow['start'])) {
+            throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul '.substr($workHours['checkin_start'], 0, 5).' WIB.']);
         }
 
         $status = $this->resolveCheckInStatus($now, $shiftWindow, $approvedFieldDuty, $existingToday);
@@ -70,16 +70,16 @@ class AttendanceService
         $checkoutNotes = null;
         if ($isTestStudent) {
             $checkoutNotes = '[SIMULASI] Uji Coba Sistem';
-            if (!empty($data['reason'])) {
-                $checkoutNotes .= ' | ' . $data['reason'];
+            if (! empty($data['reason'])) {
+                $checkoutNotes .= ' | '.$data['reason'];
             }
         } elseif ($approvedFieldDuty) {
-            $checkoutNotes = 'Dinas/Tugas Luar Disetujui: ' . $approvedFieldDuty->reason;
-        } elseif (!$isWithinRadius && !empty($data['reason'])) {
-            $checkoutNotes = 'Alasan Luar Radius: ' . $data['reason'];
+            $checkoutNotes = 'Dinas/Tugas Luar Disetujui: '.$approvedFieldDuty->reason;
+        } elseif (! $isWithinRadius && ! empty($data['reason'])) {
+            $checkoutNotes = 'Alasan Luar Radius: '.$data['reason'];
         }
         if ($isMockDetected) {
-            $checkoutNotes = ($checkoutNotes ? $checkoutNotes . ' | ' : '') . '[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
+            $checkoutNotes = ($checkoutNotes ? $checkoutNotes.' | ' : '').'[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
         }
 
         // 3. Atomic check and insert with transaction & duplicate constraint protection
@@ -93,10 +93,10 @@ class AttendanceService
                 if ($existing->isFieldDuty() && empty($existing->checkin_time)) {
                     $mergedNotes = $existing->checkout_notes;
                     if (empty($mergedNotes) && $approvedFieldDuty) {
-                        $mergedNotes = 'Dinas/Tugas Luar Disetujui: ' . $approvedFieldDuty->reason;
+                        $mergedNotes = 'Dinas/Tugas Luar Disetujui: '.$approvedFieldDuty->reason;
                     }
-                    if ($isMockDetected && (!is_string($mergedNotes) || !str_contains($mergedNotes, '[FLAG]'))) {
-                        $mergedNotes = ($mergedNotes ? $mergedNotes . ' | ' : '') . '[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
+                    if ($isMockDetected && (! is_string($mergedNotes) || ! str_contains($mergedNotes, '[FLAG]'))) {
+                        $mergedNotes = ($mergedNotes ? $mergedNotes.' | ' : '').'[FLAG] Indikasi Fake GPS / Mock Location Terdeteksi';
                     }
 
                     $existing->update([
@@ -132,7 +132,7 @@ class AttendanceService
                     'is_mock_detected' => $isMockDetected,
                     'checkout_notes' => $checkoutNotes,
                 ]);
-            } catch (\Illuminate\Database\QueryException $e) {
+            } catch (QueryException $e) {
                 if (str_contains($e->getMessage(), 'UNIQUE') || str_contains($e->getMessage(), 'Integrity constraint violation')) {
                     throw ValidationException::withMessages(['attendance' => 'Presensi hari ini sudah tercatat.']);
                 }
@@ -167,29 +167,29 @@ class AttendanceService
 
             $shiftDate = $now->copy()->startOfDay();
 
-            if (!$attendance) {
+            if (! $attendance) {
                 $yesterday = $now->copy()->subDay()->startOfDay();
                 $yesterdayAttendance = Attendance::where('student_pkl_id', $spkl->id)
                     ->forDate($yesterday->toDateString())
                     ->lockForUpdate()
                     ->first();
 
-                if ($yesterdayAttendance && !$yesterdayAttendance->checkout_time && in_array($yesterdayAttendance->status, ['hadir', 'terlambat'], true)) {
+                if ($yesterdayAttendance && ! $yesterdayAttendance->checkout_time && in_array($yesterdayAttendance->status, ['hadir', 'terlambat'], true)) {
                     $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
-                    if (!empty($yesterdaySchedule['is_cross_day'])) {
+                    if (! empty($yesterdaySchedule['is_cross_day'])) {
                         $attendance = $yesterdayAttendance;
                         $shiftDate = $yesterday;
                     }
                 }
             }
 
-            if (!$attendance) {
+            if (! $attendance) {
                 throw ValidationException::withMessages(['checkout' => 'Anda belum melakukan check-in hari ini.']);
             }
 
             if ($attendance->isNonWorkingStatus()) {
                 throw ValidationException::withMessages([
-                    'checkout' => 'Status presensi hari ini (' . ucfirst($attendance->status) . ') tidak memerlukan presensi pulang.',
+                    'checkout' => 'Status presensi hari ini ('.ucfirst($attendance->status).') tidak memerlukan presensi pulang.',
                 ]);
             }
 
@@ -205,10 +205,10 @@ class AttendanceService
                 || (AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $shiftDate->toDateString()) !== null);
 
             if ($now->lessThan($shiftWindow['checkout_start'])) {
-                throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul ' . substr($workHours['checkout_start'], 0, 5) . ' WIB.']);
+                throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul '.substr($workHours['checkout_start'], 0, 5).' WIB.']);
             }
 
-            $effectiveGpsCheckout = $isSchoolGeofenceCheckout && (bool) ($company?->gps_enabled ?? false) && !$isFieldDuty;
+            $effectiveGpsCheckout = $isSchoolGeofenceCheckout && (bool) ($company?->gps_enabled ?? false) && ! $isFieldDuty;
 
             if ($effectiveGpsCheckout) {
                 $geoEval = $geoGuard->evaluateCheckinLocation($company, $data, request()?->userAgent(), true);
@@ -217,7 +217,7 @@ class AttendanceService
                 $isMockDetected = $geoEval['is_mock_detected'];
 
                 // Enforce reason when outside radius
-                if (!$isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
+                if (! $isWithinRadius && (empty($data['reason']) || strlen(trim($data['reason'])) < 5)) {
                     $distFormatted = number_format((int) round($geoEval['distance_meters'] ?? 0), 0, ',', '.');
                     $radiusFormatted = number_format((int) ($company?->radius_meters ?? 100), 0, ',', '.');
 
@@ -234,15 +234,15 @@ class AttendanceService
 
             // Jangan timpa catatan check-in (alasan luar radius & flag Fake GPS) — itu bukti audit.
             $notes = $attendance->checkout_notes;
-            if ($isWithinRadius === false && !empty($data['reason'])) {
-                $notes = ($notes ? $notes . ' | ' : '') . 'Alasan Pulang Luar Radius: ' . $data['reason'];
+            if ($isWithinRadius === false && ! empty($data['reason'])) {
+                $notes = ($notes ? $notes.' | ' : '').'Alasan Pulang Luar Radius: '.$data['reason'];
             }
             if ($isMockDetected) {
-                $notes = ($notes ? $notes . ' | ' : '') . '[FLAG PULANG] Indikasi Fake GPS Terdeteksi';
+                $notes = ($notes ? $notes.' | ' : '').'[FLAG PULANG] Indikasi Fake GPS Terdeteksi';
             }
             $studentNote = trim((string) ($data['checkout_notes'] ?? ''));
             if ($studentNote !== '') {
-                $notes = ($notes ? $notes . ' | ' : '') . 'Catatan Pulang: ' . $studentNote;
+                $notes = ($notes ? $notes.' | ' : '').'Catatan Pulang: '.$studentNote;
             }
 
             $attendance->update([
@@ -294,7 +294,7 @@ class AttendanceService
         $currentDate = Carbon::parse($locked->start_date);
         $endDate = Carbon::parse($locked->end_date);
         $notePrefix = $isGuru ? 'Pengajuan disetujui Guru: ' : 'Disetujui Mentor DU/DI: ';
-        $approvalNote = $notePrefix . $locked->reason;
+        $approvalNote = $notePrefix.$locked->reason;
         $isFieldDutyRequest = in_array($locked->type, AttendanceRequest::FIELD_DUTY_TYPES, true);
 
         while ($currentDate->lessThanOrEqualTo($endDate)) {
@@ -307,13 +307,13 @@ class AttendanceService
             $resolvedStatus = $locked->type;
             $resolvedNotes = $approvalNote;
 
-            if ($existing && $isFieldDutyRequest && !empty($existing->checkin_time)) {
+            if ($existing && $isFieldDutyRequest && ! empty($existing->checkin_time)) {
                 // Pertahankan status terlambat bila siswa sudah terlanjur check-in melewati batas jam masuk
                 if ($existing->status === 'terlambat') {
                     $resolvedStatus = 'terlambat';
                 }
-                if (!empty($existing->checkout_notes) && !str_contains($existing->checkout_notes, $approvalNote)) {
-                    $resolvedNotes = $existing->checkout_notes . ' | ' . $approvalNote;
+                if (! empty($existing->checkout_notes) && ! str_contains($existing->checkout_notes, $approvalNote)) {
+                    $resolvedNotes = $existing->checkout_notes.' | '.$approvalNote;
                 }
             }
 
@@ -322,7 +322,7 @@ class AttendanceService
                 'status' => $resolvedStatus,
                 'checkout_notes' => $resolvedNotes,
             ];
-            if (!$isGuru || $isFieldDutyRequest) {
+            if (! $isGuru || $isFieldDutyRequest) {
                 $attendanceData['is_within_radius'] = true;
             }
 
@@ -349,6 +349,7 @@ class AttendanceService
              cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * (sin($dLon / 2) ** 2);
 
         $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
         return $earthRadius * $c;
     }
 
@@ -366,9 +367,9 @@ class AttendanceService
 
         return [
             'checkin_start' => $settings['checkin_start'] ?? '06:00:00',
-            'checkin_late'  => $settings['checkin_late'] ?? '08:00:00',
-            'checkin_alfa'  => $settings['checkin_alfa'] ?? '11:00:00',
-            'checkout_start'=> $settings['checkout_start'] ?? '16:00:00',
+            'checkin_late' => $settings['checkin_late'] ?? '08:00:00',
+            'checkin_alfa' => $settings['checkin_alfa'] ?? '11:00:00',
+            'checkout_start' => $settings['checkout_start'] ?? '16:00:00',
         ];
     }
 
@@ -393,15 +394,15 @@ class AttendanceService
             ->forDate($yesterday->toDateString())
             ->first();
 
-        if ($yesterdayAtt && !$yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
+        if ($yesterdayAtt && ! $yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
             $scheduleService = app(StudentScheduleService::class);
             $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
 
-            if (!empty($yesterdaySchedule['is_cross_day'])) {
+            if (! empty($yesterdaySchedule['is_cross_day'])) {
                 $todaySchedule = $scheduleService->resolveDaySchedule($spkl, $now->copy()->startOfDay());
                 $todayStart = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $todaySchedule['work_hours'])['start'];
 
-                if (!$todaySchedule['is_work_day'] || $now->lessThan($todayStart)) {
+                if (! $todaySchedule['is_work_day'] || $now->lessThan($todayStart)) {
                     return $yesterdayAtt;
                 }
             }
@@ -462,28 +463,28 @@ class AttendanceService
      */
     public function processRequest(AttendanceRequest $attRequest, string $action, ?string $notes, User $user): AttendanceRequest
     {
-        if (!in_array($action, ['approve', 'reject'])) {
+        if (! in_array($action, ['approve', 'reject'])) {
             throw ValidationException::withMessages(['action' => 'Aksi permohonan tidak valid.']);
         }
 
         $isGuru = $user->hasRole('guru-pembimbing');
         $isDudi = $user->hasRole('pembimbing-dudi');
 
-        if (!$isGuru && !$isDudi) {
+        if (! $isGuru && ! $isDudi) {
             throw ValidationException::withMessages(['role' => 'Pengguna tidak memiliki wewenang memproses permohonan.']);
         }
 
         $reviewerRole = $isGuru ? 'guru-pembimbing' : 'pembimbing-dudi';
         $status = ($action === 'approve') ? 'approved' : 'rejected';
 
-        return DB::transaction(function () use ($attRequest, $action, $notes, $user, $reviewerRole, $status, $isGuru) {
+        return DB::transaction(function () use ($attRequest, $notes, $user, $reviewerRole, $status, $isGuru) {
             $locked = AttendanceRequest::where('id', $attRequest->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
                 throw ValidationException::withMessages([
-                    'status' => 'Permohonan presensi ini sudah diproses sebelumnya (Status: ' . $locked->status . ').'
+                    'status' => 'Permohonan presensi ini sudah diproses sebelumnya (Status: '.$locked->status.').',
                 ]);
             }
 
@@ -514,14 +515,14 @@ class AttendanceService
      */
     public function bulkProcessRequests(array $requestIds, string $action, ?string $notes, User $user): array
     {
-        if (!in_array($action, ['approve', 'reject'])) {
+        if (! in_array($action, ['approve', 'reject'])) {
             throw ValidationException::withMessages(['action' => 'Aksi permohonan tidak valid.']);
         }
 
         $isGuru = $user->hasRole('guru-pembimbing');
         $isDudi = $user->hasRole('pembimbing-dudi');
 
-        if (!$isGuru && !$isDudi) {
+        if (! $isGuru && ! $isDudi) {
             throw ValidationException::withMessages(['role' => 'Pengguna tidak memiliki wewenang memproses permohonan.']);
         }
 
@@ -531,7 +532,7 @@ class AttendanceService
         $processed = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($requestIds, $action, $notes, $user, $reviewerRole, $status, $isGuru, $isDudi, &$processed, &$skipped) {
+        DB::transaction(function () use ($requestIds, $notes, $user, $reviewerRole, $status, $isGuru, $isDudi, &$processed, &$skipped) {
             $requests = AttendanceRequest::whereIn('id', $requestIds)
                 ->with('studentPkl')
                 ->lockForUpdate()
@@ -541,20 +542,23 @@ class AttendanceService
                 // Verify ownership / tenant assignment
                 if ($isGuru) {
                     $teacher = $user->teacher;
-                    if (!$teacher || $locked->studentPkl->teacher_id !== $teacher->id) {
+                    if (! $teacher || $locked->studentPkl->teacher_id !== $teacher->id) {
                         $skipped++;
+
                         continue;
                     }
                 } elseif ($isDudi) {
                     $supervisor = $user->supervisor;
-                    if (!$supervisor || $locked->studentPkl->company_id !== $supervisor->company_id) {
+                    if (! $supervisor || $locked->studentPkl->company_id !== $supervisor->company_id) {
                         $skipped++;
+
                         continue;
                     }
                 }
 
                 if ($locked->status !== 'pending') {
                     $skipped++;
+
                     continue;
                 }
 
@@ -600,6 +604,7 @@ class AttendanceService
         }
 
         $actor = $teacher->user ?? Auth::user();
+
         return $this->performAttendanceOverride($spkl, $actor, 'Guru Pembimbing', 'OVERRIDE GURU', $data);
     }
 
@@ -611,7 +616,7 @@ class AttendanceService
         $headedMajor = $kajurUser->headedMajor();
         $studentMajorId = (int) ($spkl->student?->schoolClass?->major_id ?? 0);
 
-        if (!$headedMajor || (int) $spkl->school_id !== (int) $kajurUser->school_id || $studentMajorId !== (int) $headedMajor->id) {
+        if (! $headedMajor || (int) $spkl->school_id !== (int) $kajurUser->school_id || $studentMajorId !== (int) $headedMajor->id) {
             throw ValidationException::withMessages([
                 'student_pkl_id' => 'Siswa ini tidak berada pada jurusan yang Anda kepalai.',
             ]);
@@ -643,7 +648,7 @@ class AttendanceService
         }
 
         $scope = $data['override_scope'] ?? 'full';
-        if (!in_array($scope, ['checkin', 'checkout', 'full'], true)) {
+        if (! in_array($scope, ['checkin', 'checkout', 'full'], true)) {
             throw ValidationException::withMessages([
                 'override_scope' => 'Mode override presensi tidak valid.',
             ]);
@@ -688,15 +693,15 @@ class AttendanceService
                     ->lockForUpdate()
                     ->first();
 
-                if (!$existing) {
+                if (! $existing) {
                     throw ValidationException::withMessages([
                         'student_pkl_id' => 'Siswa belum memiliki presensi masuk pada tanggal tersebut. Lakukan Override Masuk terlebih dahulu.',
                     ]);
                 }
 
-                if (!$existing->isPresentForJournal()) {
+                if (! $existing->isPresentForJournal()) {
                     throw ValidationException::withMessages([
-                        'student_pkl_id' => 'Status presensi (' . strtoupper(str_replace('_', ' ', $existing->status)) . ') tidak memerlukan absen pulang.',
+                        'student_pkl_id' => 'Status presensi ('.strtoupper(str_replace('_', ' ', $existing->status)).') tidak memerlukan absen pulang.',
                     ]);
                 }
 
@@ -706,13 +711,13 @@ class AttendanceService
                     ]);
                 }
 
-                if (!empty($existing->checkout_time)) {
+                if (! empty($existing->checkout_time)) {
                     throw ValidationException::withMessages([
                         'checkout_time' => 'Presensi pulang siswa pada tanggal ini sudah tercatat.',
                     ]);
                 }
 
-                if ($existing->checkin_time !== null && !$isCrossDay && $explicitCheckout < $existing->checkin_time) {
+                if ($existing->checkin_time !== null && ! $isCrossDay && $explicitCheckout < $existing->checkin_time) {
                     throw ValidationException::withMessages([
                         'checkout_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk (kecuali shift lintas hari).',
                     ]);
@@ -764,7 +769,7 @@ class AttendanceService
 
         $status = $data['status'] ?? 'hadir';
         $validStatuses = ['hadir', 'terlambat', 'izin', 'sakit', 'dinas_luar', 'luar_kantor', 'alfa'];
-        if (!in_array($status, $validStatuses, true)) {
+        if (! in_array($status, $validStatuses, true)) {
             throw ValidationException::withMessages([
                 'status' => 'Status kehadiran tidak valid.',
             ]);
@@ -783,7 +788,7 @@ class AttendanceService
             $checkinTime = $explicitCheckin;
             $checkoutTime = ($scope === 'checkin' || $clearCheckout) ? null : $explicitCheckout;
 
-            if ($checkinTime !== null && $checkoutTime !== null && !$isCrossDay && $checkoutTime < $checkinTime) {
+            if ($checkinTime !== null && $checkoutTime !== null && ! $isCrossDay && $checkoutTime < $checkinTime) {
                 throw ValidationException::withMessages([
                     'checkout_time' => 'Jam pulang tidak boleh lebih awal dari jam masuk (kecuali shift lintas hari).',
                 ]);
@@ -827,7 +832,7 @@ class AttendanceService
             $effectiveCheckinTime = null;
             $effectiveCheckoutTime = null;
 
-            if (!$isNonWorking) {
+            if (! $isNonWorking) {
                 $effectiveCheckinTime = $checkinTime ?? $existing?->checkin_time;
                 if (empty($effectiveCheckinTime)) {
                     $workHours = $schedule['work_hours'] ?? null;
@@ -843,7 +848,7 @@ class AttendanceService
                 if (
                     $effectiveCheckinTime !== null
                     && $effectiveCheckoutTime !== null
-                    && !$isCrossDay
+                    && ! $isCrossDay
                     && $effectiveCheckoutTime < $effectiveCheckinTime
                 ) {
                     throw ValidationException::withMessages([
@@ -859,7 +864,7 @@ class AttendanceService
             $checkoutOverriddenAt = null;
             $checkoutOverriddenBy = null;
 
-            if (!$isNonWorking && $effectiveCheckoutTime !== null) {
+            if (! $isNonWorking && $effectiveCheckoutTime !== null) {
                 if ($checkoutTime !== null) {
                     $isCheckoutWithinRadius = true;
                     $isCheckoutMockDetected = false;
@@ -978,7 +983,7 @@ class AttendanceService
     private function buildOverrideCheckoutNotes(?string $existingNotes, string $overrideTag, string $scope = 'full'): string
     {
         $base = trim($overrideTag);
-        if (!is_string($existingNotes) || trim($existingNotes) === '') {
+        if (! is_string($existingNotes) || trim($existingNotes) === '') {
             return $base;
         }
 
@@ -1019,9 +1024,9 @@ class AttendanceService
         }
 
         if ($scope === 'checkout') {
-            return implode(' | ', $preservedSegments) . ' | ' . $base;
+            return implode(' | ', $preservedSegments).' | '.$base;
         }
 
-        return $base . ' | ' . implode(' | ', $preservedSegments);
+        return $base.' | '.implode(' | ', $preservedSegments);
     }
 }

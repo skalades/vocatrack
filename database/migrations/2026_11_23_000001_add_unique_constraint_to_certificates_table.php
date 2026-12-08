@@ -14,7 +14,7 @@ return new class extends Migration
         if (Schema::hasTable('certificates')) {
             Schema::table('certificates', function (Blueprint $table) {
                 // Menambahkan unique constraint untuk mencegah race condition duplikasi nomor sertifikat per sekolah
-                if (!Schema::hasIndex('certificates', 'uk_school_certificate_number')) {
+                if (! Schema::hasIndex('certificates', 'uk_school_certificate_number')) {
                     $table->unique(['school_id', 'certificate_number'], 'uk_school_certificate_number');
                 }
             });

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LandingController;
+use App\Models\Major;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,7 +32,7 @@ class ViewRenderingTest extends TestCase
     public function test_superadmin_views_render_successfully(): void
     {
         $user = User::where('email', 'superadmin@vokatrack.id')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Superadmin user not seeded');
         }
 
@@ -45,7 +47,7 @@ class ViewRenderingTest extends TestCase
     {
         Storage::fake('public');
         $user = User::where('email', 'superadmin@vokatrack.id')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Superadmin user not seeded');
         }
 
@@ -76,7 +78,7 @@ class ViewRenderingTest extends TestCase
     public function test_admin_sekolah_views_render_successfully(): void
     {
         $user = User::where('email', 'admin@smkn2garut.sch.id')->first() ?? User::where('role', 'admin-sekolah')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Admin sekolah user not seeded');
         }
 
@@ -98,7 +100,7 @@ class ViewRenderingTest extends TestCase
     public function test_student_views_render_successfully(): void
     {
         $user = User::where('email', 'siswa@smkn2garut.sch.id')->first() ?? User::where('role', 'siswa')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Siswa user not seeded');
         }
 
@@ -114,7 +116,7 @@ class ViewRenderingTest extends TestCase
     public function test_teacher_views_render_successfully(): void
     {
         $user = User::where('email', 'guru@smkn2garut.sch.id')->first() ?? User::where('role', 'guru-pembimbing')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Guru user not seeded');
         }
 
@@ -142,7 +144,7 @@ class ViewRenderingTest extends TestCase
     public function test_dudi_views_render_successfully(): void
     {
         $user = User::where('email', 'supervisor@antam.com')->first() ?? User::where('role', 'pembimbing-dudi')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('DU/DI user not seeded');
         }
 
@@ -156,7 +158,7 @@ class ViewRenderingTest extends TestCase
     public function test_kepsek_views_render_successfully(): void
     {
         $user = User::where('email', 'kepsek@smkn2garut.sch.id')->first() ?? User::where('role', 'kepala-sekolah')->first();
-        if (!$user) {
+        if (! $user) {
             $this->markTestSkipped('Kepsek user not seeded');
         }
 
@@ -168,12 +170,12 @@ class ViewRenderingTest extends TestCase
     public function test_kajur_views_render_successfully(): void
     {
         $teacher = User::where('role', 'guru-pembimbing')->first();
-        if (!$teacher || !$teacher->teacher) {
+        if (! $teacher || ! $teacher->teacher) {
             $this->markTestSkipped('Teacher user not seeded');
         }
 
-        $major = \App\Models\Major::where('school_id', $teacher->school_id)->first();
-        if (!$major) {
+        $major = Major::where('school_id', $teacher->school_id)->first();
+        if (! $major) {
             $this->markTestSkipped('Major not seeded');
         }
 
@@ -238,7 +240,7 @@ class ViewRenderingTest extends TestCase
             $resp->assertSee('images/nadir-logo.png');
         }
 
-        if (\App\Http\Controllers\LandingController::ENABLED) {
+        if (LandingController::ENABLED) {
             $landing = $this->get('/');
             $landing->assertStatus(200);
             $landing->assertSee('Aplikasi ini dibuat oleh');

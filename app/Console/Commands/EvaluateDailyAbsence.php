@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
 class EvaluateDailyAbsence extends Command
 {
     protected $signature = 'vokatrack:evaluate-absence';
+
     protected $description = 'Evaluasi otomatis ketidakhadiran siswa PKL (alfa) pada akhir jam kerja';
 
     public function handle(HolidayService $holidayService, StudentScheduleService $scheduleService): int
@@ -62,14 +63,14 @@ class EvaluateDailyAbsence extends Command
 
                 foreach ($activeStudentPkls as $spkl) {
                     $company = $spkl->company;
-                    if (!$company || !$company->is_pkl_started) {
+                    if (! $company || ! $company->is_pkl_started) {
                         continue;
                     }
 
                     // A. Evaluasi shift lintas hari (kemarin) yang baru selesai pagi ini
-                    if ($spkl->coversDate($yesterday) && !isset($existingYesterdayIds[$spkl->id])) {
-                        $yHolidayKey = $spkl->school_id . ':' . $yesterdayString;
-                        if (!array_key_exists($yHolidayKey, $holidaySchoolCache)) {
+                    if ($spkl->coversDate($yesterday) && ! isset($existingYesterdayIds[$spkl->id])) {
+                        $yHolidayKey = $spkl->school_id.':'.$yesterdayString;
+                        if (! array_key_exists($yHolidayKey, $holidaySchoolCache)) {
                             $holidaySchoolCache[$yHolidayKey] = $holidayService->isHoliday($spkl->school_id, $yesterday);
                         }
 
@@ -79,7 +80,7 @@ class EvaluateDailyAbsence extends Command
                             'overrides' => $yesterdayPreload['overrides_by_company']->get($company->id, collect()),
                         ]);
 
-                        if (!empty($ySchedule['is_cross_day']) && !$ySchedule['is_effective_holiday'] && $ySchedule['is_work_day']) {
+                        if (! empty($ySchedule['is_cross_day']) && ! $ySchedule['is_effective_holiday'] && $ySchedule['is_work_day']) {
                             $yWindow = $scheduleService->computeShiftWindow($yesterday, $ySchedule['work_hours']);
                             if ($now->greaterThanOrEqualTo($yWindow['checkout_start'])) {
                                 $alfaCount += $this->recordAbsenceOrLeave(
@@ -92,12 +93,12 @@ class EvaluateDailyAbsence extends Command
                     }
 
                     // B. Evaluasi hari ini (khusus shift non-lintas-hari)
-                    if (!$spkl->isPklActiveToday() || isset($existingTodayIds[$spkl->id])) {
+                    if (! $spkl->isPklActiveToday() || isset($existingTodayIds[$spkl->id])) {
                         continue;
                     }
 
-                    $tHolidayKey = $spkl->school_id . ':' . $todayString;
-                    if (!array_key_exists($tHolidayKey, $holidaySchoolCache)) {
+                    $tHolidayKey = $spkl->school_id.':'.$todayString;
+                    if (! array_key_exists($tHolidayKey, $holidaySchoolCache)) {
                         $holidaySchoolCache[$tHolidayKey] = $holidayService->isHoliday($spkl->school_id, $today);
                     }
 
@@ -108,11 +109,11 @@ class EvaluateDailyAbsence extends Command
                     ]);
 
                     // Shift lintas hari hari ini belum selesai sampai besok pagi -> tunda evaluasi ke besok
-                    if (!empty($schedule['is_cross_day'])) {
+                    if (! empty($schedule['is_cross_day'])) {
                         continue;
                     }
 
-                    if ($schedule['is_effective_holiday'] || !$schedule['is_work_day']) {
+                    if ($schedule['is_effective_holiday'] || ! $schedule['is_work_day']) {
                         continue;
                     }
 
@@ -140,7 +141,7 @@ class EvaluateDailyAbsence extends Command
                 'student_pkl_id' => $spkl->id,
                 'date' => $dateString,
                 'status' => $approvedRequest->type,
-                'checkout_notes' => 'Otomatis dari pengajuan: ' . $approvedRequest->type,
+                'checkout_notes' => 'Otomatis dari pengajuan: '.$approvedRequest->type,
             ]);
 
             return 0;

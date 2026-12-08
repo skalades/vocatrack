@@ -14,7 +14,7 @@ class AnnouncementSeeder extends Seeder
     public function run(): void
     {
         $school = School::where('npsn', '20209203')->first();
-        if (!$school) {
+        if (! $school) {
             return;
         }
 
@@ -23,7 +23,7 @@ class AnnouncementSeeder extends Seeder
         $majorGP = Major::where('school_id', $school->id)->where('code', 'GP')->first();
         $majorRPL = Major::where('school_id', $school->id)->where('code', 'RPL')->first();
 
-        if (!$admin || !$guru) {
+        if (! $admin || ! $guru) {
             return;
         }
 
@@ -62,7 +62,7 @@ class AnnouncementSeeder extends Seeder
             'school_id' => $school->id,
             'author_id' => $admin->id,
             'title' => 'Sosialisasi Alur Evaluasi Jurnal Harian & Instrumen Penilaian PKL',
-            'content' => "Disampaikan kepada seluruh siswa PKL, guru pembimbing, dan pembimbing industri bahwa mulai pekan depan sistem verifikasi jurnal bertingkat (Tingkat 1 oleh DU/DI, Tingkat 2 oleh Guru) wajib diselesaikan tepat waktu sebelum tanggal 28 setiap bulannya.",
+            'content' => 'Disampaikan kepada seluruh siswa PKL, guru pembimbing, dan pembimbing industri bahwa mulai pekan depan sistem verifikasi jurnal bertingkat (Tingkat 1 oleh DU/DI, Tingkat 2 oleh Guru) wajib diselesaikan tepat waktu sebelum tanggal 28 setiap bulannya.',
             'category' => 'akademik',
             'image_path' => null,
             'target_role' => 'all',
@@ -78,7 +78,7 @@ class AnnouncementSeeder extends Seeder
                 'school_id' => $school->id,
                 'author_id' => $admin->id,
                 'title' => 'Workshop Git Version Control & Deployment Khusus Rekayasa Perangkat Lunak',
-                'content' => "Daftar peserta workshop Git Branching Model dan CI/CD pipeline untuk siswa RPL yang sedang PKL di software house rekanan.",
+                'content' => 'Daftar peserta workshop Git Branching Model dan CI/CD pipeline untuk siswa RPL yang sedang PKL di software house rekanan.',
                 'category' => 'kegiatan',
                 'image_path' => null,
                 'target_role' => 'siswa',

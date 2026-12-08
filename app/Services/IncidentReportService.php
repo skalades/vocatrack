@@ -14,8 +14,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class IncidentReportService
 {
@@ -27,7 +25,7 @@ class IncidentReportService
     {
         $attachmentPath = null;
         if ($file) {
-            $attachmentPath = app(SecureFileService::class)->storeUploadedFile($file, 'schools/' . $spkl->school_id . '/incidents/' . date('Y'));
+            $attachmentPath = app(SecureFileService::class)->storeUploadedFile($file, 'schools/'.$spkl->school_id.'/incidents/'.date('Y'));
         }
 
         $report = IncidentReport::create([
@@ -98,10 +96,10 @@ class IncidentReportService
             ->orderByRaw("CASE WHEN urgency = 'critical' THEN 1 WHEN urgency = 'high' THEN 2 WHEN urgency = 'medium' THEN 3 ELSE 4 END")
             ->orderBy('created_at', 'desc');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
-        if (!empty($filters['urgency'])) {
+        if (! empty($filters['urgency'])) {
             $query->where('urgency', $filters['urgency']);
         }
 
@@ -119,10 +117,10 @@ class IncidentReportService
             ->orderByRaw("CASE WHEN urgency = 'critical' THEN 1 WHEN urgency = 'high' THEN 2 WHEN urgency = 'medium' THEN 3 ELSE 4 END")
             ->orderBy('created_at', 'desc');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
-        if (!empty($filters['urgency'])) {
+        if (! empty($filters['urgency'])) {
             $query->where('urgency', $filters['urgency']);
         }
 
@@ -165,7 +163,7 @@ class IncidentReportService
             ->get();
 
         foreach ($admins as $admin) {
-            if (!$teacherUser) {
+            if (! $teacherUser) {
                 $admin->is_emergency_fallback = true;
             }
             $admin->notify($notification);

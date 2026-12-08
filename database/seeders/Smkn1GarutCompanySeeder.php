@@ -238,7 +238,7 @@ class Smkn1GarutCompanySeeder extends Seeder
                 ->pluck('id')
                 ->toArray();
 
-            if (!empty($majorIds)) {
+            if (! empty($majorIds)) {
                 $company->majors()->syncWithoutDetaching($majorIds);
             }
 

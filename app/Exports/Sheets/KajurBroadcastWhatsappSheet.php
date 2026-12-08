@@ -9,7 +9,7 @@ use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 
-class KajurBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEvents
+class KajurBroadcastWhatsappSheet implements FromCollection, WithEvents, WithTitle
 {
     use AppliesVokaTrackAccountSheet;
 
@@ -51,15 +51,15 @@ class KajurBroadcastWhatsappSheet implements FromCollection, WithTitle, WithEven
                 ->implode(', ') ?: '-';
 
             $waMessage = "Yth. Bapak/Ibu {$name},\n\n"
-                . "Berikut adalah informasi akses akun resmi Anda sebagai Kepala Program Keahlian (Kajur) pada sistem VokaTrack:\n\n"
-                . "🔐 INFORMASI LOGIN KAJUR:\n"
-                . "• Portal Login: {$loginUrl}\n"
-                . "• Username / NIP: {$nip}\n"
-                . "• Email Akun: {$email}\n"
-                . "• Password Default: password\n"
-                . "• Jurusan Binaan: {$majorsStr}\n\n"
-                . "Melalui panel Kajur, Bapak/Ibu dapat mengelola mitra DU/DI jurusan, plotting siswa PKL, capaian pembelajaran (CP), serta memantau presensi, jurnal, dan rekap nilai jurusan.\n\n"
-                . "Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.";
+                ."Berikut adalah informasi akses akun resmi Anda sebagai Kepala Program Keahlian (Kajur) pada sistem VokaTrack:\n\n"
+                ."🔐 INFORMASI LOGIN KAJUR:\n"
+                ."• Portal Login: {$loginUrl}\n"
+                ."• Username / NIP: {$nip}\n"
+                ."• Email Akun: {$email}\n"
+                ."• Password Default: password\n"
+                ."• Jurusan Binaan: {$majorsStr}\n\n"
+                ."Melalui panel Kajur, Bapak/Ibu dapat mengelola mitra DU/DI jurusan, plotting siswa PKL, capaian pembelajaran (CP), serta memantau presensi, jurnal, dan rekap nilai jurusan.\n\n"
+                .'Catatan: Mohon segera login dan perbarui kata sandi Anda di menu Profil demi keamanan akun.';
 
             $rows->push([
                 $no++,

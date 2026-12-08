@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\AttendanceRequest;
 use App\Notifications\Concerns\SendsWebPush;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -26,7 +27,7 @@ class RequestStatusUpdatedNotification extends Notification implements ShouldQue
     {
         $channels = ['database'];
 
-        if (!empty($notifiable->email) && (!method_exists($notifiable, 'wantsMailNotification') || $notifiable->wantsMailNotification('request_status'))) {
+        if (! empty($notifiable->email) && (! method_exists($notifiable, 'wantsMailNotification') || $notifiable->wantsMailNotification('request_status'))) {
             $channels[] = 'mail';
         }
 
@@ -41,7 +42,7 @@ class RequestStatusUpdatedNotification extends Notification implements ShouldQue
             title: $payload['title'],
             body: $payload['message'],
             url: $payload['url'],
-            tag: 'request-' . $this->request->id,
+            tag: 'request-'.$this->request->id,
             actionTitle: 'Lihat Presensi',
             requireInteraction: $this->status !== 'approved'
         );
@@ -56,7 +57,7 @@ class RequestStatusUpdatedNotification extends Notification implements ShouldQue
     {
         $statusText = ($this->status === 'approved') ? 'Disetujui' : 'Ditolak';
         $typeLabel = ucfirst(str_replace('_', ' ', $this->request->type));
-        $startDateStr = \Carbon\Carbon::parse($this->request->start_date)->format('d M Y');
+        $startDateStr = Carbon::parse($this->request->start_date)->format('d M Y');
 
         $mail = (new MailMessage)
             ->subject("[VokaTrack] Permohonan {$typeLabel}: {$statusText}")
@@ -73,7 +74,7 @@ class RequestStatusUpdatedNotification extends Notification implements ShouldQue
     {
         $statusText = ($this->status === 'approved') ? 'Disetujui' : 'Ditolak';
         $typeLabel = ucfirst(str_replace('_', ' ', $this->request->type));
-        $startDateStr = \Carbon\Carbon::parse($this->request->start_date)->format('d M Y');
+        $startDateStr = Carbon::parse($this->request->start_date)->format('d M Y');
 
         $message = $this->notes
             ? "Catatan: \"{$this->notes}\""

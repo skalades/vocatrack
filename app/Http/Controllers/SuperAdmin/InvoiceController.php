@@ -10,9 +10,7 @@ use App\Models\School;
 use App\Services\AuditLogService;
 use App\Services\TenantLifecycleService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class InvoiceController extends Controller
 {
@@ -28,10 +26,10 @@ class InvoiceController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhere('title', 'like', "%{$search}%")
-                  ->orWhereHas('school', function ($sq) use ($search) {
-                      $sq->where('name', 'like', "%{$search}%");
-                  });
+                    ->orWhere('title', 'like', "%{$search}%")
+                    ->orWhereHas('school', function ($sq) use ($search) {
+                        $sq->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -44,11 +42,11 @@ class InvoiceController extends Controller
         $totalInvoicedAmount = (float) Invoice::sum('amount');
 
         return view('superadmin.invoices', compact(
-            'invoices', 
-            'schools', 
-            'totalInvoicesCount', 
-            'paidInvoicesCount', 
-            'unpaidInvoicesCount', 
+            'invoices',
+            'schools',
+            'totalInvoicesCount',
+            'paidInvoicesCount',
+            'unpaidInvoicesCount',
             'totalInvoicedAmount'
         ));
     }
@@ -73,7 +71,7 @@ class InvoiceController extends Controller
         AuditLogService::log(
             'invoice_create',
             'billing',
-            "Faktur tagihan {$invoiceNumber} untuk {$school->name} senilai Rp " . number_format($request->amount, 0, ',', '.') . " berhasil diterbitkan.",
+            "Faktur tagihan {$invoiceNumber} untuk {$school->name} senilai Rp ".number_format($request->amount, 0, ',', '.').' berhasil diterbitkan.',
             $school
         );
 
@@ -84,8 +82,9 @@ class InvoiceController extends Controller
     {
         $request->validate(['payment_method' => ['nullable', 'string', 'max:100']]);
 
-        if (!$invoice->isOpen()) {
+        if (! $invoice->isOpen()) {
             $label = $invoice->status === 'paid' ? 'sudah LUNAS' : 'sudah dibatalkan';
+
             return back()->with('error', "Invoice {$invoice->invoice_number} {$label} dan tidak dapat diverifikasi ulang.");
         }
 
@@ -103,7 +102,7 @@ class InvoiceController extends Controller
     public function cancelInvoice(Invoice $invoice)
     {
         if ($invoice->status === 'paid') {
-            return back()->with('error', "Invoice yang sudah lunas tidak dapat dibatalkan.");
+            return back()->with('error', 'Invoice yang sudah lunas tidak dapat dibatalkan.');
         }
 
         $invoice->update(['status' => 'cancelled']);
@@ -121,7 +120,7 @@ class InvoiceController extends Controller
     public function destroyInvoice(Invoice $invoice)
     {
         if ($invoice->status === 'paid') {
-            return back()->with('error', "Invoice yang sudah berstatus LUNAS tidak dapat dihapus demi audit finansial.");
+            return back()->with('error', 'Invoice yang sudah berstatus LUNAS tidak dapat dihapus demi audit finansial.');
         }
 
         $number = $invoice->invoice_number;

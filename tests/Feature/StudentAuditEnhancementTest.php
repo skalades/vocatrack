@@ -3,10 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
-use App\Models\Certificate;
 use App\Models\Company;
-use App\Models\IncidentFollowup;
-use App\Models\IncidentReport;
 use App\Models\Journal;
 use App\Models\Major;
 use App\Models\PklPeriod;
@@ -14,14 +11,12 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
-use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\IncidentFollowupNotification;
 use App\Services\IncidentReportService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -31,12 +26,19 @@ class StudentAuditEnhancementTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $studentUser;
+
     protected Student $student;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Company $company;
+
     protected PklPeriod $period;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void

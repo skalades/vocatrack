@@ -14,9 +14,13 @@ use Illuminate\Support\Facades\DB;
 class StudentLeaderboardService
 {
     public const POINTS_ON_TIME = 10;
+
     public const POINTS_LATE = 5;
+
     public const POINTS_CHECKOUT = 5;
+
     public const POINTS_JOURNAL = 10;
+
     public const POINTS_JOURNAL_APPROVED = 3;
 
     /** Status jurnal yang sah dihitung sebagai jurnal terisi pada leaderboard & tracker harian. */
@@ -34,7 +38,7 @@ class StudentLeaderboardService
         $targetCarbon = ($date ?? Carbon::today())->copy()->startOfDay();
         $targetDate = $targetCarbon->toDateString();
 
-        if (!$currentSpkl->company_id) {
+        if (! $currentSpkl->company_id) {
             return [
                 'peers' => collect(),
                 'summary' => [
@@ -115,18 +119,18 @@ class StudentLeaderboardService
             ]);
 
             $isScheduledWorkDay = $isPklOpen && (bool) ($daySchedule['is_work_day'] ?? true);
-            $dayOffReason = !$isPklOpen
+            $dayOffReason = ! $isPklOpen
                 ? 'PKL belum/tidak aktif hari ini'
                 : ($daySchedule['holiday_title'] ?? $daySchedule['schedule_reason'] ?? 'Hari Libur');
 
             $isNonWorking = $att && $att->isNonWorkingStatus();
             // Override admin dapat menandai hadir tanpa jam masuk -> tetap dianggap sudah presensi masuk
             $hasCheckin = $att && $att->isPresentForJournal();
-            $hasCheckout = $hasCheckin && !empty($att->checkout_time);
+            $hasCheckout = $hasCheckin && ! empty($att->checkout_time);
 
             $hasJournal = $journal !== null && in_array($journal->status, self::COUNTED_JOURNAL_STATUSES, true);
-            $hasIncompleteJournal = $journal !== null && !$hasJournal && $journal->status !== 'rejected';
-            $isDayOff = !$isScheduledWorkDay && !$hasCheckin && !$isNonWorking;
+            $hasIncompleteJournal = $journal !== null && ! $hasJournal && $journal->status !== 'rejected';
+            $isDayOff = ! $isScheduledWorkDay && ! $hasCheckin && ! $isNonWorking;
 
             if ($isDayOff) {
                 $dayOffCount++;
@@ -159,9 +163,9 @@ class StudentLeaderboardService
                 default => $journal ? ucfirst((string) $journal->status) : null,
             };
 
-            $needsCheckinReminder = !$isDayOff && !$isNonWorking && !$hasCheckin;
-            $needsCheckoutReminder = $hasCheckin && !$hasCheckout;
-            $needsJournalReminder = !$isDayOff && !$isNonWorking && !$hasJournal;
+            $needsCheckinReminder = ! $isDayOff && ! $isNonWorking && ! $hasCheckin;
+            $needsCheckoutReminder = $hasCheckin && ! $hasCheckout;
+            $needsJournalReminder = ! $isDayOff && ! $isNonWorking && ! $hasJournal;
 
             return (object) [
                 'student_pkl_id' => (int) $spkl->id,
@@ -175,7 +179,7 @@ class StudentLeaderboardService
                 'day_off_reason' => $isDayOff ? $dayOffReason : null,
                 'has_checkin' => $hasCheckin,
                 'checkin_time' => $hasCheckin
-                    ? (!empty($att->checkin_time) ? Carbon::parse($att->checkin_time)->format('H.i') : 'Hadir')
+                    ? (! empty($att->checkin_time) ? Carbon::parse($att->checkin_time)->format('H.i') : 'Hadir')
                     : null,
                 'is_late' => $att?->status === 'terlambat',
                 'has_checkout' => $hasCheckout,
@@ -222,8 +226,8 @@ class StudentLeaderboardService
     /**
      * Hitung papan peringkat (leaderboard) kedisiplinan siswa PKL menggunakan query agregasi batch sargable.
      *
-     * @param string $scope  'company' (satu perusahaan) | 'school' (satu sekolah)
-     * @param string $period 'month' (bulan ini) | 'all' (seluruh periode PKL)
+     * @param  string  $scope  'company' (satu perusahaan) | 'school' (satu sekolah)
+     * @param  string  $period  'month' (bulan ini) | 'all' (seluruh periode PKL)
      * @return array{entries: Collection, top_three: Collection, my_entry: object|null, next_entry: object|null, total_participants: int, period_label: string, has_any_points: bool}
      */
     public function getLeaderboard(StudentPkl $currentSpkl, string $scope = 'company', string $period = 'month', int $limit = 30): array
@@ -233,7 +237,7 @@ class StudentLeaderboardService
         $today = Carbon::today();
         $periodLabel = $period === 'month' ? $today->isoFormat('MMMM Y') : 'Seluruh Periode';
 
-        if ($scope === 'company' && !$currentSpkl->company_id) {
+        if ($scope === 'company' && ! $currentSpkl->company_id) {
             return [
                 'entries' => collect(),
                 'top_three' => collect(),
@@ -326,7 +330,7 @@ class StudentLeaderboardService
         };
 
         // Cache singkat (2 menit) di produksi/staging untuk menahan lonjakan jam absen pagi; bypass di unit test
-        if (!app()->runningUnitTests()) {
+        if (! app()->runningUnitTests()) {
             $cacheKey = sprintf(
                 'vokatrack:leaderboard:s%d:%s:%s:%s:%s',
                 $currentSpkl->school_id,
@@ -383,7 +387,7 @@ class StudentLeaderboardService
      */
     public function getHomeTeaser(?StudentPkl $currentSpkl): ?array
     {
-        if (!$currentSpkl || !$currentSpkl->company_id) {
+        if (! $currentSpkl || ! $currentSpkl->company_id) {
             return null;
         }
 
@@ -423,7 +427,7 @@ class StudentLeaderboardService
                 return [$strictlyHigher + 1, $targetPoints];
             };
 
-            if (!app()->runningUnitTests()) {
+            if (! app()->runningUnitTests()) {
                 $cacheKey = sprintf(
                     'vokatrack:lb_teaser:s%d:c%d:p%d:%s',
                     $currentSpkl->school_id,

@@ -22,13 +22,21 @@ class TeacherAttendanceOverrideTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected User $otherTeacherUser;
+
     protected Teacher $otherTeacher;
+
     protected Company $company;
+
     protected PklPeriod $period;
+
     protected StudentPkl $spkl;
+
     protected StudentPkl $otherSpkl;
 
     protected function setUp(): void

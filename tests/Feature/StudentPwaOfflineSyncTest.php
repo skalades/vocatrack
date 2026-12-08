@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Journal;
 use App\Models\Major;
 use App\Models\PklPeriod;
+use App\Models\PlatformSetting;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -14,8 +15,11 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -28,6 +32,7 @@ class StudentPwaOfflineSyncTest extends TestCase
     use RefreshDatabase;
 
     protected User $studentUser;
+
     protected StudentPkl $spkl;
 
     protected function setUp(): void
@@ -188,14 +193,14 @@ class StudentPwaOfflineSyncTest extends TestCase
 
         $this->assertStringContainsString('rel="manifest"', $html);
         $this->assertStringContainsString('data-app-logo=', $html);
-        $this->assertStringContainsString('data-user-id="' . $this->studentUser->id . '"', $html);
+        $this->assertStringContainsString('data-user-id="'.$this->studentUser->id.'"', $html);
         $this->assertStringContainsString('data-journal-store-url=', $html);
         $this->assertStringContainsString('id="offline-journal-queue"', $html);
     }
 
     public function test_pwa_manifest_route_and_branding_sync_with_superadmin_logo(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        Storage::fake('public');
 
         // 1. Default logo
         $response = $this->get('/manifest.webmanifest')->assertOk();
@@ -204,9 +209,9 @@ class StudentPwaOfflineSyncTest extends TestCase
         $this->assertNotEmpty($data['icons']);
 
         // 2. Custom logo upload by superadmin (simulasi logo kecil non-persegi seperti produksi 137x138)
-        $fakeFile = \Illuminate\Http\UploadedFile::fake()->image('custom_logo.png', 137, 138);
+        $fakeFile = UploadedFile::fake()->image('custom_logo.png', 137, 138);
         $path = $fakeFile->storeAs('branding', 'custom_logo.png', 'public');
-        \App\Models\PlatformSetting::set('system_logo', $path);
+        PlatformSetting::set('system_logo', $path);
 
         $this->artisan('vokatrack:sync-pwa')->assertSuccessful();
 
@@ -219,17 +224,17 @@ class StudentPwaOfflineSyncTest extends TestCase
         // Pastikan ukuran gambar aktual cocok persis dengan deklarasi sizes di manifest
         foreach ($customData['icons'] as $icon) {
             $storageRel = ltrim(str_replace('/storage/', '', $icon['src']), '/');
-            \Illuminate\Support\Facades\Storage::disk('public')->assertExists($storageRel);
-            $bytes = \Illuminate\Support\Facades\Storage::disk('public')->get($storageRel);
+            Storage::disk('public')->assertExists($storageRel);
+            $bytes = Storage::disk('public')->get($storageRel);
             $info = getimagesizefromstring($bytes);
             $this->assertIsArray($info);
             $this->assertSame($icon['sizes'], "{$info[0]}x{$info[1]}");
         }
 
         // 3. Reset logo membersihkan ikon hasil generate dan kembali ke ikon bawaan
-        \App\Models\PlatformSetting::forget('system_logo');
+        PlatformSetting::forget('system_logo');
         $this->artisan('vokatrack:sync-pwa')->assertSuccessful();
-        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing('branding/pwa/192/custom_logo.png');
+        Storage::disk('public')->assertMissing('branding/pwa/192/custom_logo.png');
     }
 
     public function test_csrf_token_endpoint_returns_no_store_json_token(): void
@@ -244,20 +249,20 @@ class StudentPwaOfflineSyncTest extends TestCase
 
     public function test_token_mismatch_on_login_redirects_gracefully_instead_of_419(): void
     {
-        $request = \Illuminate\Http\Request::create(route('login.post'), 'POST', [
+        $request = Request::create(route('login.post'), 'POST', [
             'email' => 'siswa@pwa.sch.id',
         ]);
         $request->setLaravelSession(app('session.store'));
 
-        $response = app(\Illuminate\Contracts\Debug\ExceptionHandler::class)
-            ->render($request, new \Illuminate\Session\TokenMismatchException());
+        $response = app(ExceptionHandler::class)
+            ->render($request, new TokenMismatchException);
 
         $this->assertTrue($response->isRedirect(route('login')));
 
-        $jsonRequest = \Illuminate\Http\Request::create(route('student.journal.store'), 'POST');
+        $jsonRequest = Request::create(route('student.journal.store'), 'POST');
         $jsonRequest->headers->set('Accept', 'application/json');
-        $jsonResponse = app(\Illuminate\Contracts\Debug\ExceptionHandler::class)
-            ->render($jsonRequest, new \Illuminate\Session\TokenMismatchException());
+        $jsonResponse = app(ExceptionHandler::class)
+            ->render($jsonRequest, new TokenMismatchException);
 
         $this->assertSame(419, $jsonResponse->getStatusCode());
         $this->assertStringContainsString('"csrf_expired":true', $jsonResponse->getContent());

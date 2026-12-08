@@ -16,6 +16,8 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\AttendanceEscalationNotification;
+use App\Services\AdminAttendanceMonitoringService;
+use App\Services\AttendanceService;
 use App\Services\WhatsAppGatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -26,16 +28,27 @@ class AdminAttendanceMonitoringTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $teacherUser;
+
     protected Teacher $teacher;
+
     protected Major $majorRpl;
+
     protected Major $majorTkj;
+
     protected Company $companyA;
+
     protected Company $companyB;
+
     protected PklPeriod $period;
+
     protected StudentPkl $spklMissingAll;
+
     protected StudentPkl $spklMissingCheckout;
+
     protected StudentPkl $spklComplete;
 
     protected function setUp(): void
@@ -169,7 +182,7 @@ class AdminAttendanceMonitoringTest extends TestCase
             'school_id' => $this->school->id,
             'name' => $name,
             'email' => "siswa{$nisSuffix}@monitortest.sch.id",
-            'wa_number' => '081300000' . $nisSuffix,
+            'wa_number' => '081300000'.$nisSuffix,
             'password' => bcrypt('password'),
             'role' => 'siswa',
             'is_active' => true,
@@ -179,8 +192,8 @@ class AdminAttendanceMonitoringTest extends TestCase
         $student = Student::create([
             'user_id' => $user->id,
             'class_id' => $class->id,
-            'nis' => '10' . $nisSuffix,
-            'nisn' => '0099880' . $nisSuffix,
+            'nis' => '10'.$nisSuffix,
+            'nisn' => '0099880'.$nisSuffix,
         ]);
 
         return StudentPkl::create([
@@ -322,7 +335,7 @@ class AdminAttendanceMonitoringTest extends TestCase
         );
 
         // 2. Pastikan data service terkelompok & terpisah per jurusan (default needs_attention)
-        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+        $service = app(AdminAttendanceMonitoringService::class);
         $pdfData = $service->getDailyMonitoringPdfData($this->school->id, ['date' => $date]);
 
         $this->assertEquals('needs_attention', $pdfData['compliance']);
@@ -389,7 +402,7 @@ class AdminAttendanceMonitoringTest extends TestCase
     {
         $this->actingAs($this->adminUser);
         $date = '2026-11-26';
-        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+        $service = app(AdminAttendanceMonitoringService::class);
 
         // 1. Export Belum Absen Masuk -> hanya fokus absen masuk, tidak mencampur pulang & jurnal
         $checkinPdfRes = $this->get(route('adminsekolah.attendance-monitoring.pdf', [
@@ -498,7 +511,7 @@ class AdminAttendanceMonitoringTest extends TestCase
         $kajurTeacher = Teacher::create(['user_id' => $kajurUser->id, 'nip' => '19800101']);
         $this->majorRpl->update(['head_teacher_id' => $kajurTeacher->id]);
 
-        $attendanceService = app(\App\Services\AttendanceService::class);
+        $attendanceService = app(AttendanceService::class);
 
         // 1. Kajur melakukan override presensi masuk untuk Siswa Belum Masuk (RPL)
         $attendanceService->overrideAttendanceByKajur($this->spklMissingAll, $kajurUser, [
@@ -545,7 +558,7 @@ class AdminAttendanceMonitoringTest extends TestCase
             ->assertDontSee('Siswa Lengkap');
 
         // Verifikasi data service & statistik overridden_staff = 2 (Kajur + Guru, mengecualikan Admin massal)
-        $service = app(\App\Services\AdminAttendanceMonitoringService::class);
+        $service = app(AdminAttendanceMonitoringService::class);
         $pdfData = $service->getDailyMonitoringPdfData($this->school->id, [
             'date' => $date,
             'compliance' => 'overridden_staff',

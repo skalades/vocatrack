@@ -23,13 +23,21 @@ class StudentMessageSessionLifecycleTest extends TestCase
     use RefreshDatabase;
 
     private School $school;
+
     private School $otherSchool;
+
     private User $adminUser;
+
     private User $otherAdminUser;
+
     private User $teacherUser;
+
     private User $otherTeacherUser;
+
     private User $studentUser;
+
     private Teacher $teacher;
+
     private StudentPkl $spkl;
 
     protected function setUp(): void

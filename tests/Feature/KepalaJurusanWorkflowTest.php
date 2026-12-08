@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Company;
+use App\Models\Journal;
 use App\Models\Major;
 use App\Models\PklPeriod;
-use App\Models\Profile;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -13,6 +14,7 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class KepalaJurusanWorkflowTest extends TestCase
@@ -20,15 +22,25 @@ class KepalaJurusanWorkflowTest extends TestCase
     use RefreshDatabase;
 
     protected School $school;
+
     protected User $adminUser;
+
     protected User $kajurUser;
+
     protected Teacher $kajurTeacher;
+
     protected User $regularTeacherUser;
+
     protected Teacher $regularTeacher;
+
     protected Major $majorRpl;
+
     protected Major $majorTkj;
+
     protected SchoolClass $classRpl;
+
     protected SchoolClass $classTkj;
+
     protected PklPeriod $period;
 
     protected function setUp(): void
@@ -409,7 +421,7 @@ class KepalaJurusanWorkflowTest extends TestCase
             'end_date' => now()->addMonths(2),
         ]);
 
-        \App\Models\Attendance::create([
+        Attendance::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $spkl->id,
             'date' => now()->toDateString(),
@@ -453,7 +465,7 @@ class KepalaJurusanWorkflowTest extends TestCase
         $response->assertSessionHas('temporary_credential');
 
         $studentUser->refresh();
-        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('oldpassword123', $studentUser->password));
+        $this->assertFalse(Hash::check('oldpassword123', $studentUser->password));
     }
 
     public function test_kajur_cannot_reset_student_password_of_another_major()
@@ -532,28 +544,28 @@ class KepalaJurusanWorkflowTest extends TestCase
             'status' => 'active',
         ]);
 
-        $jSubmitted = \App\Models\Journal::create([
+        $jSubmitted = Journal::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $rplSpkl->id,
             'date' => '2026-08-10',
             'activity_description' => 'Integrasi API pembayaran',
             'status' => 'submitted',
         ]);
-        $jReviewGuru = \App\Models\Journal::create([
+        $jReviewGuru = Journal::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $rplSpkl->id,
             'date' => '2026-08-11',
             'activity_description' => 'Membuat unit test modul laporan',
             'status' => 'review_guru',
         ]);
-        $jDraft = \App\Models\Journal::create([
+        $jDraft = Journal::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $rplSpkl->id,
             'date' => '2026-08-12',
             'activity_description' => 'Masih draft siswa',
             'status' => 'draft',
         ]);
-        $jOtherMajor = \App\Models\Journal::create([
+        $jOtherMajor = Journal::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $tkjSpkl->id,
             'date' => '2026-08-10',

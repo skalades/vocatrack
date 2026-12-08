@@ -23,7 +23,7 @@ class HomeroomClassService
      */
     public function getHomeroomClasses(User $user): Collection
     {
-        if (!$user->teacher) {
+        if (! $user->teacher) {
             return collect();
         }
 
@@ -48,7 +48,7 @@ class HomeroomClassService
         $selectedClass = null;
         if ($requestedClassId) {
             $selectedClass = $classes->firstWhere('id', $requestedClassId);
-            abort_if(!$selectedClass, 403, 'Akses ditolak: Anda bukan Wali Kelas dari rombel yang diminta.');
+            abort_if(! $selectedClass, 403, 'Akses ditolak: Anda bukan Wali Kelas dari rombel yang diminta.');
             $targetClassIds = [(int) $selectedClass->id];
         } else {
             $selectedClass = $classes->first();
@@ -187,7 +187,7 @@ class HomeroomClassService
             ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with(['user', 'schoolClass.major', 'activePkl.company', 'activePkl.teacher.user']);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             if ($filters['status'] === 'plotted') {
                 $query->whereHas('studentPkl', fn ($q) => $q->where('status', 'active'));
             } elseif ($filters['status'] === 'unplotted') {
@@ -195,8 +195,8 @@ class HomeroomClassService
             }
         }
 
-        if (!empty($filters['search'])) {
-            $search = '%' . trim($filters['search']) . '%';
+        if (! empty($filters['search'])) {
+            $search = '%'.trim($filters['search']).'%';
             $query->where(function (Builder $q) use ($search) {
                 $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', $search))
                     ->orWhere('nisn', 'like', $search)
@@ -226,12 +226,12 @@ class HomeroomClassService
             ->whereDate('date', $selectedDate)
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user']);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        if (!empty($filters['search'])) {
-            $search = '%' . trim($filters['search']) . '%';
+        if (! empty($filters['search'])) {
+            $search = '%'.trim($filters['search']).'%';
             $query->where(function (Builder $q) use ($search) {
                 $q->whereHas('studentPkl.student.user', fn ($uq) => $uq->where('name', 'like', $search))
                     ->orWhereHas('studentPkl.student', fn ($sq) => $sq->where('nisn', 'like', $search)->orWhere('nis', 'like', $search))
@@ -263,7 +263,7 @@ class HomeroomClassService
             ->whereIn('student_pkl_id', $spklIds->isEmpty() ? [-1] : $spklIds)
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.teacher.user']);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $statusMap = [
                 'pending_teacher' => 'review_guru',
                 'pending_dudi' => 'submitted',
@@ -272,7 +272,7 @@ class HomeroomClassService
             $query->where('status', $statusMap[$filters['status']] ?? $filters['status']);
         }
 
-        if (!empty($filters['date'])) {
+        if (! empty($filters['date'])) {
             $query->whereDate('date', $filters['date']);
         }
 
@@ -290,7 +290,7 @@ class HomeroomClassService
             ->whereIn('student_pkl_id', $spklIds->isEmpty() ? [-1] : $spklIds)
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'followups.user']);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -314,7 +314,7 @@ class HomeroomClassService
     public function exportGradesCsvStream(Builder $query, string $classSlug): StreamedResponse
     {
         $records = (clone $query)->get();
-        $filename = 'rekap-nilai-walikelas-' . $classSlug . '-' . date('Ymd-His') . '.csv';
+        $filename = 'rekap-nilai-walikelas-'.$classSlug.'-'.date('Ymd-His').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -323,7 +323,7 @@ class HomeroomClassService
 
         $callback = function () use ($records) {
             $file = fopen('php://output', 'w');
-            fputs($file, "\xEF\xBB\xBF");
+            fwrite($file, "\xEF\xBB\xBF");
             fputcsv($file, ['No', 'NISN', 'Nama Siswa', 'Kelas', 'Mitra DU/DI', 'Guru Pembimbing', 'Nilai DU/DI', 'Nilai Guru', 'Nilai Akhir', 'Status']);
 
             foreach ($records as $idx => $r) {
@@ -334,7 +334,7 @@ class HomeroomClassService
 
                 fputcsv($file, [
                     $idx + 1,
-                    $r->student?->nisn ? "\t" . $r->student->nisn : '-',
+                    $r->student?->nisn ? "\t".$r->student->nisn : '-',
                     $r->student?->user?->name ?? $r->student?->name ?? '-',
                     $r->student?->schoolClass?->name ?? '-',
                     $r->company?->name ?? '-',

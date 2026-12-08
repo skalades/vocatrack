@@ -14,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class CompanyStudentsSheet implements FromCollection, WithTitle, WithEvents, WithColumnFormatting
+class CompanyStudentsSheet implements FromCollection, WithColumnFormatting, WithEvents, WithTitle
 {
     public function __construct(
         protected ?Company $company,
@@ -35,7 +35,7 @@ class CompanyStudentsSheet implements FromCollection, WithTitle, WithEvents, Wit
 
         // Row 1: Judul Banner
         if ($this->company) {
-            $rows->push(['DAFTAR SISWA PKL — ' . mb_strtoupper($this->company->name)]);
+            $rows->push(['DAFTAR SISWA PKL — '.mb_strtoupper($this->company->name)]);
         } else {
             $rows->push(['DAFTAR SISWA PKL — BELUM DITEMPATKAN']);
         }
@@ -50,13 +50,13 @@ class CompanyStudentsSheet implements FromCollection, WithTitle, WithEvents, Wit
                 "Sekolah: {$school}",
                 "Tempat PKL: {$this->company->name}",
             ];
-            if (!empty($this->company->contact_person)) {
+            if (! empty($this->company->contact_person)) {
                 $metaParts[] = "Kontak: {$this->company->contact_person}";
             }
-            if (!empty($this->company->phone)) {
+            if (! empty($this->company->phone)) {
                 $metaParts[] = "Telp: {$this->company->phone}";
             }
-            if (!empty($this->company->address)) {
+            if (! empty($this->company->address)) {
                 $metaParts[] = "Alamat: {$this->company->address}";
             }
             $metaParts[] = "Total Siswa: {$total} Orang";
@@ -99,7 +99,7 @@ class CompanyStudentsSheet implements FromCollection, WithTitle, WithEvents, Wit
 
             $supervisor = $student->activePkl?->supervisor;
             $supervisorName = $supervisor?->user?->name ?? '-';
-            if ($supervisor && !empty($supervisor->position) && $supervisorName !== '-') {
+            if ($supervisor && ! empty($supervisor->position) && $supervisorName !== '-') {
                 $supervisorName .= " ({$supervisor->position})";
             }
 

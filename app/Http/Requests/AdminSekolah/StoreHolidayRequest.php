@@ -21,7 +21,7 @@ class StoreHolidayRequest extends FormRequest
             'holiday_date' => [
                 'required',
                 'date',
-                Rule::unique('school_holidays')->where(fn($q) => $q->where('school_id', $schoolId)),
+                Rule::unique('school_holidays')->where(fn ($q) => $q->where('school_id', $schoolId)),
             ],
             'description' => ['nullable', 'string', 'max:255'],
             'is_national' => ['nullable', 'boolean'],

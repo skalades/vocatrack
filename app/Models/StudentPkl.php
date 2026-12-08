@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Traits\BelongsToSchool;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StudentPkl extends Model
 {
-    use HasFactory, BelongsToSchool;
+    use BelongsToSchool, HasFactory;
 
     protected $table = 'student_pkl';
 
@@ -33,27 +35,27 @@ class StudentPkl extends Model
         'end_date' => 'date',
     ];
 
-    public function getEffectiveStartDateAttribute(): ?\Carbon\Carbon
+    public function getEffectiveStartDateAttribute(): ?Carbon
     {
         if ($this->start_date) {
-            return \Carbon\Carbon::parse($this->start_date);
+            return Carbon::parse($this->start_date);
         }
 
         if ($this->company?->default_start_date) {
-            return \Carbon\Carbon::parse($this->company->default_start_date);
+            return Carbon::parse($this->company->default_start_date);
         }
 
         return $this->pklPeriod?->start_date;
     }
 
-    public function getEffectiveEndDateAttribute(): ?\Carbon\Carbon
+    public function getEffectiveEndDateAttribute(): ?Carbon
     {
         if ($this->end_date) {
-            return \Carbon\Carbon::parse($this->end_date);
+            return Carbon::parse($this->end_date);
         }
 
         if ($this->company?->default_end_date) {
-            return \Carbon\Carbon::parse($this->company->default_end_date);
+            return Carbon::parse($this->company->default_end_date);
         }
 
         return $this->pklPeriod?->end_date;
@@ -74,7 +76,7 @@ class StudentPkl extends Model
     public function isTestStudent(): bool
     {
         return (bool) $this->school?->isTestModeActive()
-            && (!$this->company || !$this->company->is_pkl_started);
+            && (! $this->company || ! $this->company->is_pkl_started);
     }
 
     /**
@@ -86,7 +88,7 @@ class StudentPkl extends Model
             return $this->status;
         }
 
-        if ($this->effective_end_date && \Carbon\Carbon::today()->gt($this->effective_end_date->copy()->startOfDay())) {
+        if ($this->effective_end_date && Carbon::today()->gt($this->effective_end_date->copy()->startOfDay())) {
             return 'completed';
         }
 
@@ -106,9 +108,9 @@ class StudentPkl extends Model
         };
     }
 
-    public function coversDate(?\Carbon\Carbon $date = null): bool
+    public function coversDate(?Carbon $date = null): bool
     {
-        $target = ($date ?? \Carbon\Carbon::today())->copy()->startOfDay();
+        $target = ($date ?? Carbon::today())->copy()->startOfDay();
         $start = $this->effective_start_date?->copy()->startOfDay();
         $end = $this->effective_end_date?->copy()->startOfDay();
 
@@ -129,20 +131,20 @@ class StudentPkl extends Model
             return false;
         }
 
-        return $this->coversDate(\Carbon\Carbon::today());
+        return $this->coversDate(Carbon::today());
     }
 
     /**
      * Cek apakah siswa dapat melakukan presensi & jurnal pada tanggal tertentu
      * (perusahaan sudah mulai & tanggal berada dalam rentang penempatan, atau mode uji coba aktif).
      */
-    public function isAttendanceOpenForDate(?\Carbon\Carbon $date = null): bool
+    public function isAttendanceOpenForDate(?Carbon $date = null): bool
     {
         if ($this->isTestStudent()) {
             return true;
         }
 
-        if (!$this->company?->is_pkl_started) {
+        if (! $this->company?->is_pkl_started) {
             return false;
         }
 
@@ -160,8 +162,8 @@ class StudentPkl extends Model
         ?string $endDate,
         ?int $ignoreId = null
     ): ?self {
-        $newStart = $startDate ? \Carbon\Carbon::parse($startDate)->startOfDay() : null;
-        $newEnd = $endDate ? \Carbon\Carbon::parse($endDate)->startOfDay() : null;
+        $newStart = $startDate ? Carbon::parse($startDate)->startOfDay() : null;
+        $newEnd = $endDate ? Carbon::parse($endDate)->startOfDay() : null;
 
         $existingPlacements = self::with(['company', 'pklPeriod'])
             ->where('student_id', $studentId)
@@ -174,8 +176,8 @@ class StudentPkl extends Model
             $exStart = $existing->effective_start_date?->copy()->startOfDay();
             $exEnd = $existing->effective_end_date?->copy()->startOfDay();
 
-            $startsBeforeExistingEnds = !$newStart || !$exEnd || $newStart->lte($exEnd);
-            $endsAfterExistingStarts = !$newEnd || !$exStart || $newEnd->gte($exStart);
+            $startsBeforeExistingEnds = ! $newStart || ! $exEnd || $newStart->lte($exEnd);
+            $endsAfterExistingStarts = ! $newEnd || ! $exStart || $newEnd->gte($exStart);
 
             if ($startsBeforeExistingEnds && $endsAfterExistingStarts) {
                 return $existing;
@@ -211,6 +213,7 @@ class StudentPkl extends Model
             ->sortByDesc(function (self $spkl) {
                 $endTs = $spkl->effective_end_date?->timestamp ?? 0;
                 $startTs = $spkl->effective_start_date?->timestamp ?? 0;
+
                 return [$endTs, $startTs, $spkl->id];
             })
             ->first();
@@ -223,13 +226,14 @@ class StudentPkl extends Model
         }
 
         $target = self::resolveAssessmentTargetForPeriod($this->student_id, $this->pkl_period_id);
+
         return $target !== null && $target->id === $this->id;
     }
 
     /**
      * Scope query untuk hanya menampilkan 1 penempatan target penilaian per (student, period).
      */
-    public function scopeOnlyAssessmentTargets(\Illuminate\Database\Eloquent\Builder $query, ?int $schoolId = null): \Illuminate\Database\Eloquent\Builder
+    public function scopeOnlyAssessmentTargets(Builder $query, ?int $schoolId = null): Builder
     {
         $multiPairs = self::query()
             ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
@@ -241,7 +245,7 @@ class StudentPkl extends Model
 
         $excludedIds = [];
         foreach ($multiPairs as $pair) {
-            if (!$pair->pkl_period_id) {
+            if (! $pair->pkl_period_id) {
                 continue;
             }
             $target = self::resolveAssessmentTargetForPeriod((int) $pair->student_id, (int) $pair->pkl_period_id);
@@ -256,7 +260,7 @@ class StudentPkl extends Model
         }
 
         return $query->whereNotIn('student_pkl.status', ['withdrawn', 'canceled'])
-            ->when(!empty($excludedIds), fn ($q) => $q->whereNotIn('student_pkl.id', $excludedIds));
+            ->when(! empty($excludedIds), fn ($q) => $q->whereNotIn('student_pkl.id', $excludedIds));
     }
 
     /**
@@ -276,8 +280,8 @@ class StudentPkl extends Model
         $resolvedStartDate = $requestedStartDate ?: ($company?->default_start_date?->toDateString() ?? $period?->start_date?->toDateString());
         $resolvedEndDate = $requestedEndDate ?: ($company?->default_end_date?->toDateString() ?? null);
 
-        if (!$resolvedEndDate && $resolvedStartDate && $major?->default_pkl_duration_months) {
-            $resolvedEndDate = \Carbon\Carbon::parse($resolvedStartDate)
+        if (! $resolvedEndDate && $resolvedStartDate && $major?->default_pkl_duration_months) {
+            $resolvedEndDate = Carbon::parse($resolvedStartDate)
                 ->addMonths($major->default_pkl_duration_months)
                 ->toDateString();
         }

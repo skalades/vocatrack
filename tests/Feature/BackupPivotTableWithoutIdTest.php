@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\Journal;
 use App\Models\LearningObjective;
 use App\Models\Major;
@@ -10,6 +11,7 @@ use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentPkl;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Services\BackupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,11 +29,12 @@ class BackupPivotTableWithoutIdTest extends TestCase
     {
         parent::setUp();
 
-        $this->backupDir = storage_path('framework/testing/backups_' . uniqid());
+        $this->backupDir = storage_path('framework/testing/backups_'.uniqid());
         File::ensureDirectoryExists($this->backupDir);
 
         $dir = $this->backupDir;
-        $this->app->instance(BackupService::class, new class($dir) extends BackupService {
+        $this->app->instance(BackupService::class, new class($dir) extends BackupService
+        {
             public function __construct(string $dir)
             {
                 $this->backupDir = $dir;
@@ -102,9 +105,9 @@ class BackupPivotTableWithoutIdTest extends TestCase
             'role' => 'guru-pembimbing',
             'is_active' => true,
         ]);
-        $teacher = \App\Models\Teacher::create(['user_id' => $teacherUser->id, 'nip' => '19880101']);
+        $teacher = Teacher::create(['user_id' => $teacherUser->id, 'nip' => '19880101']);
 
-        $company = \App\Models\Company::create([
+        $company = Company::create([
             'school_id' => $school->id,
             'name' => 'PT Test Industry',
             'address' => 'Jl. Industri',
