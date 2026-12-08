@@ -252,10 +252,16 @@ class FaceRecognitionFeatureTest extends TestCase
             '*/health' => Http::response(['status' => 'ok', 'ready' => true, 'model' => 'buffalo_l'], 200),
         ]);
 
-        $this->actingAs($this->adminSekolah)
+        $calibrationResp = $this->actingAs($this->adminSekolah)
             ->get(route('adminsekolah.face-calibration'))
             ->assertOk()
             ->assertSee('Analisis & Kalibrasi Wajah Presensi Siswa');
+
+        $this->assertSame(
+            1,
+            substr_count($calibrationResp->getContent(), 'let currentLightboxScale'),
+            'Komponen image-lightbox harus dirender tepat 1 kali agar tidak memicu SyntaxError duplikat.'
+        );
 
         // Jika SuperAdmin mematikan Global Kill-Switch, mode efektif otomatis OFF tanpa menghapus pilihan sekolah
         PlatformSetting::set('face_recognition_global_enabled', '0');

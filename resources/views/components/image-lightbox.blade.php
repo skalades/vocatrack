@@ -1,3 +1,4 @@
+@once
 <!-- Global High-Resolution Image Lightbox with Zoom & Pan for Mobile & Desktop -->
 <div id="image-lightbox-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-md flex flex-col justify-between select-none animate-in fade-in duration-200" style="touch-action: none;">
     
@@ -229,3 +230,4 @@
         });
     });
 </script>
+@endonce

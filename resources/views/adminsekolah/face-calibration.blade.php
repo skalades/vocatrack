@@ -352,8 +352,6 @@
     </div>
 </div>
 
-<x-image-lightbox />
-
 @push('scripts')
 <script>
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
