@@ -53,6 +53,7 @@ class StudentMessage extends Model
     protected $fillable = [
         'school_id',
         'student_pkl_id',
+        'session_id',
         'sender_id',
         'sender_role',
         'template_key',
@@ -77,6 +78,11 @@ class StudentMessage extends Model
     public function studentPkl(): BelongsTo
     {
         return $this->belongsTo(StudentPkl::class);
+    }
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(StudentMessageSession::class, 'session_id');
     }
 
     public function sender(): BelongsTo

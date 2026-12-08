@@ -1,8 +1,12 @@
 @props([
     'selectedSpkl' => null,
+    'sessions' => collect(),
+    'selectedSession' => null,
     'messages' => collect(),
     'replyRoute' => null,
     'markReadRoute' => null,
+    'closeSessionRoute' => null,
+    'sessionSwitchBaseUrl' => null,
     'backUrl' => null,
     'studentProfileUrl' => null,
     'editCompanyUrl' => null,
@@ -35,9 +39,21 @@
             ->take(2)
             ->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))
             ->implode('') ?: 'SW';
+        $syncParams = ['spkl' => $selectedSpkl->id];
+        if ($selectedSession) {
+            $syncParams['session'] = $selectedSession->id;
+        }
         $syncUrl = $viewerRole === 'admin-sekolah'
-            ? route('adminsekolah.messages', ['spkl' => $selectedSpkl->id], false)
-            : route('guru.messages', ['spkl' => $selectedSpkl->id], false);
+            ? route('adminsekolah.messages', $syncParams, false)
+            : route('guru.messages', $syncParams, false);
+        $openSession = $sessions->firstWhere('status', \App\Models\StudentMessageSession::STATUS_OPEN);
+        $isSelectedSessionClosed = $selectedSession !== null && $selectedSession->isClosed();
+        $isSelectedSessionOpen = $selectedSession !== null && $selectedSession->isOpen();
+        $sessionSwitchBase = $sessionSwitchBaseUrl ?: (
+            $viewerRole === 'admin-sekolah'
+                ? route('adminsekolah.messages', ['tab' => 'siswa', 'spkl' => $selectedSpkl->id])
+                : route('guru.messages', ['tab' => 'siswa', 'spkl' => $selectedSpkl->id])
+        );
         $resolvedProfileUrl = $studentProfileUrl ?: ($selectedSpkl->student
             ? ($viewerRole === 'admin-sekolah'
                 ? route('adminsekolah.students.show', $selectedSpkl->student)
@@ -53,7 +69,7 @@
             : '';
     @endphp
 
-    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" data-sync-url="{{ $syncUrl }}" @if($deleteUrlTemplate) data-delete-url-template="{{ $deleteUrlTemplate }}" @endif class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
+    <div id="chat-pane-anchor" data-reverb-chat-spkl="{{ $selectedSpkl->id }}" data-reverb-session-id="{{ $selectedSession?->id ?? '' }}" data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}" data-mark-read-url="{{ $markReadRoute ?? '' }}" data-sync-url="{{ $syncUrl }}" @if($deleteUrlTemplate) data-delete-url-template="{{ $deleteUrlTemplate }}" @endif class="msg-chat-card bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col min-h-[540px] max-h-[760px] scroll-mt-20">
         <!-- Header Percakapan -->
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 bg-[#0B2B25] text-white flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -123,6 +139,67 @@
                 </span>
             </div>
         </div>
+
+        @if($selectedSession)
+            <!-- Bar Status Sesi & Switcher Riwayat Sesi -->
+            <div class="px-3.5 py-2.5 sm:px-5 bg-[#F4FAF7] border-b border-[#DCECE5] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    @if($isSelectedSessionOpen)
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                            <span>Sesi Aktif</span>
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[10px] font-extrabold shrink-0">
+                            <svg class="w-3 h-3 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            <span>Sesi Selesai</span>
+                        </span>
+                    @endif
+
+                    @if($selectedSession->category_meta)
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold border {{ $selectedSession->category_meta['badge_class'] }} shrink-0">
+                            {{ $selectedSession->category_meta['label'] }}
+                        </span>
+                    @endif
+
+                    @if($selectedSession->subject)
+                        <span class="text-[11.5px] font-extrabold text-slate-800 truncate max-w-[260px]" title="{{ $selectedSession->subject }}">
+                            {{ $selectedSession->subject }}
+                        </span>
+                    @endif
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    @if($sessions->count() > 1)
+                        <select onchange="if(this.value) window.location.href = this.value"
+                                aria-label="Pilih riwayat sesi percakapan"
+                                class="text-[11px] font-bold rounded-xl bg-white border border-slate-200 px-2.5 py-1.5 text-slate-700 max-w-[190px] focus:outline-none focus:border-[#0F7A66]">
+                            @foreach($sessions as $idx => $sess)
+                                @php
+                                    $sep = str_contains($sessionSwitchBase, '?') ? '&' : '?';
+                                    $sessUrl = $sessionSwitchBase . $sep . 'session=' . $sess->id . '#chat-pane-anchor';
+                                @endphp
+                                <option value="{{ $sessUrl }}" @selected((int) $sess->id === (int) $selectedSession->id)>
+                                    [{{ $sess->isOpen() ? 'Aktif' : 'Selesai' }}] {{ \Illuminate\Support\Str::limit($sess->display_title, 28) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
+
+                    @if($isSelectedSessionOpen && $closeSessionRoute)
+                        <form action="{{ $closeSessionRoute }}" method="POST"
+                              onsubmit="return confirm('Tandai sesi percakapan ini sebagai selesai / ditutup? Siswa tetap dapat membuka sesi baru kapan saja.');">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold shadow-2xs transition-colors cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                <span>Tandai Selesai</span>
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        @endif
 
         <!-- Timeline Pesan -->
         <div id="staff-chat-thread" class="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#F6F9F7] space-y-3">
@@ -276,12 +353,46 @@
             @endif
         </div>
 
-        <!-- Form Balasan 2-Arah -->
-        @if($replyRoute)
+        <!-- Form Balasan 2-Arah / Banner Sesi Selesai -->
+        @if($isSelectedSessionClosed && $openSession)
+            @php
+                $sep = str_contains($sessionSwitchBase, '?') ? '&' : '?';
+                $openSessUrl = $sessionSwitchBase . $sep . 'session=' . $openSession->id . '#chat-pane-anchor';
+            @endphp
+            <div class="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <p class="text-[11.5px] text-slate-600">
+                    Sesi arsip ini ditutup oleh <strong>{{ $selectedSession->closed_by_role_label ?? 'Pengguna' }}</strong>
+                    @if($selectedSession->closed_at)
+                        pada {{ $selectedSession->closed_at->isoFormat('D MMM Y, HH:mm') }}
+                    @endif
+                    .
+                </p>
+                <a href="{{ $openSessUrl }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2B25] hover:bg-[#124037] text-white text-xs font-extrabold transition-colors">
+                    <span>Buka Sesi Aktif</span>
+                </a>
+            </div>
+        @elseif($replyRoute)
+            @if($isSelectedSessionClosed)
+                <div class="px-3.5 sm:px-4 py-2 bg-amber-50/80 border-t border-amber-200/70 text-[11px] text-amber-900 flex items-center justify-between gap-2 shrink-0">
+                    <span>
+                        Sesi ini telah ditutup oleh <strong>{{ $selectedSession->closed_by_role_label ?? 'Pengguna' }}</strong>
+                        @if($selectedSession->closed_at)
+                            ({{ $selectedSession->closed_at->isoFormat('D MMM Y, HH:mm') }})
+                        @endif
+                        . Mengirim pesan di bawah akan membuka <strong>sesi baru</strong>.
+                    </span>
+                </div>
+            @endif
             <form action="{{ $replyRoute }}" method="POST" enctype="multipart/form-data"
-                  data-reverb-form data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}"
+                  data-reverb-form
+                  @if($isSelectedSessionClosed || !$selectedSession) data-reload-on-new-session="1" @endif
+                  data-chat-mode="staff" data-viewer-role="{{ $viewerRole }}"
                   class="p-3 sm:p-4 bg-white border-t border-slate-200/80 space-y-2 shrink-0">
                 @csrf
+                @if($isSelectedSessionOpen)
+                    <input type="hidden" name="session_id" value="{{ $selectedSession->id }}">
+                @endif
                 <p data-chat-error class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
                 <div>
                     <label for="staff-reply-body" class="sr-only">Tulis balasan</label>

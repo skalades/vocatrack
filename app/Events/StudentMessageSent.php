@@ -23,6 +23,7 @@ class StudentMessageSent implements ShouldBroadcastNow
     ) {
         $this->studentMessage->loadMissing([
             'sender:id,name,role',
+            'session:id,status,category,subject',
             'studentPkl.student.user:id,name',
             'studentPkl.teacher.user:id,name',
         ]);
@@ -79,6 +80,10 @@ class StudentMessageSent implements ShouldBroadcastNow
         return [
             'id' => (int) $msg->id,
             'student_pkl_id' => (int) $msg->student_pkl_id,
+            'session_id' => $msg->session_id ? (int) $msg->session_id : null,
+            'session_status' => $msg->session?->status,
+            'session_subject' => $msg->session?->subject,
+            'session_title' => $msg->session?->display_title,
             'school_id' => (int) $msg->school_id,
             'sender_id' => (int) $msg->sender_id,
             'sender_name' => $senderName,

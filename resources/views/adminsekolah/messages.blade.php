@@ -290,6 +290,8 @@
 
                 <select name="status" class="lg:col-span-2 text-xs font-semibold rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-slate-700">
                     <option value="">Semua Status</option>
+                    <option value="active" @selected(($filters['status'] ?? '') === 'active')>Sesi Aktif</option>
+                    <option value="closed" @selected(($filters['status'] ?? '') === 'closed')>Sesi Selesai</option>
                     <option value="unread" @selected(($filters['status'] ?? '') === 'unread')>Belum Dibaca</option>
                     <option value="waiting" @selected(($filters['status'] ?? '') === 'waiting')>Menunggu Balasan</option>
                 </select>
@@ -365,12 +367,29 @@
                                         </div>
                                     </div>
 
-                                    @if($thread->latest_template_meta)
-                                        <div class="mt-1.5">
+                                    <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                                        @if($thread->latest_session?->isClosed())
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">
+                                                <svg class="w-2.5 h-2.5 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                <span>Selesai</span>
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                <span>Aktif</span>
+                                            </span>
+                                        @endif
+                                        @if($thread->latest_template_meta)
                                             <span class="inline-flex px-2 py-0.5 rounded-full text-[9.5px] font-extrabold border {{ $thread->latest_template_meta['badge_class'] }}">
                                                 {{ $thread->latest_template_meta['label'] }}
                                             </span>
-                                        </div>
+                                        @endif
+                                    </div>
+
+                                    @if($thread->latest_session?->subject)
+                                        <p class="text-[11px] font-extrabold text-slate-800 truncate mt-1">
+                                            {{ $thread->latest_session->subject }}
+                                        </p>
                                     @endif
 
                                     <p data-thread-snippet class="text-[11.5px] text-slate-600 line-clamp-2 mt-1 leading-relaxed">
@@ -397,9 +416,13 @@
             <div class="msg-chat-col lg:col-span-7">
                 <x-messages.chat-pane
                     :selectedSpkl="$selectedSpkl"
+                    :sessions="$sessions ?? collect()"
+                    :selectedSession="$selectedSession ?? null"
                     :messages="$messages"
                     :replyRoute="$selectedSpkl ? route('adminsekolah.messages.reply', $selectedSpkl) : null"
                     :markReadRoute="$selectedSpkl ? route('adminsekolah.messages.mark-read', $selectedSpkl) : null"
+                    :closeSessionRoute="($selectedSession ?? null) && $selectedSession->isOpen() ? route('adminsekolah.messages.sessions.close', $selectedSession) : null"
+                    :sessionSwitchBaseUrl="$selectedSpkl ? route('adminsekolah.messages', array_merge(array_filter($filters), ['tab' => 'siswa', 'spkl' => $selectedSpkl->id])) : null"
                     :backUrl="$backToListUrl"
                     viewerRole="admin-sekolah"
                 />

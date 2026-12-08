@@ -4,8 +4,10 @@ namespace App\Http\Controllers\AdminSekolah;
 
 use App\Events\StaffMessageSent;
 use App\Events\StudentMessageSent;
+use App\Events\StudentMessageSessionClosed;
 use App\Models\StaffMessage;
 use App\Models\StudentMessage;
+use App\Models\StudentMessageSession;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Services\StaffMessageService;
@@ -64,12 +66,18 @@ class MessageController extends BaseAdminSekolahController
                 return response()->json(['messages' => []]);
             }
 
-            $newer = $this->messageService->getMessagesForStudentPkl($spkl, 50)
+            $syncSessionId = $request->integer('session');
+            $syncSession = $syncSessionId > 0
+                ? StudentMessageSession::where('id', $syncSessionId)->where('student_pkl_id', $spkl->id)->first()
+                : null;
+
+            $newer = $this->messageService->getMessagesForStudentPkl($spkl, 50, $syncSession)
                 ->filter(fn (StudentMessage $m) => (int) $m->id > $afterId)
                 ->values();
 
             return response()->json([
                 'messages' => $newer->map(fn (StudentMessage $m) => (new StudentMessageSent($m))->broadcastWith())->all(),
+                'session_status' => $syncSession?->status,
             ]);
         }
 
@@ -127,6 +135,8 @@ class MessageController extends BaseAdminSekolahController
                 'stats' => $stats,
                 'teachers' => $teachers,
                 'selectedSpkl' => null,
+                'sessions' => collect(),
+                'selectedSession' => null,
                 'selectedTeacher' => $selectedTeacher,
                 'messages' => collect(),
                 'staffMessages' => $staffMessages,
@@ -155,10 +165,17 @@ class MessageController extends BaseAdminSekolahController
         }
 
         $messages = collect();
+        $sessions = collect();
+        $selectedSession = null;
         if ($selectedSpkl) {
             $this->messageService->markReadByAdmin($selectedSpkl);
             $this->messageService->markBellNotificationsReadForThread(Auth::user(), $selectedSpkl);
-            $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl);
+            $sessions = $this->messageService->getSessionsForStudentPkl($selectedSpkl);
+            $requestedSessionId = $request->integer('session');
+            $selectedSession = $requestedSessionId > 0
+                ? ($sessions->firstWhere('id', $requestedSessionId) ?? $sessions->first())
+                : $sessions->first();
+            $messages = $this->messageService->getMessagesForStudentPkl($selectedSpkl, 100, $selectedSession);
 
             $threads->setCollection(
                 $threads->getCollection()->map(function ($t) use ($selectedSpkl) {
@@ -181,6 +198,8 @@ class MessageController extends BaseAdminSekolahController
             'stats' => $stats,
             'teachers' => $teachers,
             'selectedSpkl' => $selectedSpkl,
+            'sessions' => $sessions,
+            'selectedSession' => $selectedSession,
             'selectedTeacher' => null,
             'messages' => $messages,
             'staffMessages' => collect(),
@@ -200,6 +219,7 @@ class MessageController extends BaseAdminSekolahController
         abort_if((int) $studentPkl->school_id !== (int) $schoolId, 403, 'Akses ditolak.');
 
         $validated = $request->validate([
+            'session_id' => ['nullable', 'integer'],
             'body' => ['required', 'string', 'min:1', 'max:2000'],
             'attachment' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
         ], [
@@ -210,18 +230,33 @@ class MessageController extends BaseAdminSekolahController
             'attachment.max' => 'Ukuran lampiran maksimal 5 MB.',
         ]);
 
+        $targetSession = null;
+        if (!empty($validated['session_id'])) {
+            $targetSession = StudentMessageSession::where('id', (int) $validated['session_id'])
+                ->where('student_pkl_id', $studentPkl->id)
+                ->first();
+            abort_unless($targetSession, 403, 'Sesi percakapan tidak valid.');
+        }
+
+        $hadActiveSession = $this->messageService->getActiveSession($studentPkl) !== null;
+
         $message = $this->messageService->sendMessage(
             $studentPkl,
             Auth::user(),
             $validated['body'],
             null,
-            $request->file('attachment')
+            $request->file('attachment'),
+            null,
+            $targetSession
         );
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'notice' => 'Balasan Admin Sekolah berhasil dikirim ke siswa.',
+                'is_new_session' => !$hadActiveSession,
+                'session_id' => $message->session_id ? (int) $message->session_id : null,
+                'redirect_url' => route('adminsekolah.messages', ['spkl' => $studentPkl->id]),
                 'message' => (new StudentMessageSent($message))->broadcastWith(),
             ], 201);
         }
@@ -229,6 +264,30 @@ class MessageController extends BaseAdminSekolahController
         return redirect()
             ->route('adminsekolah.messages', ['spkl' => $studentPkl->id])
             ->with('success', 'Balasan Admin Sekolah berhasil dikirim ke siswa.');
+    }
+
+    /**
+     * Admin Sekolah menandai sesi percakapan siswa sebagai selesai / ditutup.
+     */
+    public function closeSession(Request $request, StudentMessageSession $session)
+    {
+        $schoolId = $this->getSchoolId();
+        abort_if((int) $session->school_id !== (int) $schoolId, 403, 'Akses ditolak.');
+
+        $closed = $this->messageService->closeSession($session, Auth::user());
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'notice' => 'Sesi percakapan berhasil ditandai selesai.',
+                'redirect_url' => route('adminsekolah.messages', ['spkl' => $closed->student_pkl_id, 'session' => $closed->id]),
+                'session' => (new StudentMessageSessionClosed($closed))->broadcastWith(),
+            ]);
+        }
+
+        return redirect()
+            ->route('adminsekolah.messages', ['spkl' => $closed->student_pkl_id, 'session' => $closed->id])
+            ->with('success', 'Sesi percakapan siswa berhasil ditandai selesai.');
     }
 
     /**

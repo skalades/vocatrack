@@ -370,4 +370,18 @@ class StudentPkl extends Model
             ->orderBy('created_at')
             ->orderBy('id');
     }
+
+    public function messageSessions(): HasMany
+    {
+        return $this->hasMany(StudentMessageSession::class)
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('id');
+    }
+
+    public function activeMessageSession(): HasOne
+    {
+        return $this->hasOne(StudentMessageSession::class)
+            ->where('status', StudentMessageSession::STATUS_OPEN)
+            ->latestOfMany('id');
+    }
 }

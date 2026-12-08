@@ -753,6 +753,11 @@ function wireAjaxChatForms(currentUserId) {
                     return;
                 }
 
+                if (form.dataset.reloadOnNewSession === '1' || payload?.is_new_session === true) {
+                    window.location.href = payload.redirect_url || window.location.href;
+                    return;
+                }
+
                 const mode = form.dataset.chatMode || 'staff';
                 const viewerRole = form.dataset.viewerRole || '';
                 const threadElId = mode === 'student'
@@ -1033,6 +1038,7 @@ export function initReverbRealtime() {
 
     const activeChatRoot = document.querySelector('[data-reverb-chat-spkl]');
     const activeSpklId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbChatSpkl || '0', 10) : 0;
+    const activeSessionId = activeChatRoot ? parseInt(activeChatRoot.dataset.reverbSessionId || '0', 10) : 0;
     const markReadUrl = activeChatRoot?.dataset.markReadUrl || '';
     const activeChatSyncUrl = activeChatRoot?.dataset.syncUrl || '';
     let pendingMarkRead = false;
@@ -1132,6 +1138,28 @@ export function initReverbRealtime() {
 
         window.Echo.private(`student-messages.spkl.${activeSpklId}`)
             .listen('.student.message.sent', (event) => {
+                // Bila sedang melihat arsip sesi tertentu dan pesan masuk untuk sesi baru/lain, jangan campur ke DOM sesi lama
+                if (activeSessionId > 0 && event?.session_id && Number(event.session_id) !== activeSessionId) {
+                    updateStaffThreadRow(event, false);
+                    if (Number(event.sender_id) !== currentUserId) {
+                        playNotificationChime(false);
+                        showLiveToast({
+                            title: mode === 'student' ? 'Sesi Baru Dimulai' : `Pesan Baru: ${event.student_name || event.sender_name}`,
+                            message: event.snippet || event.body || '',
+                            url: mode === 'student'
+                                ? (event.url_student || '/siswa/pesan')
+                                : (currentRole === 'admin-sekolah' ? (event.url_admin || '/admin-sekolah/pesan') : (event.url_teacher || '/guru/pesan')),
+                        });
+                    }
+                    return;
+                }
+
+                // Bila siswa sedang di layar form pra-chat (belum ada sesi aktif) dan guru/admin mengirim pesan baru -> segarkan ke sesi aktif
+                if (mode === 'student' && !threadEl && Number(event.sender_id) !== currentUserId) {
+                    window.location.href = event.url_student || '/siswa/pesan';
+                    return;
+                }
+
                 const inserted = appendMessageToThread(threadEl, event, mode, currentUserId, viewerRole);
                 updateStaffThreadRow(event, true);
 
@@ -1161,6 +1189,22 @@ export function initReverbRealtime() {
                         playNotificationChime(true);
                         if (markReadUrl) sendMarkRead(markReadUrl);
                     }
+                }
+            })
+            .listen('.student.session.closed', (event) => {
+                if (!event?.session_id) return;
+                if (activeSessionId > 0 && Number(event.session_id) === activeSessionId) {
+                    const targetUrl = mode === 'student'
+                        ? (event.url_student || window.location.href)
+                        : (currentRole === 'admin-sekolah' ? (event.url_admin || window.location.href) : (event.url_teacher || window.location.href));
+                    showLiveToast({
+                        title: 'Sesi Percakapan Ditutup',
+                        message: `Ditutup oleh ${event.closed_by_role_label || 'Pengguna'}. Memperbarui tampilan...`,
+                        url: targetUrl,
+                    });
+                    setTimeout(() => {
+                        window.location.href = targetUrl;
+                    }, 700);
                 }
             })
             .listen('.message.deleted', (event) => {

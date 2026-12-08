@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Events\MessageDeleted;
 use App\Events\StudentMessageSent;
+use App\Events\StudentMessageSessionClosed;
 use App\Models\School;
 use App\Models\StudentMessage;
+use App\Models\StudentMessageSession;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
@@ -31,6 +33,114 @@ class StudentMessageService
     }
 
     /**
+     * Ambil sesi percakapan yang masih aktif (open) untuk 1 penugasan PKL siswa.
+     */
+    public function getActiveSession(StudentPkl $spkl): ?StudentMessageSession
+    {
+        return StudentMessageSession::where('student_pkl_id', $spkl->id)
+            ->open()
+            ->with(['openedBy:id,name,role', 'closedBy:id,name,role'])
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Ambil riwayat sesi percakapan (aktif maupun sudah ditutup) untuk 1 penugasan PKL siswa.
+     */
+    public function getSessionsForStudentPkl(StudentPkl $spkl, int $limit = 30): Collection
+    {
+        return StudentMessageSession::where('student_pkl_id', $spkl->id)
+            ->with(['openedBy:id,name,role', 'closedBy:id,name,role'])
+            ->withCount('messages')
+            ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('id')
+            ->limit(max(1, $limit))
+            ->get();
+    }
+
+    /**
+     * Temukan sesi aktif yang ada, atau buka sesi baru secara otomatis bila belum ada sesi aktif.
+     */
+    public function findOrCreateOpenSession(
+        StudentPkl $spkl,
+        User $actor,
+        ?string $category = null,
+        ?string $subject = null
+    ): StudentMessageSession {
+        $existing = $this->getActiveSession($spkl);
+        if ($existing) {
+            return $existing;
+        }
+
+        $validCategory = ($category && array_key_exists($category, StudentMessage::TEMPLATES))
+            ? $category
+            : null;
+        $cleanSubject = $subject !== null ? trim($subject) : null;
+        if ($cleanSubject === '') {
+            $cleanSubject = null;
+        }
+
+        return StudentMessageSession::create([
+            'school_id' => $spkl->school_id,
+            'student_pkl_id' => $spkl->id,
+            'category' => $validCategory,
+            'subject' => $cleanSubject ? Str::limit($cleanSubject, 140, '') : null,
+            'status' => StudentMessageSession::STATUS_OPEN,
+            'opened_by_id' => $actor->id,
+            'last_message_at' => now(),
+        ]);
+    }
+
+    /**
+     * Tutup sesi percakapan yang telah terselesaikan (dapat dilakukan oleh Siswa, Guru Pembimbing, atau Admin Sekolah).
+     */
+    public function closeSession(StudentMessageSession $session, User $actor): StudentMessageSession
+    {
+        if ($session->isClosed()) {
+            return $session->loadMissing(['closedBy:id,name,role', 'openedBy:id,name,role']);
+        }
+
+        $now = now();
+        $session->forceFill([
+            'status' => StudentMessageSession::STATUS_CLOSED,
+            'closed_by_id' => $actor->id,
+            'closed_by_role' => (string) $actor->role,
+            'closed_at' => $now,
+        ])->save();
+
+        // Tandai pesan pada sesi ini sudah dibaca oleh pihak yang menutup sesi agar badge unread ikut bersih
+        $spkl = $session->studentPkl;
+        if ($spkl) {
+            if ($actor->role === 'siswa') {
+                $this->markReadByStudent($spkl);
+                $this->markBellNotificationsReadForThread($actor, $spkl);
+            } elseif ($actor->role === 'guru-pembimbing') {
+                $this->markReadByTeacher($spkl);
+                $this->markBellNotificationsReadForThread($actor, $spkl);
+            } elseif ($actor->role === 'admin-sekolah') {
+                $this->markReadByAdmin($spkl);
+                $this->markBellNotificationsReadForThread($actor, $spkl);
+            }
+        }
+
+        self::clearUnreadMemo();
+
+        $session->load(['closedBy:id,name,role', 'openedBy:id,name,role', 'studentPkl.student.user:id,name', 'studentPkl.teacher.user:id,name']);
+
+        try {
+            broadcast(new StudentMessageSessionClosed($session))->toOthers();
+        } catch (\Throwable $e) {
+            Log::warning('[STUDENT MESSAGE] Broadcast tutup sesi #' . $session->id . ' gagal: ' . $e->getMessage(), [
+                'session_id' => $session->id,
+                'student_pkl_id' => $session->student_pkl_id,
+            ]);
+        }
+
+        return $session;
+    }
+
+    /**
      * Kirim pesan baru pada percakapan StudentPkl (oleh siswa, guru pembimbing, atau admin sekolah).
      */
     public function sendMessage(
@@ -38,8 +148,33 @@ class StudentMessageService
         User $sender,
         string $body,
         ?string $templateKey = null,
-        ?UploadedFile $attachment = null
+        ?UploadedFile $attachment = null,
+        ?string $subject = null,
+        ?StudentMessageSession $session = null
     ): StudentMessage {
+        $senderRole = (string) $sender->role;
+        $validTemplateKey = ($senderRole === 'siswa' && $templateKey && array_key_exists($templateKey, StudentMessage::TEMPLATES))
+            ? $templateKey
+            : null;
+        $cleanSubject = $subject !== null ? trim($subject) : null;
+        if ($cleanSubject === '') {
+            $cleanSubject = null;
+        }
+
+        if ($session !== null) {
+            abort_unless(
+                (int) $session->student_pkl_id === (int) $spkl->id,
+                403,
+                'Sesi percakapan tidak sesuai dengan penugasan PKL siswa.'
+            );
+
+            if ($session->isClosed()) {
+                throw ValidationException::withMessages([
+                    'body' => 'Sesi percakapan ini sudah ditutup. Silakan mulai sesi baru untuk mengirim pesan.',
+                ]);
+            }
+        }
+
         $attachmentPath = null;
         $storedBytes = 0;
         $secureFiles = app(SecureFileService::class);
@@ -58,23 +193,34 @@ class StudentMessageService
         }
 
         $now = now();
-        $senderRole = (string) $sender->role;
+
+        if ($session === null) {
+            $session = $this->findOrCreateOpenSession($spkl, $sender, $validTemplateKey, $cleanSubject);
+        }
 
         try {
             $message = StudentMessage::create([
                 'school_id' => $spkl->school_id,
                 'student_pkl_id' => $spkl->id,
+                'session_id' => $session->id,
                 'sender_id' => $sender->id,
                 'sender_role' => $senderRole,
-                'template_key' => ($senderRole === 'siswa' && $templateKey && array_key_exists($templateKey, StudentMessage::TEMPLATES))
-                    ? $templateKey
-                    : null,
+                'template_key' => $validTemplateKey,
                 'body' => trim($body),
                 'attachment_path' => $attachmentPath,
                 'read_by_student_at' => $senderRole === 'siswa' ? $now : null,
                 'read_by_teacher_at' => $senderRole === 'guru-pembimbing' ? $now : null,
                 'read_by_admin_at' => $senderRole === 'admin-sekolah' ? $now : null,
             ]);
+
+            $sessionUpdates = ['last_message_at' => $now];
+            if (!$session->category && $validTemplateKey) {
+                $sessionUpdates['category'] = $validTemplateKey;
+            }
+            if (!$session->subject && $cleanSubject) {
+                $sessionUpdates['subject'] = Str::limit($cleanSubject, 140, '');
+            }
+            $session->forceFill($sessionUpdates)->save();
         } catch (\Throwable $e) {
             if ($attachmentPath) {
                 $secureFiles->delete($attachmentPath);
@@ -91,7 +237,7 @@ class StudentMessageService
 
         self::clearUnreadMemo();
 
-        $message->load(['sender', 'studentPkl.student.user', 'studentPkl.teacher.user']);
+        $message->load(['sender', 'session', 'studentPkl.student.user', 'studentPkl.teacher.user']);
 
         // Broadcast real-time via Laravel Reverb terlebih dahulu agar chat sub-detik tidak terhambat HTTP WebPush
         try {
@@ -198,12 +344,18 @@ class StudentMessageService
     }
 
     /**
-     * Ambil pesan kronologis untuk 1 penugasan PKL siswa (dibatasi agar thread panjang tetap ringan).
+     * Ambil pesan kronologis untuk 1 penugasan PKL siswa (opsional difilter per sesi percakapan).
      */
-    public function getMessagesForStudentPkl(StudentPkl $spkl, int $limit = 100): Collection
+    public function getMessagesForStudentPkl(StudentPkl $spkl, int $limit = 100, ?StudentMessageSession $session = null): Collection
     {
-        return StudentMessage::where('student_pkl_id', $spkl->id)
-            ->with('sender:id,name,role')
+        $query = StudentMessage::where('student_pkl_id', $spkl->id)
+            ->with('sender:id,name,role');
+
+        if ($session !== null) {
+            $query->where('session_id', $session->id);
+        }
+
+        return $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(max(1, $limit))
@@ -409,16 +561,35 @@ class StudentMessageService
         $latestRoleMap = StudentMessage::whereIn('id', $allLatestIds)
             ->pluck('sender_role', 'student_pkl_id');
 
+        // Ambil sesi terbaru per student_pkl_id (1 query agregasi ringan untuk status Aktif vs Selesai)
+        $allSpklIds = $threadSummaries->pluck('student_pkl_id')->map(fn ($id) => (int) $id)->values();
+        $latestSessionIds = StudentMessageSession::whereIn('student_pkl_id', $allSpklIds)
+            ->selectRaw('student_pkl_id, MAX(id) as latest_session_id')
+            ->groupBy('student_pkl_id')
+            ->pluck('latest_session_id');
+
+        $latestSessionMap = $latestSessionIds->isEmpty()
+            ? collect()
+            : StudentMessageSession::whereIn('id', $latestSessionIds)
+                ->with('closedBy:id,name,role')
+                ->get()
+                ->keyBy('student_pkl_id');
+
+        $isThreadClosed = static fn (int $spklId): bool => (bool) ($latestSessionMap->get($spklId)?->isClosed() ?? false);
+
         // Hitung statistik KPI ringkas dari agregasi di atas (konsisten dengan scope guru/sekolah)
+        $closedThreadsCount = $threadSummaries->filter(fn ($row) => $isThreadClosed((int) $row->student_pkl_id))->count();
         $stats = [
             'total_threads' => $threadSummaries->count(),
             'unread_messages' => (int) $threadSummaries->sum('unread_count'),
-            'waiting_reply' => $threadSummaries->filter(fn ($row) => ($latestRoleMap->get($row->student_pkl_id) ?? null) === 'siswa')->count(),
+            'waiting_reply' => $threadSummaries->filter(fn ($row) => ($latestRoleMap->get($row->student_pkl_id) ?? null) === 'siswa' && !$isThreadClosed((int) $row->student_pkl_id))->count(),
             'total_messages' => (int) $threadSummaries->sum('total_messages'),
+            'active_sessions' => $threadSummaries->count() - $closedThreadsCount,
+            'closed_sessions' => $closedThreadsCount,
         ];
 
         // 2. Terapkan filter di level SQL / ID sebelum menghydrate detail thread
-        $candidateIds = $threadSummaries->pluck('student_pkl_id')->map(fn ($id) => (int) $id)->values();
+        $candidateIds = $allSpklIds;
 
         if (!empty($filters['status'])) {
             if ($filters['status'] === 'unread') {
@@ -429,7 +600,19 @@ class StudentMessageService
                     ->values();
             } elseif ($filters['status'] === 'waiting') {
                 $candidateIds = $threadSummaries
-                    ->filter(fn ($r) => ($latestRoleMap->get($r->student_pkl_id) ?? null) === 'siswa')
+                    ->filter(fn ($r) => ($latestRoleMap->get($r->student_pkl_id) ?? null) === 'siswa' && !$isThreadClosed((int) $r->student_pkl_id))
+                    ->pluck('student_pkl_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values();
+            } elseif (in_array($filters['status'], ['active', 'open'], true)) {
+                $candidateIds = $threadSummaries
+                    ->filter(fn ($r) => !$isThreadClosed((int) $r->student_pkl_id))
+                    ->pluck('student_pkl_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values();
+            } elseif ($filters['status'] === 'closed') {
+                $candidateIds = $threadSummaries
+                    ->filter(fn ($r) => $isThreadClosed((int) $r->student_pkl_id))
                     ->pluck('student_pkl_id')
                     ->map(fn ($id) => (int) $id)
                     ->values();
@@ -467,8 +650,14 @@ class StudentMessageService
                 ->distinct()
                 ->pluck('student_pkl_id');
 
+            $matchedBySubject = StudentMessageSession::whereIn('student_pkl_id', $candidateIds)
+                ->where('subject', 'like', $like)
+                ->distinct()
+                ->pluck('student_pkl_id');
+
             $candidateIds = $matchedBySpkl
                 ->merge($matchedByBody)
+                ->merge($matchedBySubject)
                 ->map(fn ($id) => (int) $id)
                 ->unique()
                 ->values();
@@ -518,7 +707,7 @@ class StudentMessageService
             ->get()
             ->keyBy('id');
 
-        $items = $pageSummaries->map(function ($row) use ($spklMap, $messageMap) {
+        $items = $pageSummaries->map(function ($row) use ($spklMap, $messageMap, $latestSessionMap) {
             $spkl = $spklMap->get($row->student_pkl_id);
             $latest = $messageMap->get($row->latest_message_id);
             if (!$spkl || !$latest) {
@@ -526,16 +715,20 @@ class StudentMessageService
             }
 
             $templateMsg = $row->latest_template_msg_id ? $messageMap->get($row->latest_template_msg_id) : null;
+            $latestSession = $latestSessionMap->get($row->student_pkl_id);
+            $isClosed = (bool) ($latestSession?->isClosed() ?? false);
 
             return (object) [
                 'student_pkl_id' => (int) $row->student_pkl_id,
                 'spkl' => $spkl,
                 'latest_message' => $latest,
-                'latest_template_key' => $templateMsg?->template_key,
-                'latest_template_meta' => $templateMsg?->template_meta,
+                'latest_session' => $latestSession,
+                'has_open_session' => !$isClosed,
+                'latest_template_key' => $latestSession?->category ?? $templateMsg?->template_key,
+                'latest_template_meta' => $latestSession?->category_meta ?? $templateMsg?->template_meta,
                 'unread_count' => (int) $row->unread_count,
                 'total_messages' => (int) $row->total_messages,
-                'is_waiting_reply' => $latest->sender_role === 'siswa',
+                'is_waiting_reply' => $latest->sender_role === 'siswa' && !$isClosed,
                 'last_activity_at' => $latest->created_at,
             ];
         })->filter()->values();
@@ -572,6 +765,8 @@ class StudentMessageService
                 'unread_messages' => 0,
                 'waiting_reply' => 0,
                 'total_messages' => 0,
+                'active_sessions' => 0,
+                'closed_sessions' => 0,
             ],
         ];
     }
