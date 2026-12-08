@@ -621,14 +621,32 @@
                                     @endif
                                 </div>
 
-                                {{-- Open Detail & GPS Map Modal --}}
-                                <div class="flex-1 min-w-0">
+                                {{-- Open Detail & GPS Map Modal + Admin Delete --}}
+                                <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                                     <button type="button"
                                             onclick='showAttendanceDetail(@json($modalPayload))'
                                             class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 h-16 lg:h-auto rounded-xl bg-[#0B2B25] hover:bg-[#071E1A] active:scale-[0.98] text-[#C6F26B] text-xs font-extrabold transition-all shadow-xs cursor-pointer">
                                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><circle cx="12" cy="11" r="2"/></svg>
                                         <span class="truncate">Detail &amp; Peta</span>
                                     </button>
+                                    @if($portalMeta['canDeleteAttendance'] ?? false)
+                                        @php
+                                            $deleteAttPayload = [
+                                                'delete_url' => route('adminsekolah.attendance-monitoring.destroy', $att),
+                                                'student_name' => $studentName,
+                                                'date_label' => $attDateObj->isoFormat('dddd, D MMMM Y'),
+                                                'status_label' => $stBadge['label']
+                                                    . ($att->checkin_time ? ' • Masuk ' . substr((string) $att->checkin_time, 0, 5) . ' WIB' : '')
+                                                    . ($att->checkout_time ? ' • Pulang ' . substr((string) $att->checkout_time, 0, 5) . ' WIB' : ''),
+                                            ];
+                                        @endphp
+                                        <button type="button"
+                                                onclick='openDeleteAttendanceModal(@json($deleteAttPayload))'
+                                                class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition-colors cursor-pointer">
+                                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Hapus Presensi</span>
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -999,6 +1017,9 @@
 </div>
 
 <x-attendance-detail-modal />
+@if($portalMeta['canDeleteAttendance'] ?? false)
+    <x-admin.delete-attendance-modal />
+@endif
 
 @push('scripts')
 <script>

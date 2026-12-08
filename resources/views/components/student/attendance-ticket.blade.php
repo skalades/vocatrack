@@ -20,6 +20,46 @@
             ->whereDate('date', $dateObj->toDateString())
             ->exists();
     }
+
+    // Status verifikasi wajah aktual dari AI (tanpa angka dummy hardcoded)
+    $hasCheckout = (bool) ($attendance && $attendance->checkout_time);
+    $isAnyFaceFlagged = (bool) ($attendance?->isAnyFaceFlagged() ?? false);
+    $activeFaceStatus = $hasCheckout && $attendance?->checkout_face_status
+        ? $attendance->checkout_face_status
+        : $attendance?->checkin_face_status;
+    $activeFaceScore = $hasCheckout && $attendance?->checkout_face_score !== null
+        ? $attendance->checkout_face_score
+        : $attendance?->checkin_face_score;
+
+    if ($isAnyFaceFlagged) {
+        $selfieHeaderTitle = $hasCheckout ? 'Swafoto Perlu Tinjauan' : 'Selfie Masuk Perlu Tinjauan';
+        $selfieHeaderSub = match ($activeFaceStatus) {
+            \App\Models\Attendance::FACE_STATUS_NO_FACE => 'Wajah tidak terdeteksi · Ditandai untuk pembimbing',
+            \App\Models\Attendance::FACE_STATUS_MULTIPLE_FACES => 'Terdeteksi lebih dari 1 wajah · Ditandai',
+            default => 'Kemiripan wajah ' . ($activeFaceScore !== null ? round((float) $activeFaceScore) . '%' : 'rendah') . ' · Ditandai untuk pembimbing',
+        };
+    } elseif ($activeFaceStatus === \App\Models\Attendance::FACE_STATUS_MATCHED) {
+        $selfieHeaderTitle = $hasCheckout ? 'Swafoto Pulang & Masuk Terverifikasi' : 'Selfie Masuk Terverifikasi';
+        $selfieHeaderSub = 'Wajah cocok dengan profil' . ($activeFaceScore !== null ? ' · ' . round((float) $activeFaceScore) . '%' : '');
+    } else {
+        $selfieHeaderTitle = $hasCheckout ? 'Swafoto Pulang & Masuk Lengkap' : 'Selfie Masuk Tersimpan';
+        $selfieHeaderSub = $hasCheckout ? 'Kehadiran harian tuntas tercatat' : 'Swafoto presensi berhasil direkam';
+    }
+
+    // Pisahkan catatan flag peringatan AI/GPS dari catatan reguler agar tampil bold & mudah terbaca
+    $rawNoteSegments = ($attendance && $attendance->checkout_notes)
+        ? array_values(array_filter(array_map('trim', explode('|', (string) $attendance->checkout_notes))))
+        : [];
+    $flagNoteItems = [];
+    $regularNoteItems = [];
+    foreach ($rawNoteSegments as $seg) {
+        if (str_contains($seg, '[FLAG')) {
+            $cleanFlag = trim((string) preg_replace('/^\[FLAG(?:\s+PULANG)?\]\s*/i', '', $seg));
+            $flagNoteItems[] = $cleanFlag !== '' ? $cleanFlag : $seg;
+        } else {
+            $regularNoteItems[] = $seg;
+        }
+    }
 @endphp
 
 <!-- Screen 3: Presensi Berhasil (Ticket Receipt Screen) -->
@@ -227,18 +267,27 @@
                     </div>
 
                     <div class="flex-1 min-w-0">
-                        <span class="font-bold text-[14px] text-[#10211D] block leading-tight">
-                            {{ $attendance && $attendance->checkout_time ? 'Swafoto Pulang & Masuk Lengkap' : 'Selfie Masuk Terverifikasi' }}
+                        <span class="font-extrabold text-[14px] {{ $isAnyFaceFlagged ? 'text-rose-950' : 'text-[#10211D]' }} block leading-tight">
+                            {{ $selfieHeaderTitle }}
                         </span>
-                        <span class="text-xs text-[#5A6B65] mt-0.5 block">
-                            {{ $attendance && $attendance->checkout_time ? 'Kehadiran harian tuntas tervalidasi' : 'Wajah cocok dengan profil · 98%' }}
+                        <span class="text-xs {{ $isAnyFaceFlagged ? 'font-bold text-rose-700' : 'font-semibold text-[#4A6158]' }} mt-0.5 block leading-snug">
+                            {{ $selfieHeaderSub }}
                         </span>
                     </div>
-                    <span class="w-7 h-7 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                    </span>
+                    @if($isAnyFaceFlagged)
+                        <span class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0" title="Ditandai untuk tinjauan pembimbing">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 9v4m0 4h.01"/>
+                                <circle cx="12" cy="12" r="10"/>
+                            </svg>
+                        </span>
+                    @else
+                        <span class="w-7 h-7 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                        </span>
+                    @endif
                 </div>
 
                 <div class="h-px bg-[#E6EBE3]"></div>
@@ -298,10 +347,31 @@
                     </div>
                 </div>
 
-                @if($attendance && $attendance->checkout_notes)
-                    <div class="mt-1 p-2.5 rounded-xl bg-[#F7F9F5] border border-[#CBD5CA]/60 text-xs text-[#10211D]">
-                        <span class="text-[11px] font-bold text-[#5A6B65] block mb-0.5">Catatan:</span>
-                        <p class="leading-relaxed">{{ $attendance->checkout_notes }}</p>
+                @if(!empty($flagNoteItems))
+                    <div class="mt-1 p-3 rounded-2xl bg-rose-50 border-2 border-rose-200/90 flex items-start gap-2.5 shadow-2xs">
+                        <span class="w-7 h-7 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                            </svg>
+                        </span>
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-rose-600 block">
+                                Peringatan Verifikasi
+                            </span>
+                            @foreach($flagNoteItems as $flagText)
+                                <p class="text-[13px] font-extrabold text-rose-950 leading-snug">{{ $flagText }}</p>
+                            @endforeach
+                            <p class="text-[11px] font-semibold text-rose-800/90 leading-snug pt-0.5">
+                                Presensi tetap tercatat, namun ditandai untuk ditinjau Guru Pembimbing &amp; Admin Sekolah.
+                            </p>
+                        </div>
+                    </div>
+                @endif
+
+                @if(!empty($regularNoteItems))
+                    <div class="mt-1 p-3 rounded-2xl bg-[#F4F8F2] border border-[#D4DFD1] text-[#0B2B25]">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#3A544B] block mb-0.5">Catatan Presensi</span>
+                        <p class="text-[12.5px] font-bold leading-relaxed text-[#0B2B25]">{{ implode(' • ', $regularNoteItems) }}</p>
                     </div>
                 @endif
             </div>

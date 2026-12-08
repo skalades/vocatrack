@@ -290,6 +290,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/attendance-monitoring/mass-override/preview', [AdminSekolahAttendanceMonitoringController::class, 'previewMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.preview');
     Route::post('/attendance-monitoring/mass-override', [AdminSekolahAttendanceMonitoringController::class, 'storeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.store');
     Route::post('/attendance-monitoring/mass-override/{massOverride}/revoke', [AdminSekolahAttendanceMonitoringController::class, 'revokeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.revoke');
+    Route::delete('/attendance-monitoring/{attendance}', [AdminSekolahAttendanceMonitoringController::class, 'destroy'])->whereNumber('attendance')->name('adminsekolah.attendance-monitoring.destroy');
 
     // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing
     Route::get('/compliance-analytics', [AdminSekolahComplianceAnalyticsController::class, 'index'])->name('adminsekolah.compliance-analytics');

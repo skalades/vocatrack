@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
+use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentFaceProfile;
 use App\Models\StudentFaceSample;
@@ -16,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class AttendanceService
@@ -1341,6 +1343,140 @@ class AttendanceService
         throw ValidationException::withMessages([
             $field => 'Format waktu tidak valid. Gunakan format jam 24-jam (HH:MM).',
         ]);
+    }
+
+    /**
+     * Hapus satu catatan presensi oleh Admin Sekolah secara atomik,
+     * termasuk pembersihan berkas swafoto privat, pengembalian kuota penyimpanan,
+     * pembersihan sampel wajah AI terkait (+ rekalkulasi profil), dan pencatatan Audit Log.
+     *
+     * Catatan: Jurnal harian & pengajuan izin pada tanggal tersebut tidak ikut dihapus.
+     *
+     * @return array{student_name: string, date: string, date_label: string, status: string, freed_bytes: int, removed_face_samples: int}
+     */
+    public function deleteAttendanceByAdmin(Attendance $attendance, User $actor, ?string $reason = null): array
+    {
+        $attendance->loadMissing(['studentPkl.student.user']);
+
+        $spkl = $attendance->studentPkl;
+        $school = School::find($attendance->school_id);
+        $studentName = $spkl?->student?->user?->name ?? 'Siswa';
+        $dateObj = $attendance->date instanceof Carbon
+            ? $attendance->date
+            : Carbon::parse((string) $attendance->date);
+        $dateString = $dateObj->toDateString();
+        $dateLabel = $dateObj->format('d/m/Y');
+        $cleanReason = is_string($reason) && trim($reason) !== '' ? trim($reason) : null;
+
+        $beforeSnapshot = [
+            'id' => $attendance->id,
+            'school_id' => $attendance->school_id,
+            'student_pkl_id' => $attendance->student_pkl_id,
+            'student_name' => $studentName,
+            'date' => $dateString,
+            'status' => $attendance->status,
+            'checkin_time' => $attendance->checkin_time,
+            'checkout_time' => $attendance->checkout_time,
+            'checkin_photo_path' => $attendance->checkin_photo_path,
+            'checkout_photo_path' => $attendance->checkout_photo_path,
+            'checkin_face_status' => $attendance->checkin_face_status,
+            'checkin_face_score' => $attendance->checkin_face_score,
+            'checkout_face_status' => $attendance->checkout_face_status,
+            'checkout_face_score' => $attendance->checkout_face_score,
+            'checkout_notes' => $attendance->checkout_notes,
+        ];
+
+        $photoPaths = array_values(array_unique(array_filter([
+            $attendance->checkin_photo_path,
+            $attendance->checkout_photo_path,
+        ], fn ($p) => is_string($p) && trim($p) !== '')));
+
+        $removedFaceSamples = 0;
+
+        DB::transaction(function () use ($attendance, $photoPaths, &$removedFaceSamples): void {
+            // Hapus sampel wajah AI yang berasal dari presensi ini agar tidak tersisa referensi foto 404
+            $samplesQuery = StudentFaceSample::withoutGlobalScopes()
+                ->where('school_id', $attendance->school_id)
+                ->where('student_pkl_id', $attendance->student_pkl_id)
+                ->where(function ($q) use ($attendance, $photoPaths) {
+                    $q->where('attendance_id', $attendance->id);
+                    if (! empty($photoPaths)) {
+                        $q->orWhereIn('photo_path', $photoPaths);
+                    }
+                });
+
+            $sampleIds = $samplesQuery->pluck('id')->all();
+            if (! empty($sampleIds)) {
+                StudentFaceProfile::withoutGlobalScopes()
+                    ->where('school_id', $attendance->school_id)
+                    ->where('student_pkl_id', $attendance->student_pkl_id)
+                    ->whereIn('anchor_sample_id', $sampleIds)
+                    ->update(['anchor_sample_id' => null]);
+
+                $removedFaceSamples = StudentFaceSample::withoutGlobalScopes()
+                    ->whereIn('id', $sampleIds)
+                    ->delete();
+            }
+
+            $attendance->delete();
+        });
+
+        // Hapus berkas swafoto di disk privat & kembalikan kuota penyimpanan sekolah
+        $secureFiles = app(SecureFileService::class);
+        $freedBytes = 0;
+        foreach ($photoPaths as $path) {
+            try {
+                $freedBytes += $secureFiles->size($path);
+                $secureFiles->delete($path);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal menghapus berkas foto presensi saat hapus presensi admin', [
+                    'attendance_id' => $beforeSnapshot['id'],
+                    'path' => $path,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($school && $freedBytes > 0) {
+            app(StorageQuotaService::class)->recordDeletion($school, $freedBytes);
+        }
+
+        // Rekalkulasi centroid profil wajah siswa bila ada sampel yang ikut terhapus
+        if ($removedFaceSamples > 0 && $spkl) {
+            try {
+                app(FaceCalibrationService::class)->recalculateStudentProfile($spkl);
+            } catch (\Throwable $e) {
+                Log::warning('Gagal rekalkulasi profil wajah setelah penghapusan presensi admin', [
+                    'attendance_id' => $beforeSnapshot['id'],
+                    'student_pkl_id' => $spkl->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $reasonSuffix = $cleanReason ? " | Alasan: {$cleanReason}" : '';
+        AuditLogService::log(
+            'delete',
+            'attendance',
+            "Menghapus presensi {$studentName} tanggal {$dateLabel} (status sebelumnya: {$beforeSnapshot['status']}){$reasonSuffix}",
+            $school,
+            $actor,
+            $beforeSnapshot,
+            [
+                'deleted_reason' => $cleanReason,
+                'freed_bytes' => $freedBytes,
+                'removed_face_samples' => $removedFaceSamples,
+            ]
+        );
+
+        return [
+            'student_name' => $studentName,
+            'date' => $dateString,
+            'date_label' => $dateLabel,
+            'status' => (string) $beforeSnapshot['status'],
+            'freed_bytes' => $freedBytes,
+            'removed_face_samples' => $removedFaceSamples,
+        ];
     }
 
     /**

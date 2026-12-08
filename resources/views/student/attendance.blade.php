@@ -252,18 +252,20 @@
                         </button>
                     </div>
 
-                    <!-- Face Oval Mask Overlay SVG (extends beyond viewBox so backdrop covers full viewfinder at any aspect ratio) -->
-                    <svg viewBox="0 0 350 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bingkai verifikasi wajah" class="absolute inset-0 w-full h-full pointer-events-none">
-                        <!-- Full-bleed darkened vignette with crisp oval cutout -->
-                        <path fill-rule="evenodd" fill="rgba(11,43,37,0.62)"
-                              d="M -1000 -1000 H 1350 V 1480 H -1000 Z M 175 110 A 102 130 0 1 0 175 370 A 102 130 0 1 0 175 110 Z"/>
-                        <!-- Soft outer halo ring -->
-                        <ellipse cx="175" cy="240" rx="106" ry="134" fill="none" stroke="rgba(198,242,107,0.2)" stroke-width="4"/>
-                        <!-- Glowing Dashed Face Guide Oval -->
-                        <ellipse id="face-guide-oval" cx="175" cy="240" rx="102" ry="130" fill="none" stroke="#C6F26B" stroke-width="2.6" stroke-dasharray="10 7" stroke-linecap="round" class="transition-all duration-300"/>
-                        <!-- Subtle side alignment ticks (keeps face center unobstructed) -->
-                        <line x1="78" y1="234" x2="94" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
-                        <line x1="256" y1="234" x2="272" y2="234" stroke="#C6F26B" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+                    <!-- Face Oval Mask Overlay SVG (Balanced modern biometric proportions) -->
+                    <svg viewBox="0 0 360 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bingkai verifikasi wajah" class="absolute inset-0 w-full h-full pointer-events-none z-[8]">
+                        <!-- Soft full-bleed dark vignette with generous oval cutout -->
+                        <path fill-rule="evenodd" fill="rgba(7,25,21,0.46)"
+                              d="M -1000 -1000 H 1360 V 1440 H -1000 Z M 180 68 A 122 146 0 1 0 180 360 A 122 146 0 1 0 180 68 Z"/>
+                        <!-- Soft outer glow halo ring -->
+                        <ellipse cx="180" cy="214" rx="126" ry="150" fill="none" stroke="rgba(198,242,107,0.18)" stroke-width="5"/>
+                        <!-- Clean Biometric Face Guide Oval -->
+                        <ellipse id="face-guide-oval" cx="180" cy="214" rx="122" ry="146" fill="none" stroke="#C6F26B" stroke-width="2.4" stroke-linecap="round" class="transition-all duration-300"/>
+                        <!-- Subtle Modern Biometric Corner Arcs -->
+                        <path d="M 62 118 A 126 150 0 0 1 118 68" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
+                        <path d="M 242 68 A 126 150 0 0 1 298 118" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
+                        <path d="M 62 310 A 126 150 0 0 0 118 360" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
+                        <path d="M 242 360 A 126 150 0 0 0 298 310" fill="none" stroke="#C6F26B" stroke-width="3.6" stroke-linecap="round" opacity="0.95"/>
                     </svg>
 
                     <!-- Top Prompt Pill -->
@@ -761,12 +763,10 @@
                 oval.setAttribute('stroke-width', '3.4');
             } else if (state === 'success') {
                 oval.setAttribute('stroke', '#C6F26B');
-                oval.setAttribute('stroke-width', '3.6');
-                oval.removeAttribute('stroke-dasharray');
+                oval.setAttribute('stroke-width', '3.8');
             } else {
                 oval.setAttribute('stroke', '#C6F26B');
-                oval.setAttribute('stroke-width', '2.6');
-                oval.setAttribute('stroke-dasharray', '10 7');
+                oval.setAttribute('stroke-width', '2.4');
             }
         }
         if (pill) {

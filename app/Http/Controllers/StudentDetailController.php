@@ -24,6 +24,7 @@ class StudentDetailController extends Controller
             'showRouteName' => 'adminsekolah.students.show',
             'canImpersonate' => true,
             'canDownloadPdf' => false,
+            'canDeleteAttendance' => true,
         ]);
     }
 
@@ -37,6 +38,7 @@ class StudentDetailController extends Controller
             'showRouteName' => 'guru.students.show',
             'canImpersonate' => false,
             'canDownloadPdf' => true,
+            'canDeleteAttendance' => false,
         ]);
     }
 
@@ -50,6 +52,7 @@ class StudentDetailController extends Controller
             'showRouteName' => 'kajur.students.show',
             'canImpersonate' => false,
             'canDownloadPdf' => false,
+            'canDeleteAttendance' => false,
         ]);
     }
 
@@ -63,6 +66,7 @@ class StudentDetailController extends Controller
             'showRouteName' => 'walikelas.students.show',
             'canImpersonate' => false,
             'canDownloadPdf' => false,
+            'canDeleteAttendance' => false,
         ]);
     }
 
@@ -76,6 +80,7 @@ class StudentDetailController extends Controller
             'showRouteName' => 'kepsek.students.show',
             'canImpersonate' => false,
             'canDownloadPdf' => false,
+            'canDeleteAttendance' => false,
         ]);
     }
 

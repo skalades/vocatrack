@@ -591,6 +591,8 @@ class AdminAttendanceMonitoringService
             'checkin_status_label' => $checkinStatusLabel,
             'checkout_status_label' => $checkoutStatusLabel,
             'journal_status_label' => $journalStatusLabel,
+            'attendance_id' => $attendance?->id,
+            'attendance_delete_url' => $attendance ? route('adminsekolah.attendance-monitoring.destroy', $attendance) : null,
             'attendance_status' => $attendance?->status,
             'checkin_time' => $attendance?->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : null,
             'checkout_time' => $hasValidCheckout ? substr((string) $attendance->checkout_time, 0, 5) : null,

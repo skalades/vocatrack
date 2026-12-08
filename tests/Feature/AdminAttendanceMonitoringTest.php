@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Attendance;
 use App\Models\AttendanceEscalation;
 use App\Models\AttendanceRequest;
@@ -13,6 +14,8 @@ use App\Models\Profile;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentFaceProfile;
+use App\Models\StudentFaceSample;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
@@ -22,6 +25,7 @@ use App\Services\AttendanceService;
 use App\Services\WhatsAppGatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminAttendanceMonitoringTest extends TestCase
@@ -691,5 +695,170 @@ class AdminAttendanceMonitoringTest extends TestCase
         $this->assertEquals(2, $data['stats']['exempt']);
         $this->assertEquals(2, $data['stats']['missing_checkin']);
         $this->assertEquals($data['stats']['total'], $data['stats']['expected'] + $data['stats']['exempt']);
+    }
+
+    public function test_admin_can_delete_attendance_with_photo_face_sample_quota_and_audit_cleanup(): void
+    {
+        Storage::fake('local');
+
+        $date = '2026-11-27';
+        $checkinPath = "schools/{$this->school->id}/attendances/2026/checkin_del.jpg";
+        $checkoutPath = "schools/{$this->school->id}/attendances/2026/checkout_del.jpg";
+        $checkinBytes = str_repeat('A', 2048);
+        $checkoutBytes = str_repeat('B', 1024);
+
+        Storage::disk('local')->put($checkinPath, $checkinBytes);
+        Storage::disk('local')->put($checkoutPath, $checkoutBytes);
+
+        $this->school->update(['storage_used_bytes' => 5000]);
+
+        $attendance = Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklComplete->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '07:20:00',
+            'checkin_photo_path' => $checkinPath,
+            'checkout_time' => '16:10:00',
+            'checkout_photo_path' => $checkoutPath,
+            'is_within_radius' => true,
+        ]);
+
+        $journal = Journal::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklComplete->id,
+            'date' => $date,
+            'activity_description' => 'Membuat dokumentasi sistem hari ini.',
+            'status' => 'submitted',
+        ]);
+
+        $embedding = array_fill(0, 8, 0.353553);
+        $sample = StudentFaceSample::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklComplete->id,
+            'attendance_id' => $attendance->id,
+            'photo_source' => StudentFaceSample::SOURCE_CHECKIN,
+            'photo_path' => $checkinPath,
+            'captured_date' => $date,
+            'embedding' => $embedding,
+            'face_count' => 1,
+            'quality_score' => 90.0,
+            'is_included' => true,
+            'is_anchor' => true,
+        ]);
+
+        StudentFaceProfile::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklComplete->id,
+            'status' => StudentFaceProfile::STATUS_READY,
+            'centroid_embedding' => $embedding,
+            'anchor_sample_id' => $sample->id,
+            'samples_count' => 1,
+            'outliers_count' => 0,
+            'consistency_score' => 100.0,
+            'last_calibrated_at' => now(),
+        ]);
+
+        // Pastikan tombol & modal hapus muncul di halaman Monitoring Absensi dan Detail Siswa Admin Sekolah
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.attendance-monitoring', ['date' => $date, 'compliance' => 'all']))
+            ->assertOk()
+            ->assertSee('modal-delete-attendance')
+            ->assertSee(trim((string) json_encode(route('adminsekolah.attendance-monitoring.destroy', $attendance)), '"'), false);
+
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.students.show', $this->spklComplete->student))
+            ->assertOk()
+            ->assertSee('modal-delete-attendance')
+            ->assertSee('Hapus Presensi');
+
+        // Eksekusi penghapusan oleh Admin Sekolah
+        $response = $this->actingAs($this->adminUser)->delete(
+            route('adminsekolah.attendance-monitoring.destroy', $attendance),
+            ['reason' => 'Foto buram, siswa diminta presensi ulang']
+        );
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+
+        // 1. Presensi terhapus, jurnal tetap aman
+        $this->assertDatabaseMissing('attendances', ['id' => $attendance->id]);
+        $this->assertDatabaseHas('journals', ['id' => $journal->id]);
+
+        // 2. Foto privat terhapus & kuota penyimpanan berkurang sesuai ukuran berkas
+        Storage::disk('local')->assertMissing($checkinPath);
+        Storage::disk('local')->assertMissing($checkoutPath);
+        $this->assertSame(5000 - 3072, (int) $this->school->fresh()->storage_used_bytes);
+
+        // 3. Sampel wajah terkait dihapus & profil wajah direkalkulasi ulang
+        $this->assertDatabaseMissing('student_face_samples', ['id' => $sample->id]);
+        $profile = StudentFaceProfile::withoutGlobalScopes()
+            ->where('student_pkl_id', $this->spklComplete->id)
+            ->first();
+        $this->assertNotNull($profile);
+        $this->assertNull($profile->anchor_sample_id);
+        $this->assertSame(0, (int) $profile->samples_count);
+
+        // 4. Audit Log tercatat dengan alasan penghapusan
+        $log = ActivityLog::where('school_id', $this->school->id)
+            ->where('action', 'delete')
+            ->where('module', 'attendance')
+            ->latest('id')
+            ->first();
+        $this->assertNotNull($log);
+        $this->assertStringContainsString('Foto buram, siswa diminta presensi ulang', $log->description);
+        $this->assertSame($attendance->id, $log->payload_before['id'] ?? null);
+    }
+
+    public function test_non_admin_and_cross_tenant_admin_cannot_delete_attendance(): void
+    {
+        $attendance = Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklComplete->id,
+            'date' => '2026-11-28',
+            'status' => 'hadir',
+            'checkin_time' => '07:15:00',
+            'is_within_radius' => true,
+        ]);
+
+        // 1. Guru Pembimbing tidak berwenang menghapus presensi (403) & tidak melihat modal hapus di detail siswa
+        $this->actingAs($this->teacherUser)
+            ->delete(route('adminsekolah.attendance-monitoring.destroy', $attendance))
+            ->assertForbidden();
+
+        $this->actingAs($this->teacherUser)
+            ->get(route('guru.students.show', $this->spklComplete->student))
+            ->assertOk()
+            ->assertDontSee('id="modal-delete-attendance"', false);
+
+        // 2. Siswa tidak berwenang menghapus presensi sendiri (403)
+        $studentUser = $this->spklComplete->student->user;
+        $this->actingAs($studentUser)
+            ->delete(route('adminsekolah.attendance-monitoring.destroy', $attendance))
+            ->assertForbidden();
+
+        // 3. Admin Sekolah dari tenant lain ditolak (404) & presensi tetap utuh
+        $otherSchool = School::create([
+            'npsn' => '20199977',
+            'name' => 'SMK Lain Tenant',
+            'address' => 'Jl. Lain No. 9',
+            'phone' => '021-77778888',
+            'email' => 'lain@test.sch.id',
+            'is_active' => true,
+        ]);
+        $otherAdmin = User::create([
+            'school_id' => $otherSchool->id,
+            'name' => 'Admin Sekolah Lain',
+            'email' => 'admin.lain@test.sch.id',
+            'password' => bcrypt('password'),
+            'role' => 'admin-sekolah',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($otherAdmin)
+            ->delete(route('adminsekolah.attendance-monitoring.destroy', $attendance))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
     }
 }

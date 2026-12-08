@@ -423,6 +423,22 @@
                                     Profil
                                 </a>
                             @endif
+                            @if(!empty($row['attendance_id']) && !empty($row['attendance_delete_url']))
+                                @php
+                                    $deleteAttPayload = [
+                                        'delete_url' => $row['attendance_delete_url'],
+                                        'student_name' => $row['student_name'],
+                                        'date_label' => \Carbon\Carbon::parse($row['date'])->isoFormat('dddd, D MMM Y'),
+                                        'status_label' => $row['checkin_status_label'] . ($row['checkout_time'] ? ' • Pulang ' . $row['checkout_time'] . ' WIB' : ''),
+                                    ];
+                                @endphp
+                                <button type="button"
+                                        onclick='openDeleteAttendanceModal(@json($deleteAttPayload))'
+                                        title="Hapus data presensi ini"
+                                        class="py-2 px-2.5 rounded-xl text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer shrink-0">
+                                    Hapus
+                                </button>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -534,6 +550,22 @@
                                             Eskalasi
                                         </button>
                                     @endif
+                                    @if(!empty($row['attendance_id']) && !empty($row['attendance_delete_url']))
+                                        @php
+                                            $deleteAttPayloadDesktop = [
+                                                'delete_url' => $row['attendance_delete_url'],
+                                                'student_name' => $row['student_name'],
+                                                'date_label' => \Carbon\Carbon::parse($row['date'])->isoFormat('dddd, D MMM Y'),
+                                                'status_label' => $row['checkin_status_label'] . ($row['checkout_time'] ? ' • Pulang ' . $row['checkout_time'] . ' WIB' : ''),
+                                            ];
+                                        @endphp
+                                        <button type="button"
+                                                onclick='openDeleteAttendanceModal(@json($deleteAttPayloadDesktop))'
+                                                title="Hapus data presensi siswa ini"
+                                                class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer">
+                                            Hapus
+                                        </button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -548,6 +580,7 @@
     </x-card>
 
     @include('adminsekolah.partials.mass-override-modal')
+    <x-admin.delete-attendance-modal />
 </div>
 
 <!-- Modal Detail Siswa + Eskalasi ke Guru Pembimbing -->
@@ -602,7 +635,15 @@
 
         <!-- Ringkasan Kepatuhan Tanggal Ini -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2 text-xs">
-            <span class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider block">Status Kehadiran &amp; Jurnal</span>
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider block">Status Kehadiran &amp; Jurnal</span>
+                <button type="button"
+                        id="detail-delete-attendance-btn"
+                        class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <span>Hapus Presensi</span>
+                </button>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/60">
                     <span class="text-[10px] text-slate-400 block">Absen Masuk</span>
@@ -1001,6 +1042,25 @@
         document.getElementById('detail-checkin-status').textContent = row.checkin_status_label || '-';
         document.getElementById('detail-checkout-status').textContent = row.checkout_status_label || '-';
         document.getElementById('detail-journal-status').textContent = row.journal_status_label || '-';
+
+        const deleteAttBtn = document.getElementById('detail-delete-attendance-btn');
+        if (deleteAttBtn) {
+            if (row.attendance_id && row.attendance_delete_url) {
+                deleteAttBtn.classList.remove('hidden');
+                deleteAttBtn.onclick = function () {
+                    document.getElementById('modal-detail-escalation').classList.add('hidden');
+                    window.openDeleteAttendanceModal({
+                        delete_url: row.attendance_delete_url,
+                        student_name: row.student_name || 'Siswa',
+                        date_label: row.date || '-',
+                        status_label: (row.checkin_status_label || '-') + (row.checkout_time ? (' • Pulang ' + row.checkout_time + ' WIB') : ''),
+                    });
+                };
+            } else {
+                deleteAttBtn.classList.add('hidden');
+                deleteAttBtn.onclick = null;
+            }
+        }
 
         const journalSummaryEl = document.getElementById('detail-journal-summary');
         if (row.journal_summary) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\AdminSekolah;
 
+use App\Models\Attendance;
 use App\Models\AttendanceEscalation;
 use App\Models\AttendanceMassOverride;
 use App\Models\Company;
@@ -10,6 +11,7 @@ use App\Models\School;
 use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Services\AdminAttendanceMonitoringService;
+use App\Services\AttendanceService;
 use App\Services\MassAttendanceOverrideService;
 use App\Services\PdfReportAssetService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -322,5 +324,42 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
         $detail = ! empty($summaryParts) ? ' ('.implode(', ', $summaryParts).')' : '';
 
         return back()->with('success', "Override massal ({$massOverride->scope_label}) berhasil dibatalkan{$detail}.");
+    }
+
+    /**
+     * Hapus satu catatan presensi siswa oleh Admin Sekolah (beserta foto swafoto & sampel wajah terkait).
+     */
+    public function destroy(
+        Request $request,
+        Attendance $attendance,
+        AttendanceService $attendanceService
+    ) {
+        $schoolId = $this->getSchoolId();
+
+        if ((int) $attendance->school_id !== (int) $schoolId) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $result = $attendanceService->deleteAttendanceByAdmin(
+            $attendance,
+            Auth::user(),
+            $validated['reason'] ?? null
+        );
+
+        $message = "Presensi {$result['student_name']} pada tanggal {$result['date_label']} berhasil dihapus.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'data' => $result,
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 }
