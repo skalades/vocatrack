@@ -96,7 +96,7 @@
 
                 <!-- Action Buttons -->
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}">
+                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}" onsubmit="saveFaceCalibrationScroll()">
                         @csrf
                         <input type="hidden" name="run_type" value="analyze_new_photos">
                         <button type="submit" class="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] transition-all shadow-xs cursor-pointer">
@@ -105,7 +105,7 @@
                         </button>
                     </form>
 
-                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}">
+                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}" onsubmit="saveFaceCalibrationScroll()">
                         @csrf
                         <input type="hidden" name="run_type" value="recalculate_centroids">
                         <button type="submit" class="inline-flex items-center px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer" title="Kalkulasi ulang centroid & buang outlier dari seluruh vektor sampel yang ada tanpa scan ulang file JPG">
@@ -114,7 +114,7 @@
                         </button>
                     </form>
 
-                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}" onsubmit="return confirm('Scan ulang seluruh berkas gambar mentah dari nol? Gunakan opsi ini hanya bila model AI baru saja diperbarui.')">
+                    <form method="POST" action="{{ route('adminsekolah.face-calibration.run') }}" onsubmit="if (confirm('Scan ulang seluruh berkas gambar mentah dari nol? Gunakan opsi ini hanya bila model AI baru saja diperbarui.')) { saveFaceCalibrationScroll(); return true; } return false;">
                         @csrf
                         <input type="hidden" name="run_type" value="full_rescan_raw">
                         <button type="submit" class="inline-flex items-center px-3 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors cursor-pointer">
@@ -286,7 +286,7 @@
                                                 class="px-3 py-1.5 rounded-xl bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-extrabold text-[11px] transition-colors cursor-pointer">
                                             Kelola Sampel
                                         </button>
-                                        <form method="POST" action="{{ route('adminsekolah.face-calibration.student-recalculate', $spkl) }}" class="inline">
+                                        <form method="POST" action="{{ route('adminsekolah.face-calibration.student-recalculate', $spkl) }}" class="inline" onsubmit="saveFaceCalibrationScroll()">
                                             @csrf
                                             <input type="hidden" name="scan_new" value="1">
                                             <button type="submit" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer" title="Scan foto baru siswa ini & hitung ulang centroid">
@@ -329,7 +329,7 @@
         </div>
 
         <!-- Body -->
-        <div class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
+        <div id="sfm-modal-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
             <div id="sfm-summary-bar" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <span class="text-[11px] font-bold text-slate-800 block" id="sfm-profile-status">-</span>
@@ -355,8 +355,52 @@
 @push('scripts')
 <script>
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+    const FACE_CAL_SCROLL_KEY = 'vt_face_cal_scroll_v1';
     let currentSpklId = null;
     let isMutatingSample = false;
+    let hasMutatedInModal = false;
+
+    function getMainScrollContainer() {
+        return document.querySelector('main');
+    }
+
+    function saveFaceCalibrationScroll() {
+        try {
+            const mainEl = getMainScrollContainer();
+            sessionStorage.setItem(FACE_CAL_SCROLL_KEY, JSON.stringify({
+                url: window.location.pathname + window.location.search,
+                mainTop: mainEl ? mainEl.scrollTop : 0,
+                winY: window.scrollY || window.pageYOffset || 0,
+                ts: Date.now(),
+            }));
+        } catch (e) {}
+    }
+
+    (function restoreFaceCalibrationScroll() {
+        try {
+            const raw = sessionStorage.getItem(FACE_CAL_SCROLL_KEY);
+            if (!raw) return;
+            sessionStorage.removeItem(FACE_CAL_SCROLL_KEY);
+
+            const saved = JSON.parse(raw);
+            if (!saved || saved.url !== (window.location.pathname + window.location.search)) return;
+            if (Date.now() - (saved.ts || 0) > 20000) return;
+
+            const applyScroll = () => {
+                const mainEl = getMainScrollContainer();
+                if (mainEl && typeof saved.mainTop === 'number' && saved.mainTop > 0) {
+                    mainEl.scrollTop = saved.mainTop;
+                }
+                if (typeof saved.winY === 'number' && saved.winY > 0) {
+                    window.scrollTo(0, saved.winY);
+                }
+            };
+
+            applyScroll();
+            requestAnimationFrame(applyScroll);
+            window.addEventListener('load', applyScroll, { once: true });
+        } catch (e) {}
+    })();
 
     function escapeHtml(value) {
         return String(value ?? '')
@@ -386,6 +430,7 @@
 
                     if (run.status === 'completed' || run.status === 'failed') {
                         clearInterval(timer);
+                        saveFaceCalibrationScroll();
                         window.location.reload();
                     }
                 })
@@ -395,23 +440,31 @@
 
     function openStudentFaceModal(spklId) {
         currentSpklId = spklId;
+        hasMutatedInModal = false;
         const modal = document.getElementById('student-face-modal');
         const grid = document.getElementById('sfm-samples-grid');
+        const modalBody = document.getElementById('sfm-modal-body');
+        if (modalBody) modalBody.scrollTop = 0;
         document.getElementById('sfm-student-name').textContent = 'Memuat Sampel Siswa...';
         document.getElementById('sfm-student-meta').textContent = 'Mohon tunggu sebentar';
         grid.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 font-semibold">Memuat riwayat foto sampel...</div>';
         modal.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
 
-        loadStudentSamples(spklId);
+        loadStudentSamples(spklId, false);
     }
 
     function closeStudentFaceModal() {
         document.getElementById('student-face-modal').classList.add('hidden');
-        document.body.style.overflow = '';
+        if (hasMutatedInModal) {
+            hasMutatedInModal = false;
+            saveFaceCalibrationScroll();
+            window.location.reload();
+        }
     }
 
-    function loadStudentSamples(spklId) {
+    function loadStudentSamples(spklId, preserveModalScroll = false) {
+        const modalBody = document.getElementById('sfm-modal-body');
+        const savedModalScrollTop = (preserveModalScroll && modalBody) ? modalBody.scrollTop : 0;
         const url = "{{ route('adminsekolah.face-calibration.student-samples', ':id') }}".replace(':id', spklId);
         fetch(url, { headers: { 'Accept': 'application/json' } })
             .then(r => r.json())
@@ -428,6 +481,12 @@
                     `Status: ${p.status_label} (${p.samples_count} sampel aktif, ${p.outliers_count} anomali${consText})`;
 
                 renderSamplesGrid(data.samples || []);
+
+                if (preserveModalScroll && modalBody) {
+                    requestAnimationFrame(() => {
+                        modalBody.scrollTop = savedModalScrollTop;
+                    });
+                }
             });
     }
 
@@ -439,11 +498,14 @@
         }
 
         grid.innerHTML = samples.map(s => {
+            const isReserveSample = !s.is_included && s.excluded_reason === 'window_limit';
             let statusBadge = '';
             if (s.is_anchor) {
                 statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0B2B25] text-[#C6F26B]">ANCHOR MASTER</span>';
             } else if (s.is_included) {
                 statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Aktif Digunakan</span>';
+            } else if (isReserveSample) {
+                statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(s.excluded_reason_label || 'Cadangan')}</span>`;
             } else {
                 statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(s.excluded_reason_label || 'Dikecualikan')}</span>`;
             }
@@ -456,9 +518,12 @@
             const safeDate = escapeHtml(s.captured_date);
             const safeQuality = escapeHtml(s.quality_score);
             const safeFaceCount = escapeHtml(s.face_count);
+            const cardBorderClass = s.is_included
+                ? 'border-slate-200 bg-white'
+                : (isReserveSample ? 'border-slate-200 bg-slate-50/50' : 'border-rose-200/80 bg-rose-50/30');
 
             return `
-                <div class="rounded-2xl border ${s.is_included ? 'border-slate-200 bg-white' : 'border-rose-200/80 bg-rose-50/30'} overflow-hidden flex flex-col shadow-2xs">
+                <div class="rounded-2xl border ${cardBorderClass} overflow-hidden flex flex-col shadow-2xs">
                     <div class="relative aspect-4/3 bg-slate-100 overflow-hidden">
                         ${safePhotoUrl ? `<img src="${safePhotoUrl}" data-lightbox-url="${safePhotoUrl}" alt="Sampel" class="w-full h-full object-cover cursor-pointer" onclick="openImageLightbox(this.dataset.lightboxUrl)">` : ''}
                         <div class="absolute top-2 left-2 flex flex-wrap gap-1">
@@ -515,11 +580,15 @@
         })
         .then(async r => {
             const payload = await r.json().catch(() => ({}));
-            if (!r.ok && payload.message) alert(payload.message);
+            if (r.ok) {
+                hasMutatedInModal = true;
+            } else if (payload.message) {
+                alert(payload.message);
+            }
         })
         .finally(() => {
             isMutatingSample = false;
-            if (currentSpklId) loadStudentSamples(currentSpklId);
+            if (currentSpklId) loadStudentSamples(currentSpklId, true);
         });
     }
 
@@ -536,11 +605,15 @@
         })
         .then(async r => {
             const payload = await r.json().catch(() => ({}));
-            if (!r.ok && payload.message) alert(payload.message);
+            if (r.ok) {
+                hasMutatedInModal = true;
+            } else if (payload.message) {
+                alert(payload.message);
+            }
         })
         .finally(() => {
             isMutatingSample = false;
-            if (currentSpklId) loadStudentSamples(currentSpklId);
+            if (currentSpklId) loadStudentSamples(currentSpklId, true);
         });
     }
 </script>
