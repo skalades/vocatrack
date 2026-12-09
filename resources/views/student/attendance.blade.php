@@ -113,6 +113,12 @@
             :hasApprovedFieldDuty="$hasApprovedFieldDuty ?? false"
         />
 
+        <!-- Popup Quotes Absurd & Receh Sesuai Jurusan Pasca Presensi Masuk/Pulang & Pra-Pulang -->
+        <x-student.attendance-quote-popup
+            :initial-payload="session('attendance_quote_popup')"
+            :pre-checkout-payload="$preCheckoutQuotePayload ?? null"
+        />
+
         <!-- Secondary Section: Presensi Pulang & Permohonan Khusus -->
         <div class="px-5 pb-20 -mt-16 relative z-20 flex flex-col gap-3">
             @if(!$todayAttendance->checkout_time && $todayAttendance->isPresentForJournal())
@@ -130,6 +136,7 @@
 
                     @if(!empty($dayStatus['can_checkout']))
                         <a href="{{ route('student.attendance', ['mode' => 'checkout']) }}" 
+                           onclick="return window.handleStudentCheckoutClick ? window.handleStudentCheckoutClick(event, this.href) : true;"
                            class="w-full h-12 rounded-[24px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs active:scale-95 transition-all flex items-center justify-center gap-2 shadow-xs">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                             <span>Ambil Swafoto & Presensi Pulang</span>
@@ -1138,6 +1145,12 @@
                 if (scanOverlay) scanOverlay.classList.add('hidden');
                 setOvalRingState('success');
                 if (promptText) promptText.textContent = 'Presensi Terverifikasi ✓';
+
+                if (data.quote_popup) {
+                    try {
+                        sessionStorage.setItem('vt_attendance_quote_popup', JSON.stringify(data.quote_popup));
+                    } catch (_) {}
+                }
 
                 if (videoStream) {
                     videoStream.getTracks().forEach(track => track.stop());

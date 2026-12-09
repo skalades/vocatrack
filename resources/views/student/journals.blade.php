@@ -130,6 +130,38 @@
             </div>
         @endif
 
+        @if(isset($todayAttendance) && $todayAttendance && !$todayAttendance->checkout_time && !empty($dayStatus['can_checkout']))
+            @if($todayJournal)
+                <!-- Pintasan Lanjut Presensi Pulang Setelah Jurnal Hari Ini Tersimpan -->
+                <div class="mt-4 p-4 rounded-[24px] bg-[#EAF7EE] border border-[#BDE8C6] text-[#0B2B25] flex items-center justify-between gap-3 shadow-xs">
+                    <div class="min-w-0 flex-1">
+                        <span class="block text-xs font-extrabold text-[#0F6848]">Jurnal Hari Ini Sudah Tersimpan!</span>
+                        <span class="block text-[11.5px] text-[#355A48] mt-0.5 leading-snug">
+                            Waktu presensi pulang sudah dibuka. Yuk lanjut selesaikan presensi pulangmu.
+                        </span>
+                    </div>
+                    <a href="{{ route('student.attendance', ['mode' => 'checkout']) }}"
+                       class="shrink-0 inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] text-xs font-bold active:scale-95 transition-all shadow-xs">
+                        <span>Presensi Pulang</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </a>
+                </div>
+            @elseif(request()->query('from') === 'checkout')
+                <!-- Konteks saat siswa memilih "Isi Jurnal Dulu Yuk" dari popup pra-presensi pulang -->
+                <div class="mt-4 p-3.5 rounded-[22px] bg-[#FFF8E7] border border-[#F3D28B] text-[#7A4B00] flex items-start gap-2.5 shadow-2xs">
+                    <span class="w-7 h-7 rounded-xl bg-[#FFE2A4] text-[#7A4B00] flex items-center justify-center shrink-0 mt-0.5 font-extrabold text-xs">
+                        ✎
+                    </span>
+                    <div class="text-xs leading-relaxed min-w-0">
+                        <strong class="block text-[#633B00]">Isi Jurnal Sebelum Presensi Pulang</strong>
+                        <span>Tulis kegiatanmu hari ini sebentar—begitu tersimpan, tombol pintas menuju kamera Presensi Pulang akan langsung muncul di sini.</span>
+                    </div>
+                </div>
+            @endif
+        @endif
+
         <div class="mt-5 bg-white rounded-[26px] p-4 flex flex-col gap-3 shadow-[0_10px_30px_rgba(11,43,37,0.1)] border border-slate-100">
             
             <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" class="flex flex-col gap-3">

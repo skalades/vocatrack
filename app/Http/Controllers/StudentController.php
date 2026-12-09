@@ -11,6 +11,7 @@ use App\Models\JournalPhoto;
 use App\Models\LearningObjective;
 use App\Models\StudentPkl;
 use App\Services\AnnouncementService;
+use App\Services\AttendanceQuoteService;
 use App\Services\AttendanceService;
 use App\Services\CertificateService;
 use App\Services\ImageCompressionService;
@@ -176,11 +177,20 @@ class StudentController extends Controller
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
         $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
         $leaderboardTeaser = app(StudentLeaderboardService::class)->getHomeTeaser($spkl);
+        $preCheckoutQuotePayload = ($spkl && $todayAttendance && ! empty($dayStatus['can_checkout']))
+            ? app(AttendanceQuoteService::class)->buildPreCheckoutChoicePayload(
+                $todayAttendance,
+                $spkl,
+                Auth::user()?->name,
+                $todayJournal !== null,
+                $journalContext['target_date'] ?? null
+            )
+            : null;
 
         return view('student.home', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'journalContext', 'stats', 'announcements', 'unreadAnnouncements',
             'dayStatus', 'dayNumber', 'currentWeek', 'attendanceRate', 'completedJournalsCount', 'targetJournalsCount',
-            'isPklStarted', 'hasApprovedFieldDuty', 'leaderboardTeaser'
+            'isPklStarted', 'hasApprovedFieldDuty', 'leaderboardTeaser', 'preCheckoutQuotePayload'
         ));
     }
 
@@ -228,10 +238,18 @@ class StudentController extends Controller
         $hasApprovedFieldDuty = $spkl ? $this->hasFieldDutyExemption($spkl, $todayAttendance, $today) : false;
         $needsCheckin = ! $todayAttendance || ($todayAttendance->isFieldDuty() && ! $todayAttendance->checkin_time);
         $mode = $request->query('mode', ($needsCheckin ? 'checkin' : ($request->has('checkout') ? 'checkout' : 'ticket')));
+        $preCheckoutQuotePayload = ($spkl && $todayAttendance && ! empty($dayStatus['can_checkout']))
+            ? app(AttendanceQuoteService::class)->buildPreCheckoutChoicePayload(
+                $todayAttendance,
+                $spkl,
+                Auth::user()?->name,
+                $todayJournal !== null
+            )
+            : null;
 
         return view('student.attendance', compact(
             'spkl', 'student', 'todayAttendance', 'todayJournal', 'history',
-            'pendingRequests', 'dayStatus', 'dayNumber', 'isPklStarted', 'mode', 'hasApprovedFieldDuty'
+            'pendingRequests', 'dayStatus', 'dayNumber', 'isPklStarted', 'mode', 'hasApprovedFieldDuty', 'preCheckoutQuotePayload'
         ));
     }
 
@@ -327,12 +345,21 @@ class StudentController extends Controller
                 'luar_kantor' => 'Luar Kantor / WFH (Tepat Waktu)',
                 default => ucfirst((string) $attendance->status),
             };
+            $quotePopup = app(AttendanceQuoteService::class)->buildPopupPayload(
+                AttendanceQuoteService::EVENT_CHECKIN,
+                $attendance,
+                $spkl,
+                Auth::user()?->name
+            );
+            session()->flash('attendance_quote_popup', $quotePopup);
+
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => "Check-in berhasil tercatat! Status kehadiran: {$statusText}.",
                     'redirect_url' => route('student.attendance'),
                     'data' => $attendance,
+                    'quote_popup' => $quotePopup,
                 ]);
             }
 
@@ -439,12 +466,21 @@ class StudentController extends Controller
                 'checkout_notes' => $request->checkout_notes ?? $request->notes,
             ]);
 
+            $quotePopup = app(AttendanceQuoteService::class)->buildPopupPayload(
+                AttendanceQuoteService::EVENT_CHECKOUT,
+                $attendance,
+                $spkl,
+                Auth::user()?->name
+            );
+            session()->flash('attendance_quote_popup', $quotePopup);
+
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Check-out pulang berhasil tercatat! Terima kasih atas dedikasi kerja hari ini.',
                     'redirect_url' => route('student.attendance'),
                     'data' => $attendance,
+                    'quote_popup' => $quotePopup,
                 ]);
             }
 
@@ -801,6 +837,7 @@ class StudentController extends Controller
                 'message' => null,
             ];
         $canFillTodayJournal = $isPklStarted && (bool) ($journalEligibility['allowed'] ?? false);
+        $dayStatus = $spkl ? $attendanceService->getDayAttendanceStatus($spkl, null, $todayAttendance) : null;
 
         return view('student.journals', compact(
             'spkl',
@@ -816,7 +853,8 @@ class StudentController extends Controller
             'learningObjectives',
             'isPklStarted',
             'journalEligibility',
-            'canFillTodayJournal'
+            'canFillTodayJournal',
+            'dayStatus'
         ));
     }
 

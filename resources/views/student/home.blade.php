@@ -387,6 +387,7 @@
                     @if(!$todayAttendance->checkout_time)
                         @if(!empty($dayStatus['can_checkout']))
                             <a href="{{ route('student.attendance', ['mode' => 'checkout']) }}" 
+                               onclick="return window.handleStudentCheckoutClick ? window.handleStudentCheckoutClick(event, this.href) : true;"
                                class="flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all group">
                                 <div class="flex flex-col text-left">
                                     <span class="font-bold text-sm text-[#C6F26B]">Presensi Pulang (Dibuka)</span>
@@ -662,6 +663,9 @@
 
 <!-- Modal Detail Pengumuman Popup Otomatis (Queue Chaining) -->
 <x-student.announcement-modal />
+
+<!-- Popup Interaktif Quotes Pengingat Jurnal Sebelum Presensi Pulang -->
+<x-student.attendance-quote-popup :pre-checkout-payload="$preCheckoutQuotePayload ?? null" />
 
 @push('scripts')
 <x-leaflet-assets />
