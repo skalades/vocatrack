@@ -35,8 +35,8 @@
     $hasActionSlot = trim($slot) !== '';
 
     $wrapperClass = $isForest
-        ? 'vt-hero relative overflow-hidden bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20 mb-4 sm:mb-6'
-        : 'relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-slate-950/20 border border-slate-800 mb-4 sm:mb-6';
+        ? 'vt-hero relative z-20 bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20 mb-4 sm:mb-6'
+        : 'relative z-20 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-slate-950/20 border border-slate-800 mb-4 sm:mb-6';
     if ($isAdminSchool) {
         $wrapperClass .= ' admin-page-header-shell' . ($hasActionSlot ? '' : ' admin-page-header-empty');
     } elseif ($isTeacherRole) {
@@ -52,16 +52,18 @@
 @endphp
 
 <div {{ $attributes->merge(['class' => $wrapperClass]) }} @if($isForest) data-reveal data-spotlight @endif>
-    @if($isForest)
-        <div class="{{ $heroChromeClass }}absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07] pointer-events-none"></div>
-        <div class="{{ $heroChromeClass }}absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07] pointer-events-none"></div>
-        <div class="{{ $heroChromeClass }}absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl pointer-events-none"></div>
-    @else
-        <!-- Radial Glow Light Orb -->
-        <div class="absolute -right-10 -bottom-10 w-64 h-64 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none"></div>
-    @endif
+    <div class="absolute inset-0 overflow-hidden {{ $isForest ? 'rounded-2xl sm:rounded-[28px]' : 'rounded-2xl sm:rounded-3xl' }} pointer-events-none" aria-hidden="true">
+        @if($isForest)
+            <div class="{{ $heroChromeClass }}absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07]"></div>
+            <div class="{{ $heroChromeClass }}absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07]"></div>
+            <div class="{{ $heroChromeClass }}absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl"></div>
+        @else
+            <!-- Radial Glow Light Orb -->
+            <div class="absolute -right-10 -bottom-10 w-64 h-64 rounded-full bg-indigo-500/15 blur-3xl"></div>
+        @endif
+    </div>
 
-    <div class="relative space-y-2.5 sm:space-y-4">
+    <div class="relative z-10 space-y-2.5 sm:space-y-4">
         <!-- Top Meta Bar: Role / Module Badge + Context / School / Company + Synchronized Live Clock & Date -->
         <div class="{{ $heroChromeClass }}flex flex-wrap items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-white/10">
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">

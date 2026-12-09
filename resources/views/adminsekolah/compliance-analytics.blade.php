@@ -35,12 +35,12 @@
             Monitoring Harian
         </x-button>
 
-        <div class="relative inline-block" id="pdf-export-dropdown-wrap">
+        <div class="relative inline-block" id="pdf-export-dropdown-wrap" data-header-dropdown>
             <x-button type="button" variant="secondary" size="sm" onclick="document.getElementById('export-menu')?.classList.add('hidden'); document.getElementById('pdf-export-menu').classList.toggle('hidden')">
                 <span>Unduh Laporan PDF</span>
                 <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
             </x-button>
-            <div id="pdf-export-menu" class="hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700 text-left">
+            <div id="pdf-export-menu" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-2xl py-1.5 z-50 text-slate-700 text-left whitespace-normal">
                 <a href="{{ route('adminsekolah.compliance-analytics.student-recap-pdf', $exportParams) }}"
                    class="block px-4 py-2.5 hover:bg-emerald-50/70 transition-colors border-b border-slate-100">
                     <span class="block text-xs font-extrabold text-[#0B2B25]">Rekap &amp; Histori Lengkap Siswa (PDF)</span>
@@ -54,11 +54,11 @@
             </div>
         </div>
 
-        <div class="relative inline-block" id="export-dropdown-wrap">
+        <div class="relative inline-block" id="export-dropdown-wrap" data-header-dropdown>
             <x-button type="button" variant="lime" size="sm" onclick="document.getElementById('pdf-export-menu')?.classList.add('hidden'); document.getElementById('export-menu').classList.toggle('hidden')">
                 Ekspor CSV
             </x-button>
-            <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700">
+            <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-slate-200 shadow-2xl py-1.5 z-50 text-slate-700 text-left whitespace-normal">
                 <a href="{{ route('adminsekolah.compliance-analytics.export', array_merge($exportParams, ['scope' => 'classes'])) }}"
                    class="block px-4 py-2 text-xs font-semibold hover:bg-slate-50">
                     Rekap Kepatuhan Kelas

@@ -660,6 +660,10 @@ html, body {
     body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions::-webkit-scrollbar {
         display: none;
     }
+    body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions:has([data-header-dropdown]) {
+        flex-wrap: wrap !important;
+        overflow: visible !important;
+    }
     body[data-app="school"]:not([data-admin-view="desktop"]) .admin-page-header-actions > * {
         flex-shrink: 0 !important;
         white-space: nowrap !important;
@@ -705,6 +709,10 @@ body[data-admin-view="mobile"] .admin-page-header-actions {
 }
 body[data-admin-view="mobile"] .admin-page-header-actions::-webkit-scrollbar {
     display: none;
+}
+body[data-admin-view="mobile"] .admin-page-header-actions:has([data-header-dropdown]) {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
 }
 body[data-admin-view="mobile"] .admin-page-header-actions > * {
     flex-shrink: 0 !important;
