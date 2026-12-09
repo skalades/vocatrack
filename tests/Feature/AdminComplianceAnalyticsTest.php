@@ -634,13 +634,30 @@ class AdminComplianceAnalyticsTest extends TestCase
         $this->assertStringContainsString('company-cell-mid', $summarySectionHtml);
         $this->assertStringContainsString('company-cell-bot', $summarySectionHtml);
 
+        // Simulasikan unduh di pagi hari (08:30, sebelum batas alfa 11:00) -> siswa yang belum check-in hari ini TETAP masuk breakdown sebagai "Belum Absen"
+        Carbon::setTestNow(Carbon::parse('2026-11-27 08:30:00'));
+        $morningRecap = $service->getStudentRecapAndHistoryPdfData($this->school->id, [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]);
+        $zakiMorning = $morningRecap['students']->firstWhere('spkl_id', $spklExtraSameCompany->id);
+        $this->assertNotNull($zakiMorning);
+        $this->assertSame(1, $zakiMorning['belum_absen_count']);
+        $todayHistoryRow = collect($zakiMorning['history_rows'])->firstWhere('date_str', '2026-11-27');
+        $this->assertNotNull($todayHistoryRow);
+        $this->assertSame('Belum Absen', $todayHistoryRow['status_label']);
+        $this->assertSame('Belum Masuk', $todayHistoryRow['checkin_time']);
+        Carbon::setTestNow(Carbon::parse('2026-11-27 14:00:00'));
+
         // Pastikan halaman analitik menampilkan menu PDF Rekap & Histori Lengkap Siswa
         $this->actingAs($this->adminUser)
             ->get(route('adminsekolah.compliance-analytics'))
             ->assertOk()
             ->assertSee('Rekap &amp; Histori Lengkap Siswa (PDF)', false);
 
-        // Unduh file PDF Rekap & Breakdown Histori Per Siswa
+        // Unduh file PDF Rekap & Breakdown Histori Per Siswa (tanpa filter jurusan -> Semua_Jurusan + Periode)
         $pdfRes = $this->actingAs($this->adminUser)->get(route('adminsekolah.compliance-analytics.student-recap-pdf', [
             'pkl_period_id' => $this->period->id,
             'range_preset' => 'custom',
@@ -650,7 +667,28 @@ class AdminComplianceAnalyticsTest extends TestCase
 
         $pdfRes->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
-        $this->assertStringContainsString('Rekap_Histori_Lengkap_Siswa_PKL_', (string) $pdfRes->headers->get('Content-Disposition'));
+        $this->assertStringContainsString(
+            'Rekap_Histori_Lengkap_Siswa_PKL_Semua_Jurusan_',
+            (string) $pdfRes->headers->get('Content-Disposition')
+        );
+        $this->assertStringContainsString(
+            '2026-11-23_sd_2026-11-27.pdf',
+            (string) $pdfRes->headers->get('Content-Disposition')
+        );
+
+        // Unduh file PDF dengan filter Jurusan spesifik -> nama file memuat Jurusan beserta Periode PKL & rentang tanggal data
+        $pdfMajorRes = $this->actingAs($this->adminUser)->get(route('adminsekolah.compliance-analytics.student-recap-pdf', [
+            'pkl_period_id' => $this->period->id,
+            'major_id' => $this->majorRpl->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]));
+
+        $pdfMajorRes->assertOk();
+        $majorDisposition = (string) $pdfMajorRes->headers->get('Content-Disposition');
+        $this->assertStringContainsString('Jurusan_RPL-', $majorDisposition);
+        $this->assertStringContainsString('2026-11-23_sd_2026-11-27.pdf', $majorDisposition);
 
         // Non-admin tidak boleh mengunduh laporan PDF ini
         $this->actingAs($this->teacherCompliant->user)

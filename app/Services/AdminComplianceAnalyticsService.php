@@ -1233,6 +1233,7 @@ class AdminComplianceAnalyticsService
             $izinCount = 0;
             $sakitCount = 0;
             $alfaCount = 0;
+            $belumAbsenCount = 0;
             $journalCount = 0;
             $journalApprovedCount = 0;
             $historyRows = [];
@@ -1298,38 +1299,37 @@ class AdminComplianceAnalyticsService
                         continue;
                     }
 
-                    $isWorkOrRecorded = $daySchedule['is_work_day'] || $att !== null || $journal !== null;
+                    $isWorkOrRecorded = $daySchedule['is_work_day']
+                        || $att !== null
+                        || $journal !== null
+                        || $matchedLeaveReq !== null
+                        || $matchedFieldDutyReq !== null;
                     if (! $isWorkOrRecorded) {
                         $cursor->addDay();
 
                         continue;
                     }
 
-                    $isCountableTodayOrPast = $cursor->lt($today) || (
-                        $cursor->equalTo($today) && (
-                            $att !== null
-                            || $journal !== null
-                            || $matchedLeaveReq !== null
-                            || (! $skipAutoAlfa && ! $daySchedule['is_cross_day'] && $now->gte(
-                                $this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
-                            ))
-                        )
-                    );
+                    $isToday = $cursor->equalTo($today);
+                    $isLeaveDay = ($att && in_array($att->status, self::LEAVE_STATUSES, true))
+                        || ($att === null && $matchedLeaveReq !== null);
 
-                    if (! $isCountableTodayOrPast) {
+                    if (! $isToday && ! $isLeaveDay && $att === null && $journal === null && $skipAutoAlfa) {
+                        // Hari libur acak di hari lampau pada Mode Shift Fleksibel (skip auto-alfa)
                         $cursor->addDay();
 
                         continue;
                     }
 
-                    $isLeaveDay = ($att && in_array($att->status, self::LEAVE_STATUSES, true))
-                        || ($att === null && $matchedLeaveReq !== null);
+                    $isPendingTodayCheckin = false;
+                    if ($isToday && ! $isLeaveDay && ($att === null || $att->isFutureScheduled())) {
+                        $isPastTodayAlfaCutoff = ! $skipAutoAlfa
+                            && ! $daySchedule['is_cross_day']
+                            && $now->gte($this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']);
 
-                    if (! $isLeaveDay && $att === null && $journal === null && $skipAutoAlfa) {
-                        // Hari libur acak pada Mode Shift Fleksibel (skip auto-alfa)
-                        $cursor->addDay();
-
-                        continue;
+                        if (! $isPastTodayAlfaCutoff) {
+                            $isPendingTodayCheckin = true;
+                        }
                     }
 
                     $statusLabel = 'Alfa';
@@ -1352,6 +1352,16 @@ class AdminComplianceAnalyticsService
                             $statusLabel = 'Izin';
                             $statusVariant = 'info';
                         }
+                    } elseif ($isPendingTodayCheckin) {
+                        $belumAbsenCount++;
+                        $dutySuffix = $matchedFieldDutyReq !== null
+                            ? ($matchedFieldDutyReq->type === 'luar_kantor' ? ' (Luar Kantor)' : ' (Dinas Luar)')
+                            : '';
+                        $statusLabel = 'Belum Absen'.$dutySuffix;
+                        $statusVariant = 'warning';
+                        $checkinTimeStr = 'Belum Masuk';
+                        $checkoutTimeStr = '-';
+                        $geofenceLabel = $matchedFieldDutyReq !== null ? 'Bebas Radius' : '-';
                     } else {
                         $effectiveWorkDays++;
 
@@ -1396,7 +1406,10 @@ class AdminComplianceAnalyticsService
                             };
                         } else {
                             $alfaCount++;
-                            $statusLabel = 'Alfa';
+                            $dutySuffix = $matchedFieldDutyReq !== null
+                                ? ($matchedFieldDutyReq->type === 'luar_kantor' ? ' (Luar Kantor)' : ' (Dinas Luar)')
+                                : '';
+                            $statusLabel = 'Alfa'.$dutySuffix;
                             $statusVariant = 'danger';
                         }
                     }
@@ -1419,6 +1432,8 @@ class AdminComplianceAnalyticsService
                         };
                     } elseif ($isLeaveDay) {
                         [$jLabel, $jVariant] = ['Tidak Wajib', 'neutral'];
+                    } elseif ($isPendingTodayCheckin) {
+                        [$jLabel, $jVariant] = ['Belum Isi', 'warning'];
                     } elseif ($statusVariant === 'danger') {
                         [$jLabel, $jVariant] = ['Tanpa Jurnal', 'neutral'];
                     } else {
@@ -1435,6 +1450,14 @@ class AdminComplianceAnalyticsService
                     if ($rawNote) {
                         $cleanNote = trim((string) preg_replace('/\s+/', ' ', (string) $rawNote));
                         $detailParts[] = 'Ket: '.Str::limit($cleanNote, 85);
+                    }
+                    if (empty($detailParts) && $isPendingTodayCheckin) {
+                        if ($skipAutoAlfa) {
+                            $detailParts[] = 'Hari ini (Shift Fleksibel): belum melakukan presensi masuk saat laporan diunduh.';
+                        } else {
+                            $alfaCutoffLabel = substr((string) ($daySchedule['work_hours']['checkin_alfa'] ?? '11:00:00'), 0, 5);
+                            $detailParts[] = "Hari ini (batas masuk {$alfaCutoffLabel}): belum melakukan presensi masuk saat laporan diunduh.";
+                        }
                     }
 
                     $historyRows[] = [
@@ -1484,6 +1507,7 @@ class AdminComplianceAnalyticsService
                 'izin_count' => $izinCount,
                 'sakit_count' => $sakitCount,
                 'alfa_count' => $alfaCount,
+                'belum_absen_count' => $belumAbsenCount,
                 'journal_count' => $journalCount,
                 'journal_approved_count' => $journalApprovedCount,
                 'history_rows' => $historyRows,
@@ -1532,6 +1556,7 @@ class AdminComplianceAnalyticsService
             'checkout_count' => (int) $studentRecords->sum('checkout_count'),
             'izin_sakit_count' => (int) $studentRecords->sum('izin_sakit_count'),
             'alfa_count' => (int) $studentRecords->sum('alfa_count'),
+            'belum_absen_count' => (int) $studentRecords->sum('belum_absen_count'),
             'journal_count' => (int) $studentRecords->sum('journal_count'),
             'journal_approved_count' => (int) $studentRecords->sum('journal_approved_count'),
         ];

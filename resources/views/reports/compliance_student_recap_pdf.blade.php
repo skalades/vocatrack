@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Rekapitulasi &amp; Histori Kehadiran Siswa PKL — {{ $school->name ?? 'SMK' }}</title>
+    <title>Rekap &amp; Histori Siswa PKL — {{ $majorLabel ?? 'Semua Jurusan' }} — {{ $recap['selected_period']?->name ?? 'Semua Periode' }} ({{ $recap['window']['start']->format('d/m/Y') }} - {{ $recap['window']['end']->format('d/m/Y') }})</title>
     <style>
         @page {
             margin: 1.5cm 1.4cm 1.7cm 1.4cm;
@@ -623,6 +623,9 @@
                             @if($row['dinas_count'] > 0){{ $row['dinas_count'] }} dinas @endif
                         </div>
                     @endif
+                    @if(($row['belum_absen_count'] ?? 0) > 0)
+                        <div class="muted" style="color: #b45309; font-weight: bold;">Belum absen hr ini</div>
+                    @endif
                 </td>
                 <td class="text-right font-bold">{{ $row['checkout_count'] }}</td>
                 <td class="text-right">
@@ -712,6 +715,9 @@
                     </div>
                     <div style="margin-top: 2px;">
                         <strong>Alfa:</strong> <span style="{{ $row['alfa_count'] > 0 ? 'color: #991b1b; font-weight: bold;' : '' }}">{{ $row['alfa_count'] }}</span>
+                        @if(($row['belum_absen_count'] ?? 0) > 0)
+                            &bull; <strong style="color: #b45309;">Hari Ini: Belum Absen</strong>
+                        @endif
                         &bull; <strong>Jurnal:</strong> {{ $row['journal_count'] }} ({{ $row['journal_approved_count'] }} ACC)
                         &bull; <strong>Hari Wajib:</strong> {{ $row['effective_work_days'] }}
                     </div>
@@ -753,7 +759,7 @@
                     <tr>
                         <td class="font-bold">{{ $h['date_label'] }}</td>
                         <td><span class="badge {{ $stClass }}">{{ $h['status_label'] }}</span></td>
-                        <td class="text-center font-bold">{{ $h['checkin_time'] }}</td>
+                        <td class="text-center font-bold" style="{{ $h['checkin_time'] === 'Belum Masuk' ? 'color: #b45309;' : '' }}">{{ $h['checkin_time'] }}</td>
                         <td class="text-center" style="{{ $h['checkout_time'] === 'Belum Pulang' ? 'color: #b45309; font-weight: bold;' : '' }}">
                             {{ $h['checkout_time'] }}
                         </td>

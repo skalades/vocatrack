@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AdminSekolah;
 
 use App\Models\Major;
+use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\User;
 use App\Services\AdminComplianceAnalyticsService;
@@ -11,6 +12,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ComplianceAnalyticsController extends BaseAdminSekolahController
 {
@@ -59,8 +61,11 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             'teacher_status',
         ]));
 
-        $dateLabel = $analytics['window']['start_str'].'_sd_'.$analytics['window']['end_str'];
-        $filename = "Analitik_Kepatuhan_{$scope}_{$dateLabel}.csv";
+        $major = ! empty($analytics['major_id'])
+            ? Major::where('school_id', $schoolId)->find($analytics['major_id'])
+            : null;
+        $contextSlug = $this->buildExportFilenameContext($major, $analytics['selected_period'] ?? null, $analytics['window']);
+        $filename = "Analitik_Kepatuhan_{$scope}_{$contextSlug}.csv";
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -209,6 +214,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             'teacher_status',
         ]));
 
+        $major = null;
         $majorLabel = 'Semua Jurusan';
         if (! empty($analytics['major_id'])) {
             $major = Major::where('school_id', $schoolId)->find($analytics['major_id']);
@@ -234,8 +240,8 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         $kepsekName = $school?->getSetting('kepsek_name') ?: ($kepsekUser?->name ?? 'Kepala Sekolah');
         $kepsekNip = $school?->getSetting('kepsek_nip') ?: '-';
 
-        $dateLabel = $analytics['window']['start_str'].'_sd_'.$analytics['window']['end_str'];
-        $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$dateLabel}.pdf";
+        $contextSlug = $this->buildExportFilenameContext($major, $analytics['selected_period'] ?? null, $analytics['window']);
+        $filename = "Laporan_Komprehensif_Kepatuhan_PKL_{$contextSlug}.pdf";
 
         $pdf = Pdf::loadView('reports.compliance_analytics_pdf', array_merge($pdfAssets, [
             'school' => $school,
@@ -280,6 +286,7 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
             'teacher_status',
         ]));
 
+        $major = null;
         $majorLabel = 'Semua Jurusan';
         if (! empty($recap['major_id'])) {
             $major = Major::where('school_id', $schoolId)->find($recap['major_id']);
@@ -305,8 +312,8 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         $kepsekName = $school?->getSetting('kepsek_name') ?: ($kepsekUser?->name ?? 'Kepala Sekolah');
         $kepsekNip = $school?->getSetting('kepsek_nip') ?: '-';
 
-        $dateLabel = $recap['window']['start_str'].'_sd_'.$recap['window']['end_str'];
-        $filename = "Rekap_Histori_Lengkap_Siswa_PKL_{$dateLabel}.pdf";
+        $contextSlug = $this->buildExportFilenameContext($major, $recap['selected_period'] ?? null, $recap['window']);
+        $filename = "Rekap_Histori_Lengkap_Siswa_PKL_{$contextSlug}.pdf";
 
         $pdf = Pdf::loadView('reports.compliance_student_recap_pdf', array_merge($pdfAssets, [
             'school' => $school,
@@ -321,5 +328,58 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
         ]))->setPaper('a4', 'portrait');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Bangun segmen nama file ekspor yang aman untuk sistem berkas & header HTTP (ASCII-only),
+     * memuat informasi Jurusan, Periode PKL, dan Rentang Tanggal data evaluasi.
+     *
+     * @param  array{start_str?: string, end_str?: string}  $window
+     */
+    protected function buildExportFilenameContext(?Major $major, ?PklPeriod $selectedPeriod, array $window): string
+    {
+        if ($major) {
+            $codeSlug = $this->sanitizeFilenamePart((string) ($major->code ?? ''), 16);
+            $nameSlug = $this->sanitizeFilenamePart((string) ($major->name ?? ''), 42);
+
+            if ($codeSlug !== '' && $nameSlug !== '' && strcasecmp($codeSlug, $nameSlug) !== 0) {
+                $majorSegment = "Jurusan_{$codeSlug}-{$nameSlug}";
+            } else {
+                $majorSegment = 'Jurusan_'.($codeSlug !== '' ? $codeSlug : ($nameSlug !== '' ? $nameSlug : 'Terpilih'));
+            }
+        } else {
+            $majorSegment = 'Semua_Jurusan';
+        }
+
+        $periodRaw = $selectedPeriod?->name ? (string) $selectedPeriod->name : 'Semua_Periode';
+        $periodSegment = $this->sanitizeFilenamePart($periodRaw, 36) ?: 'Semua_Periode';
+
+        $dateSegment = ($window['start_str'] ?? '').'_sd_'.($window['end_str'] ?? '');
+
+        return "{$majorSegment}_{$periodSegment}_{$dateSegment}";
+    }
+
+    /**
+     * Normalisasi teks menjadi segmen nama file ASCII yang rapi (mengubah "/" seperti 2026/2027 menjadi "-").
+     */
+    protected function sanitizeFilenamePart(string $value, int $maxLength = 50): string
+    {
+        $ascii = Str::ascii(trim($value));
+        $ascii = str_replace(['/', '\\'], '-', $ascii);
+        $cleaned = (string) preg_replace('/[^A-Za-z0-9\-]+/', '_', $ascii);
+        $cleaned = (string) preg_replace('/_+/', '_', $cleaned);
+        $cleaned = (string) preg_replace('/-+/', '-', $cleaned);
+        $cleaned = trim($cleaned, '_-');
+
+        if ($maxLength > 0 && strlen($cleaned) > $maxLength) {
+            $cleaned = substr($cleaned, 0, $maxLength);
+            $lastUnderscore = strrpos($cleaned, '_');
+            if ($lastUnderscore !== false && $lastUnderscore >= (int) ($maxLength * 0.6)) {
+                $cleaned = substr($cleaned, 0, $lastUnderscore);
+            }
+            $cleaned = trim($cleaned, '_-');
+        }
+
+        return $cleaned;
     }
 }
