@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureDefaultPasswordChanged;
 use App\Http\Middleware\EnsureIsHomeroomTeacher;
 use App\Http\Middleware\EnsureIsMajorHead;
 use App\Http\Middleware\IdentifyTenant;
+use App\Http\Middleware\ResolveStudentSimulatorSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'is-kajur' => EnsureIsMajorHead::class,
             'is-walikelas' => EnsureIsHomeroomTeacher::class,
             'feature' => CheckFeatureEntitlement::class,
+            'student-simulator' => ResolveStudentSimulatorSession::class,
         ]);
         $middleware->appendToGroup('web', [
             AttachMonitoringContext::class,

@@ -142,6 +142,19 @@ class AuthController extends Controller
             }
         }
 
+        if (
+            Auth::check()
+            && Auth::user()->hasRole('admin-sekolah')
+            && $request->session()->get('admin_student_simulator.active')
+            && (
+                strtolower((string) $request->header('Sec-Fetch-Dest', '')) === 'iframe'
+                || str_contains((string) $request->headers->get('referer'), '/siswa')
+            )
+        ) {
+            return redirect()->route('student.home')
+                ->with('success', 'Mode Simulator: Tombol keluar siswa berhasil diuji (sesi Admin Sekolah Anda tetap aktif).');
+        }
+
         if (Auth::check()) {
             $user = Auth::user();
             $pushEndpoint = trim((string) $request->input('push_endpoint', ''));

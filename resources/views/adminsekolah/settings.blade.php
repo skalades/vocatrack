@@ -415,6 +415,28 @@
                 </div>
             </div>
 
+            <!-- Pintasan Simulator Live Aplikasi Mobile Siswa (1:1 UI Siswa) -->
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#0B2B25] text-white border border-[#17463D] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#C6F26B] text-[#0B2B25] uppercase tracking-wider">
+                            LIVE SANDBOX 1:1
+                        </span>
+                        <span class="text-sm font-extrabold text-white">Simulator Interaktif Aplikasi Mobile Siswa</span>
+                    </div>
+                    <p class="text-xs text-[#B7CEC5] leading-relaxed">
+                        Uji langsung seluruh tampilan &amp; fitur level siswa (Kamera Selfie, GPS, Jurnal, Popup Quotes 5 Kondisi per Jurusan, Pesan, Leaderboard) dalam bingkai HP interaktif tanpa keluar dari akun Admin.
+                    </p>
+                </div>
+                <a href="{{ route('adminsekolah.student-simulator') }}"
+                   class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#C6F26B] hover:bg-[#b8e85c] text-[#0B2B25] transition-all shadow-xs shrink-0">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Buka Simulator Siswa</span>
+                </a>
+            </div>
+
             <!-- Panel Statistik & Tombol Pembersihan Batch -->
             <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

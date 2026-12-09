@@ -15,6 +15,7 @@ use App\Http\Controllers\AdminSekolah\PlottingController as AdminSekolahPlotting
 use App\Http\Controllers\AdminSekolah\SettingController as AdminSekolahSettingController;
 use App\Http\Controllers\AdminSekolah\StudentArchiveController as AdminSekolahStudentArchiveController;
 use App\Http\Controllers\AdminSekolah\StudentController as AdminSekolahStudentController;
+use App\Http\Controllers\AdminSekolah\StudentSimulatorController as AdminSekolahStudentSimulatorController;
 use App\Http\Controllers\AdminSekolah\SupervisionController as AdminSekolahSupervisionController;
 use App\Http\Controllers\AdminSekolah\TeacherController as AdminSekolahTeacherController;
 use App\Http\Controllers\AdminSekolahController;
@@ -103,7 +104,7 @@ Route::middleware(['auth', 'IdentifyTenant'])->get('/berkas/{type}/{id}', [Secur
     ->name('secure.file');
 
 // Shared Authenticated Notification Routes
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'student-simulator'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
@@ -217,6 +218,11 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::post('/test-mode/toggle', [AdminSekolahSettingController::class, 'toggleTestMode'])->name('adminsekolah.test-mode.toggle');
     Route::get('/test-mode/stats', [AdminSekolahSettingController::class, 'getTestModeStats'])->name('adminsekolah.test-mode.stats');
     Route::post('/test-mode/clean', [AdminSekolahSettingController::class, 'cleanTestData'])->name('adminsekolah.test-mode.clean');
+
+    // Simulator Interaktif Aplikasi Mobile Siswa (Full Live Sandbox)
+    Route::get('/student-simulator', [AdminSekolahStudentSimulatorController::class, 'index'])->name('adminsekolah.student-simulator');
+    Route::post('/student-simulator/configure', [AdminSekolahStudentSimulatorController::class, 'configure'])->name('adminsekolah.student-simulator.configure');
+    Route::delete('/student-simulator', [AdminSekolahStudentSimulatorController::class, 'destroy'])->name('adminsekolah.student-simulator.destroy');
 
     // AI Face Recognition Calibration & Sample Curation
     Route::get('/face-calibration', [AdminSekolahFaceCalibrationController::class, 'index'])->name('adminsekolah.face-calibration');
@@ -370,7 +376,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
 });
 
 // 3. Siswa (Mobile-First) Routes
-Route::middleware(['auth', 'IdentifyTenant', 'role:siswa'])->prefix('siswa')->group(function () {
+Route::middleware(['auth', 'IdentifyTenant', 'student-simulator', 'role:siswa'])->prefix('siswa')->group(function () {
     Route::get('/beranda', [StudentController::class, 'home'])->name('student.home');
     Route::get('/absensi', [StudentController::class, 'attendance'])->name('student.attendance');
     Route::post('/checkin', [StudentController::class, 'checkin'])->middleware('throttle:15,1')->name('student.checkin');
