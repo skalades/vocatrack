@@ -234,8 +234,44 @@
             text-align: left;
             font-size: 7.2pt;
         }
-        .data-table tbody tr:nth-child(even) {
+        .data-table tr.company-band-even td {
             background-color: #f8fafc;
+        }
+        .data-table tr.company-band-odd td {
+            background-color: #ffffff;
+        }
+        .data-table tr.company-group-first td {
+            border-top: 1.4px solid #0B2B25;
+        }
+        .data-table td.company-merged-cell {
+            background-color: #f3f7f4 !important;
+            border-right: 1.2px solid #94a3b8;
+        }
+        .data-table tr.company-band-even td.company-merged-cell {
+            background-color: #eaf2ec !important;
+        }
+        .data-table td.company-cell-top {
+            border-bottom: 0 none transparent !important;
+        }
+        .data-table td.company-cell-mid {
+            border-top: 0 none transparent !important;
+            border-bottom: 0 none transparent !important;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        .data-table td.company-cell-bot {
+            border-top: 0 none transparent !important;
+            padding-top: 0;
+        }
+        .company-count-pill {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 1px 6px;
+            border-radius: 6px;
+            background-color: #0B2B25;
+            color: #C6F26B;
+            font-size: 6.5pt;
+            font-weight: bold;
         }
         .total-row td {
             background-color: #EEF6DF !important;
@@ -245,6 +281,20 @@
         }
 
         /* ================= STUDENT BREAKDOWN BLOCKS ================= */
+        .company-section-banner {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #0B2B25;
+            color: #ffffff;
+            margin-top: 10px;
+            margin-bottom: 6px;
+            border-left: 5px solid #C6F26B;
+            page-break-after: avoid;
+        }
+        .company-section-banner td {
+            padding: 5px 9px;
+            vertical-align: middle;
+        }
         .student-block {
             margin-bottom: 14px;
         }
@@ -516,17 +566,48 @@
     </thead>
     <tbody>
         @forelse($students as $index => $row)
-            <tr>
+            @php
+                $isFirstInCompany = (bool) ($row['is_company_group_first'] ?? true);
+                $isLastInCompany = (bool) ($row['is_company_group_last'] ?? true);
+                $companyGroupSize = (int) ($row['company_group_size'] ?? 1);
+                $companyOrder = (int) ($row['company_order'] ?? 1);
+
+                $rowClasses = [
+                    $companyOrder % 2 === 0 ? 'company-band-even' : 'company-band-odd',
+                ];
+                if ($isFirstInCompany) {
+                    $rowClasses[] = 'company-group-first';
+                }
+
+                if ($companyGroupSize <= 1) {
+                    $companyCellClass = 'company-merged-cell company-cell-single';
+                } elseif ($isFirstInCompany) {
+                    $companyCellClass = 'company-merged-cell company-cell-top';
+                } elseif ($isLastInCompany) {
+                    $companyCellClass = 'company-merged-cell company-cell-bot';
+                } else {
+                    $companyCellClass = 'company-merged-cell company-cell-mid';
+                }
+            @endphp
+            <tr class="{{ implode(' ', $rowClasses) }}">
                 <td class="text-center font-bold">{{ $index + 1 }}</td>
-                <td>
-                    <div class="font-bold">{{ $row['company_name'] }}</div>
-                    <div class="muted">
-                        {{ $row['company_is_started'] ? 'Mulai Efektif (' . $row['effective_work_days'] . ' hr wajib)' : 'PKL Belum Mulai' }}
-                    </div>
+                <td class="{{ $companyCellClass }}">
+                    @if($isFirstInCompany)
+                        <div class="font-bold" style="color: #0B2B25;">{{ $row['company_name'] }}</div>
+                        <div>
+                            <span class="company-count-pill">{{ $companyGroupSize }} Siswa</span>
+                            <span class="muted">&bull; {{ $row['company_is_started'] ? 'PKL Aktif' : 'Belum Mulai' }}</span>
+                        </div>
+                    @endif
                 </td>
                 <td>
                     <div class="font-bold">{{ $row['student_name'] }}</div>
-                    <div class="muted">NISN: {{ $row['student_nisn'] }} &bull; {{ $row['class_name'] }}</div>
+                    <div class="muted">
+                        NISN: {{ $row['student_nisn'] }} &bull; {{ $row['class_name'] }}
+                        @if($row['company_is_started'])
+                            &bull; {{ $row['effective_work_days'] }} hr wajib
+                        @endif
+                    </div>
                 </td>
                 <td>
                     <div class="font-bold">{{ $row['teacher_name'] }}</div>
@@ -595,6 +676,20 @@
 </p>
 
 @forelse($students as $index => $row)
+    @if($row['is_company_group_first'] ?? false)
+        <table class="company-section-banner">
+            <tr>
+                <td style="width: 72%; font-size: 8.3pt; font-weight: bold;">
+                    <span style="color: #C6F26B;">MITRA DU/DI {{ $row['company_order'] ?? '' }}:</span>
+                    {{ $row['company_name'] }}
+                </td>
+                <td style="width: 28%; text-align: right; font-size: 7.4pt; color: #e2e8f0;">
+                    <strong>{{ $row['company_group_size'] ?? 1 }} Siswa</strong>
+                    &bull; {{ $row['company_is_started'] ? 'PKL Aktif' : 'Belum Mulai' }}
+                </td>
+            </tr>
+        </table>
+    @endif
     <div class="student-block">
         <table class="student-card-header">
             <tr>

@@ -1106,12 +1106,49 @@ class AdminComplianceAnalyticsService
                 ->values();
         }
 
-        // Urutkan rapi berdasarkan Perusahaan -> Kelas -> Nama Siswa
-        $placements = $placements->sortBy([
-            fn (StudentPkl $p) => mb_strtolower((string) ($p->company?->name ?? 'zzz')),
-            fn (StudentPkl $p) => mb_strtolower((string) ($p->student?->class?->name ?? 'zzz')),
-            fn (StudentPkl $p) => mb_strtolower((string) ($p->student?->user?->name ?? 'zzz')),
-        ])->values();
+        // Urutkan rapi berdasarkan Perusahaan -> Guru Pembimbing -> Kelas -> Nama Siswa
+        // (Siswa yang belum ditempatkan diletakkan paling akhir)
+        $placements = $placements->sort(function (StudentPkl $a, StudentPkl $b): int {
+            $hasCompA = $a->company_id !== null && $a->company !== null;
+            $hasCompB = $b->company_id !== null && $b->company !== null;
+            if ($hasCompA !== $hasCompB) {
+                return $hasCompA ? -1 : 1;
+            }
+
+            $compCmp = strnatcasecmp(
+                trim((string) ($a->company?->name ?? '')),
+                trim((string) ($b->company?->name ?? ''))
+            );
+            if ($compCmp !== 0) {
+                return $compCmp;
+            }
+
+            $compIdCmp = ((int) ($a->company_id ?? 0)) <=> ((int) ($b->company_id ?? 0));
+            if ($compIdCmp !== 0) {
+                return $compIdCmp;
+            }
+
+            $teacherCmp = strnatcasecmp(
+                trim((string) ($a->teacher?->user?->name ?? '')),
+                trim((string) ($b->teacher?->user?->name ?? ''))
+            );
+            if ($teacherCmp !== 0) {
+                return $teacherCmp;
+            }
+
+            $classCmp = strnatcasecmp(
+                trim((string) ($a->student?->class?->name ?? '')),
+                trim((string) ($b->student?->class?->name ?? ''))
+            );
+            if ($classCmp !== 0) {
+                return $classCmp;
+            }
+
+            return strnatcasecmp(
+                trim((string) ($a->student?->user?->name ?? '')),
+                trim((string) ($b->student?->user?->name ?? ''))
+            );
+        })->values();
 
         $spklIds = $placements->pluck('id')->all();
         $rangeStart = $window['start'];
@@ -1423,6 +1460,7 @@ class AdminComplianceAnalyticsService
             return [
                 'spkl_id' => $spkl->id,
                 'company_id' => $company?->id,
+                'company_group_key' => $company ? 'company_'.$company->id : 'unplaced',
                 'company_name' => $company?->name ?? 'Belum Ditempatkan',
                 'company_is_started' => $isCompanyStarted,
                 'is_started' => $isStarted,
@@ -1451,6 +1489,38 @@ class AdminComplianceAnalyticsService
                 'history_rows' => $historyRows,
             ];
         });
+
+        $groupCounts = $studentRecords
+            ->groupBy('company_group_key')
+            ->map(fn (Collection $group) => $group->count());
+
+        $seenInGroup = [];
+        $companyOrderMap = [];
+        $nextCompanyOrder = 1;
+
+        $studentRecords = $studentRecords->map(function (array $record) use (
+            $groupCounts,
+            &$seenInGroup,
+            &$companyOrderMap,
+            &$nextCompanyOrder
+        ): array {
+            $key = $record['company_group_key'];
+            $idx = $seenInGroup[$key] ?? 0;
+            $seenInGroup[$key] = $idx + 1;
+            $size = (int) $groupCounts->get($key, 1);
+
+            if (! isset($companyOrderMap[$key])) {
+                $companyOrderMap[$key] = $nextCompanyOrder++;
+            }
+
+            $record['company_order'] = $companyOrderMap[$key];
+            $record['company_group_index'] = $idx;
+            $record['company_group_size'] = $size;
+            $record['is_company_group_first'] = $idx === 0;
+            $record['is_company_group_last'] = $idx === ($size - 1);
+
+            return $record;
+        })->values();
 
         $totals = [
             'companies_count' => $studentRecords->pluck('company_id')->filter()->unique()->count(),

@@ -554,7 +554,17 @@ class AdminComplianceAnalyticsTest extends TestCase
     {
         $spklRpl1 = StudentPkl::whereHas('student.class', fn ($q) => $q->where('name', 'XII RPL 1'))->firstOrFail();
 
-        // Tambahkan 1 hari izin pada tanggal 28 Nov (Jumat sudah lewat, gunakan ubah 27 Nov jadi sakit untuk uji izin/sakit)
+        // Tambahkan siswa ke-3 pada perusahaan yang sama (PT Mulai Senin) agar menguji grup 3 baris (top, mid, bot)
+        $spklExtraSameCompany = $this->makePlacement(
+            'Zaki Pratama',
+            '199',
+            $this->classCompliantA,
+            $this->companyEarly,
+            $this->teacherCompliant
+        );
+        $this->recordPresentAndJournal($spklExtraSameCompany, '2026-11-23', 'approved', $this->teacherCompliant->user);
+
+        // Ubah 27 Nov pada spklRpl1 jadi sakit untuk uji rekap izin/sakit
         Attendance::where('student_pkl_id', $spklRpl1->id)
             ->whereDate('date', '2026-11-27')
             ->update([
@@ -575,6 +585,26 @@ class AdminComplianceAnalyticsTest extends TestCase
             'end_date' => '2026-11-27',
         ]);
 
+        // Pastikan seluruh siswa pada perusahaan yang sama dikelompokkan berurutan (tidak acak/terserak)
+        $companySequence = $recap['students']->pluck('company_name')->all();
+        $this->assertSame([
+            'PT Belum Mulai',
+            'PT Mulai Rabu',
+            'PT Mulai Senin',
+            'PT Mulai Senin',
+            'PT Mulai Senin',
+        ], $companySequence);
+
+        $earlyGroup = $recap['students']->where('company_name', 'PT Mulai Senin')->values();
+        $this->assertCount(3, $earlyGroup);
+        $this->assertSame(3, $earlyGroup[0]['company_group_size']);
+        $this->assertTrue($earlyGroup[0]['is_company_group_first']);
+        $this->assertFalse($earlyGroup[0]['is_company_group_last']);
+        $this->assertFalse($earlyGroup[1]['is_company_group_first']);
+        $this->assertFalse($earlyGroup[1]['is_company_group_last']);
+        $this->assertFalse($earlyGroup[2]['is_company_group_first']);
+        $this->assertTrue($earlyGroup[2]['is_company_group_last']);
+
         $studentRow = $recap['students']->firstWhere('spkl_id', $spklRpl1->id);
         $this->assertNotNull($studentRow);
         $this->assertSame(4, $studentRow['checkin_count']);
@@ -582,6 +612,27 @@ class AdminComplianceAnalyticsTest extends TestCase
         $this->assertSame(1, $studentRow['izin_sakit_count']);
         $this->assertSame(4, $studentRow['journal_count']);
         $this->assertCount(5, $studentRow['history_rows']);
+
+        // Pastikan HTML laporan merender merge sel perusahaan (top, mid, bot) dan nama perusahaan hanya 1x di tabel ringkasan
+        $renderedHtml = view('reports.compliance_student_recap_pdf', [
+            'school' => $this->school,
+            'recap' => $recap,
+            'majorLabel' => 'Semua Jurusan',
+            'teacherStatusLabel' => 'Semua Status Guru',
+            'generatedAt' => now(),
+            'generatedBy' => $this->adminUser->name,
+            'kepsekName' => 'Kepala Sekolah',
+            'kepsekNip' => '-',
+            'systemName' => 'VokaTrack',
+            'nadirLogoPath' => null,
+        ])->render();
+
+        $summarySectionHtml = explode('BAGIAN 2: BREAKDOWN LENGKAP HISTORI PER SISWA', $renderedHtml)[0];
+        $this->assertSame(1, substr_count($summarySectionHtml, '>PT Mulai Senin<'));
+        $this->assertStringContainsString('3 Siswa', $summarySectionHtml);
+        $this->assertStringContainsString('company-cell-top', $summarySectionHtml);
+        $this->assertStringContainsString('company-cell-mid', $summarySectionHtml);
+        $this->assertStringContainsString('company-cell-bot', $summarySectionHtml);
 
         // Pastikan halaman analitik menampilkan menu PDF Rekap & Histori Lengkap Siswa
         $this->actingAs($this->adminUser)
