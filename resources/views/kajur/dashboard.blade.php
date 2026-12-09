@@ -43,6 +43,10 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <x-button type="button" variant="lime" size="sm" onclick="window.location.href='{{ route('kajur.compliance-analytics') }}'">
+                        <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
+                        <span>Analitik Kepatuhan</span>
+                    </x-button>
                     <x-button type="button" variant="primary" size="sm" onclick="window.location.href='{{ route('kajur.companies') }}'">
                         <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                         <span>+ Tambah Mitra DU/DI</span>
@@ -156,6 +160,19 @@
         <div class="lg:col-span-1 space-y-4">
             <x-card title="Menu Cepat Kepala Jurusan" subtitle="Pintasan administrasi & supervisi">
                 <div class="space-y-2">
+                    <a href="{{ route('kajur.compliance-analytics') }}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/60 hover:border-emerald-200 transition-colors group">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-lg bg-[#0B2B25] text-[#C6F26B] flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">Analitik Kepatuhan Jurusan</h5>
+                                <p class="text-[11px] text-slate-500">Skor kelas, kinerja guru &amp; unduh PDF/CSV</p>
+                            </div>
+                        </div>
+                        <svg class="w-4 h-4 text-slate-400 group-hover:text-emerald-700 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </a>
+
                     <a href="{{ route('kajur.companies') }}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/60 hover:border-emerald-200 transition-colors group">
                         <div class="flex items-center space-x-3">
                             <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">

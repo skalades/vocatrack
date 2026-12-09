@@ -874,10 +874,14 @@
             </td>
             <td>
                 {{ $generatedAt->isoFormat('D MMMM Y') }}<br>
-                <strong>Waka Hubin / Admin PKL Sekolah</strong>
+                <strong>{{ $signatoryRoleLabel ?? 'Waka Hubin / Admin PKL Sekolah' }}</strong>
                 <div class="sig-space"></div>
                 <strong>{{ $generatedBy }}</strong><br>
-                <span class="muted">Dokumen Resmi {{ $systemName ?? 'VokaTrack' }}</span>
+                @if(!empty($generatedByNip))
+                    <span class="muted">NIP. {{ $generatedByNip }}</span>
+                @else
+                    <span class="muted">Dokumen Resmi {{ $systemName ?? 'VokaTrack' }}</span>
+                @endif
             </td>
         </tr>
     </table>

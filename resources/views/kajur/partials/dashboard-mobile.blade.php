@@ -52,6 +52,25 @@
         </a>
     </section>
 
+    {{-- 1B. PINTASAN ANALITIK KEPATUHAN JURUSAN --}}
+    <a href="{{ route('kajur.compliance-analytics') }}"
+       class="p-3 rounded-2xl bg-[#0B2B25] text-white border border-white/10 shadow-xs flex items-center justify-between gap-3 active:scale-[0.99] transition-all">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center shrink-0">
+                <svg class="w-4.5 h-4.5 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white leading-tight truncate">Analitik Kepatuhan Jurusan</p>
+                <p class="text-[10px] text-[#A9C2B9] truncate">Peringkat kelas, kinerja guru &amp; laporan PDF/CSV</p>
+            </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-xl bg-[#C6F26B] text-[#0B2B25] font-extrabold text-[10px] shrink-0">
+            Buka
+        </span>
+    </a>
+
     {{-- 2. AKSES CEPAT CP & PERINGATAN BELUM PLOTTING --}}
     @if($totalUnplotted > 0)
         <section class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex items-center justify-between gap-2.5">

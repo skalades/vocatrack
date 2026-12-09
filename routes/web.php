@@ -23,6 +23,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\CompanyScheduleController;
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\Kajur\ComplianceAnalyticsController as KajurComplianceAnalyticsController;
 use App\Http\Controllers\KajurController;
 use App\Http\Controllers\KepsekController;
 use App\Http\Controllers\LandingController;
@@ -487,6 +488,12 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
     Route::get('/journals', [KajurController::class, 'journals'])->name('kajur.journals');
     Route::post('/journals/{journal}/override-approve', [KajurController::class, 'overrideApproveJournal'])->name('kajur.journals.override-approve');
     Route::post('/journals/bulk-override-approve', [KajurController::class, 'bulkOverrideApproveJournals'])->name('kajur.journals.bulk-override-approve');
+
+    // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing Jurusan
+    Route::get('/compliance-analytics', [KajurComplianceAnalyticsController::class, 'index'])->name('kajur.compliance-analytics');
+    Route::get('/compliance-analytics/export', [KajurComplianceAnalyticsController::class, 'export'])->name('kajur.compliance-analytics.export');
+    Route::get('/compliance-analytics/pdf', [KajurComplianceAnalyticsController::class, 'exportPdf'])->name('kajur.compliance-analytics.pdf');
+    Route::get('/compliance-analytics/student-recap-pdf', [KajurComplianceAnalyticsController::class, 'exportStudentRecapPdf'])->name('kajur.compliance-analytics.student-recap-pdf');
 
     // Supervisi Guru & Nilai
     Route::get('/supervisions', [KajurController::class, 'supervisions'])->name('kajur.supervisions');

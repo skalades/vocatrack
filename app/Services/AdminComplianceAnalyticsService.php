@@ -64,7 +64,8 @@ class AdminComplianceAnalyticsService
             $window['start'],
             $window['end'],
             $selectedPeriod?->id,
-            $filters['pkl_period_id'] ?? null
+            $filters['pkl_period_id'] ?? null,
+            $majorId
         );
 
         $filteredTeachers = $teacherStatusFilter !== 'all'
@@ -659,7 +660,8 @@ class AdminComplianceAnalyticsService
         Carbon $rangeStart,
         Carbon $rangeEnd,
         ?int $selectedPeriodId,
-        mixed $rawPeriodParam
+        mixed $rawPeriodParam,
+        ?int $majorId = null
     ): Collection {
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('is_active', true))
             ->with(['user.profile', 'majors', 'headedMajors'])
@@ -673,11 +675,12 @@ class AdminComplianceAnalyticsService
         $teacherUserIds = $teachers->pluck('user_id')->filter()->all();
         $placementsByTeacher = $evaluatedPlacements->filter(fn (array $r) => ! empty($r['teacher_id']))->groupBy('teacher_id');
 
-        // Ambil semua StudentPkl milik guru-guru ini pada periode terpilih untuk hitung backlog aksi guru
+        // Ambil semua StudentPkl milik guru-guru ini pada periode (& jurusan jika difilter) untuk hitung backlog aksi guru
         $spklQuery = StudentPkl::where('school_id', $schoolId)
             ->whereIn('status', ['active', 'completed'])
             ->whereIn('teacher_id', $teacherIds)
             ->when($rawPeriodParam !== 'all' && $selectedPeriodId !== null, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
+            ->when($majorId !== null, fn ($q) => $q->whereHas('student.class', fn ($cq) => $cq->where('major_id', $majorId)))
             ->with('company:id,requires_industry_approval');
 
         $allTeacherSpkls = $spklQuery->get(['id', 'teacher_id', 'company_id']);
@@ -716,12 +719,15 @@ class AdminComplianceAnalyticsService
                 ->groupBy('approver_id')
                 ->pluck('total', 'approver_id');
 
-        $reviewedJournalsInWindowByUser = JournalApproval::whereIn('approver_id', $teacherUserIds)
-            ->where('role_level', 'guru-pembimbing')
-            ->whereBetween('created_at', [$rangeStart->copy()->startOfDay(), $rangeEnd->copy()->endOfDay()])
-            ->selectRaw('approver_id, count(*) as total')
-            ->groupBy('approver_id')
-            ->pluck('total', 'approver_id');
+        $reviewedJournalsInWindowByUser = ($majorId !== null && empty($allSpklIds))
+            ? collect()
+            : JournalApproval::whereIn('approver_id', $teacherUserIds)
+                ->where('role_level', 'guru-pembimbing')
+                ->when($majorId !== null, fn ($q) => $q->whereHas('journal', fn ($jq) => $jq->whereIn('student_pkl_id', $allSpklIds)))
+                ->whereBetween('created_at', [$rangeStart->copy()->startOfDay(), $rangeEnd->copy()->endOfDay()])
+                ->selectRaw('approver_id, count(*) as total')
+                ->groupBy('approver_id')
+                ->pluck('total', 'approver_id');
 
         $pendingRequestsByTeacher = array_fill_keys($teacherIds, 0);
         $processedRequestsByTeacher = array_fill_keys($teacherIds, 0);
@@ -747,7 +753,10 @@ class AdminComplianceAnalyticsService
             $q->where('school_id', $schoolId)
                 ->whereIn('teacher_id', $teacherIds)
                 ->when($rawPeriodParam !== 'all' && $selectedPeriodId !== null, fn ($pq) => $pq->where('pkl_period_id', $selectedPeriodId));
-        })->with('assignment:id,teacher_id')->get(['id', 'supervision_assignment_id', 'completed_at']);
+        })
+            ->when($majorId !== null, fn ($q) => $q->whereHas('studentPkl.student.class', fn ($cq) => $cq->where('major_id', $majorId)))
+            ->with('assignment:id,teacher_id')
+            ->get(['id', 'supervision_assignment_id', 'completed_at']);
 
         $assignedTargetsByTeacher = array_fill_keys($teacherIds, 0);
         $completedTargetsByTeacher = array_fill_keys($teacherIds, 0);
@@ -765,6 +774,17 @@ class AdminComplianceAnalyticsService
         $visitsByTeacher = SupervisionVisit::where('school_id', $schoolId)
             ->whereIn('teacher_id', $teacherIds)
             ->when($rawPeriodParam !== 'all' && $selectedPeriodId !== null, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
+            ->when($majorId !== null, function ($q) use ($majorId, $allTeacherSpkls) {
+                $majorAdvisorTeacherIds = $allTeacherSpkls->pluck('teacher_id')->filter()->unique()->all();
+                $q->where(function ($vq) use ($majorId, $majorAdvisorTeacherIds) {
+                    $vq->whereHas('studentPkls.student.class', fn ($cq) => $cq->where('major_id', $majorId));
+                    if (! empty($majorAdvisorTeacherIds)) {
+                        $vq->orWhere(function ($legacyQ) use ($majorAdvisorTeacherIds) {
+                            $legacyQ->doesntHave('studentPkls')->whereIn('teacher_id', $majorAdvisorTeacherIds);
+                        });
+                    }
+                });
+            })
             ->selectRaw('teacher_id, count(*) as total')
             ->groupBy('teacher_id')
             ->pluck('total', 'teacher_id');
@@ -787,15 +807,19 @@ class AdminComplianceAnalyticsService
             }
         }
 
-        $escalationsByTeacher = AttendanceEscalation::where('school_id', $schoolId)
-            ->whereIn('teacher_id', $teacherIds)
-            ->whereDate('date', '>=', $rangeStart->toDateString())
-            ->whereDate('date', '<=', $rangeEnd->toDateString())
-            ->selectRaw('teacher_id, count(*) as total')
-            ->groupBy('teacher_id')
-            ->pluck('total', 'teacher_id');
+        $escalationsByTeacher = ($majorId !== null && empty($allSpklIds))
+            ? collect()
+            : AttendanceEscalation::where('school_id', $schoolId)
+                ->whereIn('teacher_id', $teacherIds)
+                ->when($majorId !== null, fn ($q) => $q->whereIn('student_pkl_id', $allSpklIds))
+                ->whereDate('date', '>=', $rangeStart->toDateString())
+                ->whereDate('date', '<=', $rangeEnd->toDateString())
+                ->selectRaw('teacher_id, count(*) as total')
+                ->groupBy('teacher_id')
+                ->pluck('total', 'teacher_id');
 
         return $teachers->map(function (Teacher $teacher) use (
+            $majorId,
             $placementsByTeacher,
             $pendingJournalsByTeacher,
             $reviewedJournalsTotalByUser,
@@ -844,6 +868,16 @@ class AdminComplianceAnalyticsService
             $supervisionRate = $assignedTargets > 0
                 ? round(($completedTargets / $assignedTargets) * 100, 1)
                 : ($visitsCount > 0 ? 100.0 : null);
+
+            if ($majorId !== null) {
+                $isAffiliatedWithMajor = $teacher->majors->contains('id', $majorId)
+                    || $teacher->headedMajors->contains('id', $majorId);
+                $hasMajorActivity = $studentsCount > 0 || $assignedTargets > 0 || $visitsCount > 0;
+
+                if (! $isAffiliatedWithMajor && ! $hasMajorActivity) {
+                    return null;
+                }
+            }
 
             $openIncidents = $openIncidentsByTeacher[$teacher->id] ?? 0;
             $resolvedIncidents = $resolvedIncidentsByTeacher[$teacher->id] ?? 0;
@@ -1090,12 +1124,12 @@ class AdminComplianceAnalyticsService
             $evaluatedForTeachers = $this->evaluatePlacements($placements, $window['start'], $window['end']);
             $matchedTeacherIds = $this->buildTeacherAnalytics(
                 $schoolId,
-                $majorId,
-                $selectedPeriod?->id,
+                $evaluatedForTeachers['placements'],
                 $window['start'],
                 $window['end'],
-                $evaluatedForTeachers['placements'],
-                $placements
+                $selectedPeriod?->id,
+                $filters['pkl_period_id'] ?? null,
+                $majorId
             )
                 ->where('status', $teacherStatusFilter)
                 ->pluck('teacher_id')

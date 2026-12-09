@@ -887,6 +887,10 @@ nav[aria-label="Navigasi Cepat Admin"] button:active svg { transform: scale(0.85
 [data-teacher-shell] .teacher-page-header-actions::-webkit-scrollbar {
     display: none;
 }
+[data-teacher-shell] .teacher-page-header-actions:has([data-header-dropdown]) {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+}
 [data-teacher-shell] .teacher-page-header-actions > * {
     flex-shrink: 0 !important;
     white-space: nowrap !important;
@@ -900,6 +904,22 @@ nav[aria-label="Navigasi Cepat Admin"] button:active svg { transform: scale(0.85
 }
 
 /* Enforce realistic mobile grid densities inside 440px Teacher Shell on any viewport */
+[data-teacher-shell] .admin-mobile-only { display: block !important; }
+[data-teacher-shell] .admin-mobile-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+[data-teacher-shell] .admin-mobile-flex { display: flex !important; }
+[data-teacher-shell] .admin-desktop-only { display: none !important; }
+[data-teacher-shell] .admin-desktop-flex { display: none !important; }
+[data-teacher-shell] .admin-filter-panel:not(.is-open) { display: none !important; }
+[data-teacher-shell] .admin-filter-panel.is-open {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+[data-teacher-shell] .ca-spotlight-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
 [data-teacher-shell] .teacher-kpi-grid,
 [data-teacher-shell] .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;

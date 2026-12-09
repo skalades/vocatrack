@@ -52,6 +52,7 @@
     $isKajurSupervisions = request()->routeIs('kajur.supervisions*');
     $isKajurGrades = request()->routeIs('kajur.grades*');
     $isKajurCompetencies = request()->routeIs('kajur.competencies*');
+    $isKajurAnalytics = request()->routeIs('kajur.compliance-analytics*');
     $isKajurRoute = request()->routeIs('kajur.*');
 
     $isGuruPortal = request()->is('guru*');
@@ -426,6 +427,16 @@
                     </span>
                     <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
                         {{ $kjMajorCode }} &bull; Elemen Kompetensi
+                    </span>
+                @elseif($isKajurAnalytics)
+                    <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
+                        Portal Kepala Jurusan
+                    </span>
+                    <span class="font-bold text-[17px] leading-tight text-white block truncate mt-1">
+                        Analitik Kepatuhan
+                    </span>
+                    <span class="text-[11.5px] leading-tight text-[#A9C2B9] block truncate mt-0.5">
+                        {{ $kjMajorCode }} &bull; Kelas, Guru &amp; DU/DI
                     </span>
                 @elseif($isMonitoring)
                     <span class="text-[10px] font-extrabold text-[#C6F26B] uppercase tracking-[0.12em] block leading-none">
