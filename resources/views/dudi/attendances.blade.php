@@ -198,6 +198,7 @@
                                 <x-badge :variant="$a->status" size="xs">
                                     {{ strtoupper(str_replace('_', ' ', $a->status)) }}
                                 </x-badge>
+                                <x-shift-status-badge :attendance="$a" />
                                 @if($a->checkout_notes)
                                     <span class="block text-[10.5px] text-slate-500 truncate mt-1" title="{{ $a->checkout_notes }}">
                                         {{ $a->checkout_notes }}
@@ -205,13 +206,46 @@
                                 @endif
                             </td>
                             <td class="py-3 px-4 text-right whitespace-nowrap">
-                                <button type="button" 
-                                        onclick='showAttendanceDetail(@json($detailPayload))'
-                                        class="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
-                                        title="Buka rincian lengkap foto swafoto, jam, dan titik lokasi presensi">
-                                    <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    <span>Detail</span>
-                                </button>
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    @php
+                                        $dudiActiveShifts = $a->studentPkl?->company?->workGroups?->where('is_active', true)->values() ?? collect();
+                                        $canVerifyShiftDudi = $a->isPresentForJournal() && ($a->is_flexible_shift || ($a->studentPkl?->company?->isFlexibleShiftEnabled() && $dudiActiveShifts->isNotEmpty()));
+                                        $shiftVerifyPayloadDudi = $canVerifyShiftDudi ? [
+                                            'actionUrl' => route('dudi.attendances.verify-shift', $a),
+                                            'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
+                                            'companyName' => $a->studentPkl->company->name ?? '',
+                                            'dateLabel' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
+                                            'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
+                                            'currentShiftName' => $a->effective_shift_label ?? 'Default DU/DI',
+                                            'currentStatus' => $a->status,
+                                            'currentWorkGroupId' => $a->work_group_id,
+                                            'verificationStatus' => $a->shift_verification_status,
+                                            'verificationNotes' => $a->shift_verification_notes ?? '',
+                                            'shifts' => $dudiActiveShifts->map(fn ($g) => [
+                                                'id' => (int) $g->id,
+                                                'name' => $g->name,
+                                                'hours_label' => $g->override_hours && is_array($g->custom_work_hours)
+                                                    ? substr((string) ($g->custom_work_hours['checkin_late'] ?? ''), 0, 5).'–'.substr((string) ($g->custom_work_hours['checkout_start'] ?? ''), 0, 5)
+                                                    : 'Default DU/DI',
+                                            ])->all(),
+                                        ] : null;
+                                    @endphp
+                                    @if($canVerifyShiftDudi)
+                                        <button type="button"
+                                                onclick='openShiftVerifyModal(@json($shiftVerifyPayloadDudi))'
+                                                class="py-1.5 px-2.5 rounded-xl border {{ $a->isShiftPendingVerification() ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800' }} font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                                                title="Konfirmasi atau koreksi shift kerja siswa ini">
+                                            <span>{{ $a->isShiftPendingVerification() ? 'ACC Shift' : 'Shift' }}</span>
+                                        </button>
+                                    @endif
+                                    <button type="button" 
+                                            onclick='showAttendanceDetail(@json($detailPayload))'
+                                            class="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 font-bold text-xs shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
+                                            title="Buka rincian lengkap foto swafoto, jam, dan titik lokasi presensi">
+                                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        <span>Detail</span>
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -237,6 +271,7 @@
 
     <!-- Modal Reusable Detail Presensi -->
     <x-attendance-detail-modal />
+    <x-shift-verify-modal />
 
 </div>
 @endsection

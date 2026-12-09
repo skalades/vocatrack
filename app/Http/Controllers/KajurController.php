@@ -521,7 +521,7 @@ class KajurController extends Controller
         $attendancesQuery = Attendance::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds)
             ->whereDate('date', $selectedDate)
-            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company', 'studentPkl.teacher.user', 'studentPkl.faceProfile']);
+            ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company.workGroups', 'studentPkl.teacher.user', 'studentPkl.faceProfile', 'workGroup', 'shiftVerifiedBy']);
 
         if ($request->filled('class_id')) {
             $attendancesQuery->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));
@@ -616,6 +616,48 @@ class KajurController extends Controller
         }
 
         return back()->with('success', "Presensi {$spkl->student->user->name} tanggal {$dateFormatted} berhasil di-override menjadi ".strtoupper(str_replace('_', ' ', $attendance->status)).'.');
+    }
+
+    /**
+     * Verifikasi atau koreksi shift fleksibel siswa jurusan oleh Kepala Jurusan.
+     */
+    public function verifyShift(Request $request, Attendance $attendance, AttendanceService $attendanceService)
+    {
+        $schoolId = $this->getSchoolId();
+        $major = $this->getHeadedMajor();
+
+        if ((int) $attendance->school_id !== (int) $schoolId) {
+            abort(404);
+        }
+
+        $spkl = $attendance->studentPkl()->with(['student.user', 'student.schoolClass', 'company'])->firstOrFail();
+        $studentMajorId = (int) ($spkl->student?->schoolClass?->major_id ?? 0);
+        abort_unless(
+            $studentMajorId === (int) $major->id,
+            403,
+            'Akses ditolak: Siswa bukan berada di jurusan yang Anda kepalai.'
+        );
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:verify,correct'],
+            'work_group_id' => ['required_if:action,correct', 'nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $updated = $attendanceService->verifyOrCorrectFlexibleShift(
+            $attendance,
+            $validated['action'],
+            Auth::user(),
+            ! empty($validated['work_group_id']) ? (int) $validated['work_group_id'] : null,
+            $validated['notes'] ?? null
+        );
+
+        $studentName = $spkl->student?->user?->name ?? 'Siswa';
+        $msg = $validated['action'] === 'verify'
+            ? "Shift presensi {$studentName} ({$updated->effective_shift_label}) berhasil dikonfirmasi sesuai."
+            : "Shift presensi {$studentName} dikoreksi ke {$updated->effective_shift_label} (status: ".strtoupper($updated->status).').';
+
+        return back()->with('success', $msg);
     }
 
     /**

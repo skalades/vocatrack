@@ -34,6 +34,9 @@
     $companyLat = $hasCompanyCoords ? (float) $spkl->company->latitude : null;
     $companyLng = $hasCompanyCoords ? (float) $spkl->company->longitude : null;
     $companyRadius = (int) ($spkl?->company?->radius_meters ?? 100);
+    $isFlexibleShiftPickerActive = !$isCheckoutMode && !empty($dayStatus['is_flexible_shift_enabled']) && !empty($dayStatus['flexible_shifts']);
+    $flexibleShiftsList = $isFlexibleShiftPickerActive ? $dayStatus['flexible_shifts'] : [];
+    $recommendedShiftId = $isFlexibleShiftPickerActive ? ($dayStatus['recommended_work_group_id'] ?? ($flexibleShiftsList[0]['id'] ?? null)) : null;
     $showCaptureScreen = $spkl && $isPklStarted && !($todayAttendance && !$isCheckoutMode && (!$todayAttendance->isFieldDuty() || $todayAttendance->checkin_time || ($mode ?? '') === 'ticket'));
 @endphp
 
@@ -308,6 +311,42 @@
                 </div>
             @endif
 
+            @if($isFlexibleShiftPickerActive)
+                <!-- Flexible Shift Picker (Mode Shift Fleksibel DU/DI) -->
+                <div class="my-1.5 rounded-[22px] bg-white/[0.08] border border-white/15 px-3.5 py-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-[#C6F26B] uppercase tracking-wider flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B]"></span>
+                            Pilih Shift Kerja Hari Ini
+                        </span>
+                        <span class="text-[10px] text-[#A9C2B9] font-semibold">Konfirmasi oleh pembimbing</span>
+                    </div>
+                    <div id="flexible-shift-picker" class="flex gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
+                        @foreach($flexibleShiftsList as $flexShift)
+                            @php
+                                $isRec = (int) $flexShift['id'] === (int) $recommendedShiftId;
+                            @endphp
+                            <button type="button"
+                                    onclick="selectFlexibleShift({{ (int) $flexShift['id'] }})"
+                                    data-shift-id="{{ (int) $flexShift['id'] }}"
+                                    class="flex-shift-pill shrink-0 text-left px-3 py-2 rounded-2xl border transition-all cursor-pointer {{ $isRec ? 'bg-[#C6F26B] text-[#0B2B25] border-[#C6F26B] shadow-xs' : 'bg-white/[0.07] text-white border-white/15 hover:bg-white/[0.14]' }}">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-extrabold leading-tight">{{ $flexShift['name'] }}</span>
+                                    @if($isRec)
+                                        <span class="flex-shift-rec-badge px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#0B2B25]/15 text-[#0B2B25]">
+                                            Saran
+                                        </span>
+                                    @endif
+                                </div>
+                                <span class="flex-shift-hours block text-[10.5px] font-bold tabular-nums mt-0.5 {{ $isRec ? 'text-[#1F3B30]' : 'text-[#A9C2B9]' }}">
+                                    {{ str_replace(':', '.', $flexShift['checkin_late']) }}–{{ str_replace(':', '.', $flexShift['checkout_start']) }} WIB{{ !empty($flexShift['is_cross_day']) ? ' (+1)' : '' }}
+                                </span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             <!-- Location & Realtime Distance Bar -->
             <div id="location-bar-container" onclick="handleLocationBarClick()" 
                  class="flex items-center justify-between min-h-[52px] rounded-[22px] bg-white/[0.08] px-4 py-2 border border-white/10 my-1 transition-all cursor-pointer hover:bg-white/[0.12]">
@@ -407,6 +446,9 @@
                 <input type="hidden" name="is_mocked" id="form-is-mocked" value="0">
                 <input type="hidden" name="reason" id="form-reason" value="">
                 <input type="hidden" name="is_within_radius" id="form-is-within-radius" value="1">
+                @if($isFlexibleShiftPickerActive)
+                    <input type="hidden" name="work_group_id" id="form-work-group-id" value="{{ $recommendedShiftId }}">
+                @endif
                 @if($isCheckoutMode)
                     <input type="hidden" name="checkout_notes" id="form-checkout-notes" value="">
                 @endif
@@ -433,6 +475,37 @@
     const targetLat = {{ $hasCompanyCoords ? $companyLat : 'null' }};
     const targetLng = {{ $hasCompanyCoords ? $companyLng : 'null' }};
     const targetRadius = {{ $companyRadius }};
+    const isFlexibleShiftPickerActive = {{ $isFlexibleShiftPickerActive ? 'true' : 'false' }};
+
+    function selectFlexibleShift(shiftId) {
+        const hiddenInput = document.getElementById('form-work-group-id');
+        if (hiddenInput) {
+            hiddenInput.value = String(shiftId);
+        }
+        document.querySelectorAll('.flex-shift-pill').forEach(btn => {
+            const isSelected = Number(btn.dataset.shiftId) === Number(shiftId);
+            btn.classList.toggle('bg-[#C6F26B]', isSelected);
+            btn.classList.toggle('text-[#0B2B25]', isSelected);
+            btn.classList.toggle('border-[#C6F26B]', isSelected);
+            btn.classList.toggle('shadow-xs', isSelected);
+            btn.classList.toggle('bg-white/[0.07]', !isSelected);
+            btn.classList.toggle('text-white', !isSelected);
+            btn.classList.toggle('border-white/15', !isSelected);
+
+            const hoursEl = btn.querySelector('.flex-shift-hours');
+            if (hoursEl) {
+                hoursEl.classList.toggle('text-[#1F3B30]', isSelected);
+                hoursEl.classList.toggle('text-[#A9C2B9]', !isSelected);
+            }
+            const recBadge = btn.querySelector('.flex-shift-rec-badge');
+            if (recBadge) {
+                recBadge.classList.toggle('bg-[#0B2B25]/15', isSelected);
+                recBadge.classList.toggle('text-[#0B2B25]', isSelected);
+                recBadge.classList.toggle('bg-[#C6F26B]/20', !isSelected);
+                recBadge.classList.toggle('text-[#C6F26B]', !isSelected);
+            }
+        });
+    }
 
     function getGeoLib() {
         return window.VokaGeo || null;

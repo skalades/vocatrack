@@ -291,6 +291,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/attendance-monitoring/mass-override/preview', [AdminSekolahAttendanceMonitoringController::class, 'previewMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.preview');
     Route::post('/attendance-monitoring/mass-override', [AdminSekolahAttendanceMonitoringController::class, 'storeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.store');
     Route::post('/attendance-monitoring/mass-override/{massOverride}/revoke', [AdminSekolahAttendanceMonitoringController::class, 'revokeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.revoke');
+    Route::post('/attendance-monitoring/{attendance}/verify-shift', [AdminSekolahAttendanceMonitoringController::class, 'verifyShift'])->name('adminsekolah.attendance-monitoring.verify-shift');
     Route::delete('/attendance-monitoring/{attendance}', [AdminSekolahAttendanceMonitoringController::class, 'destroy'])->whereNumber('attendance')->name('adminsekolah.attendance-monitoring.destroy');
 
     // Analitik Kepatuhan Kelas, Jadwal Efektif Perusahaan & Kinerja Guru Pembimbing
@@ -405,6 +406,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     Route::get('/students/{student}', [StudentDetailController::class, 'guruShow'])->whereNumber('student')->name('guru.students.show');
     Route::get('/monitoring', [TeacherController::class, 'monitoring'])->name('guru.monitoring');
     Route::post('/monitoring/override-attendance', [TeacherController::class, 'overrideAttendance'])->name('guru.attendance.override');
+    Route::post('/monitoring/attendances/{attendance}/verify-shift', [TeacherController::class, 'verifyShift'])->name('guru.attendances.verify-shift');
     Route::post('/students/{student}/reset-password', [TeacherController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('guru.students.reset-password');
     Route::get('/requests', [TeacherController::class, 'requests'])->name('guru.requests');
     Route::post('/requests/{attRequest}/process', [TeacherController::class, 'processRequest'])->name('guru.requests.process');
@@ -478,6 +480,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
     // Monitoring Presensi & Jurnal
     Route::get('/attendance', [KajurController::class, 'attendance'])->name('kajur.attendance');
     Route::post('/attendance/override', [KajurController::class, 'overrideAttendance'])->name('kajur.attendance.override');
+    Route::post('/attendance/{attendance}/verify-shift', [KajurController::class, 'verifyShift'])->name('kajur.attendances.verify-shift');
     Route::get('/journals', [KajurController::class, 'journals'])->name('kajur.journals');
     Route::post('/journals/{journal}/override-approve', [KajurController::class, 'overrideApproveJournal'])->name('kajur.journals.override-approve');
     Route::post('/journals/bulk-override-approve', [KajurController::class, 'bulkOverrideApproveJournals'])->name('kajur.journals.bulk-override-approve');
@@ -520,6 +523,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-walikelas'])->prefix('wali-kela
 Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('dudi')->group(function () {
     Route::get('/dashboard', [SupervisorController::class, 'dashboard'])->name('dudi.dashboard');
     Route::get('/attendances', [SupervisorController::class, 'attendances'])->name('dudi.attendances');
+    Route::post('/attendances/{attendance}/verify-shift', [SupervisorController::class, 'verifyShift'])->name('dudi.attendances.verify-shift');
     Route::get('/requests', [SupervisorController::class, 'requests'])->name('dudi.requests');
     Route::post('/requests/bulk', [SupervisorController::class, 'bulkProcessRequests'])->name('dudi.requests.bulk');
     Route::post('/requests/{attRequest}/process', [SupervisorController::class, 'processRequest'])->name('dudi.requests.process');

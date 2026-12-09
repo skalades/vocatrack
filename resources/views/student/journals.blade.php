@@ -5,11 +5,14 @@
 @php
     $studentName = auth()->user()->name ?? 'Raka Pratama';
     $todayStr = \Carbon\Carbon::today()->toDateString();
+    $activeJournalDateStr = $activeJournalDate ?? $todayStr;
+    $isCrossDayJournal = (bool) ($journalContext['is_cross_day_session'] ?? false);
+    $isPostCheckoutGrace = (bool) ($journalContext['is_post_checkout_grace'] ?? false);
     $canFillToday = (bool) ($canFillTodayJournal ?? false);
     $eligibilityReason = $journalEligibility['reason_code'] ?? null;
     $todayLoIds = ($todayJournal ?? null) ? $todayJournal->learningObjectives->pluck('id')->toArray() : [];
-    $editingDate = old('date', $todayStr);
-    $editingRevisionJournal = ($editingDate !== $todayStr && isset($spkl) && $spkl)
+    $editingDate = old('date', $activeJournalDateStr);
+    $editingRevisionJournal = ($editingDate !== $activeJournalDateStr && isset($spkl) && $spkl)
         ? \App\Models\Journal::where('student_pkl_id', $spkl->id)->forDate($editingDate)->where('status', 'revision')->first()
         : null;
     $isInitialRevisionMode = (bool) $editingRevisionJournal;
@@ -131,8 +134,33 @@
             
             <form action="{{ route('student.journal.store') }}" method="POST" enctype="multipart/form-data" id="journal-main-form" class="flex flex-col gap-3">
                 @csrf
-                <input type="hidden" name="date" id="journal-date-input" value="{{ old('date', $todayStr) }}">
+                <input type="hidden" name="date" id="journal-date-input" value="{{ $editingDate }}">
                 <input type="hidden" name="action_type" id="journal-action-type" value="submit">
+
+                @if($isCrossDayJournal)
+                    <div class="p-3 rounded-2xl bg-[#EEF5FF] border border-indigo-200 text-indigo-950 flex items-start gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                            </svg>
+                        </span>
+                        <div class="text-xs leading-snug min-w-0">
+                            <strong class="block text-indigo-950">
+                                Jurnal {{ $journalContext['shift_name'] ?? 'Shift Malam' }} — {{ \Carbon\Carbon::parse($activeJournalDateStr)->isoFormat('dddd, D MMMM Y') }}
+                                @if(!empty($journalContext['shift_hours_label']))
+                                    <span class="font-semibold text-indigo-700">({{ $journalContext['shift_hours_label'] }} WIB)</span>
+                                @endif
+                            </strong>
+                            <span class="block text-[11px] text-indigo-800/90 mt-0.5">
+                                @if($isPostCheckoutGrace)
+                                    Anda sudah absen pulang subuh tadi. Masa tenggang jurnal masih terbuka dan tetap dicatat pada tanggal mulai shift Anda tanpa mengganggu jadwal hari ini.
+                                @else
+                                    Karena shift malam melewati tengah malam, jurnal ini otomatis dicatat pada tanggal mulai shift Anda agar sinkron dengan presensi masuk.
+                                @endif
+                            </span>
+                        </div>
+                    </div>
+                @endif
 
                 <div id="journal-revision-banner" class="{{ $isInitialRevisionMode ? '' : 'hidden ' }}p-3 rounded-2xl bg-[#FFF1D6] border border-amber-200 text-[#7A4B00] flex items-center justify-between gap-2">
                     <div class="text-xs leading-snug min-w-0">
@@ -749,7 +777,7 @@
     }
 
     const journalFormDefaults = {
-        todayDate: @json($todayStr),
+        todayDate: @json($activeJournalDateStr),
         canFillToday: @json($canFillToday),
         defaultDescription: @json(old('activity_description', $todayJournal->activity_description ?? '')),
         defaultLoIds: @json(array_map('intval', old('learning_objective_ids', $todayLoIds))),

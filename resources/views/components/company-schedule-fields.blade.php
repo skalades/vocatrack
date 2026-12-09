@@ -202,6 +202,43 @@
             </div>
         </div>
     </div>
+
+    <div class="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-2.5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <span class="text-xs font-bold text-slate-900 block">Mode Shift Fleksibel (Jadwal Tidak Menentu / Dadakan)</span>
+                <span class="text-[11px] text-slate-500 font-medium">Siswa memilih shift yang dijalani saat check-in dari daftar grup/shift aktif DU/DI.</span>
+            </div>
+            <label class="flex items-center space-x-2 cursor-pointer select-none shrink-0">
+                <input type="hidden" name="flexible_shift_enabled" value="0">
+                <input type="checkbox"
+                       name="flexible_shift_enabled"
+                       value="1"
+                       id="{{ $prefix }}-flexible-shift-enabled"
+                       onchange="toggleCompanyScheduleSection('{{ $prefix }}')"
+                       class="w-4 h-4 rounded border-slate-300 cursor-pointer {{ $checkClasses }}">
+                <span class="text-xs font-bold text-slate-700">Aktif</span>
+            </label>
+        </div>
+
+        <div id="{{ $prefix }}-flexible-options-box" class="hidden pt-2.5 border-t border-indigo-200/60 space-y-2">
+            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                <input type="hidden" name="flexible_skip_auto_alfa" value="0">
+                <input type="checkbox"
+                       name="flexible_skip_auto_alfa"
+                       value="1"
+                       id="{{ $prefix }}-flexible-skip-auto-alfa"
+                       class="mt-0.5 w-4 h-4 rounded border-slate-300 cursor-pointer {{ $checkClasses }}">
+                <span class="text-[11px] text-slate-700 leading-relaxed">
+                    <strong class="text-slate-900 block">Tunda Auto-Alfa Otomatis (Libur Acak)</strong>
+                    Jika aktif, siswa yang tidak check-in tidak langsung dicap <strong>Alfa</strong> oleh sistem otomatis (cocok bila hari libur siswa acak tiap minggu). Pembimbing/Admin tetap bisa mencatat alfa manual bila benar bolos.
+                </span>
+            </label>
+            <p class="text-[10.5px] text-indigo-700/90 font-medium">
+                Tip: Pastikan minimal 1 template shift aktif sudah dibuat pada menu <strong>Jadwal &amp; Shift</strong> perusahaan ini.
+            </p>
+        </div>
+    </div>
 </div>
 
 @once
@@ -299,6 +336,16 @@
                 customHoursBox.classList.toggle('hidden', !overrideCheck.checked);
             }
 
+            const flexCheck = document.getElementById(prefix + '-flexible-shift-enabled');
+            const flexBox = document.getElementById(prefix + '-flexible-options-box');
+            const flexSkipCheck = document.getElementById(prefix + '-flexible-skip-auto-alfa');
+            if (flexCheck && flexBox) {
+                flexBox.classList.toggle('hidden', !flexCheck.checked);
+                if (!flexCheck.checked && flexSkipCheck) {
+                    flexSkipCheck.checked = false;
+                }
+            }
+
             window.syncCompanyDailyHoursWorkdayHints(prefix);
         };
 
@@ -319,6 +366,16 @@
             const overrideCheck = document.getElementById(prefix + '-override-hours');
             if (overrideCheck) {
                 overrideCheck.checked = Boolean(data.override_hours);
+            }
+
+            const flexCheck = document.getElementById(prefix + '-flexible-shift-enabled');
+            if (flexCheck) {
+                flexCheck.checked = Boolean(data.flexible_shift_enabled);
+            }
+
+            const flexSkipCheck = document.getElementById(prefix + '-flexible-skip-auto-alfa');
+            if (flexSkipCheck) {
+                flexSkipCheck.checked = Boolean(data.flexible_shift_enabled) && Boolean(data.flexible_skip_auto_alfa);
             }
 
             const hours = data.custom_work_hours || {};

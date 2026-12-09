@@ -396,16 +396,159 @@ class StudentScheduleService
 
         // Pastikan hari libur yang kebetulan sudah punya catatan absensi (mis. masuk lembur/khusus) tidak terbuang
         $recordedCount = $attByDate->count();
-        $denominator = max($scheduledElapsedDays, $recordedCount);
+        $skipAutoAlfa = (bool) ($spkl->company?->shouldSkipAutoAlfa() ?? false);
+        $denominator = $skipAutoAlfa ? $recordedCount : max($scheduledElapsedDays, $recordedCount);
         $rate = $denominator > 0 ? (int) min(100, round(($presentCount / $denominator) * 100)) : null;
 
         return [
             'scheduled_total_days' => $scheduledTotalInRange,
-            'scheduled_elapsed_days' => $scheduledElapsedDays,
+            'scheduled_elapsed_days' => $skipAutoAlfa ? $recordedCount : $scheduledElapsedDays,
             'denominator_days' => $denominator,
             'present_count' => $presentCount,
             'attendance_rate' => $rate,
         ];
+    }
+
+    /**
+     * Daftar template shift aktif perusahaan untuk Mode Shift Fleksibel beserta rekomendasi shift terdekat jam sekarang.
+     *
+     * @return array{
+     *     shifts: array<int, array<string, mixed>>,
+     *     recommended_work_group_id: ?int
+     * }
+     */
+    public function getAvailableFlexibleShifts(Company $company, int $schoolId, ?Carbon $referenceNow = null): array
+    {
+        $now = ($referenceNow ?? Carbon::now())->copy();
+        $shiftDate = $now->copy()->startOfDay();
+
+        $groups = $company->relationLoaded('workGroups')
+            ? $company->workGroups->where('is_active', true)->values()
+            : CompanyWorkGroup::withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get();
+
+        if ($groups->isEmpty()) {
+            return [
+                'shifts' => [],
+                'recommended_work_group_id' => null,
+            ];
+        }
+
+        $shifts = [];
+        $bestScore = null;
+        $recommendedId = null;
+
+        foreach ($groups as $group) {
+            $hours = $this->resolveGroupWorkHours($company, $schoolId, $group, $shiftDate);
+            $window = $this->computeShiftWindow($shiftDate, $hours);
+            $evalWindow = $window;
+
+            // Jika lewat tengah malam (00:00 - jam pulang subuh), cek apakah shift lintas hari dari kemarin masih sedang berlangsung
+            if ($window['is_cross_day'] && $now->lessThan($window['start'])) {
+                $prevWindow = $this->computeShiftWindow($shiftDate->copy()->subDay(), $hours);
+                if ($now->greaterThanOrEqualTo($prevWindow['start']) && $now->lessThan($prevWindow['checkout_start'])) {
+                    $evalWindow = $prevWindow;
+                }
+            }
+
+            // Hitung kedekatan shift terhadap waktu sekarang untuk auto-rekomendasi UI
+            if ($now->greaterThanOrEqualTo($evalWindow['start']) && $now->lessThanOrEqualTo($evalWindow['late'])) {
+                $tier = 0;
+                $distance = abs($now->diffInMinutes($evalWindow['late'], false));
+            } elseif ($now->greaterThan($evalWindow['late']) && $now->lessThanOrEqualTo($evalWindow['checkout_start'])) {
+                $tier = 1;
+                $distance = abs($evalWindow['late']->diffInMinutes($now, false));
+            } elseif ($now->lessThan($evalWindow['start'])) {
+                $tier = 2;
+                $distance = abs($now->diffInMinutes($evalWindow['start'], false));
+            } else {
+                $tier = 3;
+                $nextStart = $window['start']->copy()->addDay();
+                $distance = abs($now->diffInMinutes($nextStart, false));
+            }
+
+            $score = ($tier * 100000) + $distance;
+            if ($bestScore === null || $score < $bestScore) {
+                $bestScore = $score;
+                $recommendedId = (int) $group->id;
+            }
+
+            $shifts[] = [
+                'id' => (int) $group->id,
+                'name' => $group->name,
+                'color' => $group->color ?: 'indigo',
+                'work_hours' => $hours,
+                'checkin_start' => substr((string) $hours['checkin_start'], 0, 5),
+                'checkin_late' => substr((string) $hours['checkin_late'], 0, 5),
+                'checkin_alfa' => substr((string) ($hours['checkin_alfa'] ?? '11:00:00'), 0, 5),
+                'checkout_start' => substr((string) $hours['checkout_start'], 0, 5),
+                'is_cross_day' => $window['is_cross_day'],
+                'is_open_now' => $now->greaterThanOrEqualTo($evalWindow['start']) && (
+                    ! $window['is_cross_day']
+                    || $evalWindow === $window
+                    || $now->lessThan($evalWindow['checkout_start'])
+                ),
+            ];
+        }
+
+        return [
+            'shifts' => $shifts,
+            'recommended_work_group_id' => $recommendedId,
+        ];
+    }
+
+    /**
+     * Validasi dan resolusi pilihan shift fleksibel yang dipilih siswa atau dikoreksi pembimbing.
+     *
+     * @return array{work_group: CompanyWorkGroup, work_hours: array<string, string>, is_cross_day: bool}
+     */
+    public function resolveFlexibleShiftOption(StudentPkl $spkl, int $workGroupId, Carbon $date): array
+    {
+        $group = CompanyWorkGroup::withoutGlobalScopes()
+            ->where('id', $workGroupId)
+            ->where('company_id', $spkl->company_id)
+            ->where('school_id', $spkl->school_id)
+            ->where('is_active', true)
+            ->first();
+
+        if (! $group) {
+            throw ValidationException::withMessages([
+                'work_group_id' => 'Shift yang dipilih tidak valid atau sudah tidak aktif untuk DU/DI ini.',
+            ]);
+        }
+
+        $company = $spkl->company;
+        $workHours = $this->resolveGroupWorkHours($company, (int) $spkl->school_id, $group, $date);
+
+        return [
+            'work_group' => $group,
+            'work_hours' => $workHours,
+            'is_cross_day' => $this->isCrossDayWorkHours($workHours),
+        ];
+    }
+
+    /**
+     * Resolusi jam kerja untuk sebuah grup shift tanpa ketergantungan override tanggal.
+     *
+     * @return array<string, string>
+     */
+    protected function resolveGroupWorkHours(?Company $company, int $schoolId, CompanyWorkGroup $group, ?Carbon $date = null): array
+    {
+        if ($group->override_hours && $this->hasCompleteWorkHours($group->custom_work_hours)) {
+            return $group->custom_work_hours;
+        }
+
+        if ($company && $company->override_hours) {
+            $companyHours = $company->resolveCustomWorkHoursForDate($date);
+            if ($this->hasCompleteWorkHours($companyHours)) {
+                return $companyHours;
+            }
+        }
+
+        return $this->getSchoolDefaultHours($schoolId);
     }
 
     /**

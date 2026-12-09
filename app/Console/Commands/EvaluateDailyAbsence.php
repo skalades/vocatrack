@@ -147,6 +147,11 @@ class EvaluateDailyAbsence extends Command
             return 0;
         }
 
+        // Jika perusahaan memakai Mode Shift Fleksibel dengan opsi tunda auto-alfa (libur acak), jangan catat alfa otomatis
+        if ($spkl->company?->shouldSkipAutoAlfa()) {
+            return 0;
+        }
+
         Attendance::create([
             'school_id' => $spkl->school_id,
             'student_pkl_id' => $spkl->id,

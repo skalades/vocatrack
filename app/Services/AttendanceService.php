@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
+use App\Models\CompanyWorkGroup;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentFaceProfile;
@@ -59,11 +60,83 @@ class AttendanceService
             ]);
         }
 
-        // 2. Resolve Work Hours & Check Late Status (mempertimbangkan grup shift, override, & shift lintas hari)
+        // Cegah check-in baru lewat tengah malam apabila sesi shift malam kemarin masih belum di-check-out
+        $activeUnclosed = $this->findActiveAttendanceForDisplay($spkl, $now);
+        if ($activeUnclosed && Carbon::parse($activeUnclosed->date)->toDateString() !== $today && ! empty($activeUnclosed->checkin_time)) {
+            throw ValidationException::withMessages([
+                'attendance' => 'Sesi shift malam sebelumnya belum selesai. Silakan lakukan presensi pulang (check-out) terlebih dahulu.',
+            ]);
+        }
+
+        // 2. Resolve Work Hours & Check Late Status (mendukung Mode Shift Fleksibel, grup shift, override, & shift lintas hari)
         $scheduleService = app(StudentScheduleService::class);
-        $daySchedule = $scheduleService->resolveDaySchedule($spkl, $now);
-        $workHours = $daySchedule['work_hours'];
-        $shiftWindow = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $workHours);
+        $selectedWorkGroup = null;
+        $isFlexibleShiftUsed = false;
+        $shiftVerificationStatus = null;
+        $shiftAnchorDate = $now->copy()->startOfDay();
+
+        $isFlexibleCompany = (bool) ($company?->isFlexibleShiftEnabled() ?? false);
+        $hasActiveWorkGroups = $isFlexibleCompany && $company
+            ? CompanyWorkGroup::withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->where('is_active', true)
+                ->exists()
+            : false;
+
+        if ($isFlexibleCompany && $hasActiveWorkGroups) {
+            $requestedWorkGroupId = ! empty($data['work_group_id']) ? (int) $data['work_group_id'] : null;
+            if (! $requestedWorkGroupId) {
+                throw ValidationException::withMessages([
+                    'work_group_id' => 'Silakan pilih shift kerja Anda hari ini terlebih dahulu sebelum melakukan presensi.',
+                ]);
+            }
+
+            $flexShift = $scheduleService->resolveFlexibleShiftOption($spkl, $requestedWorkGroupId, $now);
+            $selectedWorkGroup = $flexShift['work_group'];
+            $workHours = $flexShift['work_hours'];
+            $isFlexibleShiftUsed = true;
+            $shiftVerificationStatus = Attendance::SHIFT_VERIFICATION_PENDING;
+        } else {
+            $daySchedule = $scheduleService->resolveDaySchedule($spkl, $now);
+            $workHours = $daySchedule['work_hours'];
+            $selectedWorkGroup = $daySchedule['work_group'] ?? null;
+        }
+
+        $shiftWindow = $scheduleService->computeShiftWindow($shiftAnchorDate, $workHours);
+
+        // Dukungan check-in lewat tengah malam (00:00 - sebelum jam pulang subuh) untuk shift malam lintas hari yang dimulai kemarin
+        if ($now->lessThan($shiftWindow['start'])) {
+            $yesterday = $now->copy()->subDay()->startOfDay();
+            $yesterdayStr = $yesterday->toDateString();
+            $candidateYesterdayHours = null;
+            $candidateYesterdayGroup = $selectedWorkGroup;
+
+            if ($isFlexibleShiftUsed && $shiftWindow['is_cross_day']) {
+                $candidateYesterdayHours = $workHours;
+            } elseif (! $isFlexibleShiftUsed) {
+                $ySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
+                if (! empty($ySchedule['is_cross_day']) && $ySchedule['is_work_day'] && ! $ySchedule['is_effective_holiday']) {
+                    $candidateYesterdayHours = $ySchedule['work_hours'];
+                    $candidateYesterdayGroup = $ySchedule['work_group'] ?? null;
+                }
+            }
+
+            if ($candidateYesterdayHours && $spkl->coversDate($yesterday)) {
+                $yesterdayWindow = $scheduleService->computeShiftWindow($yesterday, $candidateYesterdayHours);
+                if ($now->greaterThanOrEqualTo($yesterdayWindow['start']) && $now->lessThan($yesterdayWindow['checkout_start'])) {
+                    $existingYesterday = Attendance::where('student_pkl_id', $spkl->id)->forDate($yesterdayStr)->first();
+                    if (! $existingYesterday || ($existingYesterday->isFieldDuty() && empty($existingYesterday->checkin_time))) {
+                        $shiftAnchorDate = $yesterday;
+                        $today = $yesterdayStr;
+                        $workHours = $candidateYesterdayHours;
+                        $selectedWorkGroup = $candidateYesterdayGroup;
+                        $shiftWindow = $yesterdayWindow;
+                        $existingToday = $existingYesterday;
+                        $approvedFieldDuty = AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $today);
+                    }
+                }
+            }
+        }
 
         if (! $isTestStudent && ! $isFieldDuty && $now->lessThan($shiftWindow['start'])) {
             throw ValidationException::withMessages(['time' => 'Tombol presensi baru dapat ditekan mulai pukul '.substr($workHours['checkin_start'], 0, 5).' WIB.']);
@@ -98,7 +171,7 @@ class AttendanceService
         }
 
         // 3. Atomic check and insert with transaction & duplicate constraint protection
-        $attendance = DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes, $approvedFieldDuty, $faceEval) {
+        $attendance = DB::transaction(function () use ($spkl, $today, $status, $now, $data, $isWithinRadius, $accuracyMeters, $isMockDetected, $checkoutNotes, $approvedFieldDuty, $faceEval, $selectedWorkGroup, $workHours, $isFlexibleShiftUsed, $shiftVerificationStatus) {
             $existing = Attendance::where('student_pkl_id', $spkl->id)
                 ->forDate($today)
                 ->lockForUpdate()
@@ -118,6 +191,11 @@ class AttendanceService
                     }
 
                     $existing->update([
+                        'work_group_id' => $isFlexibleShiftUsed ? $selectedWorkGroup?->id : null,
+                        'shift_name_snapshot' => $isFlexibleShiftUsed ? $selectedWorkGroup?->name : null,
+                        'shift_work_hours_snapshot' => $isFlexibleShiftUsed ? $workHours : null,
+                        'is_flexible_shift' => $isFlexibleShiftUsed,
+                        'shift_verification_status' => $shiftVerificationStatus,
                         'status' => $status,
                         'checkin_time' => $now->toTimeString(),
                         'checkin_photo_path' => $data['photo_path'] ?? null,
@@ -142,6 +220,11 @@ class AttendanceService
                 return Attendance::create([
                     'school_id' => $spkl->school_id,
                     'student_pkl_id' => $spkl->id,
+                    'work_group_id' => $isFlexibleShiftUsed ? $selectedWorkGroup?->id : null,
+                    'shift_name_snapshot' => $isFlexibleShiftUsed ? $selectedWorkGroup?->name : null,
+                    'shift_work_hours_snapshot' => $isFlexibleShiftUsed ? $workHours : null,
+                    'is_flexible_shift' => $isFlexibleShiftUsed,
+                    'shift_verification_status' => $shiftVerificationStatus,
                     'date' => $today,
                     'status' => $status,
                     'checkin_time' => $now->toTimeString(),
@@ -199,8 +282,10 @@ class AttendanceService
             $yesterday = $now->copy()->subDay()->startOfDay();
             $yesterdayAtt = Attendance::where('student_pkl_id', $spkl->id)->forDate($yesterday->toDateString())->first();
             if ($yesterdayAtt && ! $yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
-                $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
-                if (! empty($yesterdaySchedule['is_cross_day'])) {
+                $isYesterdayCrossDay = $yesterdayAtt->hasShiftSnapshot()
+                    ? $scheduleService->isCrossDayWorkHours($yesterdayAtt->shift_work_hours_snapshot)
+                    : ! empty($scheduleService->resolveDaySchedule($spkl, $yesterday)['is_cross_day']);
+                if ($isYesterdayCrossDay) {
                     $preAttendance = $yesterdayAtt;
                     $preShiftDate = $yesterday;
                 }
@@ -219,8 +304,7 @@ class AttendanceService
             throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
         }
 
-        $preShiftSchedule = $scheduleService->resolveDaySchedule($spkl, $preShiftDate);
-        $preWorkHours = $preShiftSchedule['work_hours'];
+        $preWorkHours = $this->resolveEffectiveWorkHoursForAttendance($spkl, $preAttendance, $preShiftDate, $scheduleService);
         $preShiftWindow = $scheduleService->computeShiftWindow($preShiftDate, $preWorkHours);
         if ($now->lessThan($preShiftWindow['checkout_start'])) {
             throw ValidationException::withMessages(['checkout' => 'Check-out baru dapat dilakukan mulai pukul '.substr($preWorkHours['checkout_start'], 0, 5).' WIB.']);
@@ -262,8 +346,10 @@ class AttendanceService
                     ->first();
 
                 if ($yesterdayAttendance && ! $yesterdayAttendance->checkout_time && in_array($yesterdayAttendance->status, ['hadir', 'terlambat'], true)) {
-                    $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
-                    if (! empty($yesterdaySchedule['is_cross_day'])) {
+                    $isYesterdayCrossDay = $yesterdayAttendance->hasShiftSnapshot()
+                        ? $scheduleService->isCrossDayWorkHours($yesterdayAttendance->shift_work_hours_snapshot)
+                        : ! empty($scheduleService->resolveDaySchedule($spkl, $yesterday)['is_cross_day']);
+                    if ($isYesterdayCrossDay) {
                         $attendance = $yesterdayAttendance;
                         $shiftDate = $yesterday;
                     }
@@ -284,8 +370,7 @@ class AttendanceService
                 throw ValidationException::withMessages(['checkout' => 'Check-out untuk hari ini sudah selesai dilakukan.']);
             }
 
-            $shiftSchedule = $scheduleService->resolveDaySchedule($spkl, $shiftDate);
-            $workHours = $shiftSchedule['work_hours'];
+            $workHours = $this->resolveEffectiveWorkHoursForAttendance($spkl, $attendance, $shiftDate, $scheduleService);
             $shiftWindow = $scheduleService->computeShiftWindow($shiftDate, $workHours);
 
             $isFieldDuty = $attendance->isFieldDuty()
@@ -764,19 +849,146 @@ class AttendanceService
 
         if ($yesterdayAtt && ! $yesterdayAtt->checkout_time && in_array($yesterdayAtt->status, ['hadir', 'terlambat'], true)) {
             $scheduleService = app(StudentScheduleService::class);
-            $yesterdaySchedule = $scheduleService->resolveDaySchedule($spkl, $yesterday);
+            $isYesterdayCrossDay = $yesterdayAtt->hasShiftSnapshot()
+                ? $scheduleService->isCrossDayWorkHours($yesterdayAtt->shift_work_hours_snapshot)
+                : ! empty($scheduleService->resolveDaySchedule($spkl, $yesterday)['is_cross_day']);
 
-            if (! empty($yesterdaySchedule['is_cross_day'])) {
+            if ($isYesterdayCrossDay) {
                 $todaySchedule = $scheduleService->resolveDaySchedule($spkl, $now->copy()->startOfDay());
                 $todayStart = $scheduleService->computeShiftWindow($now->copy()->startOfDay(), $todaySchedule['work_hours'])['start'];
+                $yesterdayWindow = $scheduleService->computeShiftWindow(
+                    $yesterday,
+                    $this->resolveEffectiveWorkHoursForAttendance($spkl, $yesterdayAtt, $yesterday, $scheduleService)
+                );
 
-                if (! $todaySchedule['is_work_day'] || $now->lessThan($todayStart)) {
+                $isFlexible = (bool) ($spkl->company?->isFlexibleShiftEnabled() ?? false);
+                $withinCrossDayGrace = $isFlexible
+                    ? $now->lessThan($yesterdayWindow['checkout_start']->copy()->addHours(4))
+                    : (! $todaySchedule['is_work_day'] || $now->lessThan($todayStart));
+
+                if ($withinCrossDayGrace) {
                     return $yesterdayAtt;
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Resolusi jam kerja efektif untuk record presensi tertentu (prioritaskan snapshot shift saat check-in).
+     *
+     * @return array<string, string>
+     */
+    protected function resolveEffectiveWorkHoursForAttendance(
+        StudentPkl $spkl,
+        Attendance $attendance,
+        Carbon $shiftDate,
+        StudentScheduleService $scheduleService
+    ): array {
+        if ($attendance->hasShiftSnapshot()) {
+            return $attendance->shift_work_hours_snapshot;
+        }
+
+        return $scheduleService->resolveDaySchedule($spkl, $shiftDate)['work_hours'];
+    }
+
+    /**
+     * Verifikasi atau koreksi shift fleksibel yang dipilih siswa oleh Pembimbing DU/DI, Guru, Kajur, atau Admin Sekolah.
+     * Jika dikoreksi ke shift lain, status hadir/terlambat otomatis dihitung ulang berdasarkan jam masuk riil siswa.
+     */
+    public function verifyOrCorrectFlexibleShift(
+        Attendance $attendance,
+        string $action,
+        User $actor,
+        ?int $correctedWorkGroupId = null,
+        ?string $notes = null
+    ): Attendance {
+        if (! in_array($action, ['verify', 'correct'], true)) {
+            throw ValidationException::withMessages([
+                'action' => 'Tindakan verifikasi shift tidak valid.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($attendance, $action, $actor, $correctedWorkGroupId, $notes) {
+            $locked = Attendance::withoutGlobalScopes()
+                ->where('id', $attendance->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $locked->isPresentForJournal()) {
+                throw ValidationException::withMessages([
+                    'attendance' => 'Verifikasi atau koreksi shift hanya berlaku untuk catatan presensi hadir/bekerja.',
+                ]);
+            }
+
+            $spkl = $locked->studentPkl()->withoutGlobalScopes()->with(['company', 'school'])->firstOrFail();
+            $cleanNotes = is_string($notes) && trim($notes) !== '' ? trim($notes) : null;
+
+            if ($action === 'verify') {
+                $locked->update([
+                    'shift_verification_status' => Attendance::SHIFT_VERIFICATION_VERIFIED,
+                    'shift_verified_by' => $actor->id,
+                    'shift_verified_at' => Carbon::now(),
+                    'shift_verification_notes' => $cleanNotes,
+                ]);
+
+                return $locked->fresh();
+            }
+
+            if (! $correctedWorkGroupId) {
+                throw ValidationException::withMessages([
+                    'work_group_id' => 'Pilih shift tujuan koreksi terlebih dahulu.',
+                ]);
+            }
+
+            $scheduleService = app(StudentScheduleService::class);
+            $shiftDate = Carbon::parse($locked->date)->startOfDay();
+            $resolved = $scheduleService->resolveFlexibleShiftOption($spkl, $correctedWorkGroupId, $shiftDate);
+            $targetGroup = $resolved['work_group'];
+            $newHours = $resolved['work_hours'];
+
+            $newStatus = $locked->status;
+            if (! empty($locked->checkin_time) && in_array($locked->status, Attendance::PRESENT_STATUSES, true)) {
+                $newWindow = $scheduleService->computeShiftWindow($shiftDate, $newHours);
+                $checkinTimeStr = substr((string) $locked->checkin_time, 0, 8);
+                $checkinAt = Carbon::parse($shiftDate->toDateString().' '.$checkinTimeStr);
+
+                // Deteksi bila jam masuk asli terjadi setelah tengah malam (+1 hari dari tanggal shift)
+                $oldHours = $locked->hasShiftSnapshot() ? $locked->shift_work_hours_snapshot : null;
+                $wasPostMidnightOnOldShift = $oldHours
+                    && $scheduleService->isCrossDayWorkHours($oldHours)
+                    && $checkinTimeStr < substr((string) $oldHours['checkin_start'], 0, 8);
+                $isPostMidnightOnNewShift = $newWindow['is_cross_day']
+                    && $checkinTimeStr < substr((string) $newHours['checkin_start'], 0, 8);
+
+                if ($wasPostMidnightOnOldShift || $isPostMidnightOnNewShift) {
+                    $checkinAt->addDay();
+                }
+
+                $approvedFieldDuty = AttendanceRequest::findApprovedFieldDutyForDate($spkl->id, $shiftDate->toDateString());
+                if ($approvedFieldDuty === null && in_array($locked->status, AttendanceRequest::FIELD_DUTY_TYPES, true)) {
+                    // Pertahankan tipe dinas luar/WFH bila berasal dari override/status sebelumnya jika tepat waktu
+                    $newStatus = $checkinAt->greaterThan($newWindow['late']) ? 'terlambat' : $locked->status;
+                } else {
+                    $newStatus = $this->resolveCheckInStatus($checkinAt, $newWindow, $approvedFieldDuty, null);
+                }
+            }
+
+            $locked->update([
+                'work_group_id' => $targetGroup->id,
+                'shift_name_snapshot' => $targetGroup->name,
+                'shift_work_hours_snapshot' => $newHours,
+                'status' => $newStatus,
+                'is_flexible_shift' => true,
+                'shift_verification_status' => Attendance::SHIFT_VERIFICATION_CORRECTED,
+                'shift_verified_by' => $actor->id,
+                'shift_verified_at' => Carbon::now(),
+                'shift_verification_notes' => $cleanNotes,
+            ]);
+
+            return $locked->fresh();
+        });
     }
 
     /**
@@ -789,11 +1001,14 @@ class AttendanceService
         $shiftDate = $activeAttendance?->date ? Carbon::parse($activeAttendance->date)->startOfDay() : $date->copy()->startOfDay();
 
         $schedule = $scheduleService->resolveDaySchedule($spkl, $shiftDate);
-        $workHours = $schedule['work_hours'] ?? null;
+        $hasSnapshot = $activeAttendance !== null && $activeAttendance->hasShiftSnapshot();
+        $workHours = $hasSnapshot ? $activeAttendance->shift_work_hours_snapshot : ($schedule['work_hours'] ?? null);
         $now = Carbon::now();
         $canCheckout = false;
         $checkoutStartTime = null;
-        $isCrossDay = (bool) ($schedule['is_cross_day'] ?? false);
+        $isCrossDay = $hasSnapshot
+            ? $scheduleService->isCrossDayWorkHours($workHours)
+            : (bool) ($schedule['is_cross_day'] ?? false);
 
         if ($workHours && isset($workHours['checkout_start'])) {
             $checkoutStartTime = substr($workHours['checkout_start'], 0, 5);
@@ -801,7 +1016,31 @@ class AttendanceService
             $canCheckout = $now->greaterThanOrEqualTo($shiftWindow['checkout_start']);
         }
 
+        $company = $spkl->company;
+        $isFlexibleEnabled = (bool) ($company?->isFlexibleShiftEnabled() ?? false);
+        $flexibleData = ($isFlexibleEnabled && $company)
+            ? $scheduleService->getAvailableFlexibleShifts($company, (int) $spkl->school_id, $now)
+            : ['shifts' => [], 'recommended_work_group_id' => null];
+
         $group = $schedule['work_group'];
+        $effectiveWorkGroup = null;
+        if ($activeAttendance && ! empty($activeAttendance->shift_name_snapshot)) {
+            $effectiveWorkGroup = [
+                'id' => $activeAttendance->work_group_id,
+                'name' => $activeAttendance->shift_name_snapshot,
+                'color' => $activeAttendance->workGroup?->color ?? $group?->color ?? 'indigo',
+                'schedule_type' => $activeAttendance->workGroup?->schedule_type ?? $group?->schedule_type ?? 'inherit',
+                'schedule_label' => $activeAttendance->is_flexible_shift ? 'Shift Fleksibel' : ($group?->schedule_label ?? 'Shift Tercatat'),
+            ];
+        } elseif ($group) {
+            $effectiveWorkGroup = [
+                'id' => $group->id,
+                'name' => $group->name,
+                'color' => $group->color,
+                'schedule_type' => $group->schedule_type,
+                'schedule_label' => $group->schedule_label,
+            ];
+        }
 
         return [
             'is_holiday' => $schedule['is_effective_holiday'],
@@ -809,20 +1048,19 @@ class AttendanceService
             'holiday_title' => $schedule['holiday_title'],
             'is_work_day' => $schedule['is_work_day'],
             'is_cross_day' => $isCrossDay,
+            'is_flexible_shift_enabled' => $isFlexibleEnabled,
+            'flexible_skip_auto_alfa' => (bool) ($company?->shouldSkipAutoAlfa() ?? false),
+            'can_checkin_on_off_day' => $isFlexibleEnabled,
+            'flexible_shifts' => $flexibleData['shifts'],
+            'recommended_work_group_id' => $flexibleData['recommended_work_group_id'],
             'day_name' => $date->locale('id')->isoFormat('dddd'),
             'work_hours' => $workHours,
             'can_checkout' => $canCheckout,
             'checkout_start_time' => $checkoutStartTime,
-            'schedule_source' => $schedule['schedule_source'],
+            'schedule_source' => $hasSnapshot && $activeAttendance->is_flexible_shift ? 'flexible_shift' : $schedule['schedule_source'],
             'schedule_reason' => $schedule['schedule_reason'],
             'is_override' => $schedule['is_override'],
-            'work_group' => $group ? [
-                'id' => $group->id,
-                'name' => $group->name,
-                'color' => $group->color,
-                'schedule_type' => $group->schedule_type,
-                'schedule_label' => $group->schedule_label,
-            ] : null,
+            'work_group' => $effectiveWorkGroup,
         ];
     }
 

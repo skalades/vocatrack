@@ -35,6 +35,7 @@ class CompanyScheduleController extends Controller
         Route::delete($baseUri.'/assignments/{assignment}', [self::class, 'destroyAssignment'])->name($namePrefix.'.assignments.destroy');
         Route::post($baseUri.'/overrides', [self::class, 'storeOverride'])->name($namePrefix.'.overrides.store');
         Route::delete($baseUri.'/overrides/{override}', [self::class, 'destroyOverride'])->name($namePrefix.'.overrides.destroy');
+        Route::patch($baseUri.'/flexible-settings', [self::class, 'updateFlexibleSettings'])->name($namePrefix.'.flexible-settings');
     }
 
     public function __construct(
@@ -105,6 +106,31 @@ class CompanyScheduleController extends Controller
             'groupColors',
             'dayNames'
         ));
+    }
+
+    public function updateFlexibleSettings(Request $request)
+    {
+        $ctx = $this->resolveContext($request);
+        $company = $ctx['company'];
+
+        $request->validate([
+            'flexible_shift_enabled' => ['nullable', 'boolean'],
+            'flexible_skip_auto_alfa' => ['nullable', 'boolean'],
+        ]);
+
+        $enabled = $request->boolean('flexible_shift_enabled');
+        $skipAutoAlfa = $enabled && $request->boolean('flexible_skip_auto_alfa');
+
+        $company->update([
+            'flexible_shift_enabled' => $enabled,
+            'flexible_skip_auto_alfa' => $skipAutoAlfa,
+        ]);
+
+        $statusLabel = $enabled
+            ? ($skipAutoAlfa ? 'Mode Shift Fleksibel + Tunda Auto-Alfa diaktifkan.' : 'Mode Shift Fleksibel diaktifkan.')
+            : 'Mode Shift Fleksibel dinonaktifkan (kembali ke jadwal terstruktur).';
+
+        return back()->with('success', $statusLabel);
     }
 
     public function storeGroup(Request $request)
@@ -596,6 +622,7 @@ class CompanyScheduleController extends Controller
             'groups_update_template' => route($routePrefix.'.groups.update', array_merge($companyParam, ['group' => '__ID__'])),
             'assign' => route($routePrefix.'.assign', $companyParam),
             'overrides_store' => route($routePrefix.'.overrides.store', $companyParam),
+            'flexible_settings' => route($routePrefix.'.flexible-settings', $companyParam),
         ];
     }
 }

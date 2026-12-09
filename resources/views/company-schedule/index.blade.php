@@ -69,6 +69,70 @@
         </x-stat-card>
     </div>
 
+    <!-- Pengaturan Mode Shift Fleksibel (Untuk Jadwal Tidak Konsisten / Dadakan) -->
+    <x-card class="border {{ $company->isFlexibleShiftEnabled() ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200/80 bg-white' }}">
+        <form action="{{ $routes['flexible_settings'] }}" method="POST" class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            @csrf
+            @method('PATCH')
+            <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-extrabold text-slate-900">Mode Shift Fleksibel (Jadwal Tidak Menentu / Dadakan)</span>
+                    @if($company->isFlexibleShiftEnabled())
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            AKTIF
+                        </span>
+                        @if($company->shouldSkipAutoAlfa())
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
+                                Auto-Alfa Ditunda
+                            </span>
+                        @endif
+                    @else
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            Nonaktif
+                        </span>
+                    @endif
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed max-w-3xl">
+                    Aktifkan jika jadwal shift siswa di <strong>{{ $company->name }}</strong> sering berubah mendadak atau tidak konsisten. Siswa cukup memilih salah satu <strong>Grup / Shift Kerja aktif</strong> di bawah saat check-in (termasuk bila mendadak masuk di hari off), lalu Pembimbing DU/DI, Guru, atau Admin dapat memverifikasi atau mengoreksi shift yang dipilih.
+                </p>
+                @if($company->isFlexibleShiftEnabled() && $workGroups->where('is_active', true)->isEmpty())
+                    <p class="text-[11px] font-bold text-amber-700">
+                        Belum ada Grup / Shift aktif. Tambahkan minimal 1 shift di bawah (misal Shift Pagi, Shift Siang) agar siswa dapat memilih shift saat check-in.
+                    </p>
+                @endif
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 shrink-0">
+                <div class="flex flex-col gap-1.5">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-800">
+                        <input type="hidden" name="flexible_shift_enabled" value="0">
+                        <input type="checkbox"
+                               name="flexible_shift_enabled"
+                               value="1"
+                               id="schedule-page-flex-enabled"
+                               onchange="document.getElementById('schedule-page-flex-skip-wrap').classList.toggle('opacity-50', !this.checked); if (!this.checked) document.getElementById('schedule-page-flex-skip').checked = false;"
+                               class="w-4 h-4 rounded text-emerald-600 border-slate-300"
+                               {{ $company->isFlexibleShiftEnabled() ? 'checked' : '' }}>
+                        <span>Aktifkan Pilih Shift Saat Check-in</span>
+                    </label>
+                    <label id="schedule-page-flex-skip-wrap" class="inline-flex items-center gap-2 cursor-pointer select-none text-[11px] font-semibold text-slate-600 {{ $company->isFlexibleShiftEnabled() ? '' : 'opacity-50' }}">
+                        <input type="hidden" name="flexible_skip_auto_alfa" value="0">
+                        <input type="checkbox"
+                               name="flexible_skip_auto_alfa"
+                               value="1"
+                               id="schedule-page-flex-skip"
+                               class="w-4 h-4 rounded text-amber-600 border-slate-300"
+                               {{ $company->shouldSkipAutoAlfa() ? 'checked' : '' }}>
+                        <span>Tunda Auto-Alfa (Libur Acak)</span>
+                    </label>
+                </div>
+                <x-button type="submit" variant="primary" size="sm">
+                    Simpan Mode
+                </x-button>
+            </div>
+        </form>
+    </x-card>
+
     <!-- Section 1: Daftar Grup / Shift Kerja -->
     <x-card class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">

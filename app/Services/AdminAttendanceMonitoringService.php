@@ -175,7 +175,7 @@ class AdminAttendanceMonitoringService
             ->with([
                 'student.user.profile',
                 'student.class.major',
-                'company',
+                'company.workGroups',
                 'teacher.user.profile',
                 'pklPeriod',
                 'faceProfile:id,student_pkl_id,anchor_sample_id',
@@ -214,7 +214,7 @@ class AdminAttendanceMonitoringService
             ? collect()
             : Attendance::whereIn('student_pkl_id', $spklIds)
                 ->whereDate('date', $dateString)
-                ->with(['checkinOverriddenBy', 'checkoutOverriddenBy'])
+                ->with(['checkinOverriddenBy', 'checkoutOverriddenBy', 'workGroup', 'shiftVerifiedBy'])
                 ->get()
                 ->keyBy('student_pkl_id');
 
@@ -441,19 +441,22 @@ class AdminAttendanceMonitoringService
 
         $isWorkDay = $schedule['is_work_day'] ?? true;
         $isEffectiveHoliday = $schedule['is_effective_holiday'] ?? $isSchoolHoliday;
-        $workHours = $schedule['work_hours'] ?? null;
+        $workHours = ($attendance && $attendance->hasShiftSnapshot())
+            ? $attendance->shift_work_hours_snapshot
+            : ($schedule['work_hours'] ?? null);
 
         $isLeaveStatus = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
         $hasNoWorkingAttendance = ! $attendance || $attendance->status === 'alfa';
         $isApprovedLeave = $isLeaveStatus || ($hasNoWorkingAttendance && $approvedRequest !== null);
         $isPendingLeave = ! $isApprovedLeave && $hasNoWorkingAttendance && $pendingLeaveRequest !== null;
+        $isFlexibleRandomOff = ! $attendance && ! $isApprovedLeave && ! $isPendingLeave && (bool) ($company?->shouldSkipAutoAlfa() ?? false);
 
         $exemptReason = null;
         if (! $isCompanyStarted) {
             $exemptReason = 'PKL Belum Mulai';
-        } elseif ($isEffectiveHoliday) {
+        } elseif ($isEffectiveHoliday && ! $attendance) {
             $exemptReason = 'Libur Sekolah';
-        } elseif (! $isWorkDay) {
+        } elseif (! $isWorkDay && ! $attendance) {
             $exemptReason = $schedule['work_group'] ? 'Off Shift ('.$schedule['work_group']->name.')' : 'Hari Off DU/DI';
         } elseif ($isApprovedLeave) {
             $leaveType = $isLeaveStatus ? $attendance->status : ($approvedRequest?->type ?? 'izin');
@@ -465,6 +468,8 @@ class AdminAttendanceMonitoringService
         } elseif ($isPendingLeave) {
             $pendingTypeLabel = $pendingLeaveRequest->type === 'sakit' ? 'Sakit' : 'Izin';
             $exemptReason = "{$pendingTypeLabel} (Menunggu ACC Guru)";
+        } elseif ($isFlexibleRandomOff) {
+            $exemptReason = 'Shift Fleksibel (Libur Acak)';
         }
 
         $isExempt = $exemptReason !== null;
@@ -593,7 +598,28 @@ class AdminAttendanceMonitoringService
             'journal_status_label' => $journalStatusLabel,
             'attendance_id' => $attendance?->id,
             'attendance_delete_url' => $attendance ? route('adminsekolah.attendance-monitoring.destroy', $attendance) : null,
+            'attendance_verify_shift_url' => $attendance ? route('adminsekolah.attendance-monitoring.verify-shift', $attendance) : null,
             'attendance_status' => $attendance?->status,
+            'is_flexible_shift' => (bool) ($attendance?->is_flexible_shift ?? false),
+            'shift_work_group_id' => $attendance?->work_group_id,
+            'shift_name' => $attendance?->effective_shift_label ?? $schedule['work_group']?->name,
+            'shift_verification_status' => $attendance?->shift_verification_status,
+            'shift_verification_label' => $attendance?->shift_verification_label,
+            'shift_verification_notes' => $attendance?->shift_verification_notes,
+            'company_flexible_shift_enabled' => (bool) ($company?->isFlexibleShiftEnabled() ?? false),
+            'company_shift_options' => $company
+                ? $company->workGroups
+                    ->where('is_active', true)
+                    ->values()
+                    ->map(fn ($g) => [
+                        'id' => (int) $g->id,
+                        'name' => $g->name,
+                        'hours_label' => $g->override_hours && is_array($g->custom_work_hours)
+                            ? substr((string) ($g->custom_work_hours['checkin_late'] ?? ''), 0, 5).'–'.substr((string) ($g->custom_work_hours['checkout_start'] ?? ''), 0, 5)
+                            : 'Default DU/DI',
+                    ])
+                    ->all()
+                : [],
             'checkin_time' => $attendance?->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : null,
             'checkout_time' => $hasValidCheckout ? substr((string) $attendance->checkout_time, 0, 5) : null,
             'checkin_photo_url' => $attendance?->checkin_photo_url,

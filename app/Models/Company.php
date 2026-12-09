@@ -28,6 +28,8 @@ class Company extends Model
         'longitude',
         'radius_meters',
         'override_hours',
+        'flexible_shift_enabled',
+        'flexible_skip_auto_alfa',
         'custom_work_hours',
         'work_days',
         'custom_work_days',
@@ -40,6 +42,8 @@ class Company extends Model
     protected $attributes = [
         'is_pkl_started' => false,
         'requires_industry_approval' => true,
+        'flexible_shift_enabled' => false,
+        'flexible_skip_auto_alfa' => false,
     ];
 
     protected $casts = [
@@ -49,6 +53,8 @@ class Company extends Model
         'is_pkl_started' => 'boolean',
         'gps_enabled' => 'boolean',
         'override_hours' => 'boolean',
+        'flexible_shift_enabled' => 'boolean',
+        'flexible_skip_auto_alfa' => 'boolean',
         'custom_work_hours' => 'array',
         'custom_work_days' => 'array',
         'latitude' => 'float',
@@ -158,6 +164,22 @@ class Company extends Model
     public function worksOnHolidays(): bool
     {
         return in_array($this->work_days, ['7_days', '7_hari'], true);
+    }
+
+    /**
+     * Apakah perusahaan mengaktifkan Mode Shift Fleksibel (siswa memilih shift saat check-in).
+     */
+    public function isFlexibleShiftEnabled(): bool
+    {
+        return (bool) $this->flexible_shift_enabled;
+    }
+
+    /**
+     * Apakah evaluasi auto-alfa cron ditunda/dilewati karena pola libur siswa acak pada mode shift fleksibel.
+     */
+    public function shouldSkipAutoAlfa(): bool
+    {
+        return (bool) $this->flexible_shift_enabled && (bool) $this->flexible_skip_auto_alfa;
     }
 
     /**
@@ -408,6 +430,8 @@ class Company extends Model
             'custom_work_days' => ['required_if:work_days,custom', 'nullable', 'array', 'min:1'],
             'custom_work_days.*' => ['integer', 'between:1,7'],
             'override_hours' => ['nullable', 'boolean'],
+            'flexible_shift_enabled' => ['nullable', 'boolean'],
+            'flexible_skip_auto_alfa' => ['nullable', 'boolean'],
             'checkin_start' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkin_late' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkin_alfa' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
@@ -469,10 +493,15 @@ class Company extends Model
             }
         }
 
+        $flexibleShiftEnabled = $request->boolean('flexible_shift_enabled');
+        $flexibleSkipAutoAlfa = $flexibleShiftEnabled && $request->boolean('flexible_skip_auto_alfa');
+
         return [
             'work_days' => $workDays,
             'custom_work_days' => $customWorkDays,
             'override_hours' => $overrideHours,
+            'flexible_shift_enabled' => $flexibleShiftEnabled,
+            'flexible_skip_auto_alfa' => $flexibleSkipAutoAlfa,
             'custom_work_hours' => $customWorkHours,
         ];
     }

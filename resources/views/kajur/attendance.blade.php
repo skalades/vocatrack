@@ -231,6 +231,7 @@
                                 <x-badge :variant="$a->status" size="xs">
                                     {{ strtoupper(str_replace('_', ' ', $a->status)) }}
                                 </x-badge>
+                                <x-shift-status-badge :attendance="$a" />
                                 @if($a->isAnyFaceFlagged())
                                     <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-300">
                                         {{ $a->checkin_face_flag_label ?? $a->checkout_face_flag_label }}
@@ -274,6 +275,37 @@
                                             {{ $a->isCheckinOverridden() && $a->isCheckoutOverridden() ? 'Masuk & Pulang Di-override' : ($a->isCheckoutOverridden() ? 'Pulang Di-override' : 'Masuk Di-override') }}
                                         </span>
                                     @endif
+                                    @php
+                                        $kajurActiveShifts = $a->studentPkl?->company?->workGroups?->where('is_active', true)->values() ?? collect();
+                                        $canVerifyShiftKajur = $a->isPresentForJournal() && ($a->is_flexible_shift || ($a->studentPkl?->company?->isFlexibleShiftEnabled() && $kajurActiveShifts->isNotEmpty()));
+                                        $shiftVerifyPayloadKajur = $canVerifyShiftKajur ? [
+                                            'actionUrl' => route('kajur.attendances.verify-shift', $a),
+                                            'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
+                                            'companyName' => $a->studentPkl->company->name ?? '',
+                                            'dateLabel' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
+                                            'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
+                                            'currentShiftName' => $a->effective_shift_label ?? 'Default DU/DI',
+                                            'currentStatus' => $a->status,
+                                            'currentWorkGroupId' => $a->work_group_id,
+                                            'verificationStatus' => $a->shift_verification_status,
+                                            'verificationNotes' => $a->shift_verification_notes ?? '',
+                                            'shifts' => $kajurActiveShifts->map(fn ($g) => [
+                                                'id' => (int) $g->id,
+                                                'name' => $g->name,
+                                                'hours_label' => $g->override_hours && is_array($g->custom_work_hours)
+                                                    ? substr((string) ($g->custom_work_hours['checkin_late'] ?? ''), 0, 5).'–'.substr((string) ($g->custom_work_hours['checkout_start'] ?? ''), 0, 5)
+                                                    : 'Default DU/DI',
+                                            ])->all(),
+                                        ] : null;
+                                    @endphp
+                                    @if($canVerifyShiftKajur)
+                                        <button type="button"
+                                                onclick='openShiftVerifyModal(@json($shiftVerifyPayloadKajur))'
+                                                class="py-1 px-2 rounded-lg border {{ $a->isShiftPendingVerification() ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800' }} font-bold text-[10.5px] shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                                title="Konfirmasi atau koreksi shift kerja siswa ini">
+                                            <span>{{ $a->isShiftPendingVerification() ? 'ACC Shift' : 'Shift' }}</span>
+                                        </button>
+                                    @endif
                                     <button type="button"
                                             data-payload="{{ json_encode($detailPayload) }}"
                                             onclick="showAttendanceDetail(JSON.parse(this.dataset.payload))"
@@ -313,6 +345,7 @@
 <x-attendance-detail-modal />
 
 <!-- Modal Override Presensi Siswa Jurusan oleh Kajur -->
+<x-shift-verify-modal />
 @include('teacher.partials.override-attendance-modal', [
     'overrideAction' => route('kajur.attendance.override'),
     'overrideStudents' => $majorStudents ?? collect(),

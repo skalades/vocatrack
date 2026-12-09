@@ -91,7 +91,11 @@ class TeacherDashboardService
                 : null;
             $isWorkDay = $schedule['is_work_day'] ?? true;
             $isEffectiveHoliday = $schedule['is_effective_holiday'] ?? $isSchoolHoliday;
-            $hours = $schedule['work_hours'] ?? null;
+            $hours = ($att && $att->hasShiftSnapshot())
+                ? $att->shift_work_hours_snapshot
+                : ($schedule['work_hours'] ?? null);
+            $isFlexibleCompany = (bool) ($company?->isFlexibleShiftEnabled() ?? false);
+            $skipAutoAlfa = (bool) ($company?->shouldSkipAutoAlfa() ?? false);
 
             $state = 'belum';
             if ($att) {
@@ -104,7 +108,9 @@ class TeacherDashboardService
                 $state = 'libur_dudi';
             } elseif ($req = optional($todayApprovedRequests->get($sp->id))->first()) {
                 $state = $req->status === 'approved' ? $req->type : 'pengajuan';
-            } elseif ($hours && $now->format('H:i:s') > ($hours['checkin_late'] ?? '08:00:00')) {
+            } elseif ($skipAutoAlfa || $isFlexibleCompany) {
+                $state = 'belum';
+            } elseif ($hours && empty($schedule['is_cross_day']) && $now->format('H:i:s') > ($hours['checkin_late'] ?? '08:00:00')) {
                 $state = 'belum_telat';
             }
 

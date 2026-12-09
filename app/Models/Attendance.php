@@ -21,6 +21,12 @@ class Attendance extends Model
 
     public const NON_WORKING_STATUSES = ['izin', 'sakit', 'alfa'];
 
+    public const SHIFT_VERIFICATION_PENDING = 'pending';
+
+    public const SHIFT_VERIFICATION_VERIFIED = 'verified';
+
+    public const SHIFT_VERIFICATION_CORRECTED = 'corrected';
+
     public const FACE_STATUS_MATCHED = 'matched';
 
     public const FACE_STATUS_MISMATCH = 'mismatch';
@@ -64,6 +70,14 @@ class Attendance extends Model
     protected $fillable = [
         'school_id',
         'student_pkl_id',
+        'work_group_id',
+        'shift_name_snapshot',
+        'shift_work_hours_snapshot',
+        'is_flexible_shift',
+        'shift_verification_status',
+        'shift_verified_by',
+        'shift_verified_at',
+        'shift_verification_notes',
         'date',
         'status',
         'checkin_time',
@@ -95,6 +109,9 @@ class Attendance extends Model
 
     protected $casts = [
         'date' => 'date',
+        'shift_work_hours_snapshot' => 'array',
+        'is_flexible_shift' => 'boolean',
+        'shift_verified_at' => 'datetime',
         'is_within_radius' => 'boolean',
         'accuracy_meters' => 'integer',
         'is_mock_detected' => 'boolean',
@@ -183,6 +200,51 @@ class Attendance extends Model
     public function studentPkl(): BelongsTo
     {
         return $this->belongsTo(StudentPkl::class);
+    }
+
+    public function workGroup(): BelongsTo
+    {
+        return $this->belongsTo(CompanyWorkGroup::class, 'work_group_id');
+    }
+
+    public function shiftVerifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'shift_verified_by');
+    }
+
+    public function hasShiftSnapshot(): bool
+    {
+        $hours = $this->shift_work_hours_snapshot;
+
+        return is_array($hours) && isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start']);
+    }
+
+    public function isShiftPendingVerification(): bool
+    {
+        return $this->shift_verification_status === self::SHIFT_VERIFICATION_PENDING;
+    }
+
+    public function getEffectiveShiftLabelAttribute(): ?string
+    {
+        if (! empty($this->shift_name_snapshot)) {
+            return $this->shift_name_snapshot;
+        }
+
+        if ($this->relationLoaded('workGroup') && $this->workGroup) {
+            return $this->workGroup->name;
+        }
+
+        return null;
+    }
+
+    public function getShiftVerificationLabelAttribute(): ?string
+    {
+        return match ($this->shift_verification_status) {
+            self::SHIFT_VERIFICATION_PENDING => 'Menunggu Konfirmasi Shift',
+            self::SHIFT_VERIFICATION_VERIFIED => 'Shift Terverifikasi',
+            self::SHIFT_VERIFICATION_CORRECTED => 'Shift Dikoreksi',
+            default => null,
+        };
     }
 
     public function checkinOverriddenBy(): BelongsTo

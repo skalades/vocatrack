@@ -347,6 +347,38 @@
                     </div>
                 </div>
 
+                @if($attendance && $attendance->effective_shift_label)
+                    @php
+                        $shiftVerStatus = $attendance->shift_verification_status;
+                        $shiftVerPill = match ($shiftVerStatus) {
+                            \App\Models\Attendance::SHIFT_VERIFICATION_PENDING => ['label' => 'Menunggu Konfirmasi', 'cls' => 'bg-amber-50 text-amber-800 border-amber-200'],
+                            \App\Models\Attendance::SHIFT_VERIFICATION_VERIFIED => ['label' => 'Terverifikasi', 'cls' => 'bg-emerald-50 text-emerald-800 border-emerald-200'],
+                            \App\Models\Attendance::SHIFT_VERIFICATION_CORRECTED => ['label' => 'Dikoreksi Pembimbing', 'cls' => 'bg-sky-50 text-sky-800 border-sky-200'],
+                            default => null,
+                        };
+                    @endphp
+                    <div class="mt-0.5 px-3 py-2 rounded-2xl bg-[#F7F9F5] border border-[#E2EAE0] flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#5A6B65] block">
+                                {{ $attendance->is_flexible_shift ? 'Shift Fleksibel Dipilih' : 'Shift Kerja' }}
+                            </span>
+                            <span class="text-xs font-extrabold text-[#0B2B25] truncate block">
+                                {{ $attendance->effective_shift_label }}
+                                @if($attendance->hasShiftSnapshot())
+                                    <span class="font-semibold text-[#5A6B65]">
+                                        ({{ str_replace(':', '.', substr($attendance->shift_work_hours_snapshot['checkin_late'], 0, 5)) }}–{{ str_replace(':', '.', substr($attendance->shift_work_hours_snapshot['checkout_start'], 0, 5)) }})
+                                    </span>
+                                @endif
+                            </span>
+                        </div>
+                        @if($shiftVerPill)
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 {{ $shiftVerPill['cls'] }}">
+                                {{ $shiftVerPill['label'] }}
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
                 @if(!empty($flagNoteItems))
                     <div class="mt-1 p-3 rounded-2xl bg-rose-50 border-2 border-rose-200/90 flex items-start gap-2.5 shadow-2xs">
                         <span class="w-7 h-7 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">

@@ -138,6 +138,10 @@ class TeacherMonitoringService
                 continue;
             }
 
+            if ($company->shouldSkipAutoAlfa()) {
+                continue;
+            }
+
             $schedule = $this->scheduleService->resolveDaySchedule($spkl, $targetDate, [
                 'is_school_holiday' => $isSchoolHoliday,
                 'assignments' => $schedulePreload['assignments_by_spkl']->get($spkl->id, collect()),
@@ -204,7 +208,7 @@ class TeacherMonitoringService
         }
 
         $query = Attendance::whereIn('student_pkl_id', $spklIds)
-            ->with(['studentPkl.student.user', 'studentPkl.company', 'studentPkl.faceProfile'])
+            ->with(['studentPkl.student.user', 'studentPkl.company.workGroups', 'studentPkl.faceProfile', 'workGroup', 'shiftVerifiedBy'])
             ->orderBy('date', 'desc');
 
         if ($selectedDate) {

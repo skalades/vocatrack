@@ -279,6 +279,8 @@
                     </div>
                 @endif
 
+                <x-shift-status-badge :attendance="$a" />
+
                 @if($a->isAnyFaceFlagged())
                     <button type="button" onclick='showAttendanceDetail(@json($detailPayload))' class="w-full flex items-center justify-between gap-1.5 text-[10.5px] font-extrabold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-xl border border-rose-200 cursor-pointer text-left">
                         <span class="flex items-center gap-1.5">
@@ -323,6 +325,36 @@
                             <span class="px-2 py-1 rounded-xl bg-slate-100 text-slate-600 font-bold text-[10px] border border-slate-200">
                                 {{ $a->isCheckinOverridden() && $a->isCheckoutOverridden() ? 'Masuk & Pulang Di-override' : ($a->isCheckoutOverridden() ? 'Pulang Di-override' : 'Masuk Di-override') }}
                             </span>
+                        @endif
+                        @php
+                            $mobGuruShifts = $a->studentPkl?->company?->workGroups?->where('is_active', true)->values() ?? collect();
+                            $canVerifyMobGuru = $a->isPresentForJournal() && ($a->is_flexible_shift || ($a->studentPkl?->company?->isFlexibleShiftEnabled() && $mobGuruShifts->isNotEmpty()));
+                            $mobShiftPayload = $canVerifyMobGuru ? [
+                                'actionUrl' => route('guru.attendances.verify-shift', $a),
+                                'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
+                                'companyName' => $a->studentPkl->company->name ?? '',
+                                'dateLabel' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
+                                'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
+                                'currentShiftName' => $a->effective_shift_label ?? 'Default DU/DI',
+                                'currentStatus' => $a->status,
+                                'currentWorkGroupId' => $a->work_group_id,
+                                'verificationStatus' => $a->shift_verification_status,
+                                'verificationNotes' => $a->shift_verification_notes ?? '',
+                                'shifts' => $mobGuruShifts->map(fn ($g) => [
+                                    'id' => (int) $g->id,
+                                    'name' => $g->name,
+                                    'hours_label' => $g->override_hours && is_array($g->custom_work_hours)
+                                        ? substr((string) ($g->custom_work_hours['checkin_late'] ?? ''), 0, 5).'–'.substr((string) ($g->custom_work_hours['checkout_start'] ?? ''), 0, 5)
+                                        : 'Default DU/DI',
+                                ])->all(),
+                            ] : null;
+                        @endphp
+                        @if($canVerifyMobGuru)
+                            <button type="button"
+                                    onclick='openShiftVerifyModal(@json($mobShiftPayload))'
+                                    class="px-2.5 py-1.5 rounded-xl {{ $a->isShiftPendingVerification() ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200' }} font-extrabold text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer shadow-xs border">
+                                <span>{{ $a->isShiftPendingVerification() ? 'ACC Shift' : 'Shift' }}</span>
+                            </button>
                         @endif
 
                         <button type="button" 
@@ -379,6 +411,7 @@
     <!-- 6. REUSABLE DETAIL MODAL                                       -->
     <!-- ============================================================== -->
     <x-attendance-detail-modal />
+    <x-shift-verify-modal />
 
     <!-- ============================================================== -->
     <!-- 7. OVERRIDE ATTENDANCE MODAL                                   -->

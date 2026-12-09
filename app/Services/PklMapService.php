@@ -145,11 +145,14 @@ class PklMapService
                     'assignments' => $schedulePreload['assignments_by_spkl']->get($spkl->id, collect()),
                     'overrides' => $schedulePreload['overrides_by_company']->get($company->id, collect()),
                 ]);
-                $studentWorkHours = $schedule['work_hours'];
+                $studentWorkHours = ($att && $att->hasShiftSnapshot())
+                    ? $att->shift_work_hours_snapshot
+                    : $schedule['work_hours'];
                 $studentAlfaCutoff = $studentWorkHours['checkin_alfa'] ?? '11:00:00';
                 $isPastStudentAlfaCutoff = $isToday ? ($currentTime >= $studentAlfaCutoff) : $isPast;
                 $isStudentWorkDay = $schedule['is_work_day'];
                 $isStudentHoliday = $schedule['is_effective_holiday'];
+                $skipAutoAlfa = (bool) ($company->shouldSkipAutoAlfa() ?? false);
 
                 // Tentukan status kehadiran siswa
                 if ($att) {
@@ -163,10 +166,12 @@ class PklMapService
                         $status = 'belum_mulai';
                     } elseif ($isStudentHoliday || ! $isStudentWorkDay) {
                         $status = 'libur';
+                    } elseif ($skipAutoAlfa) {
+                        $status = $isToday ? 'belum_absen' : 'libur';
                     } elseif ($isPast) {
                         $status = 'alfa';
                     } elseif ($isToday) {
-                        $status = $isPastStudentAlfaCutoff ? 'alfa' : 'belum_absen';
+                        $status = (! empty($schedule['is_cross_day']) || ! $isPastStudentAlfaCutoff) ? 'belum_absen' : 'alfa';
                     } else {
                         $status = 'belum_mulai';
                     }

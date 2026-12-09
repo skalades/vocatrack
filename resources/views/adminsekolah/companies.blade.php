@@ -134,6 +134,8 @@
             'work_days' => $cp->work_days,
             'custom_work_days' => $cp->custom_work_days ?? [],
             'override_hours' => (bool) $cp->override_hours,
+            'flexible_shift_enabled' => (bool) $cp->flexible_shift_enabled,
+            'flexible_skip_auto_alfa' => (bool) $cp->flexible_skip_auto_alfa,
             'custom_work_hours' => $cp->custom_work_hours ?? [],
             'default_start_date' => $cp->default_start_date ? $cp->default_start_date->format('Y-m-d') : null,
             'default_end_date' => $cp->default_end_date ? $cp->default_end_date->format('Y-m-d') : null,

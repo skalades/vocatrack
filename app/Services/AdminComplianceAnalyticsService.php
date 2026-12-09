@@ -315,17 +315,18 @@ class AdminComplianceAnalyticsService
                             'overrides' => $overrides,
                         ]);
 
-                        if ($daySchedule['is_work_day']) {
-                            /** @var Attendance|null $att */
-                            $att = $attMap->get($dateStr);
-                            /** @var Journal|null $journal */
-                            $journal = $journalMap->get($dateStr);
+                        /** @var Attendance|null $att */
+                        $att = $attMap->get($dateStr);
+                        /** @var Journal|null $journal */
+                        $journal = $journalMap->get($dateStr);
+                        $skipAutoAlfa = (bool) ($company?->shouldSkipAutoAlfa() ?? false);
 
+                        if ($daySchedule['is_work_day'] || $att !== null) {
                             $isCountableDay = $cursor->lt($today) || (
                                 $cursor->equalTo($today) && (
                                     $att !== null
                                     || $journal !== null
-                                    || (! $daySchedule['is_cross_day'] && $now->gte(
+                                    || (! $skipAutoAlfa && ! $daySchedule['is_cross_day'] && $now->gte(
                                         $this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
                                     ))
                                 )
@@ -335,6 +336,8 @@ class AdminComplianceAnalyticsService
                                 $hasApprovedLeave = $this->hasApprovedLeaveOnDate($att, $leaveRequests, $cursor);
                                 if ($hasApprovedLeave) {
                                     $leaveDays++;
+                                } elseif ($att === null && $skipAutoAlfa) {
+                                    // Mode Shift Fleksibel + Tunda Auto-Alfa: hari tanpa catatan presensi dianggap libur acak
                                 } else {
                                     $effectiveWorkDays++;
                                     $dailyBuckets[$dateStr]['expected']++;

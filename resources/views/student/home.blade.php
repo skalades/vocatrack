@@ -138,7 +138,11 @@
                         $shiftOutLabel = str_replace(':', '.', substr($shiftOutStr, 0, 5));
                         $isCrossDay = (bool) ($dayStatus['is_cross_day'] ?? ($shiftOutStr < $shiftStartStr));
                         $isActiveUnclosedSession = $todayAttendance && !$todayAttendance->checkout_time;
-                        $isDayOff = !$isActiveUnclosedSession && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true));
+                        $isFlexibleShiftEnabled = (bool) ($dayStatus['is_flexible_shift_enabled'] ?? false);
+                        $flexibleShifts = $dayStatus['flexible_shifts'] ?? [];
+                        $recommendedFlexShift = collect($flexibleShifts)->firstWhere('id', $dayStatus['recommended_work_group_id'] ?? null)
+                            ?? ($flexibleShifts[0] ?? null);
+                        $isDayOff = !$isActiveUnclosedSession && !$isFlexibleShiftEnabled && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true));
                         $activeGroupName = $dayStatus['work_group']['name'] ?? null;
 
                         $shiftAnchorDate = $todayAttendance?->date
@@ -169,9 +173,24 @@
                         <div class="w-px my-3 bg-white/10"></div>
                         <div class="shrink-0 px-4 py-3 flex flex-col justify-center gap-0.5 max-w-[165px]">
                             <span class="text-[11px] text-[#A9C2B9] font-bold truncate">
-                                {{ $activeGroupName ? $activeGroupName : 'Shift hari ini' }}
+                                @if($isFlexibleShiftEnabled && !$todayAttendance)
+                                    Shift Fleksibel
+                                @else
+                                    {{ $activeGroupName ? $activeGroupName : 'Shift hari ini' }}
+                                @endif
                             </span>
-                            @if($isDayOff)
+                            @if($isFlexibleShiftEnabled && !$todayAttendance)
+                                @if($recommendedFlexShift)
+                                    <span class="text-[14px] font-bold text-white leading-tight truncate">{{ $recommendedFlexShift['name'] }}</span>
+                                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#C6F26B] tabular-nums">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B] animate-pulse"></span>
+                                        {{ str_replace(':', '.', $recommendedFlexShift['checkin_late']) }}–{{ str_replace(':', '.', $recommendedFlexShift['checkout_start']) }}
+                                    </span>
+                                @else
+                                    <span class="text-[14px] font-bold text-white leading-tight">Pilih saat absen</span>
+                                    <span class="text-[11px] font-bold text-[#C6F26B]">{{ $shiftStartLabel }} – {{ $shiftOutLabel }}</span>
+                                @endif
+                            @elseif($isDayOff)
                                 <span class="text-[15px] font-bold text-white leading-tight">Jadwal Libur</span>
                                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 truncate">
                                     <span class="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0"></span>
@@ -294,7 +313,7 @@
                         Kewajiban Presensi & Jurnal Belum Aktif
                     </div>
                 </div>
-            @elseif(!$todayAttendance && !$spkl?->isTestStudent() && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true)))
+            @elseif(!$todayAttendance && !$spkl?->isTestStudent() && !($dayStatus['can_checkin_on_off_day'] ?? false) && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true)))
                 <!-- Banner Status Hari Libur / Off Shift -->
                 <div class="mt-3.5 p-4 rounded-3xl bg-[#FFFDF6] border border-[#F3E2BA] text-[#0B2B25] flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
@@ -325,6 +344,10 @@
                         @elseif($todayAttendance?->isFieldDuty())
                             <span class="px-2 py-0.5 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
                                 {{ $todayAttendance->status === 'luar_kantor' ? 'WFH' : 'Dinas Luar' }}
+                            </span>
+                        @elseif(!empty($dayStatus['is_flexible_shift_enabled']))
+                            <span class="px-2 py-0.5 rounded-full bg-[#C6F26B]/20 border border-[#C6F26B]/40 text-[#C6F26B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
+                                Shift Fleksibel
                             </span>
                         @endif
                     </div>
@@ -482,8 +505,32 @@
             </div>
 
             <!-- Journal Reminder Card -->
+            @php
+                $isCrossDayJournal = (bool) ($journalContext['is_cross_day_session'] ?? false);
+                $crossDayDateLabel = $isCrossDayJournal && !empty($journalContext['target_date'])
+                    ? \Carbon\Carbon::parse($journalContext['target_date'])->isoFormat('dddd, D MMM')
+                    : null;
+            @endphp
             @if(!$todayJournal)
-                @if(!$todayAttendance)
+                @if($isCrossDayJournal)
+                    <a href="{{ route('student.journals') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-amber-200 hover:border-amber-300 transition-colors">
+                        <span class="w-11 h-11 rounded-[14px] bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center shrink-0">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"/>
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                            </svg>
+                        </span>
+                        <span class="flex-1 flex flex-col min-w-0">
+                            <span class="text-sm font-bold text-[#10211D] truncate">Jurnal Shift Malam belum diisi</span>
+                            <span class="text-xs text-[#5A6B65] truncate">
+                                {{ $crossDayDateLabel }}{{ !empty($journalContext['shift_hours_label']) ? ' · ' . $journalContext['shift_hours_label'] . ' WIB' : '' }}
+                            </span>
+                        </span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </a>
+                @elseif(!$todayAttendance)
                     <a href="{{ route('student.attendance') }}" class="mt-3 bg-white rounded-[20px] p-3 px-3.5 flex items-center gap-3 shadow-sm border border-slate-100 hover:border-amber-300 transition-colors">
                         <span class="w-11 h-11 rounded-[14px] bg-[#FFF1D6] text-[#7A4B00] flex items-center justify-center shrink-0">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -540,8 +587,8 @@
                         </svg>
                     </span>
                     <span class="flex-1 flex flex-col min-w-0">
-                        <span class="text-sm font-bold text-[#10211D] truncate">Jurnal hari ini telah disimpan</span>
-                        <span class="text-xs text-[#5A6B65] truncate">Status: {{ ucfirst($todayJournal->status) }}</span>
+                        <span class="text-sm font-bold text-[#10211D] truncate">{{ $isCrossDayJournal ? 'Jurnal Shift Malam telah disimpan' : 'Jurnal hari ini telah disimpan' }}</span>
+                        <span class="text-xs text-[#5A6B65] truncate">{{ $isCrossDayJournal && $crossDayDateLabel ? $crossDayDateLabel . ' · ' : '' }}Status: {{ ucfirst($todayJournal->status) }}</span>
                     </span>
                     <span class="text-xs font-bold text-[#0B5E4E] bg-[#DDF3EC] px-2 py-0.5 rounded-full">Lihat</span>
                 </a>

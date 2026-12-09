@@ -383,6 +383,32 @@
                             </button>
                         @endif
 
+                        @if(!empty($row['shift_name']) && (!empty($row['is_flexible_shift']) || !empty($row['shift_verification_status'])))
+                            @php
+                                $mobAdminShiftCls = match ($row['shift_verification_status'] ?? null) {
+                                    'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                    'verified' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                    'corrected' => 'bg-sky-50 text-sky-800 border-sky-200',
+                                    default => 'bg-slate-100 text-slate-700 border-slate-200',
+                                };
+                                $mobAdminShiftShort = match ($row['shift_verification_status'] ?? null) {
+                                    'pending' => 'Perlu ACC',
+                                    'verified' => 'Sesuai',
+                                    'corrected' => 'Dikoreksi',
+                                    default => null,
+                                };
+                            @endphp
+                            <div class="flex items-center">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $mobAdminShiftCls }}">
+                                    <span>Shift: {{ $row['shift_name'] }}</span>
+                                    @if($mobAdminShiftShort)
+                                        <span class="opacity-60">&bull;</span>
+                                        <span>{{ $mobAdminShiftShort }}</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endif
+
                         <div class="grid grid-cols-3 gap-1.5 text-center">
                             <div class="rounded-xl bg-slate-50 border border-slate-100 p-1.5">
                                 <span class="text-[9px] text-slate-400 font-bold uppercase block">Masuk</span>
@@ -422,6 +448,28 @@
                                    class="py-2 px-3 rounded-xl text-[11px] font-extrabold text-[#C6F26B] bg-[#0B2B25] hover:bg-[#071E1A] transition-colors shrink-0">
                                     Profil
                                 </a>
+                            @endif
+                            @if(!empty($row['attendance_id']) && !empty($row['attendance_verify_shift_url']) && in_array($row['attendance_status'] ?? '', ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'], true) && (!empty($row['is_flexible_shift']) || (!empty($row['company_flexible_shift_enabled']) && !empty($row['company_shift_options']))))
+                                @php
+                                    $mobAdminShiftPayload = [
+                                        'actionUrl' => $row['attendance_verify_shift_url'],
+                                        'studentName' => $row['student_name'],
+                                        'companyName' => $row['company_name'],
+                                        'dateLabel' => \Carbon\Carbon::parse($row['date'])->format('d/m/Y'),
+                                        'checkinTime' => $row['checkin_time'],
+                                        'currentShiftName' => $row['shift_name'] ?? 'Default DU/DI',
+                                        'currentStatus' => $row['attendance_status'],
+                                        'currentWorkGroupId' => $row['shift_work_group_id'] ?? null,
+                                        'verificationStatus' => $row['shift_verification_status'] ?? null,
+                                        'verificationNotes' => $row['shift_verification_notes'] ?? '',
+                                        'shifts' => $row['company_shift_options'] ?? [],
+                                    ];
+                                @endphp
+                                <button type="button"
+                                        onclick='openShiftVerifyModal(@json($mobAdminShiftPayload))'
+                                        class="py-2 px-2.5 rounded-xl text-[11px] font-bold {{ ($row['shift_verification_status'] ?? null) === 'pending' ? 'text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300' : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200' }} transition-colors cursor-pointer shrink-0">
+                                    {{ ($row['shift_verification_status'] ?? null) === 'pending' ? 'ACC Shift' : 'Shift' }}
+                                </button>
                             @endif
                             @if(!empty($row['attendance_id']) && !empty($row['attendance_delete_url']))
                                 @php
@@ -500,6 +548,29 @@
                                     @else
                                         <x-badge variant="success" size="xs">{{ $row['checkin_status_label'] }}</x-badge>
                                     @endif
+                                    @if(!empty($row['shift_name']) && (!empty($row['is_flexible_shift']) || !empty($row['shift_verification_status'])))
+                                        @php
+                                            $adminShiftCls = match ($row['shift_verification_status'] ?? null) {
+                                                'pending' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                                'verified' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                                'corrected' => 'bg-sky-50 text-sky-800 border-sky-200',
+                                                default => 'bg-slate-100 text-slate-700 border-slate-200',
+                                            };
+                                            $adminShiftShort = match ($row['shift_verification_status'] ?? null) {
+                                                'pending' => 'Perlu ACC',
+                                                'verified' => 'Sesuai',
+                                                'corrected' => 'Dikoreksi',
+                                                default => null,
+                                            };
+                                        @endphp
+                                        <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $adminShiftCls }}">
+                                            <span>{{ $row['shift_name'] }}</span>
+                                            @if($adminShiftShort)
+                                                <span class="opacity-60">&bull;</span>
+                                                <span>{{ $adminShiftShort }}</span>
+                                            @endif
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     @if($row['is_exempt'])
@@ -550,6 +621,28 @@
                                             Eskalasi
                                         </button>
                                     @endif
+                                    @if(!empty($row['attendance_id']) && !empty($row['attendance_verify_shift_url']) && in_array($row['attendance_status'] ?? '', ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'], true) && (!empty($row['is_flexible_shift']) || (!empty($row['company_flexible_shift_enabled']) && !empty($row['company_shift_options']))))
+                                        @php
+                                            $adminShiftVerifyPayload = [
+                                                'actionUrl' => $row['attendance_verify_shift_url'],
+                                                'studentName' => $row['student_name'],
+                                                'companyName' => $row['company_name'],
+                                                'dateLabel' => \Carbon\Carbon::parse($row['date'])->format('d/m/Y'),
+                                                'checkinTime' => $row['checkin_time'],
+                                                'currentShiftName' => $row['shift_name'] ?? 'Default DU/DI',
+                                                'currentStatus' => $row['attendance_status'],
+                                                'currentWorkGroupId' => $row['shift_work_group_id'] ?? null,
+                                                'verificationStatus' => $row['shift_verification_status'] ?? null,
+                                                'verificationNotes' => $row['shift_verification_notes'] ?? '',
+                                                'shifts' => $row['company_shift_options'] ?? [],
+                                            ];
+                                        @endphp
+                                        <button type="button"
+                                                onclick='openShiftVerifyModal(@json($adminShiftVerifyPayload))'
+                                                class="px-2.5 py-1.5 rounded-lg text-xs font-bold {{ ($row['shift_verification_status'] ?? null) === 'pending' ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300' : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200' }} transition-colors cursor-pointer">
+                                            {{ ($row['shift_verification_status'] ?? null) === 'pending' ? 'ACC Shift' : 'Shift' }}
+                                        </button>
+                                    @endif
                                     @if(!empty($row['attendance_id']) && !empty($row['attendance_delete_url']))
                                         @php
                                             $deleteAttPayloadDesktop = [
@@ -581,6 +674,7 @@
 
     @include('adminsekolah.partials.mass-override-modal')
     <x-admin.delete-attendance-modal />
+    <x-shift-verify-modal />
 </div>
 
 <!-- Modal Detail Siswa + Eskalasi ke Guru Pembimbing -->

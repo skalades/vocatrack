@@ -73,7 +73,7 @@ class SupervisorController extends Controller
         $spklIds = StudentPkl::where('company_id', $supervisor->company_id)->pluck('id');
 
         $query = Attendance::whereIn('student_pkl_id', $spklIds)
-            ->with(['studentPkl.student.user', 'studentPkl.student.class'])
+            ->with(['studentPkl.student.user', 'studentPkl.student.class', 'studentPkl.company.workGroups', 'workGroup', 'shiftVerifiedBy'])
             ->orderBy('date', 'desc');
 
         if ($request->filled('date')) {
@@ -94,6 +94,37 @@ class SupervisorController extends Controller
         ];
 
         return view('dudi.attendances', compact('attendances', 'stats'));
+    }
+
+    public function verifyShift(Request $request, Attendance $attendance, AttendanceService $attendanceService)
+    {
+        $supervisor = $this->getSupervisor();
+        $spkl = $attendance->studentPkl()->with(['student.user', 'company'])->firstOrFail();
+
+        if ((int) $spkl->company_id !== (int) $supervisor->company_id) {
+            abort(403, 'Akses ditolak: Siswa ini tidak ditempatkan pada mitra industri Anda.');
+        }
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:verify,correct'],
+            'work_group_id' => ['required_if:action,correct', 'nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $updated = $attendanceService->verifyOrCorrectFlexibleShift(
+            $attendance,
+            $validated['action'],
+            Auth::user(),
+            ! empty($validated['work_group_id']) ? (int) $validated['work_group_id'] : null,
+            $validated['notes'] ?? null
+        );
+
+        $studentName = $spkl->student?->user?->name ?? 'Siswa';
+        $msg = $validated['action'] === 'verify'
+            ? "Shift presensi {$studentName} ({$updated->effective_shift_label}) berhasil dikonfirmasi sesuai."
+            : "Shift presensi {$studentName} dikoreksi ke {$updated->effective_shift_label} (status: ".strtoupper($updated->status).').';
+
+        return back()->with('success', $msg);
     }
 
     public function requests()

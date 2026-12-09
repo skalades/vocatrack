@@ -78,7 +78,7 @@ class StudentController extends Controller
         return $spkl;
     }
 
-    public function home(AnnouncementService $announcementService, AttendanceService $attendanceService)
+    public function home(AnnouncementService $announcementService, AttendanceService $attendanceService, JournalService $journalService)
     {
         $spkl = $this->getStudentPkl(false);
         $student = Auth::user()->student?->load('class.major');
@@ -86,6 +86,14 @@ class StudentController extends Controller
 
         $todayAttendance = null;
         $todayJournal = null;
+        $journalContext = [
+            'target_date' => $today,
+            'is_cross_day_session' => false,
+            'is_post_checkout_grace' => false,
+            'attendance' => null,
+            'shift_name' => null,
+            'shift_hours_label' => null,
+        ];
         $dayStatus = null;
         $stats = [
             'hadir' => 0,
@@ -103,9 +111,10 @@ class StudentController extends Controller
 
         if ($spkl) {
             $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
+            $journalContext = $journalService->resolveActiveJournalContext($spkl, $attendanceService);
 
             $todayJournal = Journal::where('student_pkl_id', $spkl->id)
-                ->forDate($today)
+                ->forDate($journalContext['target_date'])
                 ->first();
 
             $dayStatus = $attendanceService->getDayAttendanceStatus($spkl, null, $todayAttendance);
@@ -167,7 +176,7 @@ class StudentController extends Controller
         $leaderboardTeaser = app(StudentLeaderboardService::class)->getHomeTeaser($spkl);
 
         return view('student.home', compact(
-            'spkl', 'student', 'todayAttendance', 'todayJournal', 'stats', 'announcements', 'unreadAnnouncements',
+            'spkl', 'student', 'todayAttendance', 'todayJournal', 'journalContext', 'stats', 'announcements', 'unreadAnnouncements',
             'dayStatus', 'dayNumber', 'currentWeek', 'attendanceRate', 'completedJournalsCount', 'targetJournalsCount',
             'isPklStarted', 'hasApprovedFieldDuty', 'leaderboardTeaser'
         ));
@@ -193,9 +202,12 @@ class StudentController extends Controller
 
         if ($spkl) {
             $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
+            $attendanceJournalDate = $todayAttendance?->date
+                ? Carbon::parse($todayAttendance->date)->toDateString()
+                : $today;
 
             $todayJournal = Journal::where('student_pkl_id', $spkl->id)
-                ->forDate($today)
+                ->forDate($attendanceJournalDate)
                 ->first();
 
             $history = Attendance::where('student_pkl_id', $spkl->id)
@@ -257,6 +269,7 @@ class StudentController extends Controller
             'is_mocked' => ['nullable', 'boolean'],
             'photo' => ['nullable', 'string'], // base64 swafoto or empty in simulated test
             'reason' => ['nullable', 'string', 'max:255'],
+            'work_group_id' => ['nullable', 'integer'],
         ]);
 
         $school = $spkl->school;
@@ -302,6 +315,7 @@ class StudentController extends Controller
                 'is_mocked' => $request->boolean('is_mocked'),
                 'photo_path' => $photoPath,
                 'reason' => $request->reason,
+                'work_group_id' => $request->input('work_group_id'),
             ]);
 
             $statusText = match ($attendance->status) {
@@ -653,6 +667,15 @@ class StudentController extends Controller
         $journals = collect();
         $todayJournal = null;
         $todayAttendance = null;
+        $activeJournalDate = $today;
+        $journalContext = [
+            'target_date' => $today,
+            'is_cross_day_session' => false,
+            'is_post_checkout_grace' => false,
+            'attendance' => null,
+            'shift_name' => null,
+            'shift_hours_label' => null,
+        ];
         $statusCounts = [
             'all' => 0,
             'approved' => 0,
@@ -663,6 +686,8 @@ class StudentController extends Controller
 
         if ($spkl) {
             $todayAttendance = $attendanceService->findActiveAttendanceForDisplay($spkl);
+            $journalContext = $journalService->resolveActiveJournalContext($spkl, $attendanceService);
+            $activeJournalDate = $journalContext['target_date'];
 
             $query = Journal::with(['photos', 'approvals.approver', 'learningObjectives'])
                 ->where('student_pkl_id', $spkl->id);
@@ -704,7 +729,7 @@ class StudentController extends Controller
 
             $todayJournal = Journal::with(['photos', 'learningObjectives'])
                 ->where('student_pkl_id', $spkl->id)
-                ->forDate($today)
+                ->forDate($activeJournalDate)
                 ->first();
         }
 
@@ -719,7 +744,7 @@ class StudentController extends Controller
 
         $isPklStarted = (bool) ($spkl?->isAttendanceOpenForDate());
         $journalEligibility = ($spkl && $isPklStarted)
-            ? $journalService->evaluateStudentJournalEligibility($spkl, $today, $attendanceService)
+            ? $journalService->evaluateStudentJournalEligibility($spkl, $activeJournalDate, $attendanceService)
             : [
                 'allowed' => false,
                 'attendance' => $todayAttendance,
@@ -734,6 +759,8 @@ class StudentController extends Controller
             'journals',
             'todayJournal',
             'todayAttendance',
+            'journalContext',
+            'activeJournalDate',
             'statusCounts',
             'currentWeek',
             'weeklyDays',
@@ -814,6 +841,15 @@ class StudentController extends Controller
         $isDraft = $request->boolean('is_draft') || ($request->input('action_type') === 'draft');
         $status = $isDraft ? 'draft' : ($requiresIndustry ? 'submitted' : 'review_guru');
         $targetDate = Carbon::parse($request->date)->toDateString();
+
+        // Jika siswa mengisi jurnal setelah tengah malam saat shift malam kemarin masih aktif / masa tenggang
+        // (termasuk dari sinkronisasi offline PWA) tanpa presensi hari ini, ikat ke tanggal mulai shift kemarin.
+        if ($targetDate === Carbon::today()->toDateString()) {
+            $journalContext = $journalService->resolveActiveJournalContext($spkl, $attendanceService);
+            if ($journalContext['is_cross_day_session'] && $journalContext['target_date'] !== $targetDate) {
+                $targetDate = $journalContext['target_date'];
+            }
+        }
 
         $updateExisting = function (Journal $existing) use ($spkl, $targetDate, $request, $status, $requiresIndustry, $journalService, $attendanceService): Journal {
             $isRevision = $existing->status === 'revision';

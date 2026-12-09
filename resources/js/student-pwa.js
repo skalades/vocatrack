@@ -91,8 +91,10 @@ async function enqueueJournal(form) {
     const fd = new FormData(form);
     const photo = fd.getAll('photos[]').find((f) => f instanceof File && f.size > 0) || null;
     const rawCompressed = fd.getAll('compressed_photos[]').find((v) => typeof v === 'string' && v.startsWith('data:image/')) || null;
+    const learningObjectiveIds = fd.getAll('learning_objective_ids[]').map((v) => String(v).trim()).filter(Boolean);
 
-    const date = todayInAppTz();
+    const rawFormDate = String(fd.get('date') || '').trim();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(rawFormDate) ? rawFormDate : todayInAppTz();
     const existing = (await queueAll()).find((q) => q.date === date);
 
     return queuePut({
@@ -101,6 +103,7 @@ async function enqueueJournal(form) {
         date,
         activity_description: String(fd.get('activity_description') || ''),
         action_type: String(fd.get('action_type') || 'submit'),
+        learning_objective_ids: learningObjectiveIds.length > 0 ? learningObjectiveIds : (existing?.learning_objective_ids ?? []),
         photo: photo ? new Blob([await photo.arrayBuffer()], { type: photo.type }) : (existing?.photo ?? null),
         photoName: photo ? photo.name : (existing?.photoName ?? null),
         compressedPhoto: rawCompressed || (existing?.compressedPhoto ?? null),
@@ -123,6 +126,9 @@ async function postJournal(item, token) {
     fd.append('date', item.date);
     fd.append('activity_description', item.activity_description);
     fd.append('action_type', item.action_type);
+    if (Array.isArray(item.learning_objective_ids)) {
+        item.learning_objective_ids.forEach((loId) => fd.append('learning_objective_ids[]', String(loId)));
+    }
     if (item.compressedPhoto) {
         fd.append('compressed_photos[]', item.compressedPhoto);
     } else if (item.photo) {
@@ -342,7 +348,11 @@ function bindQueuePanelActions() {
         } else if (action === 'edit') {
             const item = (await queueAll()).find((q) => q.id === id);
             const textarea = document.getElementById('kegiatan-input');
+            const dateInput = document.getElementById('journal-date-input');
             if (item && textarea) {
+                if (dateInput && item.date) {
+                    dateInput.value = item.date;
+                }
                 textarea.value = item.activity_description;
                 textarea.dispatchEvent(new Event('input'));
                 textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -367,8 +377,14 @@ function bindJournalForm() {
     const textarea = document.getElementById('kegiatan-input');
     if (!form || !textarea || !USER_ID) return;
 
-    const key = draftKey(todayInAppTz());
-    const saved = safeStorage(() => localStorage.getItem(key));
+    const getActiveDraftKey = () => {
+        const rawDate = String(document.getElementById('journal-date-input')?.value || '').trim();
+        const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayInAppTz();
+        return draftKey(targetDate);
+    };
+
+    const initialKey = getActiveDraftKey();
+    const saved = safeStorage(() => localStorage.getItem(initialKey));
     if (saved && textarea.value.trim() === '') {
         textarea.value = saved;
         textarea.dispatchEvent(new Event('input'));
@@ -376,7 +392,7 @@ function bindJournalForm() {
     let timer;
     textarea.addEventListener('input', () => {
         clearTimeout(timer);
-        timer = setTimeout(() => safeStorage(() => localStorage.setItem(key, textarea.value)), 400);
+        timer = setTimeout(() => safeStorage(() => localStorage.setItem(getActiveDraftKey(), textarea.value)), 400);
     });
 
     const flash = safeStorage(() => sessionStorage.getItem('vt-journal-flash'));
@@ -394,9 +410,13 @@ function bindJournalForm() {
         if (submitBtn) submitBtn.disabled = true;
 
         const saveOffline = async () => {
+            const activeKey = getActiveDraftKey();
+            const originalDate = document.getElementById('journal-date-input')?.value || '';
             await enqueueJournal(form);
-            safeStorage(() => localStorage.removeItem(key));
+            safeStorage(() => localStorage.removeItem(activeKey));
             form.reset();
+            const dateInput = document.getElementById('journal-date-input');
+            if (dateInput && originalDate) dateInput.value = originalDate;
             textarea.value = '';
             textarea.dispatchEvent(new Event('input'));
             await renderQueueUi();
@@ -453,7 +473,7 @@ function bindJournalForm() {
             const isJson = (res.headers.get('Content-Type') || '').includes('application/json');
             if (res.ok && isJson) {
                 const data = await res.json();
-                safeStorage(() => localStorage.removeItem(key));
+                safeStorage(() => localStorage.removeItem(getActiveDraftKey()));
                 safeStorage(() => sessionStorage.setItem('vt-journal-flash', data.message || 'Jurnal tersimpan.'));
                 window.location.reload();
                 return;

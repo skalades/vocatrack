@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Assessment;
+use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\IncidentReport;
@@ -204,6 +205,37 @@ class TeacherController extends Controller
         }
 
         return back()->with('success', "Presensi {$spkl->student->user->name} tanggal {$dateFormatted} berhasil di-override menjadi ".strtoupper(str_replace('_', ' ', $attendance->status)).'.');
+    }
+
+    public function verifyShift(Request $request, Attendance $attendance, AttendanceService $attendanceService)
+    {
+        $teacher = $this->getTeacher();
+        $spkl = $attendance->studentPkl()->with(['student.user', 'company'])->firstOrFail();
+
+        if ((int) $spkl->teacher_id !== (int) $teacher->id) {
+            abort(403, 'Akses ditolak: Anda bukan guru pembimbing yang ditugaskan untuk siswa ini.');
+        }
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:verify,correct'],
+            'work_group_id' => ['required_if:action,correct', 'nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $updated = $attendanceService->verifyOrCorrectFlexibleShift(
+            $attendance,
+            $validated['action'],
+            Auth::user(),
+            ! empty($validated['work_group_id']) ? (int) $validated['work_group_id'] : null,
+            $validated['notes'] ?? null
+        );
+
+        $studentName = $spkl->student?->user?->name ?? 'Siswa';
+        $msg = $validated['action'] === 'verify'
+            ? "Shift presensi {$studentName} ({$updated->effective_shift_label}) berhasil dikonfirmasi sesuai."
+            : "Shift presensi {$studentName} dikoreksi ke {$updated->effective_shift_label} (status: ".strtoupper($updated->status).').';
+
+        return back()->with('success', $msg);
     }
 
     public function requests()

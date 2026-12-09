@@ -343,6 +343,129 @@ class JournalService
     }
 
     /**
+     * Masa tenggang (jam) setelah jam pulang shift lintas hari agar siswa yang baru check-out subuh
+     * masih dapat mengisi jurnal untuk tanggal mulai shift malam tersebut.
+     */
+    public const CROSS_DAY_JOURNAL_GRACE_HOURS = 12;
+
+    /**
+     * Resolusi konteks tanggal jurnal aktif siswa (mendukung shift malam lintas hari,
+     * baik saat shift masih berlangsung lewat tengah malam maupun masa tenggang setelah check-out subuh).
+     *
+     * @return array{
+     *     target_date: string,
+     *     is_cross_day_session: bool,
+     *     is_post_checkout_grace: bool,
+     *     attendance: ?Attendance,
+     *     shift_name: ?string,
+     *     shift_hours_label: ?string
+     * }
+     */
+    public function resolveActiveJournalContext(
+        StudentPkl $spkl,
+        ?AttendanceService $attendanceService = null,
+        ?Carbon $now = null
+    ): array {
+        $now = ($now ?? Carbon::now())->copy();
+        $todayStr = $now->toDateString();
+
+        $todayAttendance = Attendance::where('student_pkl_id', $spkl->id)
+            ->forDate($todayStr)
+            ->first();
+
+        if ($todayAttendance) {
+            return [
+                'target_date' => $todayStr,
+                'is_cross_day_session' => false,
+                'is_post_checkout_grace' => false,
+                'attendance' => $todayAttendance,
+                'shift_name' => $todayAttendance->effective_shift_label,
+                'shift_hours_label' => $this->formatAttendanceShiftHoursLabel($todayAttendance),
+            ];
+        }
+
+        $attendanceService ??= app(AttendanceService::class);
+        $scheduleService = app(StudentScheduleService::class);
+
+        $yesterday = $now->copy()->subDay()->startOfDay();
+        $yesterdayStr = $yesterday->toDateString();
+        $yesterdayAtt = Attendance::where('student_pkl_id', $spkl->id)
+            ->forDate($yesterdayStr)
+            ->first();
+
+        if ($yesterdayAtt && $yesterdayAtt->isPresentForJournal()) {
+            $yesterdayWorkHours = $yesterdayAtt->hasShiftSnapshot()
+                ? $yesterdayAtt->shift_work_hours_snapshot
+                : $scheduleService->resolveDaySchedule($spkl, $yesterday)['work_hours'];
+
+            $isYesterdayCrossDay = $scheduleService->isCrossDayWorkHours($yesterdayWorkHours);
+
+            if ($isYesterdayCrossDay) {
+                $yesterdayWindow = $scheduleService->computeShiftWindow($yesterday, $yesterdayWorkHours);
+                $hoursLabel = str_replace(':', '.', substr((string) ($yesterdayWorkHours['checkin_late'] ?? $yesterdayWorkHours['checkin_start'] ?? ''), 0, 5))
+                    .'–'
+                    .str_replace(':', '.', substr((string) ($yesterdayWorkHours['checkout_start'] ?? ''), 0, 5));
+
+                // Kasus 1: Shift malam kemarin masih aktif (belum check-out)
+                $activeDisplay = $attendanceService->findActiveAttendanceForDisplay($spkl, $now);
+                if ($activeDisplay && (int) $activeDisplay->id === (int) $yesterdayAtt->id) {
+                    return [
+                        'target_date' => $yesterdayStr,
+                        'is_cross_day_session' => true,
+                        'is_post_checkout_grace' => false,
+                        'attendance' => $yesterdayAtt,
+                        'shift_name' => $yesterdayAtt->effective_shift_label ?? 'Shift Malam',
+                        'shift_hours_label' => $hoursLabel,
+                    ];
+                }
+
+                // Kasus 2: Sudah check-out subuh tadi, jurnal shift malam kemarin belum terkirim (kosong/draft),
+                // dan masih dalam masa tenggang (12 jam setelah checkout_start shift kemarin)
+                $graceDeadline = $yesterdayWindow['checkout_start']->copy()->addHours(self::CROSS_DAY_JOURNAL_GRACE_HOURS);
+                if ($now->lessThanOrEqualTo($graceDeadline)) {
+                    $hasSubmittedYesterdayJournal = Journal::where('student_pkl_id', $spkl->id)
+                        ->forDate($yesterdayStr)
+                        ->where('status', '!=', 'draft')
+                        ->exists();
+
+                    if (! $hasSubmittedYesterdayJournal) {
+                        return [
+                            'target_date' => $yesterdayStr,
+                            'is_cross_day_session' => true,
+                            'is_post_checkout_grace' => ! empty($yesterdayAtt->checkout_time),
+                            'attendance' => $yesterdayAtt,
+                            'shift_name' => $yesterdayAtt->effective_shift_label ?? 'Shift Malam',
+                            'shift_hours_label' => $hoursLabel,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return [
+            'target_date' => $todayStr,
+            'is_cross_day_session' => false,
+            'is_post_checkout_grace' => false,
+            'attendance' => null,
+            'shift_name' => null,
+            'shift_hours_label' => null,
+        ];
+    }
+
+    protected function formatAttendanceShiftHoursLabel(?Attendance $attendance): ?string
+    {
+        if (! $attendance || ! $attendance->hasShiftSnapshot()) {
+            return null;
+        }
+
+        $h = $attendance->shift_work_hours_snapshot;
+
+        return str_replace(':', '.', substr((string) ($h['checkin_late'] ?? $h['checkin_start'] ?? ''), 0, 5))
+            .'–'
+            .str_replace(':', '.', substr((string) ($h['checkout_start'] ?? ''), 0, 5));
+    }
+
+    /**
      * Evaluasi apakah siswa berhak mengisi/mengirim jurnal pada tanggal tertentu
      * berdasarkan catatan presensi masuknya.
      *
@@ -358,12 +481,11 @@ class JournalService
             ->forDate($targetDate)
             ->first();
 
-        // Mendukung shift lintas hari yang check-in-nya dimulai kemarin dan masih aktif hari ini
+        // Mendukung shift lintas hari yang check-in-nya dimulai kemarin dan masih aktif/dalam masa tenggang hari ini
         if (! $attendance && $targetDate === $todayStr) {
-            $attendanceService ??= app(AttendanceService::class);
-            $activeDisplay = $attendanceService->findActiveAttendanceForDisplay($spkl);
-            if ($activeDisplay && $activeDisplay->isPresentForJournal()) {
-                $attendance = $activeDisplay;
+            $context = $this->resolveActiveJournalContext($spkl, $attendanceService);
+            if ($context['is_cross_day_session'] && $context['attendance'] && $context['attendance']->isPresentForJournal()) {
+                $attendance = $context['attendance'];
             }
         }
 

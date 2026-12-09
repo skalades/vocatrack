@@ -362,4 +362,42 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
 
         return back()->with('success', $message);
     }
+
+    /**
+     * Verifikasi atau koreksi shift fleksibel siswa oleh Admin Sekolah.
+     */
+    public function verifyShift(
+        Request $request,
+        Attendance $attendance,
+        AttendanceService $attendanceService
+    ) {
+        $schoolId = $this->getSchoolId();
+
+        if ((int) $attendance->school_id !== (int) $schoolId) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:verify,correct'],
+            'work_group_id' => ['required_if:action,correct', 'nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $spkl = $attendance->studentPkl()->with(['student.user', 'company'])->firstOrFail();
+
+        $updated = $attendanceService->verifyOrCorrectFlexibleShift(
+            $attendance,
+            $validated['action'],
+            Auth::user(),
+            ! empty($validated['work_group_id']) ? (int) $validated['work_group_id'] : null,
+            $validated['notes'] ?? null
+        );
+
+        $studentName = $spkl->student?->user?->name ?? 'Siswa';
+        $msg = $validated['action'] === 'verify'
+            ? "Shift presensi {$studentName} ({$updated->effective_shift_label}) berhasil dikonfirmasi sesuai."
+            : "Shift presensi {$studentName} dikoreksi ke {$updated->effective_shift_label} (status: ".strtoupper($updated->status).').';
+
+        return back()->with('success', $msg);
+    }
 }
