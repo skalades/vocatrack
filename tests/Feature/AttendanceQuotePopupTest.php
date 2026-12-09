@@ -231,7 +231,8 @@ class AttendanceQuotePopupTest extends TestCase
         $payload = $response->json('quote_popup');
         $gpCheckinPool = app(AttendanceQuoteService::class)->getPool('gp', 'checkin');
         $this->assertContains($payload['quote'], $gpCheckinPool);
-        $this->assertCount(5, $payload['alternates']);
+        $this->assertFalse($payload['is_simulator']);
+        $this->assertCount(0, $payload['alternates']);
     }
 
     public function test_late_checkin_returns_polite_sarcastic_checkin_late_quote(): void
@@ -331,7 +332,8 @@ class AttendanceQuotePopupTest extends TestCase
         $service = app(AttendanceQuoteService::class);
         $this->assertContains($payload['quote'], $service->getPool('gp', 'checkout'));
         $this->assertContains($payload['journal_reminder_quote'], $service->getPool('gp', 'journal_missing'));
-        $this->assertCount(5, $payload['journal_reminder_alternates']);
+        $this->assertFalse($payload['is_simulator']);
+        $this->assertCount(0, $payload['journal_reminder_alternates']);
     }
 
     public function test_checkout_when_journal_already_filled_returns_all_complete_quote(): void

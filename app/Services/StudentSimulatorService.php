@@ -418,33 +418,39 @@ class StudentSimulatorService
                 $attOnTime,
                 $spkl,
                 $name,
-                false
+                false,
+                true
             ),
             'checkin_late' => $quoteService->buildPopupPayload(
                 AttendanceQuoteService::EVENT_CHECKIN,
                 $attLate,
                 $spkl,
                 $name,
-                false
+                false,
+                true
             ),
             'pre_checkout' => $quoteService->buildPreCheckoutChoicePayload(
                 $attOnTime,
                 $spkl,
                 $name,
-                false
+                false,
+                null,
+                true
             ) ?? [],
             'checkout_missing_journal' => $quoteService->buildPopupPayload(
                 AttendanceQuoteService::EVENT_CHECKOUT,
                 $attOnTime,
                 $spkl,
                 $name,
-                false
+                false,
+                true
             ),
             'all_complete' => $quoteService->buildPopupPayload(
                 AttendanceQuoteService::EVENT_CHECKOUT,
                 $attOnTime,
                 $spkl,
                 $name,
+                true,
                 true
             ),
         ];

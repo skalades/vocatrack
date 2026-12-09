@@ -173,7 +173,8 @@ class AttendanceQuoteService
         ?StudentPkl $spkl,
         ?string $studentName = null,
         ?bool $hasJournalOverride = null,
-        ?string $targetJournalDate = null
+        ?string $targetJournalDate = null,
+        ?bool $isSimulatorOverride = null
     ): ?array {
         if (! $spkl || ! $attendance || $attendance->checkout_time || ! $attendance->isPresentForJournal()) {
             return null;
@@ -194,19 +195,25 @@ class AttendanceQuoteService
             return null;
         }
 
+        $isSimulator = $isSimulatorOverride ?? (bool) request()?->attributes?->get('is_admin_student_simulator', false);
+
         $spkl->loadMissing('student.class.major');
         $majorKey = $this->resolveMajorKey($spkl->student?->class?->major);
         $pack = $this->loadPack($majorKey);
 
-        [$picked, $alternates] = $this->pickWithoutMutatingSession($majorKey, self::CONDITION_JOURNAL_MISSING, 5);
+        [$picked, $alternates] = $this->pickWithoutMutatingSession(
+            $majorKey,
+            self::CONDITION_JOURNAL_MISSING,
+            $isSimulator ? 49 : 0
+        );
 
         $firstName = trim(explode(' ', trim((string) ($studentName ?? '')))[0] ?? '');
         $greetingName = $firstName !== '' ? $firstName : 'Sobat PKL';
-        $badgeName = (string) ($pack['badge_name'] ?? 'Pejuang PKL');
 
         return [
             'id' => sprintf('pre-checkout-%s-%d-%d', $majorKey, $attendance->id ?? 0, $picked['index']),
             'mode' => 'pre_checkout_choice',
+            'is_simulator' => $isSimulator,
             'event' => 'pre_checkout',
             'condition' => self::CONDITION_JOURNAL_MISSING,
             'major_key' => $majorKey,
@@ -218,7 +225,7 @@ class AttendanceQuoteService
             'quote' => $picked['quote'],
             'alternates' => $alternates,
             'title' => "Mau Presensi Pulang, {$greetingName}?",
-            'subtitle' => 'Pilih isi jurnal dulu atau langsung lanjut presensi pulang.',
+            'subtitle' => null,
             'status' => (string) $attendance->status,
             'is_late' => false,
             'is_all_complete' => false,
@@ -247,8 +254,11 @@ class AttendanceQuoteService
         Attendance $attendance,
         StudentPkl $spkl,
         ?string $studentName = null,
-        ?bool $hasJournalOverride = null
+        ?bool $hasJournalOverride = null,
+        ?bool $isSimulatorOverride = null
     ): array {
+        $isSimulator = $isSimulatorOverride ?? (bool) request()?->attributes?->get('is_admin_student_simulator', false);
+
         $spkl->loadMissing('student.class.major');
         $major = $spkl->student?->class?->major;
         $majorKey = $this->resolveMajorKey($major);
@@ -287,12 +297,13 @@ class AttendanceQuoteService
             }
         }
 
-        [$pickedPrimary, $primaryAlternates] = $this->pickWithSessionHistory($majorKey, $primaryCondition, 5);
+        $altCount = $isSimulator ? 49 : 0;
+        [$pickedPrimary, $primaryAlternates] = $this->pickWithSessionHistory($majorKey, $primaryCondition, $altCount);
 
         $journalMissingQuote = null;
         $journalMissingAlternates = [];
         if ($needsJournalReminder) {
-            [$pickedMissing, $missingAlts] = $this->pickWithSessionHistory($majorKey, self::CONDITION_JOURNAL_MISSING, 5);
+            [$pickedMissing, $missingAlts] = $this->pickWithSessionHistory($majorKey, self::CONDITION_JOURNAL_MISSING, $altCount);
             $journalMissingQuote = $pickedMissing['quote'];
             $journalMissingAlternates = array_map(
                 static fn (array $item): string => $item['quote'],
@@ -321,13 +332,6 @@ class AttendanceQuoteService
             default => "Presensi Masuk Aman, {$greetingName}!",
         };
 
-        $subtitle = match ($primaryCondition) {
-            self::CONDITION_ALL_COMPLETE => 'Absen masuk, jurnal harian, dan absen pulang sudah tuntas semua.',
-            self::CONDITION_CHECKOUT => "Terima kasih atas kerja kerasmu hari ini, {$greetingName}.",
-            self::CONDITION_CHECKIN_LATE => 'Status hari ini terlambat, besok berangkat lebih pagi ya.',
-            default => 'Selamat menjalani kegiatan PKL hari ini.',
-        };
-
         $ctaGroup = $isAllComplete
             ? 'all_complete'
             : ($isCheckoutEvent ? 'checkout' : ($isLate ? 'checkin_late' : 'checkin'));
@@ -339,6 +343,7 @@ class AttendanceQuoteService
         return [
             'id' => sprintf('%s-%s-%d-%d', $majorKey, $primaryCondition, $attendance->id ?? 0, $pickedPrimary['index']),
             'mode' => 'post_attendance',
+            'is_simulator' => $isSimulator,
             'event' => $isCheckoutEvent ? self::EVENT_CHECKOUT : self::EVENT_CHECKIN,
             'condition' => $primaryCondition,
             'major_key' => $majorKey,
@@ -350,7 +355,7 @@ class AttendanceQuoteService
             'quote' => $pickedPrimary['quote'],
             'alternates' => $primaryAlternates,
             'title' => $title,
-            'subtitle' => $subtitle,
+            'subtitle' => null,
             'cta_label' => $needsJournalReminder ? 'Nanti Dulu, Tutup' : $defaultCta,
             'status' => (string) $attendance->status,
             'is_late' => $isLate,

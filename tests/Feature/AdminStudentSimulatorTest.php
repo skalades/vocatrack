@@ -187,7 +187,10 @@ class AdminStudentSimulatorTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('quote_popup.major_key', 'dkv')
             ->assertJsonPath('quote_popup.condition', 'checkin_late')
-            ->assertJsonPath('quote_popup.is_late', true);
+            ->assertJsonPath('quote_popup.is_late', true)
+            ->assertJsonPath('quote_popup.is_simulator', true);
+
+        $this->assertCount(49, $checkinResp->json('quote_popup.alternates'));
 
         $dkvLateQuotes = app(AttendanceQuoteService::class)->getPool('dkv', 'checkin_late');
         $this->assertContains($checkinResp->json('quote_popup.quote'), $dkvLateQuotes);

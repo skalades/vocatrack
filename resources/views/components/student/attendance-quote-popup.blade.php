@@ -29,15 +29,10 @@
                 <circle cx="140" cy="44" r="96" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
             </svg>
 
-            <div class="relative z-10 flex items-start justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                    <h3 id="quote-modal-title" class="font-space font-bold text-[18px] leading-snug text-white">
-                        Presensi Tercatat
-                    </h3>
-                    <p id="quote-modal-subtitle" class="text-xs text-[#B7CEC5] mt-1 leading-relaxed">
-                        Selamat menjalani kegiatan PKL hari ini.
-                    </p>
-                </div>
+            <div class="relative z-10 flex items-center justify-between gap-3">
+                <h3 id="quote-modal-title" class="font-space font-bold text-[18px] leading-snug text-white min-w-0 flex-1">
+                    Presensi Tercatat
+                </h3>
 
                 <button type="button"
                         onclick="window.closeAttendanceQuotePopup()"
@@ -96,6 +91,23 @@
                 <blockquote id="quote-modal-text"
                             class="relative z-10 text-[13.5px] font-bold text-[#0B2B25] leading-relaxed pr-2">
                 </blockquote>
+
+                <!-- Tombol Quotes Berikutnya (HANYA muncul pada Mode Simulator Admin, tersembunyi untuk Siswa Asli) -->
+                <div id="quote-simulator-next-bar"
+                     class="hidden relative z-10 mt-3 pt-2.5 border-t border-[#E2ECD9] items-center justify-between gap-2">
+                    <span id="quote-simulator-counter"
+                          class="text-[10.5px] font-bold text-[#5A6B65] tabular-nums">
+                        Simulator · 1/50
+                    </span>
+                    <button type="button"
+                            onclick="window.nextSimulatorAttendanceQuote()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white hover:bg-[#EAF5DE] border border-[#CFE0C5] text-[#0B2B25] text-[11px] font-extrabold active:scale-95 transition-all cursor-pointer">
+                        <span>Quotes Berikutnya</span>
+                        <svg class="w-3.5 h-3.5 text-[#0F7A66]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <!-- Journal Missing Secondary Reminder Card (Khusus Pasca Pulang Bila Jurnal Masih Kosong) -->
@@ -153,6 +165,10 @@
     const SERVER_PAYLOAD = @js($initialPayload);
     const PRE_CHECKOUT_PAYLOAD = @js($preCheckoutPayload);
 
+    let simPlaylist = [];
+    let simReminderPlaylist = [];
+    let simCursor = 0;
+
     function renderQuoteText(quote) {
         const el = document.getElementById('quote-modal-text');
         if (!el) return;
@@ -167,6 +183,23 @@
         el.textContent = clean !== '' ? `“${clean}”` : '';
     }
 
+    function updateSimCounter() {
+        const el = document.getElementById('quote-simulator-counter');
+        if (!el || simPlaylist.length === 0) return;
+        el.textContent = `Simulator · ${simCursor + 1}/${simPlaylist.length}`;
+    }
+
+    window.nextSimulatorAttendanceQuote = function () {
+        if (!simPlaylist || simPlaylist.length <= 1) return;
+        simCursor = (simCursor + 1) % simPlaylist.length;
+        renderQuoteText(simPlaylist[simCursor]);
+        updateSimCounter();
+
+        if (simReminderPlaylist.length > 1) {
+            renderReminderQuote(simReminderPlaylist[simCursor % simReminderPlaylist.length]);
+        }
+    };
+
     window.openAttendanceQuotePopup = function (payload) {
         if (!payload || !payload.quote) {
             return;
@@ -178,7 +211,6 @@
         if (!modal || !backdrop || !panel) return;
 
         const titleEl = document.getElementById('quote-modal-title');
-        const subtitleEl = document.getElementById('quote-modal-subtitle');
         const completeBanner = document.getElementById('quote-complete-banner');
         const lateBanner = document.getElementById('quote-late-banner');
         const preCheckoutBanner = document.getElementById('quote-precheckout-banner');
@@ -196,9 +228,34 @@
         const needsJournal = Boolean(payload.needs_journal_reminder);
 
         if (titleEl) titleEl.textContent = payload.title || 'Presensi Tercatat';
-        if (subtitleEl) subtitleEl.textContent = payload.subtitle || 'Selamat menjalani kegiatan PKL hari ini.';
 
-        renderQuoteText(payload.quote);
+        const isSimulatorMode = Boolean(payload.is_simulator);
+        simPlaylist = [payload.quote];
+        if (isSimulatorMode && Array.isArray(payload.alternates)) {
+            payload.alternates.forEach((item) => {
+                if (item && item.quote) simPlaylist.push(item.quote);
+            });
+        }
+        simReminderPlaylist = [];
+        if (payload.journal_reminder_quote) {
+            simReminderPlaylist.push(payload.journal_reminder_quote);
+        }
+        if (isSimulatorMode && Array.isArray(payload.journal_reminder_alternates)) {
+            payload.journal_reminder_alternates.forEach((q) => {
+                if (q) simReminderPlaylist.push(q);
+            });
+        }
+        simCursor = 0;
+
+        renderQuoteText(simPlaylist[0]);
+
+        const simBar = document.getElementById('quote-simulator-next-bar');
+        if (simBar) {
+            const showSimNext = isSimulatorMode && simPlaylist.length > 1;
+            simBar.classList.toggle('hidden', !showSimNext);
+            simBar.classList.toggle('flex', showSimNext);
+            if (showSimNext) updateSimCounter();
+        }
 
         if (completeBanner) {
             completeBanner.classList.toggle('hidden', !isAllComplete || isPreCheckoutChoice);
