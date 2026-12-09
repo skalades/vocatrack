@@ -137,10 +137,17 @@ export function initPwaCore(options = {}) {
     }
 
     // -----------------------------------------------------------------------
-    // CSRF Auto-Refresh (mencegah error 419 saat PWA lama di background)
+    // CSRF Auto-Refresh & Pre-Submit Guard (mencegah error 419 di iOS/PWA)
     // -----------------------------------------------------------------------
 
+    const CSRF_BG_REFRESH_MS = 2 * 60 * 1000;
+    const CSRF_HIDDEN_REFRESH_MS = 60 * 1000;
+    const CSRF_FORM_STALE_MS = 10 * 60 * 1000;
+
     let lastCsrfRefreshAt = Date.now();
+    let hiddenAt = null;
+    let csrfStale = false;
+    let csrfRefreshPromise = null;
 
     function applyCsrfToken(token) {
         if (!token) return;
@@ -149,26 +156,104 @@ export function initPwaCore(options = {}) {
             input.value = token;
         });
         lastCsrfRefreshAt = Date.now();
+        csrfStale = false;
     }
 
-    async function refreshCsrfToken() {
+    async function refreshCsrfToken({ timeoutMs = 4000 } = {}) {
         if (!navigator.onLine) return csrfToken();
+        if (csrfRefreshPromise) return csrfRefreshPromise;
+
+        csrfRefreshPromise = (async () => {
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+            try {
+                const res = await fetch('/csrf-token', {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    ...(controller ? { signal: controller.signal } : {}),
+                });
+                if (!res.ok) return csrfToken();
+                const data = await res.json().catch(() => null);
+                if (data?.token) {
+                    applyCsrfToken(data.token);
+                    return data.token;
+                }
+            } catch (e) {
+                // abaikan kegagalan jaringan sementara
+            } finally {
+                if (timer) clearTimeout(timer);
+                csrfRefreshPromise = null;
+            }
+            return csrfToken();
+        })();
+
+        return csrfRefreshPromise;
+    }
+
+    function detectCachedPageLoad() {
         try {
-            const res = await fetch('/csrf-token', {
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-            if (!res.ok) return csrfToken();
-            const data = await res.json().catch(() => null);
-            if (data?.token) {
-                applyCsrfToken(data.token);
-                return data.token;
+            const nav = performance.getEntriesByType?.('navigation')?.[0];
+            if (nav && (nav.transferSize === 0 || nav.type === 'back_forward')) {
+                csrfStale = true;
+                refreshCsrfToken();
             }
         } catch (e) {
-            // abaikan kegagalan jaringan sementara
+            // abaikan bila PerformanceNavigationTiming tidak tersedia
         }
-        return csrfToken();
+    }
+
+    function bindCsrfFormGuard() {
+        document.addEventListener('submit', async (e) => {
+            if (e.defaultPrevented || !navigator.onLine) return;
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+
+            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+            if (method === 'GET') return;
+            if (form.dataset.vtCsrfReady === '1') return;
+
+            const action = form.getAttribute('action') || '';
+            if (/\/(logout|impersonate\/leave)$/.test(action)) return;
+
+            const tokenInput = form.querySelector('input[name="_token"]');
+            if (!tokenInput) return;
+
+            const needsRefresh = csrfStale
+                || Boolean(csrfRefreshPromise)
+                || (Date.now() - lastCsrfRefreshAt > CSRF_FORM_STALE_MS);
+
+            if (!needsRefresh) return;
+
+            e.preventDefault();
+            const submitter = e.submitter instanceof HTMLElement ? e.submitter : null;
+            const wasDisabled = submitter && 'disabled' in submitter ? Boolean(submitter.disabled) : false;
+            if (submitter && 'disabled' in submitter) {
+                submitter.disabled = true;
+            }
+
+            try {
+                const freshToken = await refreshCsrfToken({ timeoutMs: 3500 });
+                if (freshToken) {
+                    tokenInput.value = freshToken;
+                }
+            } finally {
+                if (submitter && 'disabled' in submitter) {
+                    submitter.disabled = wasDisabled;
+                }
+            }
+
+            form.dataset.vtCsrfReady = '1';
+            try {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit(submitter || undefined);
+                } else {
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            } finally {
+                setTimeout(() => { delete form.dataset.vtCsrfReady; }, 0);
+            }
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -717,14 +802,39 @@ export function initPwaCore(options = {}) {
 
     registerServiceWorker();
     bindCacheToUser();
+    bindCsrfFormGuard();
+    detectCachedPageLoad();
     bindInstallPrompt();
     syncPwaCardState();
     syncPushUiState();
     syncExistingPushSubscription();
 
+    // iOS Safari bfcache: halaman dipulihkan dari snapshot memori dengan CSRF token lama
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            csrfStale = true;
+            refreshCsrfToken();
+            syncPushUiState();
+            options.onVisible?.();
+        }
+    });
+
+    window.addEventListener('online', () => {
+        if (csrfStale || Date.now() - lastCsrfRefreshAt > CSRF_BG_REFRESH_MS) {
+            refreshCsrfToken();
+        }
+    });
+
     document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+            return;
+        }
         if (document.visibilityState === 'visible') {
-            if (navigator.onLine && Date.now() - lastCsrfRefreshAt > 5 * 60 * 1000) {
+            const hiddenDuration = hiddenAt ? (Date.now() - hiddenAt) : 0;
+            hiddenAt = null;
+            if (navigator.onLine && (csrfStale || hiddenDuration > CSRF_HIDDEN_REFRESH_MS || Date.now() - lastCsrfRefreshAt > CSRF_BG_REFRESH_MS)) {
+                csrfStale = true;
                 refreshCsrfToken();
             }
             syncPushUiState();

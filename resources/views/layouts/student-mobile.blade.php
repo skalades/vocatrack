@@ -60,6 +60,8 @@
 
     @php
         $isImmersiveCapture = trim($__env->yieldContent('immersive_camera_mode')) === '1';
+        $usesCustomHeroHeader = request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']);
+        $hasFlashBanner = session('success') || session('error') || (isset($errors) && $errors->any());
     @endphp
 
     <!-- Mobile App Container (Viewport 390px - 420px, Centered on desktop) -->
@@ -86,7 +88,7 @@
         @endif
 
         <!-- Sticky Generic Header for Secondary Pages (Profile, Announcements, Incidents) -->
-        @if(!request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']))
+        @if(!$usesCustomHeroHeader)
             <header class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-forest text-white shadow-sm">
                 <div class="flex items-center space-x-3">
                     <a href="{{ route('student.home') }}" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
@@ -123,44 +125,65 @@
             </header>
         @endif
 
-        @unless($isImmersiveCapture)
-            <!-- Flash Messages -->
-            @if(session('success'))
-                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between shadow-2xs z-30">
-                    <div class="flex items-center space-x-2.5">
-                        <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                        </span>
-                        <span class="font-bold">{{ session('success') }}</span>
-                    </div>
-                </div>
-            @endif
-            
-            @if(session('error'))
-                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-center justify-between shadow-2xs z-30">
-                    <div class="flex items-center space-x-2.5">
-                        <span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </span>
-                        <span class="font-bold">{{ session('error') }}</span>
-                    </div>
-                </div>
-            @endif
-
-            @if(isset($errors) && $errors->any())
-                <div class="mx-4 mt-3 p-3.5 text-xs rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1 shadow-2xs z-30">
-                    @foreach($errors->all() as $err)
-                        <div class="flex items-center space-x-2 font-semibold">
-                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                            <span>{{ $err }}</span>
+        @if(!$isImmersiveCapture && $hasFlashBanner)
+            <!-- Flash Messages (overlay melayang di halaman hero header agar tidak mendorong header hijau ke bawah) -->
+            <div data-flash-stack
+                 class="{{ $usesCustomHeroHeader ? 'fixed left-1/2 -translate-x-1/2 z-[65] w-[calc(100%-32px)] max-w-[388px] space-y-2 pointer-events-none' : 'mx-4 mt-3 space-y-2 z-30' }}"
+                 @if($usesCustomHeroHeader) style="top: max(12px, env(safe-area-inset-top));" @endif>
+                @if(session('success'))
+                    <div data-flash-item role="status"
+                         class="pointer-events-auto p-3.5 text-xs rounded-2xl bg-emerald-50/95 border border-emerald-200 text-emerald-900 flex items-start justify-between gap-2.5 {{ $usesCustomHeroHeader ? 'shadow-lg backdrop-blur-md' : 'shadow-2xs' }}">
+                        <div class="flex items-start space-x-2.5 min-w-0">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <span class="font-bold leading-snug">{{ session('success') }}</span>
                         </div>
-                    @endforeach
-                </div>
-            @endif
-        @endunless
+                        <button type="button" onclick="this.closest('[data-flash-item]')?.remove()" aria-label="Tutup notifikasi"
+                                class="w-6 h-6 rounded-full text-emerald-700/70 hover:text-emerald-900 hover:bg-emerald-100 flex items-center justify-center shrink-0 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                @endif
+
+                @if(session('error'))
+                    <div data-flash-item role="alert"
+                         class="pointer-events-auto p-3.5 text-xs rounded-2xl bg-rose-50/95 border border-rose-200 text-rose-900 flex items-start justify-between gap-2.5 {{ $usesCustomHeroHeader ? 'shadow-lg backdrop-blur-md' : 'shadow-2xs' }}">
+                        <div class="flex items-start space-x-2.5 min-w-0">
+                            <span class="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                            <span class="font-bold leading-snug">{{ session('error') }}</span>
+                        </div>
+                        <button type="button" onclick="this.closest('[data-flash-item]')?.remove()" aria-label="Tutup notifikasi"
+                                class="w-6 h-6 rounded-full text-rose-700/70 hover:text-rose-900 hover:bg-rose-100 flex items-center justify-center shrink-0 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                @endif
+
+                @if(isset($errors) && $errors->any())
+                    <div data-flash-item role="alert"
+                         class="pointer-events-auto p-3.5 text-xs rounded-2xl bg-rose-50/95 border border-rose-200 text-rose-900 flex items-start justify-between gap-2.5 {{ $usesCustomHeroHeader ? 'shadow-lg backdrop-blur-md' : 'shadow-2xs' }}">
+                        <div class="space-y-1 min-w-0">
+                            @foreach($errors->all() as $err)
+                                <div class="flex items-center space-x-2 font-semibold leading-snug">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                                    <span>{{ $err }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                        <button type="button" onclick="this.closest('[data-flash-item]')?.remove()" aria-label="Tutup notifikasi"
+                                class="w-6 h-6 rounded-full text-rose-700/70 hover:text-rose-900 hover:bg-rose-100 flex items-center justify-center shrink-0 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                @endif
+            </div>
+        @endif
 
         <!-- Main Content Area -->
-        <main class="flex-1 {{ request()->routeIs(['student.home', 'student.attendance', 'student.journals', 'student.messages', 'student.leaderboard']) ? '' : 'px-4 pt-4 pb-6' }}">
+        <main class="flex-1 {{ $usesCustomHeroHeader ? '' : 'px-4 pt-4 pb-6' }}">
             @yield('content')
         </main>
 

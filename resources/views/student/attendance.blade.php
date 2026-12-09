@@ -1024,17 +1024,30 @@
 
         // Submit via AJAX agar kamera tidak reload penuh & kegagalan wajah tampil di bottom-sheet modern
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const response = await fetch(form.action, {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
-                },
-                body: new FormData(form),
-                credentials: 'same-origin',
-            });
+            const postPresensi = async (tokenOverride = null) => {
+                const token = tokenOverride || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const formData = new FormData(form);
+                if (token) formData.set('_token', token);
+                return fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        ...(token ? { 'X-CSRF-TOKEN': token } : {}),
+                    },
+                    body: formData,
+                    credentials: 'same-origin',
+                });
+            };
+
+            let response = await postPresensi();
+
+            if (response.status === 419 && window.VokaTrackPwa?.refreshCsrfToken) {
+                const freshToken = await window.VokaTrackPwa.refreshCsrfToken();
+                if (freshToken) {
+                    response = await postPresensi(freshToken);
+                }
+            }
 
             if (response.status === 419) {
                 window.location.reload();

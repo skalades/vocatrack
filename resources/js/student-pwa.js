@@ -414,18 +414,37 @@ function bindJournalForm() {
                 return;
             }
 
-            let res;
-            try {
+            const submitFormOnce = async (tokenOverride = null) => {
+                const fd = new FormData(form);
+                if (tokenOverride) fd.set('_token', tokenOverride);
                 const controller = new AbortController();
                 const t = setTimeout(() => controller.abort(), SYNC_TIMEOUT_MS);
-                res = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    signal: controller.signal,
-                });
-                clearTimeout(t);
+                try {
+                    return await fetch(form.action, {
+                        method: 'POST',
+                        body: fd,
+                        credentials: 'same-origin',
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            ...(tokenOverride ? { 'X-CSRF-TOKEN': tokenOverride } : {}),
+                        },
+                        signal: controller.signal,
+                    });
+                } finally {
+                    clearTimeout(t);
+                }
+            };
+
+            let res;
+            try {
+                res = await submitFormOnce();
+                if (res.status === 419 && core) {
+                    const freshToken = await core.refreshCsrfToken();
+                    if (freshToken) {
+                        res = await submitFormOnce(freshToken);
+                    }
+                }
             } catch (networkError) {
                 await saveOffline();
                 return;

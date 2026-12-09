@@ -267,4 +267,30 @@ class StudentPwaOfflineSyncTest extends TestCase
         $this->assertSame(419, $jsonResponse->getStatusCode());
         $this->assertStringContainsString('"csrf_expired":true', $jsonResponse->getContent());
     }
+
+    public function test_student_flash_banner_floats_on_hero_pages_and_flows_on_secondary_pages(): void
+    {
+        $errorMessage = 'Token keamanan formulir diperbarui karena halaman lama terbuka. Silakan kirim ulang.';
+
+        $homeHtml = $this->actingAs($this->studentUser)
+            ->withSession(['error' => $errorMessage])
+            ->get(route('student.home'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('data-flash-stack', $homeHtml);
+        $this->assertStringContainsString('fixed left-1/2 -translate-x-1/2 z-[65]', $homeHtml);
+        $this->assertStringContainsString($errorMessage, $homeHtml);
+        $this->assertStringContainsString('aria-label="Tutup notifikasi"', $homeHtml);
+
+        $profileHtml = $this->actingAs($this->studentUser)
+            ->withSession(['error' => $errorMessage])
+            ->get(route('student.profile'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('data-flash-stack', $profileHtml);
+        $this->assertStringNotContainsString('fixed left-1/2 -translate-x-1/2 z-[65]', $profileHtml);
+        $this->assertStringContainsString($errorMessage, $profileHtml);
+    }
 }
