@@ -209,7 +209,7 @@ class StudentJournalAttendanceGuardTest extends TestCase
                 'student_pkl_id' => $this->spkl->id,
                 'date' => $date,
                 'status' => $status,
-                'checkin_time' => in_array($status, ['hadir', 'terlambat'], true) ? '07:45:00' : null,
+                'checkin_time' => '07:45:00',
             ]);
 
             $response = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
@@ -226,6 +226,25 @@ class StudentJournalAttendanceGuardTest extends TestCase
                 "Journal harus tersimpan untuk status presensi {$status}"
             );
         }
+
+        // Dinas Luar tanpa check-in aktual tetap ditolak mengisi jurnal
+        $uncheckedDate = Carbon::today()->subDays(6)->toDateString();
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => $uncheckedDate,
+            'status' => 'dinas_luar',
+            'checkin_time' => null,
+        ]);
+
+        $blockedRes = $this->actingAs($this->studentUser)->post(route('student.journal.store'), [
+            'date' => $uncheckedDate,
+            'activity_description' => $this->validDescription(),
+            'compressed_photos' => $this->dummyPhotoPayload(),
+            'action_type' => 'submit',
+        ]);
+        $blockedRes->assertSessionHasErrors(['attendance']);
+        $this->assertFalse(Journal::where('student_pkl_id', $this->spkl->id)->forDate($uncheckedDate)->exists());
     }
 
     public function test_student_can_revise_previous_revision_journal_without_today_checkin(): void

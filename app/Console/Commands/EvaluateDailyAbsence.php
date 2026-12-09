@@ -131,11 +131,12 @@ class EvaluateDailyAbsence extends Command
     }
 
     /**
-     * Catat izin/sakit dari pengajuan yang disetujui atau tandai alfa. Mengembalikan 1 jika alfa, 0 jika izin.
+     * Catat izin/sakit dari pengajuan yang disetujui atau tandai alfa.
+     * Dinas Luar / Luar Kantor TIDAK membebaskan siswa dari presensi masuk: jika tidak check-in sampai akhir hari, tetap tercatat Alfa.
      */
     protected function recordAbsenceOrLeave(StudentPkl $spkl, string $dateString, ?AttendanceRequest $approvedRequest): int
     {
-        if ($approvedRequest) {
+        if ($approvedRequest && in_array($approvedRequest->type, AttendanceRequest::LEAVE_TYPES, true)) {
             Attendance::create([
                 'school_id' => $spkl->school_id,
                 'student_pkl_id' => $spkl->id,
@@ -152,11 +153,16 @@ class EvaluateDailyAbsence extends Command
             return 0;
         }
 
+        $alfaNotes = ($approvedRequest && in_array($approvedRequest->type, AttendanceRequest::FIELD_DUTY_TYPES, true))
+            ? 'Alfa: Tidak melakukan presensi masuk pada jadwal '.str_replace('_', ' ', $approvedRequest->type)
+            : null;
+
         Attendance::create([
             'school_id' => $spkl->school_id,
             'student_pkl_id' => $spkl->id,
             'date' => $dateString,
             'status' => 'alfa',
+            'checkout_notes' => $alfaNotes,
         ]);
 
         return 1;

@@ -126,7 +126,9 @@ class StudentController extends Controller
             $monthAttendances = Attendance::where('student_pkl_id', $spkl->id)
                 ->whereDate('date', '>=', $monthStart->toDateString())
                 ->whereDate('date', '<=', $monthEnd->toDateString())
-                ->get();
+                ->get()
+                ->reject(fn (Attendance $a) => $a->isFutureScheduled())
+                ->values();
 
             $scheduleService = app(StudentScheduleService::class);
             $rangePreload = $scheduleService->preloadForRange(collect([$spkl]), $monthStart, $monthEnd);
@@ -581,6 +583,53 @@ class StudentController extends Controller
             'reason.min' => 'Alasan permohonan minimal 10 karakter.',
             'attachment.max' => 'Ukuran berkas lampiran tidak boleh lebih dari 15 MB.',
         ]);
+
+        $spkl->loadMissing(['company', 'pklPeriod']);
+        $reqStart = Carbon::parse($request->start_date)->startOfDay();
+        $reqEnd = Carbon::parse($request->end_date)->startOfDay();
+        $today = Carbon::today()->startOfDay();
+        $maxAdvanceDate = $today->copy()->addDays(AttendanceRequest::MAX_ADVANCE_DAYS);
+        $spanDays = (int) $reqStart->diffInDays($reqEnd) + 1;
+        $maxSpanForType = AttendanceRequest::maxSpanDaysForType($request->type);
+        $isFieldDutyType = in_array($request->type, AttendanceRequest::FIELD_DUTY_TYPES, true);
+        $typeLabel = $isFieldDutyType ? 'Dinas Luar / Luar Kantor' : 'Izin / Sakit';
+
+        if ($reqStart->gt($maxAdvanceDate)) {
+            return back()->withErrors([
+                'start_date' => 'Peringatan: Tanggal mulai pengajuan maksimal hanya bisa dipilih sampai '.AttendanceRequest::MAX_ADVANCE_DAYS.' hari ke depan ('.$maxAdvanceDate->format('d/m/Y').').',
+            ])->withInput();
+        }
+
+        if ($reqEnd->gt($maxAdvanceDate)) {
+            return back()->withErrors([
+                'end_date' => 'Peringatan: Tanggal pengajuan maksimal hanya bisa dipilih sampai '.AttendanceRequest::MAX_ADVANCE_DAYS.' hari ke depan ('.$maxAdvanceDate->format('d/m/Y').').',
+            ])->withInput();
+        }
+
+        if ($spanDays > $maxSpanForType) {
+            $extraHint = $isFieldDutyType
+                ? ' Setelah masa Dinas Luar berakhir, presensi kembali ke pengaturan radius awal kecuali Anda mengajukan kembali.'
+                : '';
+
+            return back()->withErrors([
+                'end_date' => "Peringatan: Durasi pengajuan {$typeLabel} maksimal {$maxSpanForType} hari (Anda memilih {$spanDays} hari).{$extraHint}",
+            ])->withInput();
+        }
+
+        $effectiveStart = $spkl->effective_start_date?->copy()->startOfDay();
+        $effectiveEnd = $spkl->effective_end_date?->copy()->startOfDay();
+
+        if ($effectiveStart && $reqStart->lt($effectiveStart)) {
+            return back()->withErrors([
+                'start_date' => 'Tanggal mulai permohonan tidak boleh sebelum periode PKL dimulai ('.$effectiveStart->format('d/m/Y').').',
+            ])->withInput();
+        }
+
+        if ($effectiveEnd && $reqEnd->gt($effectiveEnd)) {
+            return back()->withErrors([
+                'end_date' => 'Tanggal selesai permohonan tidak boleh melewati batas akhir periode PKL ('.$effectiveEnd->format('d/m/Y').').',
+            ])->withInput();
+        }
 
         $attachmentPath = null;
         $compression = app(ImageCompressionService::class);

@@ -445,9 +445,13 @@ class AdminAttendanceMonitoringService
             ? $attendance->shift_work_hours_snapshot
             : ($schedule['work_hours'] ?? null);
 
-        $isLeaveStatus = $attendance && in_array($attendance->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
+        $isLeaveStatus = $attendance && in_array($attendance->status, AttendanceRequest::LEAVE_TYPES, true);
         $hasNoWorkingAttendance = ! $attendance || $attendance->status === 'alfa';
-        $isApprovedLeave = $isLeaveStatus || ($hasNoWorkingAttendance && $approvedRequest !== null);
+        $isApprovedLeave = $isLeaveStatus || (
+            $hasNoWorkingAttendance
+            && $approvedRequest !== null
+            && in_array($approvedRequest->type, AttendanceRequest::LEAVE_TYPES, true)
+        );
         $isPendingLeave = ! $isApprovedLeave && $hasNoWorkingAttendance && $pendingLeaveRequest !== null;
         $isFlexibleRandomOff = ! $attendance && ! $isApprovedLeave && ! $isPendingLeave && (bool) ($company?->shouldSkipAutoAlfa() ?? false);
 
@@ -474,11 +478,17 @@ class AdminAttendanceMonitoringService
 
         $isExempt = $exemptReason !== null;
 
-        $missingCheckin = ! $isExempt && (! $attendance || $attendance->status === 'alfa');
+        $hasValidCheckin = $attendance && (
+            ! empty($attendance->checkin_time)
+            || $attendance->isCheckinOverridden()
+            || in_array($attendance->status, ['hadir', 'terlambat'], true)
+        );
+        $missingCheckin = ! $isExempt && (! $attendance || $attendance->status === 'alfa' || ! $hasValidCheckin);
         $hasValidCheckout = $attendance && ! empty($attendance->checkout_time) && $attendance->checkout_time !== '00:00:00';
         $missingCheckout = ! $isExempt
             && $attendance
-            && in_array($attendance->status, ['hadir', 'terlambat'], true)
+            && $hasValidCheckin
+            && $attendance->isPresentForJournal()
             && ! $hasValidCheckout;
         $missingJournal = ! $isExempt && ! $journal;
 
@@ -522,13 +532,18 @@ class AdminAttendanceMonitoringService
             ? 'https://wa.me/'.$normalizedTeacherWa.'?text='.rawurlencode($waMessage)
             : null;
 
+        $hasFieldDutyApproval = $approvedRequest && in_array($approvedRequest->type, AttendanceRequest::FIELD_DUTY_TYPES, true);
+
         $checkinStatusLabel = match (true) {
             $attendance && $attendance->status === 'hadir' => 'Hadir ('.substr((string) $attendance->checkin_time, 0, 5).')',
             $attendance && $attendance->status === 'terlambat' => 'Terlambat ('.substr((string) $attendance->checkin_time, 0, 5).')',
+            $attendance && $attendance->status === 'dinas_luar' && $hasValidCheckin => 'Dinas Luar ('.($attendance->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : 'Override').')',
+            $attendance && $attendance->status === 'luar_kantor' && $hasValidCheckin => 'Luar Kantor ('.($attendance->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : 'Override').')',
             $isApprovedLeave => $exemptReason,
             $isPendingLeave => $exemptReason,
             $isExempt => $exemptReason,
             $attendance && $attendance->status === 'alfa' => 'Alfa',
+            $hasFieldDutyApproval => 'Belum Absen Masuk (Dinas Luar Aktif)',
             default => 'Belum Absen Masuk',
         };
 
@@ -548,6 +563,13 @@ class AdminAttendanceMonitoringService
 
         $latestEscalation = $escalations->first();
         $staffOverrideInfo = $this->resolveStaffOverrideInfo($attendance);
+        if ($attendance && $hasFieldDutyApproval) {
+            $attendance->setAttribute('has_approved_field_duty', true);
+            $attendance->setAttribute('field_duty_type', $approvedRequest->type);
+        }
+        $geofenceMeta = $attendance
+            ? $attendance->resolveGeofenceMeta($company, $hasFieldDutyApproval)
+            : null;
 
         return [
             'spkl_id' => $spkl->id,
@@ -624,12 +646,16 @@ class AdminAttendanceMonitoringService
             'checkout_time' => $hasValidCheckout ? substr((string) $attendance->checkout_time, 0, 5) : null,
             'checkin_photo_url' => $attendance?->checkin_photo_url,
             'checkout_photo_url' => $hasValidCheckout ? $attendance?->checkout_photo_url : null,
-            'checkin_lat' => $attendance?->checkin_lat ? (float) $attendance->checkin_lat : null,
-            'checkin_lng' => $attendance?->checkin_lng ? (float) $attendance->checkin_lng : null,
-            'checkout_lat' => ($hasValidCheckout && $attendance?->checkout_lat) ? (float) $attendance->checkout_lat : null,
-            'checkout_lng' => ($hasValidCheckout && $attendance?->checkout_lng) ? (float) $attendance->checkout_lng : null,
+            'checkin_lat' => ($attendance && $attendance->hasCheckinCoordinates()) ? (float) $attendance->checkin_lat : null,
+            'checkin_lng' => ($attendance && $attendance->hasCheckinCoordinates()) ? (float) $attendance->checkin_lng : null,
+            'checkout_lat' => ($hasValidCheckout && $attendance?->hasCheckoutCoordinates()) ? (float) $attendance->checkout_lat : null,
+            'checkout_lng' => ($hasValidCheckout && $attendance?->hasCheckoutCoordinates()) ? (float) $attendance->checkout_lng : null,
             'is_within_radius' => $attendance?->is_within_radius,
             'is_checkout_within_radius' => $hasValidCheckout ? $attendance?->is_checkout_within_radius : null,
+            'geofence_state' => $geofenceMeta['state'] ?? null,
+            'geofence_label' => $geofenceMeta['label'] ?? null,
+            'geofence_variant' => $geofenceMeta['variant'] ?? null,
+            'companion_field_duty_label' => $attendance?->resolveCompanionFieldDutyLabel($hasFieldDutyApproval),
             'is_mock_detected' => (bool) ($attendance?->is_mock_detected ?? false),
             'is_face_flagged' => (bool) ($attendance?->isAnyFaceFlagged() ?? false),
             'checkin_face_status' => $attendance?->checkin_face_status,

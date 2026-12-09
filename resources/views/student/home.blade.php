@@ -313,7 +313,7 @@
                         Kewajiban Presensi & Jurnal Belum Aktif
                     </div>
                 </div>
-            @elseif(!$todayAttendance && !$spkl?->isTestStudent() && !($dayStatus['can_checkin_on_off_day'] ?? false) && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true)))
+            @elseif(!$todayAttendance && !$spkl?->isTestStudent() && !$isFieldDuty && !($dayStatus['can_checkin_on_off_day'] ?? false) && (($dayStatus['is_holiday'] ?? false) || !($dayStatus['is_work_day'] ?? true)))
                 <!-- Banner Status Hari Libur / Off Shift -->
                 <div class="mt-3.5 p-4 rounded-3xl bg-[#FFFDF6] border border-[#F3E2BA] text-[#0B2B25] flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
@@ -337,13 +337,13 @@
                    class="mt-3.5 flex items-center justify-between h-[60px] rounded-[30px] bg-[#0B2B25] hover:bg-[#12382F] text-white px-2 pl-6 shadow-[0_8px_20px_rgba(11,43,37,0.25)] active:scale-95 transition-all group">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="font-bold text-base tracking-wide truncate">
-                            {{ $todayAttendance?->isFieldDuty() ? 'Presensi Masuk (Bebas Radius)' : 'Presensi Masuk' }}
+                            {{ $isFieldDuty ? 'Presensi Masuk (Bebas Radius)' : 'Presensi Masuk' }}
                         </span>
                         @if($spkl?->isTestStudent())
                             <span class="px-2 py-0.5 rounded-full bg-amber-400 text-[#0B2B25] text-[10px] font-extrabold uppercase tracking-wide">Uji Coba</span>
-                        @elseif($todayAttendance?->isFieldDuty())
+                        @elseif($isFieldDuty)
                             <span class="px-2 py-0.5 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10px] font-extrabold uppercase tracking-wide shrink-0">
-                                {{ $todayAttendance->status === 'luar_kantor' ? 'WFH' : 'Dinas Luar' }}
+                                {{ $todayAttendance?->status === 'luar_kantor' ? 'WFH' : 'Dinas Luar' }}
                             </span>
                         @elseif(!empty($dayStatus['is_flexible_shift_enabled']))
                             <span class="px-2 py-0.5 rounded-full bg-[#C6F26B]/20 border border-[#C6F26B]/40 text-[#C6F26B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">

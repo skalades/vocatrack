@@ -356,9 +356,12 @@ class AdminComplianceAnalyticsService
                                             $dailyBuckets[$dateStr]['terlambat']++;
                                         } else {
                                             $dinasCount++;
+                                            if (! empty($att->checkin_time)) {
+                                                $physicalPresentCount++;
+                                            }
                                         }
 
-                                        if (in_array($att->status, self::PHYSICAL_STATUSES, true)
+                                        if ((in_array($att->status, self::PHYSICAL_STATUSES, true) || ! empty($att->checkin_time))
                                             && ! empty($att->checkout_time)
                                             && $att->checkout_time !== '00:00:00') {
                                             $checkoutDoneCount++;

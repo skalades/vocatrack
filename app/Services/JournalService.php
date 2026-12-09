@@ -518,6 +518,15 @@ class JournalService
             ];
         }
 
+        if ($attendance->isFieldDuty() && empty($attendance->checkin_time) && ! $attendance->isCheckinOverridden()) {
+            return [
+                'allowed' => false,
+                'attendance' => $attendance,
+                'reason_code' => 'no_checkin_on_field_duty',
+                'message' => 'Meskipun sedang Dinas Luar / Luar Kantor, Anda tetap wajib melakukan presensi masuk terlebih dahulu sebelum mengisi jurnal harian.',
+            ];
+        }
+
         return [
             'allowed' => true,
             'attendance' => $attendance,

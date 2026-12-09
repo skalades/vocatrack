@@ -13,6 +13,32 @@ class AttendanceRequest extends Model
 
     public const FIELD_DUTY_TYPES = ['dinas_luar', 'luar_kantor'];
 
+    public const LEAVE_TYPES = ['izin', 'sakit'];
+
+    /**
+     * Batas maksimal pemilihan tanggal ke depan dari hari ini (H + 2 hari ke depan).
+     */
+    public const MAX_ADVANCE_DAYS = 2;
+
+    /**
+     * Batas maksimal durasi hari untuk Izin & Sakit (maksimal 3 hari tanggal).
+     */
+    public const MAX_LEAVE_SPAN_DAYS = 3;
+
+    /**
+     * Batas maksimal durasi hari untuk Dinas Luar / Luar Kantor (maksimal 2 hari tanggal).
+     */
+    public const MAX_FIELD_DUTY_SPAN_DAYS = 2;
+
+    public const MAX_REQUEST_SPAN_DAYS = self::MAX_LEAVE_SPAN_DAYS;
+
+    public static function maxSpanDaysForType(?string $type): int
+    {
+        return in_array($type, self::FIELD_DUTY_TYPES, true)
+            ? self::MAX_FIELD_DUTY_SPAN_DAYS
+            : self::MAX_LEAVE_SPAN_DAYS;
+    }
+
     protected $fillable = [
         'school_id',
         'student_pkl_id',

@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\StudentPkl;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -70,12 +71,30 @@ class TeacherDinasLuarOptOutTest extends TestCase
             'reviewer_role' => 'guru-pembimbing',
         ]);
 
+        // Dinas Luar yang disetujui TIDAK membuat baris Attendance kosong sebelum siswa melakukan check-in aktual
+        $beforeCheckin = Attendance::where('student_pkl_id', $spkl->id)
+            ->whereDate('date', now()->toDateString())
+            ->first();
+        $this->assertNull($beforeCheckin);
+
+        // Namun membebaskan geofence ketika siswa melakukan check-in pada hari Dinas Luar tersebut
+        $studentUser = $spkl->student->user;
+        Carbon::setTestNow(Carbon::parse(now()->toDateString().' 07:30:00'));
+        $checkinRes = $this->actingAs($studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -6.917464,
+            'longitude' => 107.619123,
+            'accuracy' => 12,
+        ]);
+        $checkinRes->assertOk()->assertJson(['success' => true]);
+
         $attendance = Attendance::where('student_pkl_id', $spkl->id)
             ->whereDate('date', now()->toDateString())
             ->first();
 
         $this->assertNotNull($attendance);
         $this->assertSame('dinas_luar', $attendance->status);
+        $this->assertNotNull($attendance->checkin_time);
         $this->assertTrue((bool) $attendance->is_within_radius);
+        Carbon::setTestNow();
     }
 }

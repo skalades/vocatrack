@@ -116,10 +116,40 @@ class StudentDetailService
         $allAttendances = empty($targetPlacementIds)
             ? collect()
             : Attendance::whereIn('student_pkl_id', $targetPlacementIds)
-                ->with(['studentPkl.company'])
+                ->with(['studentPkl.company', 'studentPkl.faceProfile:id,student_pkl_id,anchor_sample_id'])
                 ->orderByDesc('date')
                 ->orderByDesc('id')
                 ->get();
+
+        // 1b. Permohonan Izin / Sakit / Dinas Luar (dimuat lebih awal agar konteks Dinas Luar tersemat ke presensi)
+        $attendanceRequests = empty($targetPlacementIds)
+            ? collect()
+            : AttendanceRequest::whereIn('student_pkl_id', $targetPlacementIds)
+                ->with(['reviewer', 'studentPkl.company'])
+                ->orderByDesc('start_date')
+                ->orderByDesc('id')
+                ->get();
+
+        $approvedFieldDutiesByPlacement = $attendanceRequests
+            ->filter(fn (AttendanceRequest $r) => $r->status === 'approved' && in_array($r->type, AttendanceRequest::FIELD_DUTY_TYPES, true))
+            ->groupBy('student_pkl_id');
+
+        foreach ($allAttendances as $attItem) {
+            $attDateStr = Carbon::parse($attItem->date)->toDateString();
+            $matchedDuty = $approvedFieldDutiesByPlacement
+                ->get($attItem->student_pkl_id, collect())
+                ->first(function (AttendanceRequest $req) use ($attDateStr) {
+                    $s = Carbon::parse($req->start_date)->toDateString();
+                    $e = Carbon::parse($req->end_date)->toDateString();
+
+                    return $attDateStr >= $s && $attDateStr <= $e;
+                });
+
+            if ($matchedDuty) {
+                $attItem->setAttribute('has_approved_field_duty', true);
+                $attItem->setAttribute('field_duty_type', $matchedDuty->type);
+            }
+        }
 
         $availableMonths = $allAttendances
             ->map(fn (Attendance $a) => Carbon::parse($a->date)->format('Y-m'))
@@ -140,7 +170,8 @@ class StudentDetailService
                     return $att->is_within_radius === false || $att->is_checkout_within_radius === false;
                 }
                 if ($statusFilter === 'izin_sakit') {
-                    return in_array($att->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true);
+                    return in_array($att->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true)
+                        || $att->hasFieldDutyContext();
                 }
 
                 return $att->status === $statusFilter;
@@ -148,6 +179,15 @@ class StudentDetailService
 
             return true;
         })->values();
+
+        $elapsedAttendances = $filteredAttendances
+            ->reject(fn (Attendance $att) => $att->isFutureScheduled())
+            ->values();
+
+        $scheduledFutureAttendances = $filteredAttendances
+            ->filter(fn (Attendance $att) => $att->isFutureScheduled())
+            ->sortBy(fn (Attendance $att) => Carbon::parse($att->date)->toDateString())
+            ->values();
 
         // 3. Ringkasan Presensi + Hari Kerja Efektif (menggunakan StudentScheduleService jika ada penempatan aktif)
         $attendanceStats = $this->computeAttendanceStats($allAttendances, $selectedPlacement ?? $activePlacement);
@@ -206,15 +246,6 @@ class StudentDetailService
                 : 0,
         ];
 
-        // 6. Permohonan Izin / Sakit / Dinas Luar
-        $attendanceRequests = empty($targetPlacementIds)
-            ? collect()
-            : AttendanceRequest::whereIn('student_pkl_id', $targetPlacementIds)
-                ->with(['reviewer', 'studentPkl.company'])
-                ->orderByDesc('start_date')
-                ->orderByDesc('id')
-                ->get();
-
         // 7. Laporan Kendala & SOS
         $incidents = empty($targetPlacementIds)
             ? collect()
@@ -253,7 +284,9 @@ class StudentDetailService
             'todayAttendance' => $todayAttendance,
             'attendanceStats' => $attendanceStats,
             'attendances' => $filteredAttendances,
-            'allAttendancesCount' => $allAttendances->count(),
+            'elapsedAttendances' => $elapsedAttendances,
+            'scheduledFutureAttendances' => $scheduledFutureAttendances,
+            'allAttendancesCount' => $allAttendances->reject(fn (Attendance $a) => $a->isFutureScheduled())->count(),
             'journalStats' => $journalStats,
             'journals' => $filteredJournals,
             'allJournalsCount' => $allJournals->count(),
@@ -282,22 +315,23 @@ class StudentDetailService
      */
     protected function computeAttendanceStats(Collection $attendances, ?StudentPkl $referencePlacement): array
     {
-        $hadir = $attendances->where('status', 'hadir')->count();
-        $terlambat = $attendances->where('status', 'terlambat')->count();
-        $dinasLuar = $attendances->where('status', 'dinas_luar')->count();
-        $luarKantor = $attendances->where('status', 'luar_kantor')->count();
-        $izin = $attendances->where('status', 'izin')->count();
-        $sakit = $attendances->where('status', 'sakit')->count();
-        $alfa = $attendances->where('status', 'alfa')->count();
-        $total = $attendances->count();
+        $scheduledFuture = $attendances->filter(fn (Attendance $a) => $a->isFutureScheduled())->count();
+        $elapsed = $attendances->reject(fn (Attendance $a) => $a->isFutureScheduled());
+
+        $hadir = $elapsed->where('status', 'hadir')->count();
+        $terlambat = $elapsed->where('status', 'terlambat')->count();
+        $dinasLuar = $elapsed->where('status', 'dinas_luar')->count();
+        $luarKantor = $elapsed->where('status', 'luar_kantor')->count();
+        $izin = $elapsed->where('status', 'izin')->count();
+        $sakit = $elapsed->where('status', 'sakit')->count();
+        $alfa = $elapsed->where('status', 'alfa')->count();
+        $total = $elapsed->count();
 
         $presentTotal = $hadir + $terlambat + $dinasLuar + $luarKantor;
-        $checkinPhotos = $attendances->filter(fn (Attendance $a) => ! empty($a->checkin_photo_path))->count();
-        $checkoutPhotos = $attendances->filter(fn (Attendance $a) => ! empty($a->checkout_photo_path))->count();
-        $missingCheckout = $attendances->filter(
-            fn (Attendance $a) => $a->isPresentForJournal() && empty($a->checkout_time)
-        )->count();
-        $outsideRadius = $attendances->filter(
+        $checkinPhotos = $elapsed->filter(fn (Attendance $a) => ! empty($a->checkin_photo_path))->count();
+        $checkoutPhotos = $elapsed->filter(fn (Attendance $a) => ! empty($a->checkout_photo_path))->count();
+        $missingCheckout = $elapsed->filter(fn (Attendance $a) => $a->isMissingCheckout())->count();
+        $outsideRadius = $elapsed->filter(
             fn (Attendance $a) => $a->is_within_radius === false || $a->is_checkout_within_radius === false
         )->count();
 
@@ -310,7 +344,7 @@ class StudentDetailService
             $today = Carbon::today();
             if ($start && $start->lte($today)) {
                 $rangeEnd = ($end && $end->lt($today)) ? $end : $today;
-                $placementAtts = $attendances->where('student_pkl_id', $referencePlacement->id);
+                $placementAtts = $elapsed->where('student_pkl_id', $referencePlacement->id);
                 $summary = $this->scheduleService->computeAttendanceSummary(
                     $referencePlacement,
                     $placementAtts,
@@ -318,7 +352,7 @@ class StudentDetailService
                     $rangeEnd
                 );
                 $scheduledDays = $summary['denominator_days'] ?? null;
-                if (($summary['attendance_rate'] ?? null) !== null && $attendances->pluck('student_pkl_id')->unique()->count() <= 1) {
+                if (($summary['attendance_rate'] ?? null) !== null && $elapsed->pluck('student_pkl_id')->unique()->count() <= 1) {
                     $rate = (float) $summary['attendance_rate'];
                 }
             }
@@ -334,6 +368,7 @@ class StudentDetailService
             'alfa' => $alfa,
             'present_total' => $presentTotal,
             'total_recorded' => $total,
+            'scheduled_future' => $scheduledFuture,
             'scheduled_days' => $scheduledDays,
             'rate' => $rate,
             'checkin_photos' => $checkinPhotos,
@@ -374,32 +409,60 @@ class StudentDetailService
     }
 
     /**
-     * Bangun payload JSON standar untuk komponen x-attendance-detail-modal.
+     * Bangun payload JSON standar terpusat untuk komponen x-attendance-detail-modal di seluruh portal.
      *
      * @return array<string, mixed>
      */
-    public static function buildAttendanceModalPayload(Attendance $att, Student $student): array
+    public static function buildAttendanceModalPayload(Attendance $att, ?Student $student = null): array
     {
-        $company = $att->studentPkl?->company;
+        $spkl = $att->studentPkl;
+        $student = $student ?? $spkl?->student;
+        $company = $spkl?->company;
+
+        $geoMeta = $att->resolveGeofenceMeta($company);
+        $checkoutGeoMeta = $att->resolveCheckoutGeofenceMeta($company);
+
+        $faceRefUrl = $att->checkin_face_reference_url ?? $att->checkout_face_reference_url;
+        if (! $faceRefUrl && $spkl && $spkl->relationLoaded('faceProfile') && $spkl->faceProfile?->anchor_sample_id) {
+            $faceRefUrl = route('secure.file', ['type' => 'wajah-sampel', 'id' => $spkl->faceProfile->anchor_sample_id]);
+        }
 
         return [
-            'studentName' => $student->user?->name ?? 'Siswa',
-            'studentNisn' => $student->nisn ?? '-',
+            'studentName' => $student?->user?->name ?? 'Siswa',
+            'studentNisn' => $student?->nisn ?? '-',
             'companyName' => $company?->name ?? '-',
             'date' => Carbon::parse($att->date)->isoFormat('dddd, D MMMM Y'),
             'checkinTime' => $att->checkin_time ? substr((string) $att->checkin_time, 0, 5) : null,
             'checkoutTime' => $att->checkout_time ? substr((string) $att->checkout_time, 0, 5) : null,
             'status' => $att->status,
+            'companionFieldDutyLabel' => $att->resolveCompanionFieldDutyLabel(),
+            'hasFieldDutyContext' => $att->hasFieldDutyContext(),
+            'isFutureScheduled' => $att->isFutureScheduled(),
             'photoUrl' => $att->checkin_photo_path ? $att->checkin_photo_url : null,
             'checkoutPhotoUrl' => $att->checkout_photo_path ? $att->checkout_photo_url : null,
             'isWithinRadius' => $att->is_within_radius,
             'isCheckoutWithinRadius' => $att->is_checkout_within_radius,
-            'studentLat' => $att->checkin_lat !== null ? (float) $att->checkin_lat : null,
-            'studentLng' => $att->checkin_lng !== null ? (float) $att->checkin_lng : null,
+            'geofenceState' => $geoMeta['state'],
+            'geofenceLabel' => $geoMeta['label'],
+            'geofenceVariant' => $geoMeta['variant'],
+            'distanceMeters' => $geoMeta['distance_meters'],
+            'checkoutGeofenceState' => $checkoutGeoMeta['state'],
+            'checkoutGeofenceLabel' => $checkoutGeoMeta['label'],
+            'checkoutGeofenceVariant' => $checkoutGeoMeta['variant'],
+            'showCheckoutGeofenceBadge' => $checkoutGeoMeta['show_badge'],
+            'studentLat' => $att->hasCheckinCoordinates() ? (float) $att->checkin_lat : null,
+            'studentLng' => $att->hasCheckinCoordinates() ? (float) $att->checkin_lng : null,
+            'checkoutLat' => $att->hasCheckoutCoordinates() ? (float) $att->checkout_lat : null,
+            'checkoutLng' => $att->hasCheckoutCoordinates() ? (float) $att->checkout_lng : null,
             'companyLat' => $company?->latitude !== null ? (float) $company->latitude : null,
             'companyLng' => $company?->longitude !== null ? (float) $company->longitude : null,
             'radiusMeters' => $company?->radius_meters ?? null,
+            'companyGpsEnabled' => (bool) ($company?->gps_enabled ?? false),
             'notes' => $att->checkout_notes ?? '',
+            'faceStatus' => $att->checkin_face_status ?? $att->checkout_face_status,
+            'faceScore' => $att->checkin_face_score ?? $att->checkout_face_score,
+            'faceFlagLabel' => $att->checkin_face_flag_label ?? $att->checkout_face_flag_label,
+            'faceReferenceUrl' => $faceRefUrl,
         ];
     }
 }

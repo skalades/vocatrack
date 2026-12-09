@@ -75,7 +75,7 @@
                         <div id="adm-no-photo" class="text-center p-4">
                             <svg class="w-10 h-10 mx-auto text-slate-300 stroke-[1.5] mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             <span class="text-[11px] font-semibold text-slate-400 block">Tidak ada berkas swafoto</span>
-                            <span class="text-[10px] text-slate-400 block mt-0.5">Check-in tanpa unggahan foto</span>
+                            <span id="adm-no-photo-sub" class="text-[10px] text-slate-400 block mt-0.5">Check-in tanpa unggahan foto</span>
                         </div>
                         <!-- Zoom Overlay Trigger (Touch-friendly pill + Desktop hover) -->
                         <button type="button" id="adm-photo-zoom-btn" onclick="openImageLightbox(document.getElementById('adm-photo-img').src)" class="hidden absolute inset-0 bg-slate-950/0 hover:bg-slate-950/35 transition-colors flex items-end justify-end p-2.5 cursor-pointer">
@@ -259,7 +259,86 @@
     let attendanceMap = null;
     let attendanceMapLayerGroup = null;
 
-    function initOrUpdateMinimap(data) {
+    function calcModalHaversineMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+            + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+            * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function formatModalDistance(meters) {
+        if (meters === null || meters === undefined || isNaN(meters)) return null;
+        const m = Math.round(Number(meters));
+        if (m >= 1000) {
+            return (m / 1000).toFixed(1).replace('.', ',') + ' km';
+        }
+        return m + ' m';
+    }
+
+    function resolveModalGeofenceMeta(data) {
+        const sLat = (data.studentLat !== null && data.studentLat !== undefined && data.studentLat !== '') ? parseFloat(data.studentLat) : null;
+        const sLng = (data.studentLng !== null && data.studentLng !== undefined && data.studentLng !== '') ? parseFloat(data.studentLng) : null;
+        const hasCoords = sLat !== null && sLng !== null && !isNaN(sLat) && !isNaN(sLng) && !(sLat === 0 && sLng === 0);
+
+        const cLat = (data.companyLat !== null && data.companyLat !== undefined && data.companyLat !== '') ? parseFloat(data.companyLat) : null;
+        const cLng = (data.companyLng !== null && data.companyLng !== undefined && data.companyLng !== '') ? parseFloat(data.companyLng) : null;
+        const hasCompany = cLat !== null && cLng !== null && !isNaN(cLat) && !isNaN(cLng) && !(cLat === 0 && cLng === 0);
+
+        let distanceMeters = (data.distanceMeters !== null && data.distanceMeters !== undefined) ? parseInt(data.distanceMeters, 10) : null;
+        if (distanceMeters === null && hasCoords && hasCompany) {
+            distanceMeters = calcModalHaversineMeters(sLat, sLng, cLat, cLng);
+        }
+
+        if (data.geofenceState && data.geofenceLabel) {
+            return {
+                state: data.geofenceState,
+                label: data.geofenceLabel,
+                distanceMeters: distanceMeters,
+                hasCoords: hasCoords,
+            };
+        }
+
+        // Fallback untuk pemanggil lama yang belum menyertakan geofenceState
+        const status = data.status || 'hadir';
+        const notes = String(data.notes || '');
+        const isFieldDuty = Boolean(data.hasFieldDutyContext)
+            || ['dinas_luar', 'luar_kantor'].includes(status)
+            || (['hadir', 'terlambat'].includes(status) && (
+                notes.includes('Dinas/Tugas Luar Disetujui:')
+                || notes.includes('Pengajuan disetujui Guru:')
+                || notes.includes('Disetujui Mentor DU/DI:')
+            ));
+
+        if (['izin', 'sakit', 'alfa'].includes(status)) {
+            return { state: 'non_working', label: 'Tidak Wajib Presensi', distanceMeters: null, hasCoords };
+        }
+        if (data.isWithinRadius === false) {
+            return { state: 'outside_radius', label: 'Luar Radius', distanceMeters, hasCoords };
+        }
+        if (!hasCoords) {
+            if (isFieldDuty) {
+                return { state: 'field_duty_no_gps', label: 'Bebas Radius (Tanpa GPS)', distanceMeters: null, hasCoords };
+            }
+            return { state: 'no_gps', label: 'Tanpa Koordinat GPS', distanceMeters: null, hasCoords };
+        }
+        if (isFieldDuty) {
+            const dutyLabel = status === 'luar_kantor' ? 'Luar Kantor' : 'Dinas Luar';
+            return { state: 'field_duty', label: `Bebas Radius (${dutyLabel})`, distanceMeters, hasCoords };
+        }
+        if (data.isWithinRadius === true) {
+            const rad = parseInt(data.radiusMeters, 10) || 150;
+            if (distanceMeters !== null && distanceMeters > rad + 25) {
+                return { state: 'gps_disabled', label: 'Bebas Radius', distanceMeters, hasCoords };
+            }
+            return { state: 'within_radius', label: 'Dalam Radius', distanceMeters, hasCoords };
+        }
+        return { state: 'no_gps', label: 'Tidak Terdata', distanceMeters, hasCoords };
+    }
+
+    function initOrUpdateMinimap(data, geoMeta) {
         const mapContainer = document.getElementById('adm-minimap');
         const emptyContainer = document.getElementById('adm-minimap-empty');
         const legend = document.getElementById('adm-minimap-legend');
@@ -267,7 +346,7 @@
         const studentLat = (data.studentLat !== null && data.studentLat !== undefined && data.studentLat !== '') ? parseFloat(data.studentLat) : null;
         const studentLng = (data.studentLng !== null && data.studentLng !== undefined && data.studentLng !== '') ? parseFloat(data.studentLng) : null;
 
-        if (studentLat === null || studentLng === null || isNaN(studentLat) || isNaN(studentLng)) {
+        if (studentLat === null || studentLng === null || isNaN(studentLat) || isNaN(studentLng) || (studentLat === 0 && studentLng === 0)) {
             mapContainer.classList.add('hidden');
             emptyContainer.classList.remove('hidden');
             legend.classList.add('hidden');
@@ -280,7 +359,7 @@
 
         // Check if Leaflet library is ready
         if (typeof L === 'undefined') {
-            setTimeout(() => initOrUpdateMinimap(data), 120);
+            setTimeout(() => initOrUpdateMinimap(data, geoMeta), 120);
             return;
         }
 
@@ -288,7 +367,9 @@
         const compLng = (data.companyLng !== null && data.companyLng !== undefined && data.companyLng !== '') ? parseFloat(data.companyLng) : null;
         const hasCompany = compLat !== null && compLng !== null && !isNaN(compLat) && !isNaN(compLng);
         const radius = parseInt(data.radiusMeters, 10) || 200;
-        const isWithin = data.isWithinRadius === true;
+        const geoState = geoMeta ? geoMeta.state : (data.isWithinRadius === true ? 'within_radius' : 'outside_radius');
+        const isOutsideViolation = (geoState === 'outside_radius' || geoState === 'mock_gps');
+        const isFieldOrExempt = (geoState === 'field_duty' || geoState === 'gps_disabled');
 
         // Initialize Map once with initial center and zoom
         if (!attendanceMap) {
@@ -360,23 +441,24 @@
             attendanceMapLayerGroup.addLayer(companyMarker);
 
             // Geofencing Circle
-            const circleColor = isWithin ? '#10b981' : '#ef4444';
+            const circleColor = isOutsideViolation ? '#ef4444' : '#10b981';
             const circle = L.circle([compLat, compLng], {
                 radius: radius,
                 color: circleColor,
                 weight: 2,
                 fillColor: circleColor,
                 fillOpacity: 0.16,
-                dashArray: isWithin ? null : '4, 6'
-            }).bindPopup(`Area Geofencing Resmi (${radius} meter)`);
+                dashArray: isOutsideViolation ? '4, 6' : null
+            }).bindPopup(`Area Geofencing Kantor (${radius} meter)`);
             attendanceMapLayerGroup.addLayer(circle);
 
             // Path Line between Student and Company
+            const lineColor = isOutsideViolation ? '#ef4444' : (isFieldOrExempt ? '#0d9488' : '#6366f1');
             const line = L.polyline([[studentLat, studentLng], [compLat, compLng]], {
-                color: isWithin ? '#6366f1' : '#ef4444',
+                color: lineColor,
                 weight: 2,
                 dashArray: '5, 8',
-                opacity: 0.75
+                opacity: 0.8
             });
             attendanceMapLayerGroup.addLayer(line);
 
@@ -422,19 +504,44 @@
         document.getElementById('adm-checkout-time').textContent = data.checkoutTime ? `${data.checkoutTime} WIB` : '-';
         document.getElementById('adm-notes-text').textContent = data.notes || 'Tidak ada catatan yang dicantumkan.';
 
-        // Status Badge
+        // Status Badge (beserta badge pendamping Dinas Luar apabila siswa check-in terlambat di hari Dinas Luar)
         const statusContainer = document.getElementById('adm-status-badge');
         let statusVariant = data.status || 'hadir';
         let statusLabel = (data.status || 'HADIR').toUpperCase().replace('_', ' ');
         let badgeColorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
         if (['terlambat'].includes(statusVariant)) badgeColorClass = 'bg-amber-50 text-amber-700 border-amber-200';
-        if (['izin', 'sakit'].includes(statusVariant)) badgeColorClass = 'bg-sky-50 text-sky-700 border-sky-200';
+        if (['dinas_luar'].includes(statusVariant)) badgeColorClass = 'bg-teal-50 text-teal-700 border-teal-200';
+        if (['luar_kantor'].includes(statusVariant)) badgeColorClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (['izin'].includes(statusVariant)) badgeColorClass = 'bg-sky-50 text-sky-700 border-sky-200';
+        if (['sakit'].includes(statusVariant)) badgeColorClass = 'bg-purple-50 text-purple-700 border-purple-200';
         if (['alfa'].includes(statusVariant)) badgeColorClass = 'bg-rose-50 text-rose-700 border-rose-200';
-        statusContainer.innerHTML = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badgeColorClass}"><span class="w-1.5 h-1.5 rounded-full bg-current"></span>${statusLabel}</span>`;
+
+        let companionLabel = data.companionFieldDutyLabel || null;
+        if (!companionLabel && ['hadir', 'terlambat'].includes(statusVariant)) {
+            const notesStr = String(data.notes || '');
+            if (
+                notesStr.includes('Dinas/Tugas Luar Disetujui:')
+                || notesStr.includes('Pengajuan disetujui Guru:')
+                || notesStr.includes('Disetujui Mentor DU/DI:')
+            ) {
+                companionLabel = 'Dinas Luar';
+            }
+        }
+
+        let badgesHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badgeColorClass}"><span class="w-1.5 h-1.5 rounded-full bg-current"></span>${statusLabel}</span>`;
+        if (companionLabel) {
+            badgesHtml += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold bg-teal-50 text-teal-700 border-teal-200"><span class="w-1.5 h-1.5 rounded-full bg-current"></span>${companionLabel.toUpperCase()}</span>`;
+        }
+        if (data.isFutureScheduled) {
+            badgesHtml += `<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold bg-slate-100 text-slate-600 border-slate-200">TERJADWAL</span>`;
+        }
+        statusContainer.className = 'flex flex-wrap items-center justify-end gap-1.5';
+        statusContainer.innerHTML = badgesHtml;
 
         // Photo
         const photoImg = document.getElementById('adm-photo-img');
         const noPhoto = document.getElementById('adm-no-photo');
+        const noPhotoSub = document.getElementById('adm-no-photo-sub');
         const zoomBtn = document.getElementById('adm-photo-zoom-btn');
         const photoBadge = document.getElementById('adm-photo-badge');
 
@@ -452,6 +559,15 @@
             zoomBtn.classList.add('hidden');
             photoBadge.textContent = 'Tanpa Foto';
             photoBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+            if (noPhotoSub) {
+                if (['izin', 'sakit', 'alfa'].includes(statusVariant)) {
+                    noPhotoSub.textContent = 'Status ini tidak mewajibkan swafoto';
+                } else if (!data.checkinTime) {
+                    noPhotoSub.textContent = 'Belum ada rekaman presensi masuk';
+                } else {
+                    noPhotoSub.textContent = 'Check-in tanpa unggahan foto';
+                }
+            }
         }
 
         // Checkout Photo & Checkout Radius
@@ -463,13 +579,20 @@
                 checkoutImg.src = data.checkoutPhotoUrl;
                 checkoutSection.classList.remove('hidden');
                 if (checkoutRadiusBadge) {
-                    if (data.isCheckoutWithinRadius === true) {
-                        checkoutRadiusBadge.textContent = 'Dalam Radius';
-                        checkoutRadiusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
-                        checkoutRadiusBadge.classList.remove('hidden');
-                    } else if (data.isCheckoutWithinRadius === false) {
-                        checkoutRadiusBadge.textContent = 'Luar Radius';
-                        checkoutRadiusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+                    const showOutBadge = data.showCheckoutGeofenceBadge !== undefined
+                        ? Boolean(data.showCheckoutGeofenceBadge)
+                        : (data.isCheckoutWithinRadius === true || data.isCheckoutWithinRadius === false);
+
+                    if (showOutBadge) {
+                        const outLabel = data.checkoutGeofenceLabel || (data.isCheckoutWithinRadius === true ? 'Dalam Radius' : 'Luar Radius');
+                        const outVariant = data.checkoutGeofenceVariant || (data.isCheckoutWithinRadius === true ? 'emerald' : 'rose');
+                        const outClass = outVariant === 'rose'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : (outVariant === 'teal'
+                                ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200');
+                        checkoutRadiusBadge.textContent = outLabel;
+                        checkoutRadiusBadge.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${outClass}`;
                         checkoutRadiusBadge.classList.remove('hidden');
                     } else {
                         checkoutRadiusBadge.classList.add('hidden');
@@ -482,14 +605,22 @@
             }
         }
 
-        // Radius & Geofencing
+        // Radius & Geofencing (Bebas kontradiksi saat tanpa GPS maupun saat Dinas Luar)
+        const geoMeta = resolveModalGeofenceMeta(data);
         const radiusPill = document.getElementById('adm-radius-pill');
-        if (data.isWithinRadius === true) {
-            radiusPill.innerHTML = `<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg> Dalam Radius</span>`;
-        } else if (data.isWithinRadius === false) {
-            radiusPill.innerHTML = `<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg> Luar Radius</span>`;
+        const checkSvg = `<svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>`;
+        const crossSvg = `<svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>`;
+
+        if (geoMeta.state === 'within_radius') {
+            radiusPill.innerHTML = `<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold">${checkSvg} ${geoMeta.label}</span>`;
+        } else if (geoMeta.state === 'field_duty') {
+            radiusPill.innerHTML = `<span class="text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold">${checkSvg} ${geoMeta.label}</span>`;
+        } else if (geoMeta.state === 'field_duty_no_gps' || geoMeta.state === 'gps_disabled') {
+            radiusPill.innerHTML = `<span class="text-teal-700 bg-teal-50/80 border border-teal-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold">${geoMeta.label}</span>`;
+        } else if (geoMeta.state === 'outside_radius' || geoMeta.state === 'mock_gps') {
+            radiusPill.innerHTML = `<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold">${crossSvg} ${geoMeta.label}</span>`;
         } else {
-            radiusPill.innerHTML = `<span class="text-slate-500 font-mono">Tidak Terdata</span>`;
+            radiusPill.innerHTML = `<span class="text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-semibold text-[11px]">${geoMeta.label}</span>`;
         }
 
         // Coordinates & Map Buttons
@@ -498,9 +629,14 @@
         const btnGmaps = document.getElementById('adm-btn-gmaps');
         const btnRoute = document.getElementById('adm-btn-route');
 
-        radiusInfo.textContent = data.radiusMeters ? `Radius Toleransi: ${data.radiusMeters} m` : 'Radius: Standar';
+        const formattedDist = formatModalDistance(geoMeta.distanceMeters);
+        if ((geoMeta.state === 'field_duty' || geoMeta.state === 'outside_radius') && formattedDist) {
+            radiusInfo.textContent = `Jarak: ${formattedDist} • Radius DU/DI: ${data.radiusMeters || 150} m`;
+        } else {
+            radiusInfo.textContent = data.radiusMeters ? `Radius Toleransi: ${data.radiusMeters} m` : 'Radius: Standar';
+        }
 
-        if (data.studentLat && data.studentLng) {
+        if (geoMeta.hasCoords) {
             currentCoordsText = `${data.studentLat}, ${data.studentLng}`;
             coordsText.textContent = currentCoordsText;
             btnGmaps.href = `https://www.google.com/maps?q=${data.studentLat},${data.studentLng}`;
@@ -581,7 +717,7 @@
 
         // Render / Update Minimap after unhiding modal
         requestAnimationFrame(() => {
-            initOrUpdateMinimap(data);
+            initOrUpdateMinimap(data, geoMeta);
         });
     }
 

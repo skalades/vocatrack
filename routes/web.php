@@ -244,6 +244,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/students', [AdminSekolahStudentController::class, 'students'])->name('adminsekolah.students');
     Route::get('/students/export', [AdminSekolahStudentController::class, 'exportStudents'])->name('adminsekolah.students.export');
     Route::get('/students/{student}', [StudentDetailController::class, 'adminShow'])->whereNumber('student')->name('adminsekolah.students.show');
+    Route::post('/requests/{attRequest}/reset-single-day', [StudentDetailController::class, 'resetRequestToSingleDay'])->whereNumber('attRequest')->name('adminsekolah.requests.reset-single-day');
     Route::post('/students', [AdminSekolahStudentController::class, 'storeStudent'])->name('adminsekolah.students.store');
     Route::put('/students/{student}', [AdminSekolahStudentController::class, 'updateStudent'])->name('adminsekolah.students.update');
     Route::get('/students/{student}/password', [AdminSekolahStudentController::class, 'revealStudentPassword'])->name('adminsekolah.students.reveal-password');
@@ -410,6 +411,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
     Route::post('/students/{student}/reset-password', [TeacherController::class, 'resetStudentPassword'])->middleware('throttle:5,1')->name('guru.students.reset-password');
     Route::get('/requests', [TeacherController::class, 'requests'])->name('guru.requests');
     Route::post('/requests/{attRequest}/process', [TeacherController::class, 'processRequest'])->name('guru.requests.process');
+    Route::post('/requests/{attRequest}/reset-single-day', [StudentDetailController::class, 'resetRequestToSingleDay'])->whereNumber('attRequest')->name('guru.requests.reset-single-day');
 
     Route::get('/journals', [TeacherController::class, 'journals'])->name('guru.journals');
     Route::post('/journals/{journal}/process', [TeacherController::class, 'processJournal'])->name('guru.journals.process');

@@ -97,8 +97,12 @@ class TeacherDashboardService
             $isFlexibleCompany = (bool) ($company?->isFlexibleShiftEnabled() ?? false);
             $skipAutoAlfa = (bool) ($company?->shouldSkipAutoAlfa() ?? false);
 
+            $leaveReq = optional($todayApprovedRequests->get($sp->id))->first(
+                fn (AttendanceRequest $r) => in_array($r->type, AttendanceRequest::LEAVE_TYPES, true)
+            );
+
             $state = 'belum';
-            if ($att) {
+            if ($att && (! $att->isFieldDuty() || ! empty($att->checkin_time) || $att->isCheckinOverridden())) {
                 $state = $att->status;
             } elseif ($sp->status !== 'active' || ! $sp->coversDate($today) || ($company && ! $company->is_pkl_started)) {
                 $state = 'belum_mulai';
@@ -106,8 +110,8 @@ class TeacherDashboardService
                 $state = 'libur';
             } elseif (! $isWorkDay) {
                 $state = 'libur_dudi';
-            } elseif ($req = optional($todayApprovedRequests->get($sp->id))->first()) {
-                $state = $req->status === 'approved' ? $req->type : 'pengajuan';
+            } elseif ($leaveReq) {
+                $state = $leaveReq->status === 'approved' ? $leaveReq->type : 'pengajuan';
             } elseif ($skipAutoAlfa || $isFlexibleCompany) {
                 $state = 'belum';
             } elseif ($hours && empty($schedule['is_cross_day']) && $now->format('H:i:s') > ($hours['checkin_late'] ?? '08:00:00')) {

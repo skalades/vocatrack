@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\CompanyWorkGroup;
+use App\Models\Journal;
 use App\Models\School;
 use App\Models\SchoolSetting;
 use App\Models\StudentFaceProfile;
@@ -740,44 +741,110 @@ class AttendanceService
 
     /**
      * Sinkronkan catatan presensi harian ketika pengajuan izin/sakit/dinas luar disetujui.
-     * Jika siswa sudah check-in terlambat pada tanggal dinas luar, status 'terlambat' tetap dipertahankan.
+     * - Untuk Dinas Luar / Luar Kantor: TIDAK membuat baris Attendance kosong di muka karena siswa tetap
+     *   wajib melakukan Presensi Masuk, Presensi Pulang, dan mengisi Jurnal Harian (hanya diberikan Bebas Radius
+     *   selama tanggal start_date s.d. end_date, lalu otomatis kembali ke radius kantor setelahnya).
+     *   Jika persetujuan Dinas Luar dilakukan menyusul setelah siswa check-in hari itu, baris check-in tersebut diperbarui.
+     * - Untuk Izin / Sakit: Membuat baris Attendance berstatus izin/sakit pada hari kerja efektif dalam periode PKL.
      */
     protected function syncApprovedRequestAttendances(AttendanceRequest $locked, bool $isGuru): void
     {
-        $currentDate = Carbon::parse($locked->start_date);
-        $endDate = Carbon::parse($locked->end_date);
+        $startDate = Carbon::parse($locked->start_date)->startOfDay();
+        $endDate = Carbon::parse($locked->end_date)->startOfDay();
+        $isSingleDay = $startDate->isSameDay($endDate);
+        $currentDate = $startDate->copy();
+
         $notePrefix = $isGuru ? 'Pengajuan disetujui Guru: ' : 'Disetujui Mentor DU/DI: ';
         $approvalNote = $notePrefix.$locked->reason;
         $isFieldDutyRequest = in_array($locked->type, AttendanceRequest::FIELD_DUTY_TYPES, true);
 
+        $spkl = $locked->relationLoaded('studentPkl') && $locked->studentPkl
+            ? $locked->studentPkl
+            : $locked->studentPkl()->first();
+        $spkl?->loadMissing(['company', 'pklPeriod']);
+
+        // Dinas Luar / Luar Kantor tidak membebaskan siswa dari kewajiban check-in/check-out/jurnal.
+        // Hanya perbarui baris yang memang SUDAH check-in (persetujuan retroaktif), jangan buat baris kosong.
+        if ($isFieldDutyRequest) {
+            while ($currentDate->lessThanOrEqualTo($endDate)) {
+                if ($spkl && ! $spkl->coversDate($currentDate)) {
+                    $currentDate->addDay();
+
+                    continue;
+                }
+
+                $dateStr = $currentDate->toDateString();
+                $existing = Attendance::where('student_pkl_id', $locked->student_pkl_id)
+                    ->forDate($dateStr)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing && ! empty($existing->checkin_time)) {
+                    $resolvedStatus = $existing->status === 'terlambat' ? 'terlambat' : $locked->type;
+                    $resolvedNotes = $approvalNote;
+                    if (! empty($existing->checkout_notes) && ! str_contains($existing->checkout_notes, $approvalNote)) {
+                        $resolvedNotes = $existing->checkout_notes.' | '.$approvalNote;
+                    }
+
+                    $existing->update([
+                        'status' => $resolvedStatus,
+                        'is_within_radius' => true,
+                        'checkout_notes' => $resolvedNotes,
+                    ]);
+                }
+
+                $currentDate->addDay();
+            }
+
+            return;
+        }
+
+        $scheduleService = app(StudentScheduleService::class);
+        $rangePreload = ($spkl && ! $isSingleDay)
+            ? $scheduleService->preloadForRange(collect([$spkl]), $startDate, $endDate)
+            : [];
+
         while ($currentDate->lessThanOrEqualTo($endDate)) {
+            if ($spkl && ! $spkl->coversDate($currentDate)) {
+                $currentDate->addDay();
+
+                continue;
+            }
+
             $dateStr = $currentDate->toDateString();
             $existing = Attendance::where('student_pkl_id', $locked->student_pkl_id)
                 ->forDate($dateStr)
                 ->lockForUpdate()
                 ->first();
 
-            $resolvedStatus = $locked->type;
-            $resolvedNotes = $approvalNote;
-
-            if ($existing && $isFieldDutyRequest && ! empty($existing->checkin_time)) {
-                // Pertahankan status terlambat bila siswa sudah terlanjur check-in melewati batas jam masuk
-                if ($existing->status === 'terlambat') {
-                    $resolvedStatus = 'terlambat';
+            if (! $existing && $spkl && ! $isSingleDay) {
+                $ctx = [];
+                if (isset($rangePreload['assignments_by_spkl'])) {
+                    $ctx['assignments'] = $rangePreload['assignments_by_spkl']->get($spkl->id, collect());
                 }
-                if (! empty($existing->checkout_notes) && ! str_contains($existing->checkout_notes, $approvalNote)) {
-                    $resolvedNotes = $existing->checkout_notes.' | '.$approvalNote;
+                if (isset($rangePreload['overrides_by_company_date']) && $spkl->company_id) {
+                    $ctx['overrides'] = $rangePreload['overrides_by_company_date']->get($spkl->company_id.':'.$dateStr, collect());
+                }
+                if (isset($rangePreload['holidays_by_school_date'])) {
+                    $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id.':'.$dateStr);
+                    $ctx['is_school_holiday'] = $holiday !== null;
+                    $ctx['holiday_title'] = $holiday?->title;
+                }
+
+                $daySchedule = $scheduleService->resolveDaySchedule($spkl, $currentDate, $ctx);
+                if (! $daySchedule['is_work_day'] || $daySchedule['is_effective_holiday']) {
+                    $currentDate->addDay();
+
+                    continue;
                 }
             }
 
             $attendanceData = [
                 'school_id' => $locked->school_id,
-                'status' => $resolvedStatus,
-                'checkout_notes' => $resolvedNotes,
+                'status' => $locked->type,
+                'is_within_radius' => null,
+                'checkout_notes' => $approvalNote,
             ];
-            if (! $isGuru || $isFieldDutyRequest) {
-                $attendanceData['is_within_radius'] = true;
-            }
 
             if ($existing) {
                 $existing->update($attendanceData);
@@ -1768,5 +1835,228 @@ class AttendanceService
         }
 
         return $base.' | '.implode(' | ', $preservedSegments);
+    }
+
+    /**
+     * Reset pengajuan Dinas Luar / Luar Kantor lama yang terlanjur berdurasi panjang (melewati hari ini)
+     * menjadi maksimal 1 hari (berakhir hari ini bila sedang berjalan, atau 1 hari pada start_date bila di masa depan <= H+2),
+     * sekaligus menghapus baris presensi masa depan yang belum memiliki check-in aktual agar siswa bisa mengajukan ulang esok hari.
+     *
+     * @return array{
+     *     requests_truncated: int,
+     *     requests_cancelled: int,
+     *     future_attendances_deleted: int,
+     *     today_placeholder_attendances_deleted: int
+     * }
+     */
+    public function resetLegacyFieldDutyAndFutureAttendances(
+        bool $dryRun = false,
+        ?int $schoolId = null,
+        ?int $studentPklId = null
+    ): array {
+        $today = Carbon::today()->startOfDay();
+        $todayStr = $today->toDateString();
+        $maxAdvanceDate = $today->copy()->addDays(AttendanceRequest::MAX_ADVANCE_DAYS);
+
+        return DB::transaction(function () use ($dryRun, $schoolId, $studentPklId, $today, $todayStr, $maxAdvanceDate) {
+            $requestsTruncated = 0;
+            $requestsCancelled = 0;
+
+            $reqQuery = AttendanceRequest::withoutGlobalScopes()
+                ->whereIn('type', AttendanceRequest::FIELD_DUTY_TYPES)
+                ->whereIn('status', ['pending', 'approved'])
+                ->whereDate('end_date', '>', $todayStr);
+
+            if ($schoolId !== null) {
+                $reqQuery->where('school_id', $schoolId);
+            }
+            if ($studentPklId !== null) {
+                $reqQuery->where('student_pkl_id', $studentPklId);
+            }
+
+            $requests = $reqQuery->lockForUpdate()->get();
+
+            foreach ($requests as $req) {
+                $start = Carbon::parse($req->start_date)->startOfDay();
+                $end = Carbon::parse($req->end_date)->startOfDay();
+
+                if ($start->lte($today)) {
+                    $requestsTruncated++;
+                    if (! $dryRun) {
+                        $tag = '[Direset ke 1 hari s.d. '.$today->format('d/m/Y').' agar dapat diajukan ulang esok hari]';
+                        $notes = trim((string) ($req->reviewer_notes ?? ''));
+                        if (! str_contains($notes, $tag)) {
+                            $notes = $notes !== '' ? $notes.' '.$tag : $tag;
+                        }
+                        $req->update([
+                            'end_date' => $todayStr,
+                            'reviewer_notes' => mb_substr($notes, 0, 255),
+                        ]);
+                    }
+                } elseif ($start->gt($maxAdvanceDate)) {
+                    $requestsCancelled++;
+                    if (! $dryRun) {
+                        $tag = '[Dibatalkan otomatis: tanggal melebihi batas maksimal 2 hari ke depan]';
+                        $notes = trim((string) ($req->reviewer_notes ?? ''));
+                        if (! str_contains($notes, $tag)) {
+                            $notes = $notes !== '' ? $notes.' '.$tag : $tag;
+                        }
+                        $req->update([
+                            'status' => 'rejected',
+                            'end_date' => $start->toDateString(),
+                            'reviewer_notes' => mb_substr($notes, 0, 255),
+                        ]);
+                    }
+                } elseif ($end->gt($start)) {
+                    $requestsTruncated++;
+                    if (! $dryRun) {
+                        $tag = '[Direset ke maksimal 1 hari ('.$start->format('d/m/Y').')]';
+                        $notes = trim((string) ($req->reviewer_notes ?? ''));
+                        if (! str_contains($notes, $tag)) {
+                            $notes = $notes !== '' ? $notes.' '.$tag : $tag;
+                        }
+                        $req->update([
+                            'end_date' => $start->toDateString(),
+                            'reviewer_notes' => mb_substr($notes, 0, 255),
+                        ]);
+                    }
+                }
+            }
+
+            // 1. Bersihkan seluruh baris presensi Dinas Luar masa depan (> hari ini) yang belum check-in & tanpa foto
+            $futureAttQuery = Attendance::withoutGlobalScopes()
+                ->whereIn('status', AttendanceRequest::FIELD_DUTY_TYPES)
+                ->whereDate('date', '>', $todayStr)
+                ->whereNull('checkin_time')
+                ->whereNull('checkin_photo_path');
+
+            if ($schoolId !== null) {
+                $futureAttQuery->where('school_id', $schoolId);
+            }
+            if ($studentPklId !== null) {
+                $futureAttQuery->where('student_pkl_id', $studentPklId);
+            }
+
+            $futureAttendancesDeleted = $dryRun
+                ? (clone $futureAttQuery)->count()
+                : $futureAttQuery->delete();
+
+            // 2. Bersihkan baris placeholder Dinas Luar hari ini yang belum check-in, bukan override, dan belum punya jurnal
+            $todayCandidatesQuery = Attendance::withoutGlobalScopes()
+                ->whereIn('status', AttendanceRequest::FIELD_DUTY_TYPES)
+                ->whereDate('date', '=', $todayStr)
+                ->whereNull('checkin_time')
+                ->whereNull('checkin_photo_path')
+                ->whereNull('checkin_overridden_at');
+
+            if ($schoolId !== null) {
+                $todayCandidatesQuery->where('school_id', $schoolId);
+            }
+            if ($studentPklId !== null) {
+                $todayCandidatesQuery->where('student_pkl_id', $studentPklId);
+            }
+
+            $todayCandidates = $todayCandidatesQuery->get(['id', 'student_pkl_id']);
+            $todayDeleted = 0;
+
+            if ($todayCandidates->isNotEmpty()) {
+                $spklIdsWithJournalToday = Journal::withoutGlobalScopes()
+                    ->whereIn('student_pkl_id', $todayCandidates->pluck('student_pkl_id')->unique()->all())
+                    ->whereDate('date', '=', $todayStr)
+                    ->pluck('student_pkl_id')
+                    ->flip();
+
+                $deletableTodayIds = $todayCandidates
+                    ->reject(fn ($row) => isset($spklIdsWithJournalToday[$row->student_pkl_id]))
+                    ->pluck('id')
+                    ->all();
+
+                if (! empty($deletableTodayIds)) {
+                    $todayDeleted = $dryRun
+                        ? count($deletableTodayIds)
+                        : Attendance::withoutGlobalScopes()->whereIn('id', $deletableTodayIds)->delete();
+                }
+            }
+
+            return [
+                'requests_truncated' => $requestsTruncated,
+                'requests_cancelled' => $requestsCancelled,
+                'future_attendances_deleted' => $futureAttendancesDeleted,
+                'today_placeholder_attendances_deleted' => $todayDeleted,
+            ];
+        });
+    }
+
+    /**
+     * Potong durasi satu permohonan aktif/pending menjadi 1 hari (berakhir hari ini bila sudah mulai,
+     * atau berakhir pada start_date bila mulai di masa depan) oleh Admin Sekolah atau Guru Pembimbing.
+     *
+     * @return array{new_end_date: string, deleted_attendances: int}
+     */
+    public function resetRequestToSingleDay(AttendanceRequest $attRequest, User $actor): array
+    {
+        $attRequest->loadMissing('studentPkl.student.user');
+        $spkl = $attRequest->studentPkl;
+
+        $isAdmin = $actor->hasRole('admin-sekolah') && (int) $attRequest->school_id === (int) $actor->school_id;
+        $isAssignedGuru = $actor->hasRole('guru-pembimbing')
+            && $actor->teacher
+            && $spkl
+            && (int) $spkl->teacher_id === (int) $actor->teacher->id;
+
+        if (! $isAdmin && ! $isAssignedGuru) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mereset durasi permohonan siswa ini.');
+        }
+
+        if (! in_array($attRequest->status, ['pending', 'approved'], true)) {
+            throw ValidationException::withMessages([
+                'request' => 'Hanya permohonan berstatus pending atau disetujui yang dapat direset durasinya.',
+            ]);
+        }
+
+        $today = Carbon::today()->startOfDay();
+        $start = Carbon::parse($attRequest->start_date)->startOfDay();
+        $oldEnd = Carbon::parse($attRequest->end_date)->startOfDay();
+
+        if ($start->lte($today) && $oldEnd->gt($today)) {
+            $newEnd = $today;
+        } elseif ($oldEnd->gt($start)) {
+            $newEnd = $start;
+        } else {
+            throw ValidationException::withMessages([
+                'request' => 'Permohonan ini sudah berdurasi 1 hari atau sudah berakhir.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($attRequest, $actor, $newEnd) {
+            $locked = AttendanceRequest::withoutGlobalScopes()
+                ->where('id', $attRequest->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $newEndStr = $newEnd->toDateString();
+            $actorName = $actor->name ?? 'Pembimbing';
+            $tag = "[Direset ke s.d. {$newEnd->format('d/m/Y')} oleh {$actorName}]";
+            $notes = trim((string) ($locked->reviewer_notes ?? ''));
+            $notes = $notes !== '' ? $notes.' '.$tag : $tag;
+
+            $locked->update([
+                'end_date' => $newEndStr,
+                'reviewer_notes' => mb_substr($notes, 0, 255),
+            ]);
+
+            // Hapus baris presensi kosong (belum check-in & tanpa foto) setelah tanggal selesai baru
+            $deletedAttendances = Attendance::withoutGlobalScopes()
+                ->where('student_pkl_id', $locked->student_pkl_id)
+                ->whereDate('date', '>', $newEndStr)
+                ->whereNull('checkin_time')
+                ->whereNull('checkin_photo_path')
+                ->delete();
+
+            return [
+                'new_end_date' => $newEndStr,
+                'deleted_attendances' => $deletedAttendances,
+            ];
+        });
     }
 }

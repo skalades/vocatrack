@@ -899,9 +899,29 @@
 
     function updateDetailGeofenceBadge(row) {
         const badge = document.getElementById('detail-geofence-badge');
-        if (row.is_mock_detected) {
+        if (row.is_mock_detected || row.geofence_state === 'mock_gps') {
             badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200';
             badge.textContent = 'Fake GPS Terdeteksi';
+            return;
+        }
+        if (row.geofence_state && row.geofence_label) {
+            if (row.geofence_state === 'within_radius') {
+                badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
+                badge.textContent = 'Dalam Radius (' + (row.company_radius_meters || 100) + ' m)';
+                return;
+            }
+            if (row.geofence_state === 'outside_radius') {
+                badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200';
+                badge.textContent = 'Luar Radius (' + (row.company_radius_meters || 100) + ' m)';
+                return;
+            }
+            if (row.geofence_state === 'field_duty' || row.geofence_state === 'field_duty_no_gps') {
+                badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200';
+                badge.textContent = row.geofence_label;
+                return;
+            }
+            badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
+            badge.textContent = row.geofence_label;
             return;
         }
         if (!row.company_gps_enabled) {
@@ -909,7 +929,8 @@
             badge.textContent = 'Geofencing Nonaktif';
             return;
         }
-        if (row.is_within_radius === true) {
+        const hasCoords = row.checkin_lat !== null && row.checkin_lat !== undefined && row.checkin_lng !== null && row.checkin_lng !== undefined;
+        if (row.is_within_radius === true && hasCoords) {
             badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
             badge.textContent = 'Dalam Radius (' + (row.company_radius_meters || 100) + ' m)';
             return;
@@ -920,7 +941,7 @@
             return;
         }
         badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
-        badge.textContent = 'Tanpa Validasi Radius';
+        badge.textContent = hasCoords ? 'Tanpa Validasi Radius' : 'Tanpa Koordinat GPS';
     }
 
     function renderDetailAttendanceEvidence(row) {

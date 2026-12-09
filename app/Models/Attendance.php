@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\GeolocationGuardService;
 use App\Traits\BelongsToSchool;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -173,8 +175,348 @@ class Attendance extends Model
     public function canOverrideCheckout(): bool
     {
         return $this->isPresentForJournal()
+            && ! empty($this->checkin_time)
             && empty($this->checkout_time)
             && ! $this->isCheckoutOverridden();
+    }
+
+    public function hasCheckinCoordinates(): bool
+    {
+        if ($this->checkin_lat === null || $this->checkin_lng === null) {
+            return false;
+        }
+
+        return app(GeolocationGuardService::class)->hasValidCoordinates(
+            (float) $this->checkin_lat,
+            (float) $this->checkin_lng
+        );
+    }
+
+    public function hasCheckoutCoordinates(): bool
+    {
+        if ($this->checkout_lat === null || $this->checkout_lng === null) {
+            return false;
+        }
+
+        return app(GeolocationGuardService::class)->hasValidCoordinates(
+            (float) $this->checkout_lat,
+            (float) $this->checkout_lng
+        );
+    }
+
+    /**
+     * Cek apakah baris presensi ini merupakan jadwal masa depan yang dibuat dari persetujuan permohonan
+     * dan belum memiliki rekaman jam check-in aktual.
+     */
+    public function isFutureScheduled(?Carbon $referenceToday = null): bool
+    {
+        if (! empty($this->checkin_time) || $this->date === null) {
+            return false;
+        }
+
+        $today = ($referenceToday ?? Carbon::today())->copy()->startOfDay();
+
+        return Carbon::parse($this->date)->startOfDay()->gt($today);
+    }
+
+    /**
+     * Siswa hanya terhitung "Belum Pulang" apabila sudah melakukan check-in aktual pada hari kerja tersebut
+     * tetapi belum melakukan check-out. Baris Dinas Luar terjadwal yang belum check-in tidak dihitung.
+     */
+    public function isMissingCheckout(): bool
+    {
+        return $this->isPresentForJournal()
+            && ! empty($this->checkin_time)
+            && empty($this->checkout_time);
+    }
+
+    /**
+     * Deteksi apakah presensi ini berada dalam konteks Dinas Luar / Luar Kantor yang disetujui,
+     * termasuk ketika status utama berubah menjadi 'terlambat' akibat check-in melewati batas jam masuk.
+     */
+    public function hasFieldDutyContext(?bool $hasApprovedFieldDutyRequest = null): bool
+    {
+        if ($this->isFieldDuty()) {
+            return true;
+        }
+
+        if ($hasApprovedFieldDutyRequest === true || $this->getAttribute('has_approved_field_duty') === true) {
+            return true;
+        }
+
+        if (in_array($this->status, ['hadir', 'terlambat'], true) && is_string($this->checkout_notes) && $this->checkout_notes !== '') {
+            return str_contains($this->checkout_notes, 'Dinas/Tugas Luar Disetujui:')
+                || str_contains($this->checkout_notes, 'Pengajuan disetujui Guru:')
+                || str_contains($this->checkout_notes, 'Disetujui Mentor DU/DI:');
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolusi tipe tugas luar ('dinas_luar' atau 'luar_kantor') bila presensi memiliki konteks tugas luar.
+     */
+    public function resolveFieldDutyType(?bool $hasApprovedFieldDutyRequest = null, ?string $explicitType = null): ?string
+    {
+        if ($this->isFieldDuty()) {
+            return $this->status;
+        }
+
+        $attrType = $explicitType ?? $this->getAttribute('field_duty_type');
+        if (is_string($attrType) && in_array($attrType, AttendanceRequest::FIELD_DUTY_TYPES, true)) {
+            return $attrType;
+        }
+
+        if ($this->hasFieldDutyContext($hasApprovedFieldDutyRequest)) {
+            return 'dinas_luar';
+        }
+
+        return null;
+    }
+
+    /**
+     * Label badge pendamping konteks tugas luar (hanya muncul bila status utama bukan dinas_luar/luar_kantor,
+     * misalnya saat siswa check-in terlambat pada hari Dinas Luar).
+     */
+    public function resolveCompanionFieldDutyLabel(?bool $hasApprovedFieldDutyRequest = null, ?string $explicitType = null): ?string
+    {
+        if ($this->isFieldDuty()) {
+            return null;
+        }
+
+        $type = $this->resolveFieldDutyType($hasApprovedFieldDutyRequest, $explicitType);
+
+        return match ($type) {
+            'luar_kantor' => 'WFH / Luar Kantor',
+            'dinas_luar' => 'Dinas Luar',
+            default => null,
+        };
+    }
+
+    /**
+     * Evaluasi status geofencing check-in secara akurat untuk UI daftar & modal peta
+     * agar tidak pernah menampilkan "Dalam Radius" ketika koordinat GPS kosong atau sedang Bebas Radius (Dinas Luar).
+     *
+     * @return array{
+     *     state: string,
+     *     label: string,
+     *     short_label: string,
+     *     variant: string,
+     *     show_list_badge: bool,
+     *     distance_meters: int|null
+     * }
+     */
+    public function resolveGeofenceMeta(?Company $company = null, ?bool $hasApprovedFieldDutyRequest = null): array
+    {
+        $company = $company ?? ($this->relationLoaded('studentPkl') ? $this->studentPkl?->company : null);
+        $hasCoords = $this->hasCheckinCoordinates();
+        $isFieldDuty = $this->hasFieldDutyContext($hasApprovedFieldDutyRequest);
+        $fieldDutyType = $this->resolveFieldDutyType($hasApprovedFieldDutyRequest);
+        $dutyContextText = $fieldDutyType === 'luar_kantor' ? 'Luar Kantor' : 'Dinas Luar';
+
+        $distanceMeters = null;
+        $isPhysicallyWithinEffectiveRadius = null;
+
+        if ($hasCoords && $company && $company->latitude !== null && $company->longitude !== null) {
+            $geoGuard = app(GeolocationGuardService::class);
+            $compLat = (float) $company->latitude;
+            $compLng = (float) $company->longitude;
+
+            if ($geoGuard->hasValidCoordinates($compLat, $compLng)) {
+                $dist = $geoGuard->calculateDistance(
+                    (float) $this->checkin_lat,
+                    (float) $this->checkin_lng,
+                    $compLat,
+                    $compLng
+                );
+                $distanceMeters = (int) round($dist);
+                $effectiveRadius = $geoGuard->calculateEffectiveRadius(
+                    (float) ($company->radius_meters ?? 100),
+                    $this->accuracy_meters
+                );
+                $isPhysicallyWithinEffectiveRadius = ($dist <= $effectiveRadius);
+            }
+        }
+
+        if ($this->is_mock_detected) {
+            return [
+                'state' => 'mock_gps',
+                'label' => 'Fake GPS Terdeteksi',
+                'short_label' => 'Fake GPS Terdeteksi',
+                'variant' => 'rose',
+                'show_list_badge' => true,
+                'distance_meters' => $distanceMeters,
+            ];
+        }
+
+        if ($this->isNonWorkingStatus()) {
+            return [
+                'state' => 'non_working',
+                'label' => 'Tidak Wajib Presensi',
+                'short_label' => '—',
+                'variant' => 'slate',
+                'show_list_badge' => false,
+                'distance_meters' => null,
+            ];
+        }
+
+        if ($this->is_within_radius === false) {
+            return [
+                'state' => 'outside_radius',
+                'label' => 'Luar Radius',
+                'short_label' => 'Luar Radius',
+                'variant' => 'rose',
+                'show_list_badge' => true,
+                'distance_meters' => $distanceMeters,
+            ];
+        }
+
+        if (! $hasCoords) {
+            if ($isFieldDuty) {
+                return [
+                    'state' => 'field_duty_no_gps',
+                    'label' => 'Bebas Radius (Tanpa GPS)',
+                    'short_label' => 'Bebas Radius',
+                    'variant' => 'teal',
+                    'show_list_badge' => ! empty($this->checkin_time),
+                    'distance_meters' => null,
+                ];
+            }
+
+            return [
+                'state' => 'no_gps',
+                'label' => 'Tanpa Koordinat GPS',
+                'short_label' => 'Tanpa GPS',
+                'variant' => 'slate',
+                'show_list_badge' => false,
+                'distance_meters' => null,
+            ];
+        }
+
+        if ($isFieldDuty) {
+            return [
+                'state' => 'field_duty',
+                'label' => "Bebas Radius ({$dutyContextText})",
+                'short_label' => 'Bebas Radius',
+                'variant' => 'teal',
+                'show_list_badge' => true,
+                'distance_meters' => $distanceMeters,
+            ];
+        }
+
+        if ($company && ! $company->gps_enabled) {
+            return [
+                'state' => 'gps_disabled',
+                'label' => 'Bebas Radius (GPS Nonaktif)',
+                'short_label' => 'Bebas Radius',
+                'variant' => 'slate',
+                'show_list_badge' => true,
+                'distance_meters' => $distanceMeters,
+            ];
+        }
+
+        if ($this->is_within_radius === true) {
+            if ($isPhysicallyWithinEffectiveRadius === false) {
+                return [
+                    'state' => 'gps_disabled',
+                    'label' => 'Bebas Radius',
+                    'short_label' => 'Bebas Radius',
+                    'variant' => 'teal',
+                    'show_list_badge' => true,
+                    'distance_meters' => $distanceMeters,
+                ];
+            }
+
+            return [
+                'state' => 'within_radius',
+                'label' => 'Dalam Radius',
+                'short_label' => 'Dalam Radius',
+                'variant' => 'emerald',
+                'show_list_badge' => true,
+                'distance_meters' => $distanceMeters,
+            ];
+        }
+
+        return [
+            'state' => 'no_gps',
+            'label' => 'Tidak Terdata',
+            'short_label' => '—',
+            'variant' => 'slate',
+            'show_list_badge' => false,
+            'distance_meters' => $distanceMeters,
+        ];
+    }
+
+    /**
+     * Evaluasi status geofencing check-out untuk badge foto pulang & kartu riwayat.
+     *
+     * @return array{state: string, label: string, variant: string, show_badge: bool}
+     */
+    public function resolveCheckoutGeofenceMeta(?Company $company = null, ?bool $hasApprovedFieldDutyRequest = null): array
+    {
+        $company = $company ?? ($this->relationLoaded('studentPkl') ? $this->studentPkl?->company : null);
+        $isFieldDuty = $this->hasFieldDutyContext($hasApprovedFieldDutyRequest);
+
+        if ($this->is_checkout_mock_detected) {
+            return [
+                'state' => 'mock_gps',
+                'label' => 'Fake GPS Pulang',
+                'variant' => 'rose',
+                'show_badge' => true,
+            ];
+        }
+
+        if ($this->is_checkout_within_radius === false) {
+            return [
+                'state' => 'outside_radius',
+                'label' => 'Luar Radius',
+                'variant' => 'rose',
+                'show_badge' => true,
+            ];
+        }
+
+        if ($this->is_checkout_within_radius === true) {
+            if ($isFieldDuty) {
+                return [
+                    'state' => 'field_duty',
+                    'label' => 'Bebas Radius',
+                    'variant' => 'teal',
+                    'show_badge' => true,
+                ];
+            }
+
+            if (! $this->hasCheckoutCoordinates()) {
+                return [
+                    'state' => 'no_gps',
+                    'label' => 'Tanpa GPS',
+                    'variant' => 'slate',
+                    'show_badge' => false,
+                ];
+            }
+
+            if ($company && ! $company->gps_enabled) {
+                return [
+                    'state' => 'gps_disabled',
+                    'label' => 'Bebas Radius',
+                    'variant' => 'slate',
+                    'show_badge' => true,
+                ];
+            }
+
+            return [
+                'state' => 'within_radius',
+                'label' => 'Dalam Radius',
+                'variant' => 'emerald',
+                'show_badge' => true,
+            ];
+        }
+
+        return [
+            'state' => 'unknown',
+            'label' => 'Tidak Terdata',
+            'variant' => 'slate',
+            'show_badge' => false,
+        ];
     }
 
     /**

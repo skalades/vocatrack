@@ -22,17 +22,37 @@
             @csrf
             <input type="hidden" name="type" id="modal-req-type" value="izin">
 
+            @php
+                $reqTodayStr = \Carbon\Carbon::today()->toDateString();
+                $reqMaxAdvanceDateObj = \Carbon\Carbon::today()->addDays(\App\Models\AttendanceRequest::MAX_ADVANCE_DAYS);
+                $reqMaxAdvanceStr = $reqMaxAdvanceDateObj->toDateString();
+                $reqMaxAdvanceLabel = $reqMaxAdvanceDateObj->format('d/m/Y');
+            @endphp
+
             <div class="grid grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Mulai Tanggal</label>
-                    <input type="date" name="start_date" value="{{ \Carbon\Carbon::today()->toDateString() }}" required 
+                    <input type="date" name="start_date" id="modal-req-start-date" value="{{ $reqTodayStr }}" required
+                           data-today="{{ $reqTodayStr }}"
+                           data-max-advance="{{ $reqMaxAdvanceStr }}"
+                           data-max-advance-label="{{ $reqMaxAdvanceLabel }}"
+                           onchange="updateRequestDurationPreview(true)"
+                           oninput="updateRequestDurationPreview(true)"
                            class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2B25]/20 focus:border-[#0B2B25] font-medium text-slate-800">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Sampai Tanggal</label>
-                    <input type="date" name="end_date" value="{{ \Carbon\Carbon::today()->toDateString() }}" required 
+                    <input type="date" name="end_date" id="modal-req-end-date" value="{{ $reqTodayStr }}" required
+                           onchange="updateRequestDurationPreview(false)"
+                           oninput="updateRequestDurationPreview(false)"
                            class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2B25]/20 focus:border-[#0B2B25] font-medium text-slate-800">
                 </div>
+            </div>
+            <div id="modal-req-duration-info" role="alert" class="text-[11px] font-semibold px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 leading-relaxed">
+                Durasi pengajuan: <strong>1 hari</strong> &bull; Maks. tanggal s.d. <strong>{{ $reqMaxAdvanceLabel }}</strong> (2 hari ke depan)
+            </div>
+            <div id="modal-req-field-duty-notice" class="hidden text-[11px] font-medium px-3 py-2 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-900 leading-relaxed">
+                <strong>Catatan Dinas Luar (Maks. {{ \App\Models\AttendanceRequest::MAX_FIELD_DUTY_SPAN_DAYS }} Hari):</strong> Anda <strong>tetap wajib Presensi Masuk, Presensi Pulang, dan mengisi Jurnal Harian</strong> (mode Bebas Radius aktif). Setelah masa Dinas Luar berakhir, presensi otomatis kembali ke radius kantor.
             </div>
 
             <div id="dest-container" class="hidden">
@@ -146,6 +166,67 @@
             }
         }
 
+        function updateRequestDurationPreview(fromStartChange) {
+            const startInput = document.getElementById('modal-req-start-date');
+            const endInput = document.getElementById('modal-req-end-date');
+            const typeInput = document.getElementById('modal-req-type');
+            const infoEl = document.getElementById('modal-req-duration-info');
+            const submitBtn = document.getElementById('request-submit-btn');
+
+            if (!startInput || !endInput || !infoEl) return;
+
+            const reqType = typeInput ? typeInput.value : 'izin';
+            const isFieldDuty = (reqType === 'dinas_luar' || reqType === 'luar_kantor');
+            const maxSpan = isFieldDuty
+                ? {{ \App\Models\AttendanceRequest::MAX_FIELD_DUTY_SPAN_DAYS }}
+                : {{ \App\Models\AttendanceRequest::MAX_LEAVE_SPAN_DAYS }};
+            const maxAdvanceDays = {{ \App\Models\AttendanceRequest::MAX_ADVANCE_DAYS }};
+            const maxAdvanceStr = startInput.dataset.maxAdvance || '';
+            const maxAdvanceLabel = startInput.dataset.maxAdvanceLabel || maxAdvanceStr;
+            const typeLabel = isFieldDuty ? 'Dinas Luar' : (reqType === 'sakit' ? 'Sakit' : 'Izin');
+
+            if (fromStartChange && startInput.value && (!endInput.value || endInput.value < startInput.value)) {
+                endInput.value = startInput.value;
+            }
+            if (startInput.value) {
+                endInput.min = startInput.value;
+            }
+
+            if (!startInput.value || !endInput.value) return;
+
+            const s = new Date(startInput.value + 'T00:00:00');
+            const e = new Date(endInput.value + 'T00:00:00');
+            const diffDays = Math.round((e - s) / 86400000) + 1;
+
+            const exceedsAdvance = Boolean(
+                maxAdvanceStr && (startInput.value > maxAdvanceStr || endInput.value > maxAdvanceStr)
+            );
+
+            if (exceedsAdvance) {
+                infoEl.className = 'text-[11px] font-bold px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 leading-relaxed';
+                infoEl.innerHTML = `&#9888;&#65039; Peringatan: Tanggal pengajuan tidak boleh lebih dari <strong>${maxAdvanceDays} hari ke depan</strong> (maksimal <strong>${maxAdvanceLabel}</strong>).`;
+                if (submitBtn) submitBtn.disabled = true;
+                if (typeof window.showToast === 'function') {
+                    window.showToast(`Tanggal maksimal hanya bisa ${maxAdvanceDays} hari ke depan (${maxAdvanceLabel}).`, 'error');
+                }
+            } else if (diffDays < 1) {
+                infoEl.className = 'text-[11px] font-bold px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 leading-relaxed';
+                infoEl.innerHTML = '&#9888;&#65039; Peringatan: Tanggal selesai tidak boleh sebelum tanggal mulai.';
+                if (submitBtn) submitBtn.disabled = true;
+            } else if (diffDays > maxSpan) {
+                infoEl.className = 'text-[11px] font-bold px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 leading-relaxed';
+                infoEl.innerHTML = `&#9888;&#65039; Peringatan: Pengajuan <strong>${typeLabel}</strong> maksimal <strong>${maxSpan} hari</strong> (Anda memilih ${diffDays} hari).`;
+                if (submitBtn) submitBtn.disabled = true;
+                if (typeof window.showToast === 'function') {
+                    window.showToast(`Pengajuan ${typeLabel} maksimal ${maxSpan} hari.`, 'error');
+                }
+            } else {
+                infoEl.className = 'text-[11px] font-semibold px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 leading-relaxed';
+                infoEl.innerHTML = `Durasi: <strong>${diffDays} hari</strong> (maks. ${maxSpan} hari) &bull; Batas tanggal s.d. <strong>${maxAdvanceLabel}</strong>`;
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
         function openRequestModal(type) {
             const typeInput = document.getElementById('modal-req-type');
             if (typeInput) typeInput.value = type;
@@ -182,6 +263,17 @@
                 }
             }
 
+            const dutyNotice = document.getElementById('modal-req-field-duty-notice');
+            if (dutyNotice) {
+                if (type === 'dinas_luar' || type === 'luar_kantor') {
+                    dutyNotice.classList.remove('hidden');
+                } else {
+                    dutyNotice.classList.add('hidden');
+                }
+            }
+
+            updateRequestDurationPreview(false);
+
             const modal = document.getElementById('request-modal');
             if (modal) {
                 modal.classList.remove('hidden');
@@ -191,6 +283,8 @@
 
         function closeRequestModal() {
             resetRequestAttachment();
+            updateRequestDurationPreview(false);
+
             const modal = document.getElementById('request-modal');
             if (modal) {
                 modal.classList.add('hidden');

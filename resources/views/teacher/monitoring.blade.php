@@ -188,35 +188,8 @@
         <div class="block lg:hidden p-3.5 space-y-3 bg-slate-50/50">
             @forelse($attendances as $a)
                 @php
-                    $detailPayload = [
-                        'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
-                        'studentNisn' => $a->studentPkl->student->nisn ?? '-',
-                        'companyName' => $a->studentPkl->company->name ?? '-',
-                        'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                        'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                        'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                        'status' => $a->status,
-                        'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                        'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
-                        'isWithinRadius' => $a->is_within_radius,
-                        'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
-                        'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                        'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                        'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
-                        'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
-                        'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
-                        'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
-                        'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
-                        'notes' => $a->checkout_notes ?? '',
-                        'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
-                        'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
-                        'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
-                        'faceReferenceUrl' => $a->checkin_face_reference_url
-                            ?? $a->checkout_face_reference_url
-                            ?? ($a->studentPkl?->faceProfile?->anchor_sample_id
-                                ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $a->studentPkl->faceProfile->anchor_sample_id])
-                                : null),
-                    ];
+                    $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a);
+                    $mobileCompanionDuty = $a->resolveCompanionFieldDutyLabel();
                 @endphp
                 <div class="bg-white rounded-2xl border {{ $a->is_within_radius === false ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/80' }} p-3.5 shadow-2xs space-y-3 transition-all">
                     <div class="flex items-start justify-between gap-2.5">
@@ -229,10 +202,17 @@
                                 <p class="text-[10px] text-slate-500 font-mono truncate">{{ $a->studentPkl->company->name ?? 'Mitra DU/DI' }}</p>
                             </div>
                         </div>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $a->status === 'hadir' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($a->status === 'terlambat' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-700') }}">
-                            <span class="w-1.5 h-1.5 rounded-full {{ $a->status === 'hadir' ? 'bg-emerald-500' : ($a->status === 'terlambat' ? 'bg-amber-500' : 'bg-slate-400') }}"></span>
-                            {{ ucfirst(str_replace('_', ' ', $a->status)) }}
-                        </span>
+                        <div class="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $a->status === 'hadir' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($a->status === 'terlambat' ? 'bg-amber-50 text-amber-700 border border-amber-200' : ($a->isFieldDuty() ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-slate-100 text-slate-700')) }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $a->status === 'hadir' ? 'bg-emerald-500' : ($a->status === 'terlambat' ? 'bg-amber-500' : ($a->isFieldDuty() ? 'bg-teal-500' : 'bg-slate-400')) }}"></span>
+                                {{ ucfirst(str_replace('_', ' ', $a->status)) }}
+                            </span>
+                            @if($mobileCompanionDuty)
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                                    {{ $mobileCompanionDuty }}
+                                </span>
+                            @endif
+                        </div>
                     </div>
 
                     <x-shift-status-badge :attendance="$a" />
@@ -352,35 +332,8 @@
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($attendances as $a)
                         @php
-                            $detailPayload = [
-                                'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
-                                'studentNisn' => $a->studentPkl->student->nisn ?? '-',
-                                'companyName' => $a->studentPkl->company->name ?? '-',
-                                'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                                'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                                'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                                'status' => $a->status,
-                                'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                                'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
-                                'isWithinRadius' => $a->is_within_radius,
-                                'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
-                                'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                                'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                                'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
-                                'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
-                                'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
-                                'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
-                                'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
-                                'notes' => $a->checkout_notes ?? '',
-                                'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
-                                'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
-                                'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
-                                'faceReferenceUrl' => $a->checkin_face_reference_url
-                                    ?? $a->checkout_face_reference_url
-                                    ?? ($a->studentPkl?->faceProfile?->anchor_sample_id
-                                        ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $a->studentPkl->faceProfile->anchor_sample_id])
-                                        : null),
-                            ];
+                            $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a);
+                            $desktopCompanionDuty = $a->resolveCompanionFieldDutyLabel();
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
                             <td class="py-3 px-4 max-w-[220px]">
@@ -434,15 +387,9 @@
                             <td class="py-3 px-3 whitespace-nowrap">
                                 <div class="space-y-1">
                                     <div>
-                                        @if($a->is_within_radius === true)
-                                            <x-badge variant="success" size="xs">Dalam Radius</x-badge>
-                                        @elseif($a->is_within_radius === false)
-                                            <x-badge variant="danger" size="xs">Luar Radius</x-badge>
-                                        @else
-                                            <span class="text-[10px] text-slate-400 font-mono">-</span>
-                                        @endif
+                                        <x-attendance-geofence-badge :attendance="$a" :showEmpty="true" />
                                     </div>
-                                    @if($a->checkin_lat && $a->checkin_lng)
+                                    @if($a->hasCheckinCoordinates())
                                         <div>
                                             <a href="https://www.google.com/maps?q={{ $a->checkin_lat }},{{ $a->checkin_lng }}" 
                                                target="_blank" 
@@ -457,9 +404,14 @@
                                 </div>
                             </td>
                             <td class="py-3 px-3 max-w-[165px]">
-                                <x-badge :variant="$a->status" size="xs">
-                                    {{ strtoupper(str_replace('_', ' ', $a->status)) }}
-                                </x-badge>
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <x-badge :variant="$a->status" size="xs">
+                                        {{ strtoupper(str_replace('_', ' ', $a->status)) }}
+                                    </x-badge>
+                                    @if($desktopCompanionDuty)
+                                        <x-badge variant="dinas_luar" size="xs">{{ strtoupper($desktopCompanionDuty) }}</x-badge>
+                                    @endif
+                                </div>
                                 <x-shift-status-badge :attendance="$a" />
                                 @if($a->isAnyFaceFlagged())
                                     <button type="button"

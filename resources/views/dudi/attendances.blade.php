@@ -105,23 +105,8 @@
                 <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
                     @forelse($attendances as $a)
                         @php
-                            $detailPayload = [
-                                'studentName' => $a->studentPkl->student->user->name ?? 'Siswa',
-                                'studentNisn' => $a->studentPkl->student->nisn ?? '-',
-                                'companyName' => $a->studentPkl->company->name ?? '-',
-                                'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                                'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                                'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                                'status' => $a->status,
-                                'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                                'isWithinRadius' => $a->is_within_radius,
-                                'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                                'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                                'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
-                                'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
-                                'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
-                                'notes' => $a->checkout_notes ?? '',
-                            ];
+                            $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a);
+                            $dudiCompanionDuty = $a->resolveCompanionFieldDutyLabel();
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors group">
                             <td class="py-3 px-4 max-w-[200px]">
@@ -161,26 +146,14 @@
                             <td class="py-3 px-3 whitespace-nowrap">
                                 <div class="space-y-1">
                                     <div>
-                                        @if($a->is_within_radius === true)
-                                            <x-badge variant="success" size="xs">
-                                                Dalam Radius
-                                            </x-badge>
-                                        @elseif($a->is_within_radius === false)
-                                            <div class="space-y-0.5">
-                                                <x-badge variant="danger" size="xs">
-                                                    Luar Radius
-                                                </x-badge>
-                                                @if($a->reason)
-                                                    <span class="block text-[10px] text-slate-500 italic max-w-[140px] truncate" title="{{ $a->reason }}">
-                                                        "{{ $a->reason }}"
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        @else
-                                            <span class="text-[10px] text-slate-400 font-mono">-</span>
+                                        <x-attendance-geofence-badge :attendance="$a" :showEmpty="true" />
+                                        @if($a->is_within_radius === false && $a->reason)
+                                            <span class="block text-[10px] text-slate-500 italic max-w-[140px] truncate mt-0.5" title="{{ $a->reason }}">
+                                                "{{ $a->reason }}"
+                                            </span>
                                         @endif
                                     </div>
-                                    @if($a->checkin_lat && $a->checkin_lng)
+                                    @if($a->hasCheckinCoordinates())
                                         <div>
                                             <a href="https://www.google.com/maps?q={{ $a->checkin_lat }},{{ $a->checkin_lng }}" 
                                                target="_blank" 
@@ -195,9 +168,14 @@
                                 </div>
                             </td>
                             <td class="py-3 px-3 max-w-[180px]">
-                                <x-badge :variant="$a->status" size="xs">
-                                    {{ strtoupper(str_replace('_', ' ', $a->status)) }}
-                                </x-badge>
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <x-badge :variant="$a->status" size="xs">
+                                        {{ strtoupper(str_replace('_', ' ', $a->status)) }}
+                                    </x-badge>
+                                    @if($dudiCompanionDuty)
+                                        <x-badge variant="dinas_luar" size="xs">{{ strtoupper($dudiCompanionDuty) }}</x-badge>
+                                    @endif
+                                </div>
                                 <x-shift-status-badge :attendance="$a" />
                                 @if($a->checkout_notes)
                                     <span class="block text-[10.5px] text-slate-500 truncate mt-1" title="{{ $a->checkout_notes }}">

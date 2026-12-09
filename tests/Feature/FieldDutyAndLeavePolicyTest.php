@@ -14,8 +14,10 @@ use App\Models\StudentPkl;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\AdminAttendanceMonitoringService;
 use App\Services\AttendanceService;
 use App\Services\JournalService;
+use App\Services\StudentDetailService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -454,5 +456,325 @@ class FieldDutyAndLeavePolicyTest extends TestCase
             ->first();
         $this->assertNotNull($reqCompressed);
         $this->assertNotNull($reqCompressed->attachment_path);
+    }
+
+    public function test_multiday_izin_skips_off_days_and_separates_future_schedule_without_false_radius_or_missing_checkout(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-10 10:00:00')); // Kamis (maks 2 hari ke depan = Sabtu 12 Des)
+
+        // Pengajuan Izin 2 hari ke depan: Jumat 11 Des s.d. Sabtu 12 Des pada DU/DI 5 hari kerja
+        $req = AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'type' => 'izin',
+            'start_date' => '2026-12-11',
+            'end_date' => '2026-12-12',
+            'reason' => 'Mengurus administrasi kependudukan keluarga.',
+            'status' => 'pending',
+        ]);
+
+        app(AttendanceService::class)->processRequest($req, 'approve', 'Disetujui', $this->teacherUser);
+
+        $createdDates = Attendance::where('student_pkl_id', $this->spkl->id)
+            ->orderBy('date')
+            ->get()
+            ->map(fn (Attendance $a) => Carbon::parse($a->date)->toDateString())
+            ->all();
+
+        // Sabtu (12 Des) tidak boleh ikut dibuatkan baris presensi pada perusahaan 5 hari kerja
+        $this->assertSame(['2026-12-11'], $createdDates);
+
+        $futureRow = Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-12-11')->firstOrFail();
+        $this->assertNull($futureRow->is_within_radius);
+        $this->assertTrue($futureRow->isFutureScheduled());
+        $this->assertFalse($futureRow->isMissingCheckout());
+
+        $geoMeta = $futureRow->resolveGeofenceMeta($this->company);
+        $this->assertSame('non_working', $geoMeta['state']);
+        $this->assertFalse($geoMeta['show_list_badge']);
+
+        $student = $this->spkl->student;
+        $detailData = app(StudentDetailService::class)->buildDetailData($student);
+        $this->assertSame(0, $detailData['attendanceStats']['present_total']);
+        $this->assertSame(0, $detailData['attendanceStats']['missing_checkout']);
+        $this->assertSame(1, $detailData['attendanceStats']['scheduled_future']);
+
+        $page = $this->actingAs($this->teacherUser)->get(route('guru.students.show', $student));
+        $page->assertOk();
+        $page->assertSee('Jadwal Izin / Dinas Luar Mendatang (1 Hari)');
+
+        $html = $page->getContent();
+        $presensiStart = strpos($html, 'id="tab-panel-presensi"');
+        $jurnalStart = strpos($html, 'id="tab-panel-jurnal"');
+        $this->assertNotFalse($presensiStart);
+        $this->assertNotFalse($jurnalStart);
+        $presensiPanelHtml = substr($html, $presensiStart, $jurnalStart - $presensiStart);
+        $this->assertStringNotContainsString('Belum Pulang', $presensiPanelHtml);
+        $this->assertStringNotContainsString('Dalam Radius', $presensiPanelHtml);
+    }
+
+    public function test_dinas_luar_keeps_checkin_checkout_journal_and_alfa_obligations_then_reverts_to_default_radius_on_day_three(): void
+    {
+        // Hari ke-1: Rabu, 9 Des 2026 (pengajuan Dinas Luar 2 hari: 9 Des & 10 Des)
+        Carbon::setTestNow(Carbon::parse('2026-12-09 07:30:00'));
+
+        $reqRes = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-09',
+            'end_date' => '2026-12-10',
+            'destination_location' => 'Cabang Garut Kota',
+            'reason' => 'Liputan lapangan selama dua hari berturut-turut.',
+        ]);
+        $reqRes->assertRedirect()->assertSessionHasNoErrors();
+
+        $req = AttendanceRequest::where('student_pkl_id', $this->spkl->id)->latest('id')->firstOrFail();
+        app(AttendanceService::class)->processRequest($req, 'approve', 'Silakan bertugas', $this->dudiUser);
+
+        // 1. Saat Dinas Luar disetujui, TIDAK boleh ada baris Attendance kosong sebelum siswa check-in
+        $this->assertSame(0, Attendance::where('student_pkl_id', $this->spkl->id)->count());
+
+        // 2. Sebelum check-in: siswa TIDAK bisa isi jurnal & di monitoring tetap berstatus Belum Absen Masuk (bukan exempt)
+        $preJournalElig = app(JournalService::class)->evaluateStudentJournalEligibility($this->spkl, '2026-12-09');
+        $this->assertFalse($preJournalElig['allowed']);
+
+        $monitoringBefore = app(AdminAttendanceMonitoringService::class)->getDailyMonitoringData($this->school->id, ['date' => '2026-12-09']);
+        $rowBefore = $monitoringBefore['rows']->getCollection()->firstWhere('spkl_id', $this->spkl->id);
+        $this->assertNotNull($rowBefore);
+        $this->assertFalse($rowBefore['is_exempt']);
+        $this->assertTrue($rowBefore['missing_checkin']);
+        $this->assertTrue($rowBefore['missing_journal']);
+
+        // 3. Siswa melakukan Presensi Masuk dari lokasi luar kantor (Bebas Radius aktif)
+        $checkinDay1 = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.19111378,
+            'longitude' => 107.88529882,
+            'accuracy' => 12,
+        ]);
+        $checkinDay1->assertOk()->assertJson(['success' => true]);
+
+        // Setelah check-in tetapi belum check-out & belum jurnal: tetap ditagih Belum Pulang & Belum Jurnal
+        $monitoringMid = app(AdminAttendanceMonitoringService::class)->getDailyMonitoringData($this->school->id, ['date' => '2026-12-09']);
+        $rowMid = $monitoringMid['rows']->getCollection()->firstWhere('spkl_id', $this->spkl->id);
+        $this->assertFalse($rowMid['missing_checkin']);
+        $this->assertTrue($rowMid['missing_checkout']);
+        $this->assertTrue($rowMid['missing_journal']);
+
+        $postCheckinJournalElig = app(JournalService::class)->evaluateStudentJournalEligibility($this->spkl, '2026-12-09');
+        $this->assertTrue($postCheckinJournalElig['allowed']);
+
+        // Siswa melakukan Presensi Pulang sore harinya (Bebas Radius aktif)
+        Carbon::setTestNow(Carbon::parse('2026-12-09 17:00:00'));
+        $checkoutDay1 = $this->actingAs($this->studentUser)->postJson(route('student.checkout'), [
+            'latitude' => -7.19111378,
+            'longitude' => 107.88529882,
+            'accuracy' => 14,
+        ]);
+        $checkoutDay1->assertOk()->assertJson(['success' => true]);
+
+        // 4. Hari ke-2 (Kamis, 10 Des 2026): masih masa Dinas Luar, namun siswa MANGKIR tidak presensi masuk seharian -> tetap kena ALFA
+        Carbon::setTestNow(Carbon::parse('2026-12-10 18:00:00'));
+        $this->artisan('vokatrack:evaluate-absence')->assertExitCode(0);
+
+        $day2Att = Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-12-10')->first();
+        $this->assertNotNull($day2Att);
+        $this->assertSame('alfa', $day2Att->status);
+
+        // 5. Hari ke-3 (Jumat, 11 Des 2026): masa Dinas Luar 2 hari telah berakhir -> kembali ke setelan awal geofencing kantor DU/DI!
+        Carbon::setTestNow(Carbon::parse('2026-12-11 07:30:00'));
+        $checkinDay3Outside = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.19111378,
+            'longitude' => 107.88529882,
+            'accuracy' => 12,
+        ]);
+        $checkinDay3Outside->assertStatus(422)->assertJsonValidationErrors(['reason']);
+    }
+
+    public function test_late_dinas_luar_checkin_far_from_office_preserves_dinas_luar_context_and_bebas_radius_label(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-09 10:17:00'));
+
+        $this->company->update(['requires_industry_approval' => false]);
+
+        $req = AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-09',
+            'end_date' => '2026-12-09',
+            'reason' => 'Dikarenakan adanya penyesuaian jadwal dengan pihak sekolah lain.',
+            'destination_location' => 'Tarogong',
+            'status' => 'pending',
+        ]);
+
+        app(AttendanceService::class)->processRequest($req, 'approve', 'Disetujui', $this->teacherUser);
+
+        // Siswa check-in terlambat pukul 10:17 dari lokasi yang berjarak berkilo-kilometer dari kantor
+        $checkinRes = $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.19111378,
+            'longitude' => 107.88529882,
+            'accuracy' => 15,
+        ]);
+        $checkinRes->assertOk()->assertJson(['success' => true]);
+
+        $att = Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-12-09')->firstOrFail();
+        $this->assertSame('terlambat', $att->status);
+        $this->assertTrue($att->hasFieldDutyContext());
+        $this->assertSame('Dinas Luar', $att->resolveCompanionFieldDutyLabel());
+
+        $geoMeta = $att->resolveGeofenceMeta($this->company);
+        $this->assertSame('field_duty', $geoMeta['state']);
+        $this->assertSame('Bebas Radius (Dinas Luar)', $geoMeta['label']);
+
+        $student = $this->spkl->student;
+        $payload = StudentDetailService::buildAttendanceModalPayload($att, $student);
+        $this->assertSame('field_duty', $payload['geofenceState']);
+        $this->assertSame('Bebas Radius (Dinas Luar)', $payload['geofenceLabel']);
+        $this->assertSame('Dinas Luar', $payload['companionFieldDutyLabel']);
+
+        $page = $this->actingAs($this->teacherUser)->get(route('guru.students.show', $student));
+        $page->assertOk();
+        $page->assertSee('Terlambat');
+        $page->assertSee('Dinas Luar');
+        $page->assertSee('Bebas Radius (Dinas Luar)');
+    }
+
+    public function test_student_request_enforces_max_two_days_ahead_max_two_days_dinas_luar_and_max_three_days_leave(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-09 09:00:00')); // Hari ini: 9 Des (batas 2 hari ke depan = 11 Des)
+
+        // 1. Memilih tanggal lebih dari 2 hari ke depan (12 Des 2026) -> ditolak dengan peringatan (baik dinas_luar, izin, maupun sakit)
+        foreach (['dinas_luar', 'izin', 'sakit'] as $type) {
+            $resBeyondTwoDaysAhead = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+                'type' => $type,
+                'start_date' => '2026-12-12',
+                'end_date' => '2026-12-12',
+                'destination_location' => 'Cabang Garut',
+                'reason' => 'Pengajuan melebihi batas dua hari ke depan.',
+            ]);
+            $resBeyondTwoDaysAhead->assertSessionHasErrors(['start_date']);
+        }
+
+        // 2. Dinas Luar 3 hari (9 Des s.d. 11 Des — masih <= 2 hari ke depan, tapi durasi 3 hari > maks 2 hari Dinas Luar) -> ditolak!
+        $resDinasThreeDays = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-09',
+            'end_date' => '2026-12-11',
+            'destination_location' => 'Cabang Garut',
+            'reason' => 'Penugasan luar kantor melebihi dua hari.',
+        ]);
+        $resDinasThreeDays->assertSessionHasErrors(['end_date']);
+
+        // 3. Sakit/Izin 4 hari (8 Des s.d. 11 Des — durasi 4 hari > maks 3 hari Izin/Sakit) -> ditolak!
+        $resSakitFourDays = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'sakit',
+            'start_date' => '2026-12-08',
+            'end_date' => '2026-12-11',
+            'reason' => 'Istirahat sakit selama empat hari berturut-turut.',
+        ]);
+        $resSakitFourDays->assertSessionHasErrors(['end_date']);
+
+        // 4. Sakit 3 hari sampai H+2 (9 Des s.d. 11 Des) -> valid & diterima!
+        $resSakitThreeDays = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'sakit',
+            'start_date' => '2026-12-09',
+            'end_date' => '2026-12-11',
+            'reason' => 'Demam tinggi berdasarkan surat istirahat dokter.',
+        ]);
+        $resSakitThreeDays->assertRedirect()->assertSessionHasNoErrors();
+
+        // 5. Melewati batas akhir periode PKL (2026-12-31) walaupun H+1 -> tetap ditolak
+        Carbon::setTestNow(Carbon::parse('2026-12-31 09:00:00'));
+        $resPastPeriod = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-31',
+            'end_date' => '2027-01-01',
+            'destination_location' => 'Kantor Cabang',
+            'reason' => 'Penugasan melewati tanggal berakhirnya PKL.',
+        ]);
+        $resPastPeriod->assertSessionHasErrors(['end_date']);
+    }
+
+    public function test_legacy_multiday_dinas_luar_resets_to_single_day_and_allows_student_to_reapply_tomorrow(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-09 11:45:00'));
+
+        // Simulasikan data lama yang sudah terlanjur disetujui sebelum kebijakan baru (9 Des 2026 s.d. 9 Jan 2027)
+        $legacyReq = AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-09',
+            'end_date' => '2027-01-09',
+            'destination_location' => 'Sekolah Mitra',
+            'reason' => 'Dikarenakan adanya penyesuaian jadwal dengan pihak sekolah lain.',
+            'status' => 'approved',
+            'reviewer_id' => $this->teacherUser->id,
+            'reviewer_role' => 'guru-pembimbing',
+            'reviewed_at' => now()->subHours(3),
+        ]);
+
+        // Hari ini siswa sudah check-in aktual pukul 10:17 WIB
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spkl->id,
+            'date' => '2026-12-09',
+            'status' => 'terlambat',
+            'checkin_time' => '10:17:00',
+            'checkin_lat' => -7.19111378,
+            'checkin_lng' => 107.88529882,
+            'is_within_radius' => true,
+            'checkout_notes' => 'Pengajuan disetujui Guru: Dikarenakan adanya penyesuaian jadwal dengan pihak sekolah lain.',
+        ]);
+
+        // Baris-baris masa depan kosong yang terlanjur dibuat oleh kode lama (10 Des s.d. 9 Jan 2027)
+        $cursor = Carbon::parse('2026-12-10');
+        $end = Carbon::parse('2027-01-09');
+        while ($cursor->lte($end)) {
+            Attendance::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spkl->id,
+                'date' => $cursor->toDateString(),
+                'status' => 'dinas_luar',
+                'is_within_radius' => true,
+                'checkout_notes' => 'Pengajuan disetujui Guru: Dikarenakan adanya penyesuaian jadwal dengan pihak sekolah lain.',
+            ]);
+            $cursor->addDay();
+        }
+
+        $this->assertSame(32, Attendance::where('student_pkl_id', $this->spkl->id)->count());
+
+        // 1. Jalankan command / logika migrasi reset Dinas Luar lama
+        $this->artisan('vokatrack:reset-field-duty')->assertExitCode(0);
+
+        $legacyReq->refresh();
+        $this->assertSame('2026-12-09', $legacyReq->end_date->toDateString());
+
+        // Seluruh 31 baris presensi masa depan kosong terhapus, sedangkan check-in hari ini (10:17) tetap utuh
+        $this->assertSame(1, Attendance::where('student_pkl_id', $this->spkl->id)->count());
+        $todayAtt = Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-12-09')->first();
+        $this->assertNotNull($todayAtt);
+        $this->assertSame('10:17:00', $todayAtt->checkin_time);
+
+        // 2. Esok harinya (Kamis, 10 Des 2026), siswa bebas mengajukan Dinas Luar baru tanpa terhalang overlap!
+        Carbon::setTestNow(Carbon::parse('2026-12-10 07:00:00'));
+
+        $reapplyRes = $this->actingAs($this->studentUser)->post(route('student.request.store'), [
+            'type' => 'dinas_luar',
+            'start_date' => '2026-12-10',
+            'end_date' => '2026-12-11',
+            'destination_location' => 'Lokasi Tugas Baru',
+            'reason' => 'Pengajuan dinas luar ulang di hari berikutnya.',
+        ]);
+        $reapplyRes->assertRedirect()->assertSessionHasNoErrors();
+
+        $newReq = AttendanceRequest::where('student_pkl_id', $this->spkl->id)->latest('id')->firstOrFail();
+        $this->assertSame('2026-12-11', $newReq->end_date->toDateString());
+
+        // 3. Guru Pembimbing juga dapat memotong permohonan 2 hari tersebut menjadi 1 hari lewat tombol UI Profil Siswa 360
+        $uiResetRes = $this->actingAs($this->teacherUser)->post(route('guru.requests.reset-single-day', $newReq));
+        $uiResetRes->assertRedirect()->assertSessionHas('success');
+
+        $newReq->refresh();
+        $this->assertSame('2026-12-10', $newReq->end_date->toDateString());
     }
 }
