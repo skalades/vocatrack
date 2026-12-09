@@ -17,12 +17,44 @@ use Illuminate\Validation\ValidationException;
 
 class AdminAttendanceMonitoringService
 {
+    public const SORT_LATEST_TIME = 'latest_time';
+
+    public const SORT_CHECKIN_DESC = 'checkin_desc';
+
+    public const SORT_CHECKOUT_DESC = 'checkout_desc';
+
+    public const SORT_ATTENTION = 'attention';
+
+    public const SORT_NAME_ASC = 'name_asc';
+
+    /**
+     * Daftar opsi pengurutan tabel monitoring harian (single source of truth untuk service & UI).
+     *
+     * @var array<string, string>
+     */
+    public const SORT_OPTIONS = [
+        self::SORT_LATEST_TIME => 'Jam Terbaru',
+        self::SORT_CHECKIN_DESC => 'Absen Masuk Terbaru',
+        self::SORT_CHECKOUT_DESC => 'Absen Pulang Terbaru',
+        self::SORT_ATTENTION => 'Prioritas Kepatuhan',
+        self::SORT_NAME_ASC => 'Nama Siswa (A–Z)',
+    ];
+
     public function __construct(
         protected HolidayService $holidayService,
         protected AttendanceService $attendanceService,
         protected NotificationService $notificationService,
         protected StudentScheduleService $scheduleService
     ) {}
+
+    public static function normalizeSort(?string $sort): string
+    {
+        $key = trim((string) $sort);
+
+        return array_key_exists($key, self::SORT_OPTIONS)
+            ? $key
+            : self::SORT_LATEST_TIME;
+    }
 
     /**
      * Kumpulkan data monitoring kepatuhan harian (absen masuk, absen pulang, dan jurnal)
@@ -33,13 +65,15 @@ class AdminAttendanceMonitoringService
      *     is_school_holiday: bool,
      *     rows: LengthAwarePaginator,
      *     stats: array<string, int>,
-     *     compliance: string
+     *     compliance: string,
+     *     sort: string
      * }
      */
     public function getDailyMonitoringData(int $schoolId, array $filters = [], int $perPage = 25): array
     {
+        $sort = self::normalizeSort($filters['sort'] ?? null);
         $collected = $this->collectEvaluatedMonitoring($schoolId, $filters);
-        $sortedRows = $this->filterAndSortRows($collected['evaluated_rows'], $collected['compliance']);
+        $sortedRows = $this->filterAndSortRows($collected['evaluated_rows'], $collected['compliance'], false, $sort);
 
         $page = LengthAwarePaginator::resolveCurrentPage();
         $paginator = new LengthAwarePaginator(
@@ -59,6 +93,7 @@ class AdminAttendanceMonitoringService
             'rows' => $paginator,
             'stats' => $collected['stats'],
             'compliance' => $collected['compliance'],
+            'sort' => $sort,
         ];
     }
 
@@ -305,8 +340,12 @@ class AdminAttendanceMonitoringService
     /**
      * Filter baris monitoring berdasarkan status kepatuhan dan urutkan secara konsisten.
      */
-    protected function filterAndSortRows(Collection $evaluatedRows, string $compliance, bool $sortByClassFirst = false): Collection
-    {
+    protected function filterAndSortRows(
+        Collection $evaluatedRows,
+        string $compliance,
+        bool $sortByClassFirst = false,
+        string $sort = self::SORT_LATEST_TIME
+    ): Collection {
         $filteredRows = match ($compliance) {
             'missing_checkin' => $evaluatedRows->where('missing_checkin', true),
             'missing_checkout' => $evaluatedRows->where('missing_checkout', true),
@@ -320,18 +359,67 @@ class AdminAttendanceMonitoringService
             default => $evaluatedRows,
         };
 
-        $comparators = $sortByClassFirst
-            ? [
+        $sortKey = self::normalizeSort($sort);
+        $nameAsc = fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name']));
+        $attentionDesc = fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'];
+        $latestDesc = fn (array $a, array $b) => $this->compareTimeDesc($a['latest_activity_time'] ?? null, $b['latest_activity_time'] ?? null);
+        $checkoutDesc = fn (array $a, array $b) => $this->compareTimeDesc($a['checkout_sort_time'] ?? null, $b['checkout_sort_time'] ?? null);
+        $checkinDesc = fn (array $a, array $b) => $this->compareTimeDesc($a['checkin_sort_time'] ?? null, $b['checkin_sort_time'] ?? null);
+        $updatedDesc = fn (array $a, array $b) => ($b['attendance_updated_ts'] ?? 0) <=> ($a['attendance_updated_ts'] ?? 0);
+
+        if ($sortByClassFirst) {
+            $comparators = [
                 fn (array $a, array $b) => strnatcasecmp($a['class_name'], $b['class_name']),
-                fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'],
-                fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name'])),
-            ]
-            : [
-                fn (array $a, array $b) => $b['attention_score'] <=> $a['attention_score'],
-                fn (array $a, array $b) => strcmp(mb_strtolower($a['student_name']), mb_strtolower($b['student_name'])),
+                $attentionDesc,
+                $latestDesc,
+                $nameAsc,
             ];
+        } else {
+            $comparators = match ($sortKey) {
+                self::SORT_CHECKIN_DESC => [$checkinDesc, $checkoutDesc, $updatedDesc, $attentionDesc, $nameAsc],
+                self::SORT_CHECKOUT_DESC => [$checkoutDesc, $checkinDesc, $updatedDesc, $attentionDesc, $nameAsc],
+                self::SORT_ATTENTION => [$attentionDesc, $latestDesc, $nameAsc],
+                self::SORT_NAME_ASC => [$nameAsc],
+                default => [$latestDesc, $checkoutDesc, $checkinDesc, $updatedDesc, $attentionDesc, $nameAsc],
+            };
+        }
 
         return $filteredRows->sortBy($comparators)->values();
+    }
+
+    /**
+     * Normalisasi string waktu presensi ke format HH:MM:SS agar perbandingan akurat hingga detik.
+     */
+    protected function normalizeTimeForSort(?string $time): ?string
+    {
+        $trimmed = trim((string) $time);
+        if ($trimmed === '' || $trimmed === '00:00:00' || $trimmed === '00:00') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', $trimmed, $m)) {
+            return sprintf('%02d:%02d:%02d', (int) $m[1], (int) $m[2], (int) ($m[3] ?? 0));
+        }
+
+        return null;
+    }
+
+    /**
+     * Komparator descending untuk string waktu HH:MM:SS (nilai null selalu ditempatkan di bawah).
+     */
+    protected function compareTimeDesc(?string $timeA, ?string $timeB): int
+    {
+        if ($timeA === $timeB) {
+            return 0;
+        }
+        if ($timeA === null) {
+            return 1;
+        }
+        if ($timeB === null) {
+            return -1;
+        }
+
+        return strcmp($timeB, $timeA);
     }
 
     /**
@@ -571,6 +659,19 @@ class AdminAttendanceMonitoringService
             ? $attendance->resolveGeofenceMeta($company, $hasFieldDutyApproval)
             : null;
 
+        $checkinSortTime = $hasValidCheckin
+            ? $this->normalizeTimeForSort($attendance?->checkin_time)
+            : null;
+        $checkoutSortTime = $hasValidCheckout
+            ? $this->normalizeTimeForSort($attendance?->checkout_time)
+            : null;
+        $latestActivityTime = match (true) {
+            $checkoutSortTime !== null && $checkinSortTime !== null => strcmp($checkoutSortTime, $checkinSortTime) >= 0 ? $checkoutSortTime : $checkinSortTime,
+            $checkoutSortTime !== null => $checkoutSortTime,
+            $checkinSortTime !== null => $checkinSortTime,
+            default => null,
+        };
+
         return [
             'spkl_id' => $spkl->id,
             'student_id' => $student?->id,
@@ -644,6 +745,10 @@ class AdminAttendanceMonitoringService
                 : [],
             'checkin_time' => $attendance?->checkin_time ? substr((string) $attendance->checkin_time, 0, 5) : null,
             'checkout_time' => $hasValidCheckout ? substr((string) $attendance->checkout_time, 0, 5) : null,
+            'checkin_sort_time' => $checkinSortTime,
+            'checkout_sort_time' => $checkoutSortTime,
+            'latest_activity_time' => $latestActivityTime,
+            'attendance_updated_ts' => $attendance?->updated_at?->getTimestamp() ?? 0,
             'checkin_photo_url' => $attendance?->checkin_photo_url,
             'checkout_photo_url' => $hasValidCheckout ? $attendance?->checkout_photo_url : null,
             'checkin_lat' => ($attendance && $attendance->hasCheckinCoordinates()) ? (float) $attendance->checkin_lat : null,

@@ -861,4 +861,121 @@ class AdminAttendanceMonitoringTest extends TestCase
 
         $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
     }
+
+    public function test_monitoring_defaults_to_latest_time_sort_and_supports_sort_options(): void
+    {
+        $date = '2026-12-09';
+        $classRpl = SchoolClass::where('major_id', $this->majorRpl->id)->firstOrFail();
+
+        // Buat 3 siswa tambahan di tanggal 2026-12-09 dengan variasi jam masuk & pulang
+        $spklAgni = $this->makePlacement('Agni Pagi', '101', $classRpl, $this->companyA);
+        $spklAriza = $this->makePlacement('Ariza Sore', '102', $classRpl, $this->companyA);
+        $spklDhafin = $this->makePlacement('Dhafin Sore', '103', $classRpl, $this->companyA);
+        $spklShiftSiang = $this->makePlacement('Zaki Shift Siang', '104', $classRpl, $this->companyA);
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklAgni->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '06:56:00',
+            'checkout_time' => '11:33:00',
+        ]);
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklAriza->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '08:06:00',
+            'checkout_time' => '15:08:00',
+        ]);
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklDhafin->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '08:07:00',
+            'checkout_time' => '15:05:00',
+        ]);
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklShiftSiang->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '14:30:00',
+            'checkout_time' => null,
+        ]);
+
+        foreach ([$spklAgni, $spklAriza, $spklDhafin] as $spkl) {
+            Journal::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $spkl->id,
+                'date' => $date,
+                'activity_description' => 'Aktivitas PKL harian.',
+                'status' => 'submitted',
+            ]);
+        }
+
+        $service = app(AdminAttendanceMonitoringService::class);
+
+        // 1. Default (latest_time): Ariza (15:08) -> Dhafin (15:05) -> Zaki (14:30) -> Agni (11:33) -> sisanya belum absen di bawah
+        $defaultData = $service->getDailyMonitoringData($this->school->id, ['date' => $date], 50);
+        $this->assertSame(AdminAttendanceMonitoringService::SORT_LATEST_TIME, $defaultData['sort']);
+        $defaultNames = $defaultData['rows']->getCollection()->pluck('student_name')->all();
+        $this->assertSame(
+            ['Ariza Sore', 'Dhafin Sore', 'Zaki Shift Siang', 'Agni Pagi'],
+            array_slice($defaultNames, 0, 4)
+        );
+
+        // 2. Sort checkin_desc: Zaki (14:30) -> Dhafin (08:07) -> Ariza (08:06) -> Agni (06:56)
+        $checkinData = $service->getDailyMonitoringData($this->school->id, [
+            'date' => $date,
+            'sort' => AdminAttendanceMonitoringService::SORT_CHECKIN_DESC,
+        ], 50);
+        $checkinNames = $checkinData['rows']->getCollection()->pluck('student_name')->all();
+        $this->assertSame(
+            ['Zaki Shift Siang', 'Dhafin Sore', 'Ariza Sore', 'Agni Pagi'],
+            array_slice($checkinNames, 0, 4)
+        );
+
+        // 3. Sort checkout_desc: Ariza (15:08) -> Dhafin (15:05) -> Agni (11:33) -> Zaki (belum pulang, checkin 14:30)
+        $checkoutData = $service->getDailyMonitoringData($this->school->id, [
+            'date' => $date,
+            'sort' => AdminAttendanceMonitoringService::SORT_CHECKOUT_DESC,
+        ], 50);
+        $checkoutNames = $checkoutData['rows']->getCollection()->pluck('student_name')->all();
+        $this->assertSame(
+            ['Ariza Sore', 'Dhafin Sore', 'Agni Pagi', 'Zaki Shift Siang'],
+            array_slice($checkoutNames, 0, 4)
+        );
+
+        // 4. Sort attention: siswa belum absen masuk di atas, lalu Zaki (belum pulang & belum jurnal), lalu lengkap terbaru
+        $attentionData = $service->getDailyMonitoringData($this->school->id, [
+            'date' => $date,
+            'sort' => AdminAttendanceMonitoringService::SORT_ATTENTION,
+        ], 50);
+        $attentionNames = $attentionData['rows']->getCollection()->pluck('student_name')->all();
+        $this->assertSame(
+            ['Zaki Shift Siang', 'Ariza Sore', 'Dhafin Sore', 'Agni Pagi'],
+            array_slice($attentionNames, -4)
+        );
+
+        // 5. Sort name_asc: abjad A-Z
+        $nameData = $service->getDailyMonitoringData($this->school->id, [
+            'date' => $date,
+            'compliance' => 'complete',
+            'sort' => AdminAttendanceMonitoringService::SORT_NAME_ASC,
+        ], 50);
+        $this->assertSame(
+            ['Agni Pagi', 'Ariza Sore', 'Dhafin Sore'],
+            $nameData['rows']->getCollection()->pluck('student_name')->all()
+        );
+
+        // 6. Halaman web merender urutan default Jam Terbaru & dropdown pilihan pengurutan
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.attendance-monitoring', ['date' => $date, 'compliance' => 'complete']))
+            ->assertOk()
+            ->assertSee('Jam Terbaru')
+            ->assertSeeInOrder(['Ariza Sore', 'Dhafin Sore', 'Agni Pagi']);
+    }
 }

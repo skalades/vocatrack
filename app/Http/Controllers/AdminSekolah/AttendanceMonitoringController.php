@@ -36,6 +36,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'teacher_id',
             'compliance',
             'search',
+            'sort',
         ]));
 
         $selectedMajorId = $request->query('major_id');
@@ -66,6 +67,8 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'rows' => $monitoring['rows'],
             'stats' => $monitoring['stats'],
             'compliance' => $monitoring['compliance'],
+            'sort' => $monitoring['sort'],
+            'sortOptions' => AdminAttendanceMonitoringService::SORT_OPTIONS,
             'majors' => $majors,
             'companies' => $companies,
             'allCompanies' => $allCompanies,

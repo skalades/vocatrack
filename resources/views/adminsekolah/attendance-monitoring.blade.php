@@ -141,6 +141,7 @@
     <div class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3">
         <form method="GET" action="{{ route('adminsekolah.attendance-monitoring') }}" class="space-y-2.5">
             <input type="hidden" name="compliance" value="{{ $compliance }}">
+            <input type="hidden" name="sort" value="{{ $sort }}">
 
             {{-- Always-visible compact mobile bar (Date + Search + Filter toggle) --}}
             <div class="admin-mobile-flex items-center gap-2">
@@ -213,7 +214,7 @@
                     <x-button type="submit" variant="primary" size="sm" class="flex-1 justify-center">
                         Filter
                     </x-button>
-                    @if(request()->hasAny(['major_id', 'company_id', 'teacher_id', 'search', 'compliance']) || $date !== now()->toDateString())
+                    @if(request()->hasAny(['major_id', 'company_id', 'teacher_id', 'search', 'compliance']) || ($sort ?? 'latest_time') !== 'latest_time' || $date !== now()->toDateString())
                         <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
                             Reset
                         </a>
@@ -319,6 +320,27 @@
 
     <!-- Monitoring Table -->
     <x-card title="Daftar Kepatuhan Absensi & Jurnal Siswa ({{ \Carbon\Carbon::parse($date)->isoFormat('dddd, D MMMM Y') }})" noPadding>
+        <x-slot:headerActions>
+            <form method="GET" action="{{ route('adminsekolah.attendance-monitoring') }}" class="flex items-center gap-2">
+                @foreach(request()->except(['sort', 'page']) as $paramKey => $paramVal)
+                    @if(is_scalar($paramVal) && (string) $paramVal !== '')
+                        <input type="hidden" name="{{ $paramKey }}" value="{{ $paramVal }}">
+                    @endif
+                @endforeach
+                <label for="att-sort-select" class="text-[11px] font-bold text-slate-500 whitespace-nowrap inline-flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/></svg>
+                    <span>Urutkan:</span>
+                </label>
+                <select id="att-sort-select" name="sort" onchange="this.form.submit()"
+                        class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white focus:border-indigo-500 focus:ring-indigo-500 text-slate-700 cursor-pointer">
+                    @foreach($sortOptions as $sortKey => $sortLabel)
+                        <option value="{{ $sortKey }}" {{ ($sort ?? 'latest_time') === $sortKey ? 'selected' : '' }}>
+                            {{ $sortLabel }}
+                        </option>
+                    @endforeach
+                </select>
+            </form>
+        </x-slot:headerActions>
         @if($rows->isEmpty())
             <div class="p-10 text-center space-y-2">
                 <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
