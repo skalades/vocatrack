@@ -17,6 +17,7 @@ use App\Models\SupervisionVisit;
 use App\Models\Teacher;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class AdminComplianceAnalyticsService
 {
@@ -1042,6 +1043,436 @@ class AdminComplianceAnalyticsService
             'active_workload_teachers_count' => $scoredTeachers->count(),
             'top_teacher' => $scoredTeachers->first(),
             'most_passive_teacher' => $scoredTeachers->sortBy('score')->first(),
+        ];
+    }
+
+    /**
+     * Bangun dataset lengkap untuk Ekspor PDF Rekapitulasi & Breakdown Histori Per Siswa:
+     * - Ringkasan per siswa (Perusahaan, Siswa, Pembimbing, Jumlah Absen Masuk, Jumlah Absen Pulang,
+     *   Jumlah Izin/Sakit, Jumlah Jurnal, Hari Wajib, Alfa).
+     * - Breakdown lengkap histori harian per siswa pada rentang evaluasi tanpa N+1 query.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function getStudentRecapAndHistoryPdfData(int $schoolId, array $filters = []): array
+    {
+        $periods = PklPeriod::where('school_id', $schoolId)
+            ->orderByDesc('is_active')
+            ->orderByDesc('start_date')
+            ->get();
+
+        $selectedPeriod = $this->resolveSelectedPeriod($periods, $filters['pkl_period_id'] ?? null);
+        $window = $this->resolveDateWindow($filters, $selectedPeriod);
+
+        $majorId = (! empty($filters['major_id']) && $filters['major_id'] !== 'all')
+            ? (int) $filters['major_id']
+            : null;
+        $teacherStatusFilter = (string) ($filters['teacher_status'] ?? 'all');
+
+        $placements = $this->loadPlacements($schoolId, $selectedPeriod?->id, $filters['pkl_period_id'] ?? null, $majorId);
+        $placements->loadMissing(['supervisor.user']);
+
+        if (! empty($filters['company_id']) && $filters['company_id'] !== 'all') {
+            $targetCompId = (int) $filters['company_id'];
+            $placements = $placements->filter(fn (StudentPkl $p) => (int) $p->company_id === $targetCompId)->values();
+        }
+        if (! empty($filters['class_id']) && $filters['class_id'] !== 'all') {
+            $targetClassId = (int) $filters['class_id'];
+            $placements = $placements->filter(fn (StudentPkl $p) => (int) ($p->student?->class_id ?? 0) === $targetClassId)->values();
+        }
+        if (! empty($filters['teacher_id']) && $filters['teacher_id'] !== 'all') {
+            $targetTeacherId = (int) $filters['teacher_id'];
+            $placements = $placements->filter(fn (StudentPkl $p) => (int) $p->teacher_id === $targetTeacherId)->values();
+        }
+
+        if ($teacherStatusFilter !== '' && $teacherStatusFilter !== 'all') {
+            $evaluatedForTeachers = $this->evaluatePlacements($placements, $window['start'], $window['end']);
+            $matchedTeacherIds = $this->buildTeacherAnalytics(
+                $schoolId,
+                $majorId,
+                $selectedPeriod?->id,
+                $window['start'],
+                $window['end'],
+                $evaluatedForTeachers['placements'],
+                $placements
+            )
+                ->where('status', $teacherStatusFilter)
+                ->pluck('teacher_id')
+                ->all();
+
+            $placements = $placements
+                ->filter(fn (StudentPkl $p) => in_array((int) $p->teacher_id, $matchedTeacherIds, true))
+                ->values();
+        }
+
+        // Urutkan rapi berdasarkan Perusahaan -> Kelas -> Nama Siswa
+        $placements = $placements->sortBy([
+            fn (StudentPkl $p) => mb_strtolower((string) ($p->company?->name ?? 'zzz')),
+            fn (StudentPkl $p) => mb_strtolower((string) ($p->student?->class?->name ?? 'zzz')),
+            fn (StudentPkl $p) => mb_strtolower((string) ($p->student?->user?->name ?? 'zzz')),
+        ])->values();
+
+        $spklIds = $placements->pluck('id')->all();
+        $rangeStart = $window['start'];
+        $rangeEnd = $window['end'];
+        $startStr = $window['start_str'];
+        $endStr = $window['end_str'];
+
+        $attendancesBySpkl = empty($spklIds)
+            ? collect()
+            : Attendance::whereIn('student_pkl_id', $spklIds)
+                ->whereDate('date', '>=', $startStr)
+                ->whereDate('date', '<=', $endStr)
+                ->orderBy('date')
+                ->get()
+                ->groupBy('student_pkl_id')
+                ->map(fn (Collection $items) => $items->keyBy(fn (Attendance $a) => Carbon::parse($a->date)->toDateString()));
+
+        $allJournalsBySpkl = empty($spklIds)
+            ? collect()
+            : Journal::whereIn('student_pkl_id', $spklIds)
+                ->withCount('photos')
+                ->whereDate('date', '>=', $startStr)
+                ->whereDate('date', '<=', $endStr)
+                ->orderBy('date')
+                ->get()
+                ->groupBy('student_pkl_id')
+                ->map(fn (Collection $items) => $items->keyBy(fn (Journal $j) => Carbon::parse($j->date)->toDateString()));
+
+        $approvedRequestsBySpkl = empty($spklIds)
+            ? collect()
+            : AttendanceRequest::whereIn('student_pkl_id', $spklIds)
+                ->where('status', 'approved')
+                ->whereDate('start_date', '<=', $endStr)
+                ->whereDate('end_date', '>=', $startStr)
+                ->get()
+                ->groupBy('student_pkl_id');
+
+        $rangePreload = $this->scheduleService->preloadForRange($placements, $rangeStart, $rangeEnd);
+        $now = Carbon::now();
+        $today = $now->copy()->startOfDay();
+
+        $studentRecords = $placements->map(function (StudentPkl $spkl) use (
+            $rangeStart,
+            $rangeEnd,
+            $today,
+            $now,
+            $attendancesBySpkl,
+            $allJournalsBySpkl,
+            $approvedRequestsBySpkl,
+            $rangePreload
+        ) {
+            $company = $spkl->company;
+            $student = $spkl->student;
+            $class = $student?->class;
+            $major = $class?->major;
+            $isCompanyStarted = (bool) ($company?->is_pkl_started ?? false);
+            $skipAutoAlfa = (bool) ($company?->shouldSkipAutoAlfa() ?? false);
+
+            $effectiveStart = $spkl->effective_start_date?->copy()->startOfDay();
+            $effectiveEnd = $spkl->effective_end_date?->copy()->startOfDay();
+            $isStarted = $isCompanyStarted
+                && (! $effectiveStart || $effectiveStart->lte($rangeEnd))
+                && (! $effectiveEnd || $effectiveEnd->gte($rangeStart));
+
+            /** @var Collection<string, Attendance> $attMap */
+            $attMap = $attendancesBySpkl->get($spkl->id, collect());
+            /** @var Collection<string, Journal> $journalMap */
+            $journalMap = $allJournalsBySpkl->get($spkl->id, collect());
+            /** @var Collection<int, AttendanceRequest> $approvedReqs */
+            $approvedReqs = $approvedRequestsBySpkl->get($spkl->id, collect());
+            $approvedLeaveReqs = $approvedReqs->filter(fn (AttendanceRequest $r) => in_array($r->type, self::LEAVE_STATUSES, true))->values();
+            $approvedFieldDutyReqs = $approvedReqs->filter(fn (AttendanceRequest $r) => in_array($r->type, AttendanceRequest::FIELD_DUTY_TYPES, true))->values();
+            $assignments = $rangePreload['assignments_by_spkl']->get($spkl->id, collect());
+
+            $effectiveWorkDays = 0;
+            $checkinCount = 0;
+            $hadirCount = 0;
+            $terlambatCount = 0;
+            $dinasCount = 0;
+            $checkoutCount = 0;
+            $izinSakitCount = 0;
+            $izinCount = 0;
+            $sakitCount = 0;
+            $alfaCount = 0;
+            $journalCount = 0;
+            $journalApprovedCount = 0;
+            $historyRows = [];
+
+            $evalStart = ($effectiveStart && $effectiveStart->gt($rangeStart)) ? $effectiveStart->copy() : $rangeStart->copy();
+            $evalEnd = ($effectiveEnd && $effectiveEnd->lt($rangeEnd)) ? $effectiveEnd->copy() : $rangeEnd->copy();
+
+            if ($evalStart->lte($evalEnd)) {
+                $cursor = $evalStart->copy();
+                while ($cursor->lte($evalEnd)) {
+                    $dateStr = $cursor->toDateString();
+                    /** @var Attendance|null $att */
+                    $att = $attMap->get($dateStr);
+                    /** @var Journal|null $journal */
+                    $journal = $journalMap->get($dateStr);
+
+                    $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id.':'.$dateStr);
+                    $overrides = $spkl->company_id
+                        ? $rangePreload['overrides_by_company_date']->get($spkl->company_id.':'.$dateStr, collect())
+                        : collect();
+
+                    $daySchedule = $this->scheduleService->resolveDaySchedule($spkl, $cursor, [
+                        'is_school_holiday' => $holiday !== null,
+                        'holiday_title' => $holiday?->title,
+                        'assignments' => $assignments,
+                        'overrides' => $overrides,
+                    ]);
+
+                    $matchedLeaveReq = $approvedLeaveReqs->first(function (AttendanceRequest $r) use ($cursor) {
+                        $s = $r->start_date?->copy()->startOfDay();
+                        $e = $r->end_date?->copy()->startOfDay();
+
+                        return $s && $e && $cursor->betweenIncluded($s, $e);
+                    });
+
+                    $matchedFieldDutyReq = $approvedFieldDutyReqs->first(function (AttendanceRequest $r) use ($cursor) {
+                        $s = $r->start_date?->copy()->startOfDay();
+                        $e = $r->end_date?->copy()->startOfDay();
+
+                        return $s && $e && $cursor->betweenIncluded($s, $e);
+                    });
+
+                    if ($att && $matchedFieldDutyReq) {
+                        $att->setAttribute('has_approved_field_duty', true);
+                        $att->setAttribute('field_duty_type', $matchedFieldDutyReq->type);
+                    }
+
+                    $hasNonDraftJournal = $journal !== null && $journal->status !== 'draft';
+                    $isFutureUnrecorded = $cursor->gt($today) && ($att === null || $att->isFutureScheduled()) && ! $hasNonDraftJournal;
+
+                    if (! $isStarted) {
+                        // Jika perusahaan belum mulai PKL, hanya tampilkan jika ada catatan aktual
+                        if ($att === null && $journal === null) {
+                            $cursor->addDay();
+
+                            continue;
+                        }
+                    }
+
+                    if ($isFutureUnrecorded) {
+                        $cursor->addDay();
+
+                        continue;
+                    }
+
+                    $isWorkOrRecorded = $daySchedule['is_work_day'] || $att !== null || $journal !== null;
+                    if (! $isWorkOrRecorded) {
+                        $cursor->addDay();
+
+                        continue;
+                    }
+
+                    $isCountableTodayOrPast = $cursor->lt($today) || (
+                        $cursor->equalTo($today) && (
+                            $att !== null
+                            || $journal !== null
+                            || $matchedLeaveReq !== null
+                            || (! $skipAutoAlfa && ! $daySchedule['is_cross_day'] && $now->gte(
+                                $this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']
+                            ))
+                        )
+                    );
+
+                    if (! $isCountableTodayOrPast) {
+                        $cursor->addDay();
+
+                        continue;
+                    }
+
+                    $isLeaveDay = ($att && in_array($att->status, self::LEAVE_STATUSES, true))
+                        || ($att === null && $matchedLeaveReq !== null);
+
+                    if (! $isLeaveDay && $att === null && $journal === null && $skipAutoAlfa) {
+                        // Hari libur acak pada Mode Shift Fleksibel (skip auto-alfa)
+                        $cursor->addDay();
+
+                        continue;
+                    }
+
+                    $statusLabel = 'Alfa';
+                    $statusVariant = 'danger';
+                    $checkinTimeStr = '-';
+                    $checkoutTimeStr = '-';
+                    $geofenceLabel = '-';
+
+                    if ($isLeaveDay) {
+                        $leaveType = ($att && in_array($att->status, self::LEAVE_STATUSES, true))
+                            ? $att->status
+                            : ($matchedLeaveReq?->type ?? 'izin');
+                        $izinSakitCount++;
+                        if ($leaveType === 'sakit') {
+                            $sakitCount++;
+                            $statusLabel = 'Sakit';
+                            $statusVariant = 'warning';
+                        } else {
+                            $izinCount++;
+                            $statusLabel = 'Izin';
+                            $statusVariant = 'info';
+                        }
+                    } else {
+                        $effectiveWorkDays++;
+
+                        if ($att && in_array($att->status, self::PRESENT_STATUSES, true)) {
+                            $checkinCount++;
+                            $checkinTimeStr = $att->checkin_time ? substr((string) $att->checkin_time, 0, 5) : ($att->isCheckinOverridden() ? 'Override' : '-');
+
+                            $hasValidOut = ! empty($att->checkout_time) && $att->checkout_time !== '00:00:00';
+                            if ($hasValidOut) {
+                                $checkoutCount++;
+                                $checkoutTimeStr = substr((string) $att->checkout_time, 0, 5);
+                            } elseif ($att->isMissingCheckout()) {
+                                $checkoutTimeStr = 'Belum Pulang';
+                            }
+
+                            $companionDuty = $att->resolveCompanionFieldDutyLabel($matchedFieldDutyReq !== null);
+                            if ($att->status === 'hadir') {
+                                $hadirCount++;
+                                $statusLabel = $companionDuty ? "Hadir ({$companionDuty})" : 'Hadir';
+                                $statusVariant = 'success';
+                            } elseif ($att->status === 'terlambat') {
+                                $terlambatCount++;
+                                $statusLabel = $companionDuty ? "Terlambat ({$companionDuty})" : 'Terlambat';
+                                $statusVariant = 'warning';
+                            } elseif ($att->status === 'luar_kantor') {
+                                $dinasCount++;
+                                $statusLabel = 'Luar Kantor';
+                                $statusVariant = 'teal';
+                            } else {
+                                $dinasCount++;
+                                $statusLabel = 'Dinas Luar';
+                                $statusVariant = 'teal';
+                            }
+
+                            $geoMeta = $att->resolveGeofenceMeta($company, $matchedFieldDutyReq !== null);
+                            $geofenceLabel = match ($geoMeta['state']) {
+                                'within_radius' => 'Dalam Radius',
+                                'field_duty', 'field_duty_no_gps', 'gps_disabled' => 'Bebas Radius',
+                                'outside_radius' => 'Luar Radius',
+                                'mock_gps' => 'Fake GPS',
+                                default => '-',
+                            };
+                        } else {
+                            $alfaCount++;
+                            $statusLabel = 'Alfa';
+                            $statusVariant = 'danger';
+                        }
+                    }
+
+                    if ($hasNonDraftJournal) {
+                        $journalCount++;
+                        if ($journal->status === 'approved') {
+                            $journalApprovedCount++;
+                        }
+                    }
+
+                    if ($journal !== null) {
+                        [$jLabel, $jVariant] = match ($journal->status) {
+                            'approved' => ['Disetujui', 'success'],
+                            'review_guru', 'pending_teacher' => ['Menunggu Guru', 'warning'],
+                            'submitted', 'pending_dudi' => ['Menunggu DU/DI', 'info'],
+                            'revision', 'rejected' => ['Perlu Revisi', 'danger'],
+                            'draft' => ['Draft', 'neutral'],
+                            default => [ucfirst((string) $journal->status), 'neutral'],
+                        };
+                    } elseif ($isLeaveDay) {
+                        [$jLabel, $jVariant] = ['Tidak Wajib', 'neutral'];
+                    } elseif ($statusVariant === 'danger') {
+                        [$jLabel, $jVariant] = ['Tanpa Jurnal', 'neutral'];
+                    } else {
+                        [$jLabel, $jVariant] = ['Belum Isi', 'danger'];
+                    }
+
+                    $detailParts = [];
+                    if ($journal && $journal->activity_description) {
+                        $cleanAct = trim((string) preg_replace('/\s+/', ' ', (string) $journal->activity_description));
+                        $photoSuffix = ($journal->photos_count ?? 0) > 0 ? " ({$journal->photos_count} foto)" : '';
+                        $detailParts[] = 'Jurnal'.$photoSuffix.': '.Str::limit($cleanAct, 95);
+                    }
+                    $rawNote = $att?->checkout_notes ?: ($isLeaveDay && $matchedLeaveReq ? $matchedLeaveReq->reason : null);
+                    if ($rawNote) {
+                        $cleanNote = trim((string) preg_replace('/\s+/', ' ', (string) $rawNote));
+                        $detailParts[] = 'Ket: '.Str::limit($cleanNote, 85);
+                    }
+
+                    $historyRows[] = [
+                        'date_str' => $dateStr,
+                        'date_label' => $cursor->isoFormat('dd, DD/MM/YY'),
+                        'status_label' => $statusLabel,
+                        'status_variant' => $statusVariant,
+                        'checkin_time' => $checkinTimeStr,
+                        'checkout_time' => $checkoutTimeStr,
+                        'geofence_label' => $geofenceLabel,
+                        'journal_label' => $jLabel,
+                        'journal_variant' => $jVariant,
+                        'detail_text' => ! empty($detailParts) ? implode(' | ', $detailParts) : '-',
+                    ];
+
+                    $cursor->addDay();
+                }
+            }
+
+            $supervisorName = $spkl->supervisor?->user?->name
+                ?: ($company?->contact_person ?: null);
+
+            return [
+                'spkl_id' => $spkl->id,
+                'company_id' => $company?->id,
+                'company_name' => $company?->name ?? 'Belum Ditempatkan',
+                'company_is_started' => $isCompanyStarted,
+                'is_started' => $isStarted,
+                'student_id' => $student?->id,
+                'student_name' => $student?->user?->name ?? 'Siswa',
+                'student_nisn' => $student?->nisn ?? '-',
+                'student_nis' => $student?->nis ?? '-',
+                'class_name' => $class?->name ?? '-',
+                'major_code' => $major?->code ?? '-',
+                'major_name' => $major?->name ?? '-',
+                'teacher_name' => $spkl->teacher?->user?->name ?? 'Belum Ditugaskan',
+                'teacher_nip' => $spkl->teacher?->nip ?? '-',
+                'supervisor_name' => $supervisorName,
+                'effective_work_days' => $effectiveWorkDays,
+                'checkin_count' => $checkinCount,
+                'hadir_count' => $hadirCount,
+                'terlambat_count' => $terlambatCount,
+                'dinas_count' => $dinasCount,
+                'checkout_count' => $checkoutCount,
+                'izin_sakit_count' => $izinSakitCount,
+                'izin_count' => $izinCount,
+                'sakit_count' => $sakitCount,
+                'alfa_count' => $alfaCount,
+                'journal_count' => $journalCount,
+                'journal_approved_count' => $journalApprovedCount,
+                'history_rows' => $historyRows,
+            ];
+        });
+
+        $totals = [
+            'companies_count' => $studentRecords->pluck('company_id')->filter()->unique()->count(),
+            'students_count' => $studentRecords->count(),
+            'started_students_count' => $studentRecords->where('is_started', true)->count(),
+            'teachers_count' => $placements->pluck('teacher_id')->filter()->unique()->count(),
+            'effective_work_days' => (int) $studentRecords->sum('effective_work_days'),
+            'checkin_count' => (int) $studentRecords->sum('checkin_count'),
+            'checkout_count' => (int) $studentRecords->sum('checkout_count'),
+            'izin_sakit_count' => (int) $studentRecords->sum('izin_sakit_count'),
+            'alfa_count' => (int) $studentRecords->sum('alfa_count'),
+            'journal_count' => (int) $studentRecords->sum('journal_count'),
+            'journal_approved_count' => (int) $studentRecords->sum('journal_approved_count'),
+        ];
+
+        return [
+            'selected_period' => $selectedPeriod,
+            'major_id' => $majorId,
+            'teacher_status' => $teacherStatusFilter,
+            'window' => $window,
+            'students' => $studentRecords,
+            'totals' => $totals,
         ];
     }
 }

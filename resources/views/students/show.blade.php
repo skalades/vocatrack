@@ -495,6 +495,7 @@
                     <option value="pending" {{ $filters['journal_status'] === 'pending' ? 'selected' : '' }}>Menunggu Verifikasi</option>
                     <option value="revision" {{ $filters['journal_status'] === 'revision' ? 'selected' : '' }}>Perlu Revisi</option>
                     <option value="draft" {{ $filters['journal_status'] === 'draft' ? 'selected' : '' }}>Draft</option>
+                    <option value="missing" {{ $filters['journal_status'] === 'missing' ? 'selected' : '' }}>Belum Isi Jurnal</option>
                 </select>
             </div>
 
@@ -594,7 +595,7 @@
                             $jBadge = $journalStatusMap[$journal->status] ?? ['label' => ucfirst($journal->status), 'class' => 'bg-slate-100 text-slate-600 border-slate-200'];
                             $jDate = Carbon::parse($journal->date);
                         @endphp
-                        <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 space-y-3 shadow-2xs">
+                        <div id="journal-entry-{{ $journal->id }}" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-5 space-y-3 shadow-2xs transition-all duration-300">
                             <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
                                 <div class="min-w-0">
                                     <span class="font-mono text-xs font-extrabold text-slate-900 block">
@@ -1018,6 +1019,19 @@
         if (chevron) {
             chevron.classList.toggle('rotate-180', isOpen);
         }
+    }
+
+    function jumpToStudentJournal(journalId) {
+        switchStudentTab('jurnal');
+        requestAnimationFrame(() => {
+            const target = document.getElementById('journal-entry-' + journalId);
+            if (!target) return;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('ring-2', 'ring-[#0B2B25]', 'bg-emerald-50/30');
+            setTimeout(() => {
+                target.classList.remove('ring-2', 'ring-[#0B2B25]', 'bg-emerald-50/30');
+            }, 2200);
+        });
     }
 </script>
 @endpush

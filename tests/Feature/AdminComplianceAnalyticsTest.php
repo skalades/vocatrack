@@ -549,4 +549,61 @@ class AdminComplianceAnalyticsTest extends TestCase
 
         $this->assertFalse($teacher->fresh()->is_wakasek);
     }
+
+    public function test_admin_can_export_student_recap_and_daily_history_breakdown_pdf(): void
+    {
+        $spklRpl1 = StudentPkl::whereHas('student.class', fn ($q) => $q->where('name', 'XII RPL 1'))->firstOrFail();
+
+        // Tambahkan 1 hari izin pada tanggal 28 Nov (Jumat sudah lewat, gunakan ubah 27 Nov jadi sakit untuk uji izin/sakit)
+        Attendance::where('student_pkl_id', $spklRpl1->id)
+            ->whereDate('date', '2026-11-27')
+            ->update([
+                'status' => 'sakit',
+                'checkin_time' => null,
+                'checkout_time' => null,
+                'checkout_notes' => 'Surat istirahat puskesmas.',
+            ]);
+        Journal::where('student_pkl_id', $spklRpl1->id)
+            ->whereDate('date', '2026-11-27')
+            ->delete();
+
+        $service = app(AdminComplianceAnalyticsService::class);
+        $recap = $service->getStudentRecapAndHistoryPdfData($this->school->id, [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]);
+
+        $studentRow = $recap['students']->firstWhere('spkl_id', $spklRpl1->id);
+        $this->assertNotNull($studentRow);
+        $this->assertSame(4, $studentRow['checkin_count']);
+        $this->assertSame(4, $studentRow['checkout_count']);
+        $this->assertSame(1, $studentRow['izin_sakit_count']);
+        $this->assertSame(4, $studentRow['journal_count']);
+        $this->assertCount(5, $studentRow['history_rows']);
+
+        // Pastikan halaman analitik menampilkan menu PDF Rekap & Histori Lengkap Siswa
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.compliance-analytics'))
+            ->assertOk()
+            ->assertSee('Rekap &amp; Histori Lengkap Siswa (PDF)', false);
+
+        // Unduh file PDF Rekap & Breakdown Histori Per Siswa
+        $pdfRes = $this->actingAs($this->adminUser)->get(route('adminsekolah.compliance-analytics.student-recap-pdf', [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]));
+
+        $pdfRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
+        $this->assertStringContainsString('Rekap_Histori_Lengkap_Siswa_PKL_', (string) $pdfRes->headers->get('Content-Disposition'));
+
+        // Non-admin tidak boleh mengunduh laporan PDF ini
+        $this->actingAs($this->teacherCompliant->user)
+            ->get(route('adminsekolah.compliance-analytics.student-recap-pdf'))
+            ->assertForbidden();
+    }
 }

@@ -35,12 +35,27 @@
             Monitoring Harian
         </x-button>
 
-        <x-button type="button" variant="secondary" size="sm" onclick="window.location.href='{{ route('adminsekolah.compliance-analytics.pdf', $exportParams) }}'">
-            Unduh Laporan PDF
-        </x-button>
+        <div class="relative inline-block" id="pdf-export-dropdown-wrap">
+            <x-button type="button" variant="secondary" size="sm" onclick="document.getElementById('export-menu')?.classList.add('hidden'); document.getElementById('pdf-export-menu').classList.toggle('hidden')">
+                <span>Unduh Laporan PDF</span>
+                <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </x-button>
+            <div id="pdf-export-menu" class="hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700 text-left">
+                <a href="{{ route('adminsekolah.compliance-analytics.student-recap-pdf', $exportParams) }}"
+                   class="block px-4 py-2.5 hover:bg-emerald-50/70 transition-colors border-b border-slate-100">
+                    <span class="block text-xs font-extrabold text-[#0B2B25]">Rekap &amp; Histori Lengkap Siswa (PDF)</span>
+                    <span class="block text-[10.5px] text-slate-500 mt-0.5 leading-snug">Perusahaan, siswa, pembimbing, absen masuk/pulang, izin/sakit, jurnal + breakdown histori per siswa</span>
+                </a>
+                <a href="{{ route('adminsekolah.compliance-analytics.pdf', $exportParams) }}"
+                   class="block px-4 py-2.5 hover:bg-slate-50 transition-colors">
+                    <span class="block text-xs font-bold text-slate-800">Laporan Analitik Eksekutif (PDF)</span>
+                    <span class="block text-[10.5px] text-slate-500 mt-0.5 leading-snug">Peringkat kepatuhan kelas, evaluasi guru pembimbing &amp; mitra DU/DI</span>
+                </a>
+            </div>
+        </div>
 
         <div class="relative inline-block" id="export-dropdown-wrap">
-            <x-button type="button" variant="lime" size="sm" onclick="document.getElementById('export-menu').classList.toggle('hidden')">
+            <x-button type="button" variant="lime" size="sm" onclick="document.getElementById('pdf-export-menu')?.classList.add('hidden'); document.getElementById('export-menu').classList.toggle('hidden')">
                 Ekspor CSV
             </x-button>
             <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30 text-slate-700">
@@ -928,6 +943,12 @@
             const menu = document.getElementById('export-menu');
             if (wrap && menu && !wrap.contains(event.target)) {
                 menu.classList.add('hidden');
+            }
+
+            const pdfWrap = document.getElementById('pdf-export-dropdown-wrap');
+            const pdfMenu = document.getElementById('pdf-export-menu');
+            if (pdfWrap && pdfMenu && !pdfWrap.contains(event.target)) {
+                pdfMenu.classList.add('hidden');
             }
         });
     });

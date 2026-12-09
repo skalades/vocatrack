@@ -442,4 +442,46 @@ class StudentDetailAndKepsekPortalTest extends TestCase
             $response->assertSee('adm-modal-card', false);
         }
     }
+
+    public function test_attendance_cards_display_journal_indicator_and_support_missing_journal_filter(): void
+    {
+        $missingJournalDate = Carbon::today()->subDays(2)->toDateString();
+        $izinDate = Carbon::today()->subDays(3)->toDateString();
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklA->id,
+            'date' => $missingJournalDate,
+            'status' => 'hadir',
+            'checkin_time' => '08:10:00',
+            'checkout_time' => '16:30:00',
+            'is_within_radius' => true,
+        ]);
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $this->spklA->id,
+            'date' => $izinDate,
+            'status' => 'izin',
+        ]);
+
+        // 1. Kartu presensi menampilkan Jurnal Disetujui (+ jumlah foto), Belum Isi Jurnal, dan Bebas Jurnal
+        $res = $this->actingAs($this->adminUser)->get(route('adminsekolah.students.show', $this->studentA));
+        $res->assertOk();
+        $res->assertSee('Jurnal Disetujui');
+        $res->assertSee('1 foto');
+        $res->assertSee('jumpToStudentJournal('.$this->journalA->id.')', false);
+        $res->assertSee('Belum Isi Jurnal');
+        $res->assertSee('Bebas Jurnal');
+
+        // 2. Filter Status Jurnal = Belum Isi Jurnal (missing) hanya menampilkan hari kerja yang belum mengisi jurnal
+        $resMissing = $this->actingAs($this->adminUser)->get(route('adminsekolah.students.show', [
+            'student' => $this->studentA,
+            'journal_status' => 'missing',
+        ]));
+        $resMissing->assertOk();
+        $resMissing->assertSee('08:10 WIB');
+        $resMissing->assertDontSee('07:55 WIB');
+        $resMissing->assertDontSee('Bebas Jurnal');
+    }
 }

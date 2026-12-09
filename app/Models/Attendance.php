@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Attendance extends Model
 {
@@ -516,6 +517,143 @@ class Attendance extends Model
             'label' => 'Tidak Terdata',
             'variant' => 'slate',
             'show_badge' => false,
+        ];
+    }
+
+    /**
+     * Evaluasi indikator status jurnal harian yang berpasangan dengan tanggal presensi ini.
+     *
+     * @return array{
+     *     state: string,
+     *     has_journal: bool,
+     *     journal_id: int|null,
+     *     badge_label: string|null,
+     *     box_label: string,
+     *     pill_class: string,
+     *     box_text_class: string,
+     *     photos_count: int,
+     *     excerpt: string|null
+     * }
+     */
+    public function resolveJournalIndicatorMeta(?Journal $journal = null): array
+    {
+        if ($journal === null && $this->relationLoaded('matchedJournal')) {
+            /** @var Journal|null $loaded */
+            $loaded = $this->getRelation('matchedJournal');
+            $journal = $loaded;
+        }
+
+        if ($journal !== null) {
+            $photosCount = $journal->relationLoaded('photos') ? $journal->photos->count() : 0;
+            $excerpt = $journal->activity_description
+                ? Str::limit(trim(preg_replace('/\s+/', ' ', (string) $journal->activity_description)), 95)
+                : null;
+
+            $mapped = match ($journal->status) {
+                'approved' => [
+                    'state' => 'approved',
+                    'badge_label' => 'Jurnal Disetujui',
+                    'box_label' => 'Disetujui',
+                    'pill_class' => 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
+                    'box_text_class' => 'text-emerald-700',
+                ],
+                'review_guru', 'pending_teacher' => [
+                    'state' => 'pending_teacher',
+                    'badge_label' => 'Jurnal: Menunggu Guru',
+                    'box_label' => 'Menunggu Guru',
+                    'pill_class' => 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100',
+                    'box_text_class' => 'text-amber-700',
+                ],
+                'submitted', 'pending_dudi' => [
+                    'state' => 'pending_dudi',
+                    'badge_label' => 'Jurnal: Menunggu DU/DI',
+                    'box_label' => 'Menunggu DU/DI',
+                    'pill_class' => 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
+                    'box_text_class' => 'text-sky-700',
+                ],
+                'revision', 'rejected' => [
+                    'state' => 'revision',
+                    'badge_label' => 'Jurnal: Perlu Revisi',
+                    'box_label' => 'Perlu Revisi',
+                    'pill_class' => 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
+                    'box_text_class' => 'text-rose-700',
+                ],
+                'draft' => [
+                    'state' => 'draft',
+                    'badge_label' => 'Jurnal: Draft',
+                    'box_label' => 'Masih Draft',
+                    'pill_class' => 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200',
+                    'box_text_class' => 'text-slate-700',
+                ],
+                default => [
+                    'state' => (string) $journal->status,
+                    'badge_label' => 'Jurnal: '.ucfirst((string) $journal->status),
+                    'box_label' => ucfirst((string) $journal->status),
+                    'pill_class' => 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200',
+                    'box_text_class' => 'text-slate-700',
+                ],
+            };
+
+            return array_merge($mapped, [
+                'has_journal' => true,
+                'journal_id' => (int) $journal->id,
+                'photos_count' => $photosCount,
+                'excerpt' => $excerpt,
+            ]);
+        }
+
+        if ($this->isFutureScheduled()) {
+            return [
+                'state' => 'scheduled',
+                'has_journal' => false,
+                'journal_id' => null,
+                'badge_label' => null,
+                'box_label' => 'Terjadwal',
+                'pill_class' => 'bg-slate-100 text-slate-500 border-slate-200',
+                'box_text_class' => 'text-slate-400',
+                'photos_count' => 0,
+                'excerpt' => null,
+            ];
+        }
+
+        if (in_array($this->status, ['izin', 'sakit'], true)) {
+            return [
+                'state' => 'exempt',
+                'has_journal' => false,
+                'journal_id' => null,
+                'badge_label' => 'Bebas Jurnal',
+                'box_label' => 'Tidak Wajib',
+                'pill_class' => 'bg-slate-100 text-slate-500 border-slate-200',
+                'box_text_class' => 'text-slate-400',
+                'photos_count' => 0,
+                'excerpt' => null,
+            ];
+        }
+
+        if ($this->status === 'alfa') {
+            return [
+                'state' => 'alfa',
+                'has_journal' => false,
+                'journal_id' => null,
+                'badge_label' => 'Tanpa Jurnal',
+                'box_label' => '—',
+                'pill_class' => 'bg-slate-100 text-slate-500 border-slate-200',
+                'box_text_class' => 'text-slate-400',
+                'photos_count' => 0,
+                'excerpt' => null,
+            ];
+        }
+
+        return [
+            'state' => 'missing',
+            'has_journal' => false,
+            'journal_id' => null,
+            'badge_label' => 'Belum Isi Jurnal',
+            'box_label' => 'Belum Mengisi',
+            'pill_class' => 'bg-rose-50 text-rose-700 border-rose-200',
+            'box_text_class' => 'text-rose-600',
+            'photos_count' => 0,
+            'excerpt' => null,
         ];
     }
 

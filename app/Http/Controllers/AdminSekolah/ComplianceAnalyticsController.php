@@ -251,4 +251,75 @@ class ComplianceAnalyticsController extends BaseAdminSekolahController
 
         return $pdf->download($filename);
     }
+
+    /**
+     * Unduh laporan PDF Rekapitulasi Perusahaan, Siswa, Pembimbing, Absen Masuk/Pulang, Izin/Sakit, Jurnal,
+     * beserta Breakdown Lengkap Histori Harian Per Siswa di bagian bawah ringkasan.
+     */
+    public function exportStudentRecapPdf(
+        Request $request,
+        AdminComplianceAnalyticsService $analyticsService,
+        PdfReportAssetService $pdfAssetService
+    ) {
+        if (PHP_SAPI !== 'cli') {
+            @set_time_limit(180);
+        }
+
+        $schoolId = $this->getSchoolId();
+        $school = School::find($schoolId);
+
+        $recap = $analyticsService->getStudentRecapAndHistoryPdfData($schoolId, $request->only([
+            'pkl_period_id',
+            'major_id',
+            'company_id',
+            'class_id',
+            'teacher_id',
+            'range_preset',
+            'start_date',
+            'end_date',
+            'teacher_status',
+        ]));
+
+        $majorLabel = 'Semua Jurusan';
+        if (! empty($recap['major_id'])) {
+            $major = Major::where('school_id', $schoolId)->find($recap['major_id']);
+            if ($major) {
+                $majorLabel = ($major->code ? $major->code.' — ' : '').$major->name;
+            }
+        }
+
+        $teacherStatusLabel = match ($recap['teacher_status'] ?? 'all') {
+            'patuh' => 'Patuh & Aktif',
+            'cukup' => 'Cukup Aktif',
+            'pasif' => 'Pasif / Perlu Perhatian',
+            'belum_aktif' => 'Belum Ada Beban Aktif',
+            default => 'Semua Status Guru',
+        };
+
+        $pdfAssets = $pdfAssetService->buildReportViewAssets($school, 68, 210);
+        $nadirLogoPath = $pdfAssetService->publicImageDataUri('images/nadir-logo.png');
+
+        $kepsekUser = User::where('school_id', $schoolId)
+            ->where('role', 'kepala-sekolah')
+            ->first();
+        $kepsekName = $school?->getSetting('kepsek_name') ?: ($kepsekUser?->name ?? 'Kepala Sekolah');
+        $kepsekNip = $school?->getSetting('kepsek_nip') ?: '-';
+
+        $dateLabel = $recap['window']['start_str'].'_sd_'.$recap['window']['end_str'];
+        $filename = "Rekap_Histori_Lengkap_Siswa_PKL_{$dateLabel}.pdf";
+
+        $pdf = Pdf::loadView('reports.compliance_student_recap_pdf', array_merge($pdfAssets, [
+            'school' => $school,
+            'recap' => $recap,
+            'majorLabel' => $majorLabel,
+            'teacherStatusLabel' => $teacherStatusLabel,
+            'nadirLogoPath' => $nadirLogoPath,
+            'kepsekName' => $kepsekName,
+            'kepsekNip' => $kepsekNip,
+            'generatedAt' => Carbon::now(),
+            'generatedBy' => Auth::user()?->name ?? 'Admin Sekolah',
+        ]))->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
+    }
 }

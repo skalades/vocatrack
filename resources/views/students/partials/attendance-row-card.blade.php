@@ -6,6 +6,7 @@
     $companionDutyLabel = $att->resolveCompanionFieldDutyLabel();
     $isFutureRow = $att->isFutureScheduled();
     $isMissingOut = $att->isMissingCheckout();
+    $journalMeta = $att->resolveJournalIndicatorMeta();
     $modalPayload = StudentDetailService::buildAttendanceModalPayload($att, $student);
     $attDateObj = Carbon::parse($att->date);
 @endphp
@@ -48,9 +49,33 @@
                         Override Pembimbing
                     </span>
                 @endif
+
+                @if($journalMeta['badge_label'])
+                    @if($journalMeta['has_journal'] && $journalMeta['journal_id'])
+                        <button type="button"
+                                onclick="jumpToStudentJournal({{ $journalMeta['journal_id'] }})"
+                                title="{{ $journalMeta['excerpt'] ? 'Klik untuk baca jurnal: ' . $journalMeta['excerpt'] : 'Klik untuk melihat detail jurnal tanggal ini' }}"
+                                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer {{ $journalMeta['pill_class'] }}">
+                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            <span>{{ $journalMeta['badge_label'] }}</span>
+                            @if($journalMeta['photos_count'] > 0)
+                                <span class="opacity-75">&bull; {{ $journalMeta['photos_count'] }} foto</span>
+                            @endif
+                        </button>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $journalMeta['pill_class'] }}">
+                            @if($journalMeta['state'] === 'missing')
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                            @else
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            @endif
+                            <span>{{ $journalMeta['badge_label'] }}</span>
+                        </span>
+                    @endif
+                @endif
             </div>
 
-            <div class="s360-shell-2col grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+            <div class="s360-shell-2col grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div class="rounded-xl bg-slate-50 px-2.5 py-1.5 border border-slate-100">
                     <span class="text-[10px] text-slate-400 font-semibold block">Jam Masuk</span>
                     <span class="font-mono font-extrabold {{ $att->checkin_time ? 'text-indigo-700' : 'text-slate-400' }}">
@@ -63,7 +88,28 @@
                         {{ $att->checkout_time ? substr((string) $att->checkout_time, 0, 5) . ' WIB' : ($isMissingOut ? 'Belum Pulang' : '—') }}
                     </span>
                 </div>
-                <div class="s360-shell-span2 col-span-2 sm:col-span-1 rounded-xl bg-slate-50 px-2.5 py-1.5 border border-slate-100">
+                @if($journalMeta['has_journal'] && $journalMeta['journal_id'])
+                    <button type="button"
+                            onclick="jumpToStudentJournal({{ $journalMeta['journal_id'] }})"
+                            title="{{ $journalMeta['excerpt'] ? $journalMeta['excerpt'] : 'Buka detail jurnal tanggal ini' }}"
+                            class="rounded-xl bg-slate-50 hover:bg-emerald-50/70 px-2.5 py-1.5 border border-slate-100 hover:border-emerald-200 text-left transition-colors cursor-pointer group/jbox min-w-0">
+                        <span class="text-[10px] text-slate-400 font-semibold flex items-center justify-between gap-1">
+                            <span>Jurnal Harian</span>
+                            <span class="text-[9.5px] font-bold text-[#0B2B25] opacity-75 group-hover/jbox:opacity-100">Lihat &rarr;</span>
+                        </span>
+                        <span class="font-extrabold truncate block {{ $journalMeta['box_text_class'] }}">
+                            {{ $journalMeta['box_label'] }}
+                        </span>
+                    </button>
+                @else
+                    <div class="rounded-xl bg-slate-50 px-2.5 py-1.5 border border-slate-100 min-w-0">
+                        <span class="text-[10px] text-slate-400 font-semibold block">Jurnal Harian</span>
+                        <span class="font-extrabold truncate block {{ $journalMeta['box_text_class'] }}">
+                            {{ $journalMeta['box_label'] }}
+                        </span>
+                    </div>
+                @endif
+                <div class="rounded-xl bg-slate-50 px-2.5 py-1.5 border border-slate-100 min-w-0">
                     <span class="text-[10px] text-slate-400 font-semibold block">Mitra DU/DI</span>
                     <span class="font-bold text-slate-800 truncate block">{{ $att->studentPkl?->company?->name ?? '-' }}</span>
                 </div>

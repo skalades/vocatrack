@@ -134,6 +134,24 @@ class StudentDetailService
             ->filter(fn (AttendanceRequest $r) => $r->status === 'approved' && in_array($r->type, AttendanceRequest::FIELD_DUTY_TYPES, true))
             ->groupBy('student_pkl_id');
 
+        // 1c. Jurnal & Foto Dokumentasi (dimuat lebih awal agar terhubung O(1) ke masing-masing kartu presensi)
+        $allJournals = empty($targetPlacementIds)
+            ? collect()
+            : Journal::whereIn('student_pkl_id', $targetPlacementIds)
+                ->with([
+                    'photos',
+                    'learningObjectives',
+                    'approvals.approver',
+                    'studentPkl.company',
+                ])
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get();
+
+        $journalsByPlacementDate = $allJournals->keyBy(
+            fn (Journal $j) => $j->student_pkl_id.':'.Carbon::parse($j->date)->toDateString()
+        );
+
         foreach ($allAttendances as $attItem) {
             $attDateStr = Carbon::parse($attItem->date)->toDateString();
             $matchedDuty = $approvedFieldDutiesByPlacement
@@ -149,6 +167,11 @@ class StudentDetailService
                 $attItem->setAttribute('has_approved_field_duty', true);
                 $attItem->setAttribute('field_duty_type', $matchedDuty->type);
             }
+
+            $attItem->setRelation(
+                'matchedJournal',
+                $journalsByPlacementDate->get($attItem->student_pkl_id.':'.$attDateStr)
+            );
         }
 
         $availableMonths = $allAttendances
@@ -157,24 +180,45 @@ class StudentDetailService
             ->sortDesc()
             ->values();
 
-        // 2. Presensi terfilter (untuk daftar histori)
-        $filteredAttendances = $allAttendances->filter(function (Attendance $att) use ($monthFilter, $statusFilter) {
+        // 2. Presensi terfilter (untuk daftar histori, termasuk dukungan filter Status Jurnal)
+        $filteredAttendances = $allAttendances->filter(function (Attendance $att) use ($monthFilter, $statusFilter, $journalStatusFilter) {
             if ($monthFilter !== '' && Carbon::parse($att->date)->format('Y-m') !== $monthFilter) {
                 return false;
             }
             if ($statusFilter !== '' && $statusFilter !== 'all') {
                 if ($statusFilter === 'with_photo') {
-                    return ! empty($att->checkin_photo_path) || ! empty($att->checkout_photo_path);
-                }
-                if ($statusFilter === 'outside_radius') {
-                    return $att->is_within_radius === false || $att->is_checkout_within_radius === false;
-                }
-                if ($statusFilter === 'izin_sakit') {
-                    return in_array($att->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true)
+                    $passesStatus = ! empty($att->checkin_photo_path) || ! empty($att->checkout_photo_path);
+                } elseif ($statusFilter === 'outside_radius') {
+                    $passesStatus = $att->is_within_radius === false || $att->is_checkout_within_radius === false;
+                } elseif ($statusFilter === 'izin_sakit') {
+                    $passesStatus = in_array($att->status, ['izin', 'sakit', 'dinas_luar', 'luar_kantor'], true)
                         || $att->hasFieldDutyContext();
+                } else {
+                    $passesStatus = $att->status === $statusFilter;
                 }
 
-                return $att->status === $statusFilter;
+                if (! $passesStatus) {
+                    return false;
+                }
+            }
+
+            if ($journalStatusFilter !== '' && $journalStatusFilter !== 'all') {
+                /** @var Journal|null $matchedJ */
+                $matchedJ = $att->relationLoaded('matchedJournal') ? $att->getRelation('matchedJournal') : null;
+                if ($journalStatusFilter === 'missing') {
+                    return $att->resolveJournalIndicatorMeta($matchedJ)['state'] === 'missing';
+                }
+                if (! $matchedJ) {
+                    return false;
+                }
+                if ($journalStatusFilter === 'pending') {
+                    return in_array($matchedJ->status, ['submitted', 'review_guru', 'pending_teacher', 'pending_dudi'], true);
+                }
+                if ($journalStatusFilter === 'revision') {
+                    return in_array($matchedJ->status, ['revision', 'rejected'], true);
+                }
+
+                return $matchedJ->status === $journalStatusFilter;
             }
 
             return true;
@@ -198,21 +242,7 @@ class StudentDetailService
             fn (Attendance $a) => Carbon::parse($a->date)->toDateString() === $todayStr
         );
 
-        // 5. Jurnal & Foto Dokumentasi
-        $allJournals = empty($targetPlacementIds)
-            ? collect()
-            : Journal::whereIn('student_pkl_id', $targetPlacementIds)
-                ->with([
-                    'photos',
-                    'learningObjectives',
-                    'approvals.approver',
-                    'studentPkl.company',
-                ])
-                ->orderByDesc('date')
-                ->orderByDesc('id')
-                ->get();
-
-        // Tambah bulan dari jurnal ke daftar bulan jika belum ada
+        // 5. Tambah bulan dari jurnal ke daftar bulan jika belum ada
         $journalMonths = $allJournals->map(fn (Journal $j) => Carbon::parse($j->date)->format('Y-m'));
         $availableMonths = $availableMonths->merge($journalMonths)->unique()->sortDesc()->values();
 
@@ -221,6 +251,9 @@ class StudentDetailService
                 return false;
             }
             if ($journalStatusFilter !== '' && $journalStatusFilter !== 'all') {
+                if ($journalStatusFilter === 'missing') {
+                    return false;
+                }
                 if ($journalStatusFilter === 'pending') {
                     return in_array($j->status, ['submitted', 'review_guru', 'pending_teacher', 'pending_dudi'], true);
                 }
