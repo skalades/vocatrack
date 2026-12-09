@@ -14,6 +14,8 @@ class FaceCalibrationService
 {
     public const MIN_SAMPLE_QUALITY = 22.0;
 
+    public const MIN_STRICT_SAMPLES = 3;
+
     public const OUTLIER_SIMILARITY_THRESHOLD = 55.0;
 
     public const CONSENSUS_PEER_THRESHOLD = 58.0;
@@ -488,6 +490,58 @@ class FaceCalibrationService
             || ! is_array($embedding)
             || $similarity < self::AUTO_EVOLUTION_MIN_SIMILARITY
             || $quality < self::AUTO_EVOLUTION_MIN_QUALITY
+        ) {
+            return;
+        }
+
+        $dateStr = $attendance->date instanceof Carbon
+            ? $attendance->date->toDateString()
+            : (string) $attendance->date;
+
+        StudentFaceSample::withoutGlobalScopes()->updateOrCreate(
+            [
+                'student_pkl_id' => (int) $spkl->id,
+                'photo_path' => $photoPath,
+            ],
+            [
+                'school_id' => (int) $spkl->school_id,
+                'attendance_id' => (int) $attendance->id,
+                'photo_source' => $photoSource,
+                'captured_date' => $dateStr,
+                'embedding' => FaceRecognitionService::normalizeVector($embedding),
+                'face_count' => 1,
+                'quality_score' => $quality,
+                'is_included' => true,
+                'excluded_reason' => null,
+                'model_version' => $verificationResult['model_version'] ?? null,
+            ]
+        );
+
+        $this->recalculateStudentProfile($spkl);
+    }
+
+    /**
+     * Warm-up Hybrid Strict: simpan sampel presensi yang cocok & jelas pada siswa dengan sampel < MIN_STRICT_SAMPLES
+     * memakai ulang embedding dari hasil /verify tanpa memanggil sidecar AI dua kali.
+     *
+     * @param  array<string, mixed>  $verificationResult
+     */
+    public function ingestWarmupVerifiedSample(
+        StudentPkl $spkl,
+        Attendance $attendance,
+        string $photoSource,
+        string $photoPath,
+        array $verificationResult
+    ): void {
+        $embedding = $verificationResult['embedding'] ?? null;
+        $quality = (float) ($verificationResult['quality_score'] ?? 0.0);
+        $faceCount = (int) ($verificationResult['face_count'] ?? 0);
+
+        if (
+            $faceCount !== 1
+            || ! is_array($embedding)
+            || count($embedding) < 64
+            || $quality < self::MIN_SAMPLE_QUALITY
         ) {
             return;
         }

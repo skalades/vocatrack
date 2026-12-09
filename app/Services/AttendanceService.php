@@ -476,6 +476,7 @@ class AttendanceService
             'flag_note' => null,
             'raw_result' => null,
             'should_bootstrap' => false,
+            'should_warmup_sample' => false,
         ];
 
         $school = $spkl->school;
@@ -520,8 +521,11 @@ class AttendanceService
                 'flag_note' => "{$prefix} Swafoto Wajah Tidak Dilampirkan",
                 'raw_result' => null,
                 'should_bootstrap' => false,
+                'should_warmup_sample' => false,
             ];
         }
+
+        $minSampleQuality = FaceCalibrationService::MIN_SAMPLE_QUALITY;
 
         $profile = StudentFaceProfile::withoutGlobalScopes()
             ->where('student_pkl_id', $spkl->id)
@@ -534,7 +538,7 @@ class AttendanceService
             if (in_array($extStatus, [Attendance::FACE_STATUS_NO_FACE, Attendance::FACE_STATUS_MULTIPLE_FACES], true)) {
                 if ($mode === 'strict') {
                     $msg = $extStatus === Attendance::FACE_STATUS_MULTIPLE_FACES
-                        ? 'Terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.'
+                        ? 'Presensi ditolak karena terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.'
                         : 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.';
 
                     $this->throwStrictFaceRejection($extStatus, $msg);
@@ -552,10 +556,20 @@ class AttendanceService
                     'flag_note' => $flagNote,
                     'raw_result' => $extracted,
                     'should_bootstrap' => false,
+                    'should_warmup_sample' => false,
                 ];
             }
 
             if ($extStatus === 'ok') {
+                $quality = (float) ($extracted['quality_score'] ?? 0.0);
+
+                if ($mode === 'strict' && $quality < $minSampleQuality) {
+                    $this->throwStrictFaceRejection(
+                        'low_quality',
+                        'Wajah pada swafoto belum terlihat jelas (terlalu buram, gelap, atau terlalu jauh). Pastikan wajah menghadap kamera dengan pencahayaan cukup.'
+                    );
+                }
+
                 return [
                     'active' => true,
                     'status' => Attendance::FACE_STATUS_UNCALIBRATED,
@@ -564,6 +578,7 @@ class AttendanceService
                     'flag_note' => null,
                     'raw_result' => $extracted,
                     'should_bootstrap' => true,
+                    'should_warmup_sample' => false,
                 ];
             }
 
@@ -575,9 +590,11 @@ class AttendanceService
                 'flag_note' => null,
                 'raw_result' => $extracted,
                 'should_bootstrap' => false,
+                'should_warmup_sample' => false,
             ];
         }
 
+        $isStrictWarmup = $mode === 'strict' && $profile->isInStrictWarmup();
         $threshold = $school->getFaceRecognitionThreshold();
         $result = app(FaceRecognitionService::class)->verifyStoredPhoto(
             $photoPath,
@@ -587,7 +604,48 @@ class AttendanceService
 
         $status = (string) ($result['status'] ?? Attendance::FACE_STATUS_SERVICE_UNAVAILABLE);
         $score = isset($result['similarity_score']) ? (float) $result['similarity_score'] : null;
+        $quality = (float) ($result['quality_score'] ?? 0.0);
         $anchorId = $profile->anchor_sample_id ? (int) $profile->anchor_sample_id : null;
+
+        // Pada Strict Mode (baik fase Warm-up maupun penuh), 0 wajah atau >1 wajah WAJIB langsung ditolak.
+        if (in_array($status, [Attendance::FACE_STATUS_NO_FACE, Attendance::FACE_STATUS_MULTIPLE_FACES], true)) {
+            if ($mode === 'strict') {
+                $message = $status === Attendance::FACE_STATUS_MULTIPLE_FACES
+                    ? 'Presensi ditolak karena terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.'
+                    : 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.';
+
+                $this->throwStrictFaceRejection($status, $message, $score, $threshold);
+            }
+
+            $flagNote = $status === Attendance::FACE_STATUS_MULTIPLE_FACES
+                ? "{$prefix} Terdeteksi Lebih dari 1 Wajah"
+                : "{$prefix} Wajah Tidak Terdeteksi";
+
+            return [
+                'active' => true,
+                'status' => $status,
+                'score' => $score,
+                'matched_sample_id' => $anchorId,
+                'flag_note' => $flagNote,
+                'raw_result' => $result,
+                'should_bootstrap' => false,
+                'should_warmup_sample' => false,
+            ];
+        }
+
+        // Pada fase Warm-up Strict Mode (< 3 sampel valid), pastikan kualitas wajah jelas agar layak dijadikan sampel.
+        if (
+            $isStrictWarmup
+            && in_array($status, [Attendance::FACE_STATUS_MATCHED, Attendance::FACE_STATUS_MISMATCH], true)
+            && $quality < $minSampleQuality
+        ) {
+            $this->throwStrictFaceRejection(
+                'low_quality',
+                'Wajah pada swafoto belum terlihat jelas (terlalu buram, gelap, atau terlalu jauh). Pastikan wajah menghadap kamera dengan pencahayaan cukup.',
+                $score,
+                $threshold
+            );
+        }
 
         if ($status === Attendance::FACE_STATUS_MATCHED) {
             return [
@@ -598,30 +656,19 @@ class AttendanceService
                 'flag_note' => null,
                 'raw_result' => $result,
                 'should_bootstrap' => false,
+                'should_warmup_sample' => $isStrictWarmup,
             ];
         }
 
-        if (in_array($status, Attendance::FACE_FLAGGED_STATUSES, true)) {
-            if ($mode === 'strict') {
-                $message = match ($status) {
-                    Attendance::FACE_STATUS_NO_FACE => 'Wajah tidak terdeteksi pada swafoto. Pastikan wajah menghadap kamera dengan jelas dan pencahayaan cukup.',
-                    Attendance::FACE_STATUS_MULTIPLE_FACES => 'Terdeteksi lebih dari satu wajah pada frame kamera. Silakan ambil swafoto seorang diri.',
-                    default => 'Verifikasi wajah tidak cocok dengan profil Anda (kemiripan '.round((float) $score).'%, minimal '.round($threshold).'%). Pastikan swafoto diambil langsung oleh pemilik akun dengan pencahayaan cukup.',
-                };
+        if ($status === Attendance::FACE_STATUS_MISMATCH) {
+            if ($mode === 'strict' && ! $isStrictWarmup) {
+                $message = 'Verifikasi wajah tidak cocok dengan profil Anda (kemiripan '.round((float) $score).'%, minimal '.round($threshold).'%). Pastikan swafoto diambil langsung oleh pemilik akun dengan pencahayaan cukup.';
 
-                $code = in_array($status, [Attendance::FACE_STATUS_NO_FACE, Attendance::FACE_STATUS_MULTIPLE_FACES], true)
-                    ? $status
-                    : Attendance::FACE_STATUS_MISMATCH;
-
-                $this->throwStrictFaceRejection($code, $message, $score, $threshold);
+                $this->throwStrictFaceRejection(Attendance::FACE_STATUS_MISMATCH, $message, $score, $threshold);
             }
 
-            $prefix = $stage === 'checkout' ? '[FLAG PULANG]' : '[FLAG]';
-            $flagNote = match ($status) {
-                Attendance::FACE_STATUS_NO_FACE => "{$prefix} Wajah Tidak Terdeteksi",
-                Attendance::FACE_STATUS_MULTIPLE_FACES => "{$prefix} Terdeteksi Lebih dari 1 Wajah",
-                default => "{$prefix} Wajah Tidak Cocok".($score !== null ? ' - '.round($score).'%' : ''),
-            };
+            // Soft Mode atau fase Warm-up Strict Mode (< 3 sampel): lolos + ditandai [FLAG] tanpa memasukkan sampel mismatch ke profil.
+            $flagNote = "{$prefix} Wajah Tidak Cocok".($score !== null ? ' - '.round($score).'%' : '');
 
             return [
                 'active' => true,
@@ -631,6 +678,7 @@ class AttendanceService
                 'flag_note' => $flagNote,
                 'raw_result' => $result,
                 'should_bootstrap' => false,
+                'should_warmup_sample' => false,
             ];
         }
 
@@ -642,6 +690,7 @@ class AttendanceService
             'flag_note' => null,
             'raw_result' => $result,
             'should_bootstrap' => false,
+            'should_warmup_sample' => false,
         ];
     }
 
@@ -693,6 +742,22 @@ class AttendanceService
                 } else {
                     $calibration->tryBootstrapUncalibratedStudent($spkl, $attendance, $photoSource, $photoPath);
                 }
+
+                return;
+            }
+
+            if (
+                ! empty($faceEval['should_warmup_sample'])
+                && ($faceEval['status'] ?? null) === Attendance::FACE_STATUS_MATCHED
+                && is_array($faceEval['raw_result'] ?? null)
+            ) {
+                $calibration->ingestWarmupVerifiedSample(
+                    $spkl,
+                    $attendance,
+                    $photoSource,
+                    $photoPath,
+                    $faceEval['raw_result']
+                );
 
                 return;
             }

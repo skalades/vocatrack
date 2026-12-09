@@ -391,7 +391,7 @@ class FaceRecognitionFeatureTest extends TestCase
             'status' => StudentFaceProfile::STATUS_READY,
             'centroid_embedding' => $anchorEmb,
             'anchor_sample_id' => $anchorSample->id,
-            'samples_count' => 1,
+            'samples_count' => 3,
             'outliers_count' => 0,
             'consistency_score' => 100.0,
             'last_calibrated_at' => now(),
@@ -876,5 +876,206 @@ class FaceRecognitionFeatureTest extends TestCase
             ->assertOk()
             ->assertSee('data-wiremesh="1"', false)
             ->assertSee('class="vt-wiremesh-lattice"', false);
+    }
+
+    public function test_strict_mode_warmup_allows_first_three_samples_while_rejecting_unclear_and_multiple_faces(): void
+    {
+        SchoolSetting::updateOrCreate(['school_id' => $this->school->id, 'key' => 'feature_face_recognition'], ['value' => '1']);
+        SchoolSetting::updateOrCreate(['school_id' => $this->school->id, 'key' => 'face_recognition_mode'], ['value' => 'strict']);
+        SchoolSetting::updateOrCreate(['school_id' => $this->school->id, 'key' => 'face_recognition_threshold'], ['value' => '60']);
+        SchoolSetting::updateOrCreate(['school_id' => $this->school->id, 'key' => 'face_recognition_auto_sample'], ['value' => '0']);
+
+        $baseEmb = $this->makeBasisEmbedding(7, 0.01);
+        $extractStep = 0;
+
+        Http::fake([
+            '*/extract' => function () use (&$extractStep, $baseEmb) {
+                $extractStep++;
+
+                if ($extractStep === 1) {
+                    return Http::response([
+                        'status' => 'multiple_faces',
+                        'face_count' => 2,
+                        'quality_score' => 0.0,
+                        'embedding' => null,
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200);
+                }
+
+                if ($extractStep === 2) {
+                    return Http::response([
+                        'status' => 'ok',
+                        'face_count' => 1,
+                        'quality_score' => 14.5, // buram/gelap (< MIN_SAMPLE_QUALITY 22.0)
+                        'embedding' => $baseEmb,
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200);
+                }
+
+                return Http::response([
+                    'status' => 'ok',
+                    'face_count' => 1,
+                    'quality_score' => 84.0,
+                    'embedding' => $baseEmb,
+                    'model_version' => 'buffalo_l_v1',
+                ], 200);
+            },
+        ]);
+
+        // Hari 1 (0 sampel): >1 wajah wajib ditolak 422
+        Carbon::setTestNow(Carbon::parse('2026-11-26 07:10:00'));
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertStatus(422)
+            ->assertJsonPath('face_error.code', 'multiple_faces');
+
+        // Hari 1 (0 sampel): wajah buram / kurang jelas wajib ditolak 422
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertStatus(422)
+            ->assertJsonPath('face_error.code', 'low_quality');
+
+        // Hari 1 (0 sampel): 1 wajah jelas -> lolos & bootstrap menjadi sampel #1
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertOk();
+
+        $profile = StudentFaceProfile::where('student_pkl_id', $this->spkl->id)->first();
+        $this->assertNotNull($profile);
+        $this->assertSame(1, $profile->samples_count);
+        $this->assertTrue($profile->isInStrictWarmup());
+        $this->assertFalse($profile->isStrictEnforcementReady());
+
+        // Fase Warm-up (1 sampel -> belum 3):
+        $verifyCalls = 0;
+        $verifyScenario = 'multiple_faces';
+
+        Http::fake([
+            '*/verify' => function () use (&$verifyCalls, &$verifyScenario, $baseEmb) {
+                $verifyCalls++;
+
+                return match ($verifyScenario) {
+                    'multiple_faces' => Http::response([
+                        'status' => 'multiple_faces',
+                        'matched' => false,
+                        'face_count' => 2,
+                        'similarity_score' => 0.0,
+                        'quality_score' => 0.0,
+                        'embedding' => null,
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200),
+                    'low_quality' => Http::response([
+                        'status' => 'matched',
+                        'matched' => true,
+                        'face_count' => 1,
+                        'similarity_score' => 70.0,
+                        'quality_score' => 16.0,
+                        'embedding' => $baseEmb,
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200),
+                    'mismatch' => Http::response([
+                        'status' => 'mismatch',
+                        'matched' => false,
+                        'face_count' => 1,
+                        'similarity_score' => 42.0,
+                        'quality_score' => 78.0,
+                        'embedding' => $this->makeBasisEmbedding(39),
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200),
+                    default => Http::response([
+                        'status' => 'matched',
+                        'matched' => true,
+                        'face_count' => 1,
+                        'similarity_score' => 72.5, // di bawah 80% Auto-Evolution, tapi tetap masuk sebagai sampel warm-up
+                        'quality_score' => 76.0,
+                        'embedding' => $this->makeBasisEmbedding(7, 0.015),
+                        'model_version' => 'buffalo_l_v1',
+                    ], 200),
+                };
+            },
+        ]);
+
+        // Hari 2 (1 sampel): >1 wajah tetap ditolak 422
+        Carbon::setTestNow(Carbon::parse('2026-11-27 07:10:00'));
+        $verifyScenario = 'multiple_faces';
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertStatus(422)
+            ->assertJsonPath('face_error.code', 'multiple_faces');
+
+        // Hari 2 (1 sampel): kualitas buram tetap ditolak 422
+        $verifyScenario = 'low_quality';
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertStatus(422)
+            ->assertJsonPath('face_error.code', 'low_quality');
+
+        // Hari 2 (1 sampel): mismatch saat warm-up -> LOLOS + ditandai [FLAG], dan TIDAK dimasukkan ke sampel profil
+        $verifyScenario = 'mismatch';
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertOk();
+
+        $day2Att = Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-11-27')->first();
+        $this->assertNotNull($day2Att);
+        $this->assertSame(Attendance::FACE_STATUS_MISMATCH, $day2Att->checkin_face_status);
+        $this->assertStringContainsString('[FLAG] Wajah Tidak Cocok - 42%', (string) $day2Att->checkout_notes);
+        $this->assertSame(1, $profile->fresh()->samples_count);
+
+        // Hari 3 (1 sampel): matched jelas -> otomatis menambah sampel menjadi 2 (tanpa call AI tambahan)
+        Carbon::setTestNow(Carbon::parse('2026-11-28 07:10:00'));
+        $verifyScenario = 'matched';
+        $callsBeforeDay3 = $verifyCalls;
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertOk();
+        $this->assertSame($callsBeforeDay3 + 1, $verifyCalls);
+        $this->assertSame(2, $profile->fresh()->samples_count);
+        $this->assertTrue($profile->fresh()->isInStrictWarmup());
+
+        // Hari 4 (2 sampel): matched jelas -> otomatis menambah sampel menjadi 3 -> Strict penuh aktif!
+        Carbon::setTestNow(Carbon::parse('2026-11-29 07:10:00'));
+        $verifyScenario = 'matched';
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertOk();
+        $this->assertSame(3, $profile->fresh()->samples_count);
+        $this->assertTrue($profile->fresh()->isStrictEnforcementReady());
+
+        // Hari 5 (3 sampel -> Strict Mode penuh): mismatch WAJIB ditolak 422!
+        Carbon::setTestNow(Carbon::parse('2026-11-30 07:10:00'));
+        $verifyScenario = 'mismatch';
+        $this->actingAs($this->studentUser)->postJson(route('student.checkin'), [
+            'latitude' => -7.2162,
+            'longitude' => 107.9015,
+            'accuracy' => 8,
+            'photo' => $this->makeSampleSelfieDataUri(),
+        ])->assertStatus(422)
+            ->assertJsonPath('face_error.code', 'mismatch');
+        $this->assertNull(Attendance::where('student_pkl_id', $this->spkl->id)->forDate('2026-11-30')->first());
     }
 }

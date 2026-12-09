@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\FaceCalibrationService;
 use App\Traits\BelongsToSchool;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -61,6 +62,23 @@ class StudentFaceProfile extends Model
         return in_array($this->status, [self::STATUS_READY, self::STATUS_NEEDS_REVIEW], true)
             && is_array($this->centroid_embedding)
             && count($this->centroid_embedding) >= 64;
+    }
+
+    /**
+     * Apakah profil siswa sudah memenuhi ambang minimum sampel valid untuk penolakan Strict Mode penuh.
+     */
+    public function isStrictEnforcementReady(): bool
+    {
+        return $this->isReadyForVerification()
+            && (int) $this->samples_count >= FaceCalibrationService::MIN_STRICT_SAMPLES;
+    }
+
+    /**
+     * Apakah siswa sedang berada pada fase Warm-up (sudah punya 1-2 sampel, belum mencapai MIN_STRICT_SAMPLES).
+     */
+    public function isInStrictWarmup(): bool
+    {
+        return $this->isReadyForVerification() && ! $this->isStrictEnforcementReady();
     }
 
     public function getStatusLabelAttribute(): string

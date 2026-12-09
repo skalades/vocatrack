@@ -222,9 +222,9 @@
             ],
         },
         multiple_faces: {
-            badge: 'Lebih Dari 1 Wajah',
-            title: 'Terdeteksi Beberapa Wajah',
-            subtitle: 'Presensi wajib diambil seorang diri agar sistem dapat memverifikasi identitas Anda secara akurat.',
+            badge: 'Lebih Dari 1 Wajah • Ditolak',
+            title: 'Presensi Ditolak: Lebih dari 1 Wajah',
+            subtitle: 'Terdeteksi lebih dari satu wajah di dalam frame. Presensi wajib diambil seorang diri agar sistem dapat memverifikasi identitas Anda.',
             tips: [
                 {
                     icon: '<circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M5 20a7 7 0 0114 0"/>',
@@ -235,6 +235,28 @@
                     icon: '<rect x="5" y="3" width="14" height="18" rx="7"/>',
                     title: 'Hindari poster atau cermin berwajah',
                     desc: 'Foto wajah di dinding/layar di belakang Anda juga dapat terbaca oleh kamera AI.',
+                },
+            ],
+        },
+        low_quality: {
+            badge: 'Wajah Kurang Jelas • Ditolak',
+            title: 'Wajah Belum Terlihat Jelas',
+            subtitle: 'Swafoto terlalu buram, gelap, atau terlalu jauh untuk diproses AI. Ambil ulang dengan pencahayaan cukup.',
+            tips: [
+                {
+                    icon: '<circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>',
+                    title: 'Cari pencahayaan yang lebih terang',
+                    desc: 'Hadap ke sumber cahaya atau aktifkan tombol "Terangkan Layar" agar wajah tampak jelas.',
+                },
+                {
+                    icon: '<rect x="5" y="3" width="14" height="18" rx="7"/>',
+                    title: 'Dekatkan wajah ke bingkai oval',
+                    desc: 'Posisikan HP sejajar mata (±35–45 cm) agar wajah mengisi penuh area oval.',
+                },
+                {
+                    icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>',
+                    title: 'Tahan HP tetap stabil & bersihkan lensa',
+                    desc: 'Jangan bergerak saat tombol potret ditekan agar hasil jepretan tidak buram.',
                 },
             ],
         },
@@ -262,6 +284,7 @@
     function inferCodeFromMessage(message) {
         const text = String(message || '').toLowerCase();
         if (text.includes('lebih dari satu wajah')) return 'multiple_faces';
+        if (text.includes('belum terlihat jelas') || text.includes('terlalu buram')) return 'low_quality';
         if (text.includes('tidak terdeteksi')) return 'no_face';
         if (text.includes('wajib disertakan')) return 'photo_required';
         return 'mismatch';

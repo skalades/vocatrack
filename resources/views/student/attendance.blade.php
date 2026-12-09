@@ -1158,7 +1158,16 @@
 
             if (hasFaceRejection && typeof window.openFaceVerificationModal === 'function') {
                 setOvalRingState('error');
-                if (promptText) promptText.textContent = 'Verifikasi wajah belum cocok';
+                const faceCode = data?.face_error?.code || '';
+                if (promptText) {
+                    const promptByCode = {
+                        multiple_faces: 'Ditolak: Terdeteksi lebih dari 1 wajah',
+                        no_face: 'Ditolak: Wajah tidak terdeteksi',
+                        low_quality: 'Ditolak: Wajah belum terlihat jelas',
+                        photo_required: 'Ditolak: Swafoto wajib dilampirkan',
+                    };
+                    promptText.textContent = promptByCode[faceCode] || 'Verifikasi wajah belum cocok';
+                }
 
                 window.openFaceVerificationModal({
                     ...(data.face_error || {}),

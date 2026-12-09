@@ -519,7 +519,7 @@
                             <option value="soft" {{ $faceMode === 'soft' ? 'selected' : '' }}>Soft Flagging — Lolos + Ditandai (Rekomendasi)</option>
                             <option value="strict" {{ $faceMode === 'strict' ? 'selected' : '' }}>Strict Mode — Tolak Presensi Jika Tidak Cocok</option>
                         </select>
-                        <span class="text-[10px] text-slate-500 mt-1 block">Pada Soft Mode, presensi tetap masuk namun muncul badge merah &amp; foto perbandingan di monitoring Guru &amp; Admin.</span>
+                        <span class="text-[10px] text-slate-500 mt-1 block">Pada <strong>Soft Mode</strong>, presensi tetap masuk dengan badge merah di monitoring. Pada <strong>Strict Mode</strong>, siswa dengan &lt; 3 sampel valid otomatis masuk fase <em>Warm-up</em> (lolos + ditandai bila belum cocok), namun presensi <strong>tetap langsung ditolak</strong> jika wajah tidak terlihat jelas/buram, tidak terdeteksi, atau terdeteksi <strong>lebih dari 1 wajah</strong>.</span>
                     </div>
 
                     <div>
