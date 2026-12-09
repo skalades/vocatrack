@@ -212,20 +212,20 @@ class AttendanceQuoteService
             'major_key' => $majorKey,
             'major_code' => (string) ($pack['code'] ?? 'UMUM'),
             'major_label' => (string) ($pack['label'] ?? 'Program Keahlian PKL'),
-            'badge' => "Sebelum Pulang · {$badgeName}",
+            'badge' => null,
             'index' => $picked['index'],
             'total' => $picked['total'],
             'quote' => $picked['quote'],
             'alternates' => $alternates,
-            'title' => "Mau Pulang Sekarang, {$greetingName}?",
-            'subtitle' => 'Sistem mengecek jurnal hari ini belum diisi nih. Mau isi jurnal dulu mumpung masih segar, atau tetap lanjut presensi pulang?',
+            'title' => "Mau Presensi Pulang, {$greetingName}?",
+            'subtitle' => 'Pilih isi jurnal dulu atau langsung lanjut presensi pulang.',
             'status' => (string) $attendance->status,
             'is_late' => false,
             'is_all_complete' => false,
             'needs_journal_reminder' => false,
-            'journal_cta_label' => 'Isi Jurnal Dulu Yuk',
+            'journal_cta_label' => 'Isi Jurnal Dulu',
             'journal_url' => route('student.journals', ['from' => 'checkout']),
-            'proceed_checkout_label' => 'Tetap Lanjut Presensi Pulang',
+            'proceed_checkout_label' => 'Lanjut Presensi Pulang',
             'proceed_checkout_url' => route('student.attendance', ['mode' => 'checkout']),
         ];
     }
@@ -315,17 +315,17 @@ class AttendanceQuoteService
         };
 
         $title = match ($primaryCondition) {
-            self::CONDITION_ALL_COMPLETE => "Tuntas Paripurna, {$greetingName}!",
-            self::CONDITION_CHECKOUT => "Presensi Pulang Masuk, {$greetingName}!",
-            self::CONDITION_CHECKIN_LATE => "Wah, Akhirnya Sampai Juga, {$greetingName}!",
-            default => "Absen Masuk Aman, {$greetingName}!",
+            self::CONDITION_ALL_COMPLETE => 'Presensi Hari Ini Lengkap!',
+            self::CONDITION_CHECKOUT => 'Presensi Pulang Tercatat',
+            self::CONDITION_CHECKIN_LATE => "Presensi Tercatat, {$greetingName}",
+            default => "Presensi Masuk Aman, {$greetingName}!",
         };
 
         $subtitle = match ($primaryCondition) {
-            self::CONDITION_ALL_COMPLETE => 'Absen masuk, jurnal harian, dan absen pulang hari ini sudah komplit semua:',
-            self::CONDITION_CHECKOUT => 'Jam kerja hari ini beres! Nih petuah receh sebelum kamu meluncur pulang:',
-            self::CONDITION_CHECKIN_LATE => 'Presensi masuk tercatat terlambat. Nih sambutan hangat penuh sindiran sopan buat kamu:',
-            default => 'Presensi tepat waktu tercatat! Nih quote receh edisi jurusanmu biar makin melek:',
+            self::CONDITION_ALL_COMPLETE => 'Absen masuk, jurnal harian, dan absen pulang sudah tuntas semua.',
+            self::CONDITION_CHECKOUT => "Terima kasih atas kerja kerasmu hari ini, {$greetingName}.",
+            self::CONDITION_CHECKIN_LATE => 'Status hari ini terlambat, besok berangkat lebih pagi ya.',
+            default => 'Selamat menjalani kegiatan PKL hari ini.',
         };
 
         $ctaGroup = $isAllComplete

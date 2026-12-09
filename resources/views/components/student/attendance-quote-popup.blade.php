@@ -3,7 +3,7 @@
     'preCheckoutPayload' => null,
 ])
 
-<!-- Popup Quotes Interaktif Sesuai Jurusan (Masuk, Masuk Terlambat Sarkas Sopan, Pilihan Pra-Pulang, Pulang, & Komplit Semua) -->
+<!-- Popup Quotes Interaktif Sesuai Jurusan (Ringkas, Tanpa Teks Terpotong) -->
 <div id="attendance-quote-modal"
      class="hidden fixed inset-0 z-[88] font-sans flex items-center justify-center p-4 transition-all"
      role="dialog"
@@ -17,172 +17,127 @@
 
     <!-- Modal Card -->
     <div id="quote-modal-panel"
-         class="relative z-10 w-full max-w-[374px] max-h-[90dvh] overflow-y-auto rounded-[30px] bg-white shadow-[0_24px_60px_rgba(11,43,37,0.34)] border border-[#DCE6D8] transform scale-95 translate-y-3 opacity-0 transition-all duration-250 ease-out">
+         class="relative z-10 w-full max-w-[364px] max-h-[90dvh] overflow-y-auto rounded-[28px] bg-white shadow-[0_24px_60px_rgba(11,43,37,0.34)] border border-[#DCE6D8] transform scale-95 translate-y-3 opacity-0 transition-all duration-250 ease-out">
 
-        <!-- Header -->
-        <div id="quote-modal-header" class="relative overflow-hidden bg-[#0B2B25] px-5 pt-5 pb-4 text-white">
+        <!-- Clean Header -->
+        <div id="quote-modal-header" class="relative overflow-hidden bg-[#0B2B25] px-5 pt-4.5 pb-4 text-white">
             <!-- Decorative Rings -->
-            <svg width="240" height="140" viewBox="0 0 240 140" aria-hidden="true"
-                 class="pointer-events-none absolute -right-10 -top-10 opacity-25">
-                <circle cx="150" cy="48" r="44" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-                <circle cx="150" cy="48" r="72" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-                <circle cx="150" cy="48" r="102" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
+            <svg width="220" height="130" viewBox="0 0 220 130" aria-hidden="true"
+                 class="pointer-events-none absolute -right-10 -top-10 opacity-20">
+                <circle cx="140" cy="44" r="40" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
+                <circle cx="140" cy="44" r="68" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
+                <circle cx="140" cy="44" r="96" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
             </svg>
 
-            <div class="relative z-10 flex items-center justify-between gap-2 mb-3">
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                    <span id="quote-modal-badge"
-                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10.5px] font-extrabold tracking-wide max-w-full">
-                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 4.6L19 9.5l-4 3.4 1.2 5.1L12 15.4 7.8 18 9 12.9l-4-3.4 5.1-1.9L12 3z"/>
-                        </svg>
-                        <span id="quote-modal-badge-text" class="truncate">Quotes PKL</span>
-                    </span>
-                    <span id="quote-modal-counter"
-                          class="inline-flex items-center px-2 py-0.5 rounded-full bg-white/12 text-[#C6F26B] text-[10px] font-bold tabular-nums shrink-0">
-                        #1/50
-                    </span>
+            <div class="relative z-10 flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h3 id="quote-modal-title" class="font-space font-bold text-[18px] leading-snug text-white">
+                        Presensi Tercatat
+                    </h3>
+                    <p id="quote-modal-subtitle" class="text-xs text-[#B7CEC5] mt-1 leading-relaxed">
+                        Selamat menjalani kegiatan PKL hari ini.
+                    </p>
                 </div>
 
                 <button type="button"
                         onclick="window.closeAttendanceQuotePopup()"
-                        aria-label="Tutup popup quote"
+                        aria-label="Tutup popup"
                         class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
                 </button>
             </div>
-
-            <div class="relative z-10">
-                <h3 id="quote-modal-title" class="font-space font-bold text-[19px] leading-snug text-white">
-                    Absen Tercatat!
-                </h3>
-                <p id="quote-modal-subtitle" class="text-[11.5px] text-[#B7CEC5] mt-1 leading-relaxed">
-                    Nih quote receh edisi jurusanmu hari ini:
-                </p>
-            </div>
         </div>
 
         <!-- Body -->
-        <div class="p-5 space-y-3.5 bg-white">
-            <!-- Banner 1: All Complete (Saat Pulang & Jurnal Sudah Terisi) -->
+        <div class="p-4.5 space-y-3 bg-white">
+            <!-- Banner 1: All Complete (Tanpa Truncate) -->
             <div id="quote-complete-banner"
-                 class="hidden items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#EAF7EE] border border-[#BDE8C6] text-[#0F6848]">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-6 h-6 rounded-full bg-[#10B981] text-white flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                    </span>
-                    <span class="text-[11.5px] font-extrabold truncate">Masuk ✓ · Jurnal ✓ · Pulang ✓</span>
-                </div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#0B5E4E] shrink-0">
-                    Komplit
+                 class="hidden items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#EAF7EE] border border-[#BDE8C6] text-[#0F6848]">
+                <span class="w-6 h-6 rounded-full bg-[#10B981] text-white flex items-center justify-center shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
                 </span>
+                <span class="text-xs font-extrabold leading-snug">Masuk, jurnal, dan pulang sudah lengkap</span>
             </div>
 
-            <!-- Banner 2: Status Terlambat (Saat Check-In Terlambat) -->
+            <!-- Banner 2: Status Terlambat (Tanpa Truncate) -->
             <div id="quote-late-banner"
-                 class="hidden items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#FFF8E7] border border-[#F3D28B] text-[#7A4B00]">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-6 h-6 rounded-full bg-[#FFE2A4] text-[#7A4B00] flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="9"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
-                        </svg>
-                    </span>
-                    <span class="text-[11.5px] font-extrabold truncate">Tercatat Terlambat · Besok lebih pagi ya!</span>
-                </div>
-            </div>
-
-            <!-- Banner 3: Pre-Checkout Interactive Choice Indicator -->
-            <div id="quote-precheckout-banner"
-                 class="hidden items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#FFF8E7] border border-[#F3D28B] text-[#7A4B00]">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-6 h-6 rounded-full bg-[#FFE2A4] text-[#7A4B00] flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
-                    </span>
-                    <span class="text-[11.5px] font-extrabold truncate">Jurnal Hari Ini Masih Kosong</span>
-                </div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#7A4B00] shrink-0">
-                    Pilih Aksi
+                 class="hidden items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#FFF8E7] border border-[#F3D28B] text-[#7A4B00]">
+                <span class="w-6 h-6 rounded-full bg-[#FFE2A4] text-[#7A4B00] flex items-center justify-center shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+                    </svg>
                 </span>
+                <span class="text-xs font-extrabold leading-snug">Tercatat terlambat · Besok lebih pagi ya</span>
             </div>
 
-            <!-- Main Quote Card -->
-            <div class="relative rounded-[22px] bg-[#F5F9F1] border border-[#DCE8D4] p-4 overflow-hidden">
-                <!-- Quote Mark Watermark -->
+            <!-- Banner 3: Pre-Checkout Status (Tanpa Truncate & Tanpa Pill Sempit) -->
+            <div id="quote-precheckout-banner"
+                 class="hidden items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#FFF8E7] border border-[#F3D28B] text-[#7A4B00]">
+                <span class="w-6 h-6 rounded-full bg-[#FFE2A4] text-[#7A4B00] flex items-center justify-center shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                </span>
+                <span class="text-xs font-extrabold leading-snug">Jurnal kegiatan hari ini belum diisi</span>
+            </div>
+
+            <!-- Main Quote Card (Bersih Tanpa Footer Edisi / Quote Lain) -->
+            <div class="relative rounded-[20px] bg-[#F5F9F1] border border-[#DCE8D4] p-4 overflow-hidden">
                 <span aria-hidden="true"
-                      class="pointer-events-none select-none absolute -top-2 right-3 font-space font-bold text-[58px] leading-none text-[#C6F26B]/55">
+                      class="pointer-events-none select-none absolute -top-2 right-3 font-space font-bold text-[52px] leading-none text-[#C6F26B]/50">
                     &rdquo;
                 </span>
 
                 <blockquote id="quote-modal-text"
-                            class="relative z-10 text-[13.5px] font-bold text-[#0B2B25] leading-relaxed pr-3">
+                            class="relative z-10 text-[13.5px] font-bold text-[#0B2B25] leading-relaxed pr-2">
                 </blockquote>
-
-                <div class="relative z-10 mt-3 pt-2.5 border-t border-[#E2ECD9] flex items-center justify-between gap-2">
-                    <span id="quote-modal-major-caption" class="text-[10.5px] font-bold text-[#5A6B65] truncate">
-                        Edisi Pejuang PKL
-                    </span>
-                    <button type="button"
-                            id="quote-modal-shuffle-btn"
-                            onclick="window.shuffleAttendanceQuote()"
-                            class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white hover:bg-[#EAF5DE] border border-[#CFE0C5] text-[#0B2B25] text-[11px] font-bold active:scale-95 transition-all cursor-pointer shrink-0">
-                        <svg class="w-3.5 h-3.5 text-[#0F7A66]" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
-                        </svg>
-                        <span>Quote Lain</span>
-                    </button>
-                </div>
             </div>
 
-            <!-- Journal Missing Secondary Reminder Card (Khusus Pasca Pulang Bila Tetap Lanjut Tanpa Isi Jurnal) -->
+            <!-- Journal Missing Secondary Reminder Card (Khusus Pasca Pulang Bila Jurnal Masih Kosong) -->
             <div id="quote-journal-reminder"
-                 class="hidden rounded-[22px] bg-[#FFF8E7] border border-[#F3D28B] p-3.5 items-start gap-3">
-                <span class="w-9 h-9 rounded-2xl bg-[#FFE7AE] text-[#8A5100] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                 class="hidden rounded-[20px] bg-[#FFF8E7] border border-[#F3D28B] p-3.5 items-start gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-[#FFE7AE] text-[#8A5100] flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                     </svg>
                 </span>
                 <div class="min-w-0 flex-1">
                     <span id="quote-journal-reminder-title"
-                          class="block text-[12.5px] font-extrabold text-[#7A4B00] leading-snug">
-                        Jangan Lupa Jurnal Hari Ini Belum Diisi!
+                          class="block text-xs font-extrabold text-[#7A4B00] leading-snug">
+                        Jurnal hari ini belum diisi
                     </span>
                     <p id="quote-journal-reminder-text"
-                       class="text-[11.5px] font-semibold text-[#7A5418] leading-relaxed mt-1 italic">
+                       class="text-[11.5px] font-semibold text-[#7A5418] leading-relaxed mt-1">
                     </p>
                 </div>
             </div>
 
             <!-- Action Buttons -->
             <div class="flex flex-col gap-2 pt-0.5">
-                <!-- Primary CTA to Fill Journal (Dipakai saat Pre-Checkout Choice & Post-Checkout Belum Isi Jurnal) -->
                 <a id="quote-journal-cta"
                    href="{{ route('student.journals') }}"
-                   class="hidden w-full h-12 rounded-[24px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs px-4 shadow-xs active:scale-[0.98] transition-all items-center justify-center gap-2">
-                    <span id="quote-journal-cta-label">Isi Jurnal Sekarang</span>
+                   class="hidden w-full h-11 rounded-[22px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs px-4 shadow-xs active:scale-[0.98] transition-all items-center justify-center gap-2">
+                    <span id="quote-journal-cta-label">Isi Jurnal Dulu</span>
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
                     </svg>
                 </a>
 
-                <!-- Secondary Choice Link: Proceed directly to Checkout Camera (Khusus Pre-Checkout Choice) -->
                 <a id="quote-proceed-checkout-cta"
                    href="{{ route('student.attendance', ['mode' => 'checkout']) }}"
-                   class="hidden w-full h-11 rounded-[24px] bg-[#F1F5F2] hover:bg-[#E3ECE6] border border-[#CBD8D1] text-[#0B2B25] font-bold text-xs px-4 active:scale-[0.98] transition-all items-center justify-center gap-1.5">
-                    <span id="quote-proceed-checkout-label">Tetap Lanjut Presensi Pulang</span>
+                   class="hidden w-full h-11 rounded-[22px] bg-[#F1F5F2] hover:bg-[#E3ECE6] border border-[#CBD8D1] text-[#0B2B25] font-bold text-xs px-4 active:scale-[0.98] transition-all items-center justify-center">
+                    <span id="quote-proceed-checkout-label">Lanjut Presensi Pulang</span>
                 </a>
 
-                <!-- Default Close Button (Khusus Post-Attendance) -->
                 <button type="button"
                         id="quote-modal-close-cta"
                         onclick="window.closeAttendanceQuotePopup()"
-                        class="w-full h-12 rounded-[24px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs">
+                        class="w-full h-11 rounded-[22px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs">
                     Siap, Lanjut!
                 </button>
             </div>
@@ -198,11 +153,6 @@
     const SERVER_PAYLOAD = @js($initialPayload);
     const PRE_CHECKOUT_PAYLOAD = @js($preCheckoutPayload);
 
-    let activePlaylist = [];
-    let activeReminderPlaylist = [];
-    let activeCursor = 0;
-    let activeTotal = 50;
-
     function renderQuoteText(quote) {
         const el = document.getElementById('quote-modal-text');
         if (!el) return;
@@ -217,27 +167,6 @@
         el.textContent = clean !== '' ? `“${clean}”` : '';
     }
 
-    function updateCounter(index, total) {
-        const el = document.getElementById('quote-modal-counter');
-        if (!el) return;
-        const safeTotal = Number(total) > 0 ? Number(total) : 50;
-        const safeIndex = Number(index) > 0 ? Number(index) : 1;
-        el.textContent = `#${safeIndex}/${safeTotal}`;
-    }
-
-    window.shuffleAttendanceQuote = function () {
-        if (!activePlaylist || activePlaylist.length <= 1) return;
-        activeCursor = (activeCursor + 1) % activePlaylist.length;
-        const current = activePlaylist[activeCursor];
-        renderQuoteText(current.quote);
-        updateCounter(current.index, activeTotal);
-
-        if (activeReminderPlaylist.length > 1) {
-            const reminderIdx = activeCursor % activeReminderPlaylist.length;
-            renderReminderQuote(activeReminderPlaylist[reminderIdx]);
-        }
-    };
-
     window.openAttendanceQuotePopup = function (payload) {
         if (!payload || !payload.quote) {
             return;
@@ -248,12 +177,8 @@
         const panel = document.getElementById('quote-modal-panel');
         if (!modal || !backdrop || !panel) return;
 
-        const badgeWrap = document.getElementById('quote-modal-badge');
-        const badgeText = document.getElementById('quote-modal-badge-text');
         const titleEl = document.getElementById('quote-modal-title');
         const subtitleEl = document.getElementById('quote-modal-subtitle');
-        const majorCaption = document.getElementById('quote-modal-major-caption');
-        const shuffleBtn = document.getElementById('quote-modal-shuffle-btn');
         const completeBanner = document.getElementById('quote-complete-banner');
         const lateBanner = document.getElementById('quote-late-banner');
         const preCheckoutBanner = document.getElementById('quote-precheckout-banner');
@@ -270,50 +195,10 @@
         const isAllComplete = Boolean(payload.is_all_complete);
         const needsJournal = Boolean(payload.needs_journal_reminder);
 
-        activeTotal = Number(payload.total) || 50;
-        activePlaylist = [{ index: payload.index || 1, quote: payload.quote }];
-        if (Array.isArray(payload.alternates)) {
-            payload.alternates.forEach((item) => {
-                if (item && item.quote) {
-                    activePlaylist.push({ index: item.index || 1, quote: item.quote });
-                }
-            });
-        }
+        if (titleEl) titleEl.textContent = payload.title || 'Presensi Tercatat';
+        if (subtitleEl) subtitleEl.textContent = payload.subtitle || 'Selamat menjalani kegiatan PKL hari ini.';
 
-        activeReminderPlaylist = [];
-        if (payload.journal_reminder_quote) {
-            activeReminderPlaylist.push(payload.journal_reminder_quote);
-        }
-        if (Array.isArray(payload.journal_reminder_alternates)) {
-            payload.journal_reminder_alternates.forEach((q) => {
-                if (q) activeReminderPlaylist.push(q);
-            });
-        }
-
-        activeCursor = 0;
-
-        if (badgeWrap) {
-            const warmAccent = isLate || isPreCheckoutChoice;
-            badgeWrap.className = warmAccent
-                ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFD27D] text-[#4A2800] text-[10.5px] font-extrabold tracking-wide max-w-full'
-                : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#C6F26B] text-[#0B2B25] text-[10.5px] font-extrabold tracking-wide max-w-full';
-        }
-        if (badgeText) badgeText.textContent = payload.badge || 'Quotes PKL';
-        if (titleEl) titleEl.textContent = payload.title || 'Presensi Berhasil!';
-        if (subtitleEl) subtitleEl.textContent = payload.subtitle || 'Nih quote receh edisi jurusanmu hari ini:';
-        if (majorCaption) {
-            majorCaption.textContent = payload.major_label
-                ? `Edisi ${payload.major_label}`
-                : 'Edisi Pejuang PKL';
-        }
-
-        renderQuoteText(activePlaylist[0].quote);
-        updateCounter(activePlaylist[0].index, activeTotal);
-
-        if (shuffleBtn) {
-            shuffleBtn.classList.toggle('hidden', activePlaylist.length <= 1);
-            shuffleBtn.classList.toggle('inline-flex', activePlaylist.length > 1);
-        }
+        renderQuoteText(payload.quote);
 
         if (completeBanner) {
             completeBanner.classList.toggle('hidden', !isAllComplete || isPreCheckoutChoice);
@@ -343,7 +228,7 @@
                 journalCta.classList.add('flex');
             }
             if (journalCtaLabel) {
-                journalCtaLabel.textContent = payload.journal_cta_label || 'Isi Jurnal Dulu Yuk';
+                journalCtaLabel.textContent = payload.journal_cta_label || 'Isi Jurnal Dulu';
             }
             if (proceedCheckoutCta) {
                 proceedCheckoutCta.href = payload.proceed_checkout_url || '{{ route('student.attendance', ['mode' => 'checkout']) }}';
@@ -351,7 +236,7 @@
                 proceedCheckoutCta.classList.add('flex');
             }
             if (proceedCheckoutLabel) {
-                proceedCheckoutLabel.textContent = payload.proceed_checkout_label || 'Tetap Lanjut Presensi Pulang';
+                proceedCheckoutLabel.textContent = payload.proceed_checkout_label || 'Lanjut Presensi Pulang';
             }
             if (closeCta) {
                 closeCta.classList.add('hidden');
@@ -362,10 +247,10 @@
                 proceedCheckoutCta.classList.remove('flex');
             }
             if (reminderTitle) {
-                reminderTitle.textContent = payload.journal_reminder_title || 'Jangan Lupa Jurnal Hari Ini Belum Diisi!';
+                reminderTitle.textContent = payload.journal_reminder_title || 'Jurnal hari ini belum diisi';
             }
             renderReminderQuote(
-                activeReminderPlaylist[0] || 'Jurnal hari ini masih kosong melompong nih, yuk isi sebentar sebelum lupa!'
+                payload.journal_reminder_quote || 'Jangan lupa isi jurnal kegiatan hari ini agar rekap PKL tetap lengkap.'
             );
             if (journalCta) {
                 journalCta.href = payload.journal_url || '{{ route('student.journals') }}';
@@ -377,8 +262,8 @@
             }
             if (closeCta) {
                 closeCta.classList.remove('hidden');
-                closeCta.textContent = payload.cta_label || 'Nanti Dulu, Tutup';
-                closeCta.className = 'w-full h-11 rounded-[24px] bg-[#F1F5F2] hover:bg-[#E4ECE7] text-[#354B44] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer';
+                closeCta.textContent = payload.cta_label || 'Tutup';
+                closeCta.className = 'w-full h-11 rounded-[22px] bg-[#F1F5F2] hover:bg-[#E4ECE7] text-[#354B44] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer';
             }
         } else {
             if (proceedCheckoutCta) {
@@ -392,7 +277,7 @@
             if (closeCta) {
                 closeCta.classList.remove('hidden');
                 closeCta.textContent = payload.cta_label || 'Siap, Lanjut!';
-                closeCta.className = 'w-full h-12 rounded-[24px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs';
+                closeCta.className = 'w-full h-11 rounded-[22px] bg-[#0B2B25] hover:bg-[#12382F] text-[#C6F26B] font-bold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs';
             }
         }
 

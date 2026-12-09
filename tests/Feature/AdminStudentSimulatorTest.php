@@ -197,7 +197,7 @@ class AdminStudentSimulatorTest extends TestCase
             ->get(route('student.home'))
             ->assertOk()
             ->assertSee('pre_checkout_choice', false)
-            ->assertSee('Isi Jurnal Dulu Yuk', false);
+            ->assertSee('Isi Jurnal Dulu', false);
 
         // 5. Kirim jurnal harian nyata melalui endpoint /siswa/jurnal
         $this->actingAs($this->adminUser)

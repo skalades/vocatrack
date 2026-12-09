@@ -273,8 +273,8 @@ class AttendanceQuotePopupTest extends TestCase
         $homeResp->assertOk()
             ->assertSee('pre_checkout_choice', false)
             ->assertSee('handleStudentCheckoutClick', false)
-            ->assertSee('Isi Jurnal Dulu Yuk', false)
-            ->assertSee('Tetap Lanjut Presensi Pulang', false);
+            ->assertSee('Isi Jurnal Dulu', false)
+            ->assertSee('Lanjut Presensi Pulang', false);
 
         $attResp = $this->actingAs($this->studentUser)->get(route('student.attendance'));
         $attResp->assertOk()
