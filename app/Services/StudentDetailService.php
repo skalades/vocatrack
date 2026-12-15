@@ -175,6 +175,7 @@ class StudentDetailService
         }
 
         $availableMonths = $allAttendances
+            ->toBase()
             ->map(fn (Attendance $a) => Carbon::parse($a->date)->format('Y-m'))
             ->unique()
             ->sortDesc()
@@ -233,8 +234,20 @@ class StudentDetailService
             ->sortBy(fn (Attendance $att) => Carbon::parse($att->date)->toDateString())
             ->values();
 
-        // 3. Ringkasan Presensi + Hari Kerja Efektif (menggunakan StudentScheduleService jika ada penempatan aktif)
-        $attendanceStats = $this->computeAttendanceStats($allAttendances, $selectedPlacement ?? $activePlacement);
+        // 3. Resolusi status virtual untuk hari kerja lampau yang belum memiliki catatan presensi DB
+        $targetPlacements = $selectedPlacement ? collect([$selectedPlacement]) : $placements;
+        $virtualStatusesByDate = $this->resolveVirtualUnrecordedStatuses(
+            $targetPlacements,
+            $allAttendances,
+            $attendanceRequests
+        );
+
+        // 4. Ringkasan Presensi + Hari Kerja Efektif (menggunakan StudentScheduleService jika ada penempatan aktif)
+        $attendanceStats = $this->computeAttendanceStats(
+            $allAttendances,
+            $selectedPlacement ?? $activePlacement,
+            $virtualStatusesByDate
+        );
 
         // 4. Presensi Hari Ini
         $todayStr = Carbon::today()->toDateString();
@@ -243,7 +256,7 @@ class StudentDetailService
         );
 
         // 5. Tambah bulan dari jurnal ke daftar bulan jika belum ada
-        $journalMonths = $allJournals->map(fn (Journal $j) => Carbon::parse($j->date)->format('Y-m'));
+        $journalMonths = $allJournals->toBase()->map(fn (Journal $j) => Carbon::parse($j->date)->format('Y-m'));
         $availableMonths = $availableMonths->merge($journalMonths)->unique()->sortDesc()->values();
 
         $filteredJournals = $allJournals->filter(function (Journal $j) use ($monthFilter, $journalStatusFilter) {
@@ -306,7 +319,7 @@ class StudentDetailService
         }
 
         // 11. Strip 14 Hari Terakhir (untuk gambaran visual cepat)
-        $recentStrip = $this->buildRecentStrip($allAttendances, 14);
+        $recentStrip = $this->buildRecentStrip($allAttendances, 14, $virtualStatusesByDate);
 
         return [
             'student' => $student,
@@ -342,22 +355,29 @@ class StudentDetailService
     }
 
     /**
-     * Hitung statistik kehadiran lengkap termasuk kelengkapan foto dan pelanggaran radius.
+     * Hitung statistik kehadiran lengkap termasuk kelengkapan foto, pelanggaran radius,
+     * dan Alfa virtual untuk hari kerja lampau yang belum tercatat di tabel attendances.
      *
+     * @param  array<string, string>  $virtualStatusesByDate
      * @return array<string, int|float|null>
      */
-    protected function computeAttendanceStats(Collection $attendances, ?StudentPkl $referencePlacement): array
-    {
+    protected function computeAttendanceStats(
+        Collection $attendances,
+        ?StudentPkl $referencePlacement,
+        array $virtualStatusesByDate = []
+    ): array {
         $scheduledFuture = $attendances->filter(fn (Attendance $a) => $a->isFutureScheduled())->count();
         $elapsed = $attendances->reject(fn (Attendance $a) => $a->isFutureScheduled());
+
+        $virtualCounts = array_count_values($virtualStatusesByDate);
 
         $hadir = $elapsed->where('status', 'hadir')->count();
         $terlambat = $elapsed->where('status', 'terlambat')->count();
         $dinasLuar = $elapsed->where('status', 'dinas_luar')->count();
         $luarKantor = $elapsed->where('status', 'luar_kantor')->count();
-        $izin = $elapsed->where('status', 'izin')->count();
-        $sakit = $elapsed->where('status', 'sakit')->count();
-        $alfa = $elapsed->where('status', 'alfa')->count();
+        $izin = $elapsed->where('status', 'izin')->count() + ($virtualCounts['izin'] ?? 0);
+        $sakit = $elapsed->where('status', 'sakit')->count() + ($virtualCounts['sakit'] ?? 0);
+        $alfa = $elapsed->where('status', 'alfa')->count() + ($virtualCounts['alfa'] ?? 0);
         $total = $elapsed->count();
 
         $presentTotal = $hadir + $terlambat + $dinasLuar + $luarKantor;
@@ -412,13 +432,145 @@ class StudentDetailService
     }
 
     /**
+     * Petakan status virtual ('alfa', 'izin', 'sakit') per tanggal (Y-m-d) untuk hari kerja
+     * yang sudah lewat batas presensi tetapi belum memiliki catatan Attendance di database.
+     *
+     * @param  Collection<int, StudentPkl>  $placements
+     * @param  Collection<int, Attendance>  $attendances
+     * @param  Collection<int, AttendanceRequest>  $attendanceRequests
+     * @return array<string, string>
+     */
+    protected function resolveVirtualUnrecordedStatuses(
+        Collection $placements,
+        Collection $attendances,
+        Collection $attendanceRequests
+    ): array {
+        if ($placements->isEmpty()) {
+            return [];
+        }
+
+        $now = Carbon::now();
+        $today = $now->copy()->startOfDay();
+
+        $recordedDates = $attendances
+            ->toBase()
+            ->reject(fn (Attendance $a) => $a->isFutureScheduled())
+            ->map(fn (Attendance $a) => Carbon::parse($a->date)->toDateString())
+            ->flip();
+
+        $approvedLeavesBySpkl = $attendanceRequests
+            ->filter(fn (AttendanceRequest $r) => $r->status === 'approved' && in_array($r->type, ['izin', 'sakit'], true))
+            ->groupBy('student_pkl_id');
+
+        $globalStart = null;
+        $globalEnd = null;
+        $placementRanges = [];
+
+        foreach ($placements as $spkl) {
+            $start = $spkl->effective_start_date?->copy()->startOfDay();
+            $end = $spkl->effective_end_date?->copy()->startOfDay();
+            if (! $start || $start->gt($today)) {
+                continue;
+            }
+            $rangeEnd = ($end && $end->lt($today)) ? $end->copy() : $today->copy();
+            if ($start->gt($rangeEnd)) {
+                continue;
+            }
+
+            $placementRanges[] = [$spkl, $start, $rangeEnd];
+            if ($globalStart === null || $start->lt($globalStart)) {
+                $globalStart = $start->copy();
+            }
+            if ($globalEnd === null || $rangeEnd->gt($globalEnd)) {
+                $globalEnd = $rangeEnd->copy();
+            }
+        }
+
+        if (empty($placementRanges) || $globalStart === null || $globalEnd === null) {
+            return [];
+        }
+
+        $rangePreload = $this->scheduleService->preloadForRange($placements, $globalStart, $globalEnd);
+        $virtualByDate = [];
+
+        foreach ($placementRanges as [$spkl, $start, $rangeEnd]) {
+            $isPklStarted = (bool) ($spkl->company?->is_pkl_started ?? true);
+            if (! $isPklStarted) {
+                continue;
+            }
+
+            $skipAutoAlfa = (bool) ($spkl->company?->shouldSkipAutoAlfa() ?? false);
+            $assignments = $rangePreload['assignments_by_spkl']->get($spkl->id, collect());
+            $spklLeaves = $approvedLeavesBySpkl->get($spkl->id, collect());
+
+            $cursor = $start->copy();
+            while ($cursor->lte($rangeEnd)) {
+                $dateStr = $cursor->toDateString();
+
+                if ($recordedDates->has($dateStr) || isset($virtualByDate[$dateStr]) || ! $spkl->coversDate($cursor)) {
+                    $cursor->addDay();
+
+                    continue;
+                }
+
+                $ctx = ['assignments' => $assignments];
+                if ($spkl->company_id) {
+                    $ctx['overrides'] = $rangePreload['overrides_by_company_date']->get($spkl->company_id.':'.$dateStr, collect());
+                }
+                $holiday = $rangePreload['holidays_by_school_date']->get($spkl->school_id.':'.$dateStr);
+                $ctx['is_school_holiday'] = $holiday !== null;
+                $ctx['holiday_title'] = $holiday?->title;
+
+                $daySchedule = $this->scheduleService->resolveDaySchedule($spkl, $cursor, $ctx);
+                if (! $daySchedule['is_work_day']) {
+                    $cursor->addDay();
+
+                    continue;
+                }
+
+                $matchedLeave = $spklLeaves->first(function (AttendanceRequest $req) use ($dateStr) {
+                    $s = Carbon::parse($req->start_date)->toDateString();
+                    $e = Carbon::parse($req->end_date)->toDateString();
+
+                    return $dateStr >= $s && $dateStr <= $e;
+                });
+
+                if ($matchedLeave) {
+                    $virtualByDate[$dateStr] = $matchedLeave->type;
+                    $cursor->addDay();
+
+                    continue;
+                }
+
+                if (! $skipAutoAlfa) {
+                    $isPastDay = $cursor->lt($today);
+                    $isCountedToday = $cursor->equalTo($today)
+                        && ! $daySchedule['is_cross_day']
+                        && $now->gte($this->scheduleService->computeShiftWindow($cursor, $daySchedule['work_hours'])['alfa']);
+
+                    if ($isPastDay || $isCountedToday) {
+                        $virtualByDate[$dateStr] = 'alfa';
+                    }
+                }
+
+                $cursor->addDay();
+            }
+        }
+
+        return $virtualByDate;
+    }
+
+    /**
      * Strip 14 hari terakhir untuk indikator visual cepat kedisiplinan siswa.
      *
+     * @param  array<string, string>  $virtualStatusesByDate
      * @return Collection<int, array<string, mixed>>
      */
-    protected function buildRecentStrip(Collection $attendances, int $days = 14): Collection
+    protected function buildRecentStrip(Collection $attendances, int $days = 14, array $virtualStatusesByDate = []): Collection
     {
-        $byDate = $attendances->keyBy(fn (Attendance $a) => Carbon::parse($a->date)->toDateString());
+        $byDate = $attendances
+            ->reject(fn (Attendance $a) => $a->isFutureScheduled())
+            ->keyBy(fn (Attendance $a) => Carbon::parse($a->date)->toDateString());
         $strip = collect();
 
         for ($i = $days - 1; $i >= 0; $i--) {
@@ -433,7 +585,7 @@ class StudentDetailService
                 'day_num' => $date->format('d'),
                 'month_short' => $date->isoFormat('MMM'),
                 'is_weekend' => $date->isWeekend(),
-                'status' => $att?->status,
+                'status' => $att?->status ?? ($virtualStatusesByDate[$dateStr] ?? null),
                 'attendance' => $att,
             ]);
         }

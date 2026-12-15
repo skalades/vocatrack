@@ -362,7 +362,15 @@
                         <span class="block text-[9px] font-black mt-0.5 leading-none">{{ $shortCode }}</span>
                     </button>
                 @else
-                    <div title="{{ Carbon::parse($day['date'])->isoFormat('dddd, D MMM Y') }} — Tidak ada catatan"
+                    @php
+                        $emptyTitle = match ($day['status']) {
+                            'alfa' => 'Alfa (Tidak Hadir)',
+                            'izin' => 'Izin (Disetujui)',
+                            'sakit' => 'Sakit (Disetujui)',
+                            default => 'Tidak ada catatan',
+                        };
+                    @endphp
+                    <div title="{{ Carbon::parse($day['date'])->isoFormat('dddd, D MMM Y') }} — {{ $emptyTitle }}"
                          class="min-h-[50px] rounded-xl border p-1.5 text-center flex flex-col justify-center {{ $boxClass }}">
                         <span class="block text-[9px] font-semibold opacity-75 leading-none">{{ $day['day_short'] }}</span>
                         <span class="block text-xs font-bold font-mono mt-0.5 leading-tight">{{ $day['day_num'] }}</span>

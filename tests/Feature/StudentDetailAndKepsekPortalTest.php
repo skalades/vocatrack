@@ -484,4 +484,58 @@ class StudentDetailAndKepsekPortalTest extends TestCase
         $resMissing->assertDontSee('07:55 WIB');
         $resMissing->assertDontSee('Bebas Jurnal');
     }
+
+    public function test_student_detail_counts_virtual_alfa_and_marks_14_day_strip_consistently(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 19:00:00'));
+
+        try {
+            // Reset presensi & izin studentA agar 0 catatan DB sejak 2026-12-01 (11 hari kerja: 1-4, 7-11, 14-15 Des)
+            Attendance::where('student_pkl_id', $this->spklA->id)->delete();
+            AttendanceRequest::where('student_pkl_id', $this->spklA->id)->delete();
+
+            $this->spklA->update([
+                'start_date' => '2026-12-01',
+                'end_date' => '2027-08-31',
+                'status' => 'active',
+            ]);
+            $this->spklA->company->update([
+                'work_days' => ['mon', 'tue', 'wed', 'thu', 'fri'],
+                'work_hours' => ['start' => '08:00', 'end' => '17:00'],
+                'is_pkl_started' => true,
+            ]);
+
+            // 1 hari izin disetujui tanpa baris Attendance DB (2026-12-14)
+            \App\Models\AttendanceRequest::create([
+                'school_id' => $this->school->id,
+                'student_pkl_id' => $this->spklA->id,
+                'type' => 'izin',
+                'start_date' => '2026-12-14',
+                'end_date' => '2026-12-14',
+                'reason' => 'Acara keluarga',
+                'status' => 'approved',
+                'reviewed_by' => $this->adminUser->id,
+                'reviewed_at' => now(),
+            ]);
+
+            $detail = app(\App\Services\StudentDetailService::class)->buildDetailData($this->studentA);
+
+            $this->assertSame(11, $detail['attendanceStats']['scheduled_days']);
+            $this->assertSame(10, $detail['attendanceStats']['alfa']);
+            $this->assertSame(1, $detail['attendanceStats']['izin']);
+
+            $stripByDate = $detail['recentStrip']->keyBy('date');
+            $this->assertSame('alfa', $stripByDate['2026-12-11']['status']);
+            $this->assertSame('izin', $stripByDate['2026-12-14']['status']);
+            $this->assertSame('alfa', $stripByDate['2026-12-15']['status']);
+            $this->assertNull($stripByDate['2026-12-12']['status']); // Sabtu libur
+
+            $res = $this->actingAs($this->adminUser)->get(route('adminsekolah.students.show', $this->studentA));
+            $res->assertOk();
+            $res->assertSee('0/11 hr');
+            $res->assertSee('Alfa (Tidak Hadir)');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }
