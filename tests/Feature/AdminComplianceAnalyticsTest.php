@@ -695,4 +695,53 @@ class AdminComplianceAnalyticsTest extends TestCase
             ->get(route('adminsekolah.compliance-analytics.student-recap-pdf'))
             ->assertForbidden();
     }
+
+    public function test_teacher_with_unstarted_students_and_zero_window_actions_is_marked_belum_aktif(): void
+    {
+        $teacherOutOfWindow = $this->makeTeacher('Guru Riwayat Lama', 'guru.lama@analitik.sch.id', '19800201');
+        $teacherProcessedReq = $this->makeTeacher('Guru Izin Lama', 'guru.izin@analitik.sch.id', '19800202');
+
+        $spklOutOfWindow = $this->makePlacement('Siswa Belum Mulai A', '201', $this->classNotStartedC, $this->companyNotStarted, $teacherOutOfWindow);
+        $spklProcessedReq = $this->makePlacement('Siswa Belum Mulai B', '202', $this->classNotStartedC, $this->companyNotStarted, $teacherProcessedReq);
+
+        // Review jurnal terjadi di luar rentang evaluasi (2026-11-23 s.d. 2026-11-27)
+        $this->recordPresentAndJournal($spklOutOfWindow, '2026-11-10', 'approved', $teacherOutOfWindow->user);
+
+        // Permohonan izin sudah diproses (bukan pending), sementara siswa belum mulai PKL
+        \App\Models\AttendanceRequest::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklProcessedReq->id,
+            'type' => 'izin',
+            'start_date' => '2026-11-12',
+            'end_date' => '2026-11-12',
+            'reason' => 'Keperluan keluarga',
+            'status' => 'approved',
+        ]);
+
+        $service = app(AdminComplianceAnalyticsService::class);
+        $data = $service->getAnalytics($this->school->id, [
+            'pkl_period_id' => $this->period->id,
+            'range_preset' => 'custom',
+            'start_date' => '2026-11-23',
+            'end_date' => '2026-11-27',
+        ]);
+
+        $teachers = $data['all_teachers']->keyBy('teacher_name');
+
+        $tLama = $teachers->get('Guru Riwayat Lama');
+        $this->assertNotNull($tLama);
+        $this->assertSame(0, $tLama['started_students_count']);
+        $this->assertSame(0, $tLama['reviewed_journals_window']);
+        $this->assertNull($tLama['journal_review_rate']);
+        $this->assertSame('belum_aktif', $tLama['status']);
+        $this->assertNull($tLama['score']);
+
+        $tIzin = $teachers->get('Guru Izin Lama');
+        $this->assertNotNull($tIzin);
+        $this->assertSame(0, $tIzin['started_students_count']);
+        $this->assertSame(0, $tIzin['reviewed_journals_window']);
+        $this->assertNull($tIzin['journal_review_rate']);
+        $this->assertSame('belum_aktif', $tIzin['status']);
+        $this->assertNull($tIzin['score']);
+    }
 }

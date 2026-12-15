@@ -719,11 +719,11 @@ class AdminComplianceAnalyticsService
                 ->groupBy('approver_id')
                 ->pluck('total', 'approver_id');
 
-        $reviewedJournalsInWindowByUser = ($majorId !== null && empty($allSpklIds))
+        $reviewedJournalsInWindowByUser = empty($allSpklIds)
             ? collect()
             : JournalApproval::whereIn('approver_id', $teacherUserIds)
                 ->where('role_level', 'guru-pembimbing')
-                ->when($majorId !== null, fn ($q) => $q->whereHas('journal', fn ($jq) => $jq->whereIn('student_pkl_id', $allSpklIds)))
+                ->whereHas('journal', fn ($jq) => $jq->whereIn('student_pkl_id', $allSpklIds))
                 ->whereBetween('created_at', [$rangeStart->copy()->startOfDay(), $rangeEnd->copy()->endOfDay()])
                 ->selectRaw('approver_id, count(*) as total')
                 ->groupBy('approver_id')
@@ -854,8 +854,8 @@ class AdminComplianceAnalyticsService
             $pendingJournals = $pendingJournalsByTeacher[$teacher->id] ?? 0;
             $reviewedTotal = (int) ($reviewedJournalsTotalByUser[$teacher->user_id] ?? 0);
             $reviewedInWindow = (int) ($reviewedJournalsInWindowByUser[$teacher->user_id] ?? 0);
-            $totalTeacherJournals = $reviewedTotal + $pendingJournals;
-            $journalReviewRate = $totalTeacherJournals > 0 ? round(($reviewedTotal / $totalTeacherJournals) * 100, 1) : null;
+            $totalWindowJournals = $reviewedInWindow + $pendingJournals;
+            $journalReviewRate = $totalWindowJournals > 0 ? round(($reviewedInWindow / $totalWindowJournals) * 100, 1) : null;
 
             $pendingRequests = $pendingRequestsByTeacher[$teacher->id] ?? 0;
             $processedRequests = $processedRequestsByTeacher[$teacher->id] ?? 0;
@@ -894,7 +894,11 @@ class AdminComplianceAnalyticsService
             }
 
             $scoreResult = $this->computeTeacherComplianceScore([
-                'has_active_workload' => $startedStudentsCount > 0 || $assignedTargets > 0 || $totalTeacherJournals > 0 || $totalRequests > 0,
+                'has_active_workload' => $startedStudentsCount > 0
+                    || $assignedTargets > 0
+                    || $pendingJournals > 0
+                    || $pendingRequests > 0
+                    || $reviewedInWindow > 0,
                 'journal_review_rate' => $journalReviewRate,
                 'pending_journals' => $pendingJournals,
                 'reviewed_in_window' => $reviewedInWindow,
