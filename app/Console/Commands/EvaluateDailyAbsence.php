@@ -9,6 +9,7 @@ use App\Services\HolidayService;
 use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 
 class EvaluateDailyAbsence extends Command
 {
@@ -31,7 +32,7 @@ class EvaluateDailyAbsence extends Command
 
         // Scalable chunking to avoid OOM and batch lookups to prevent N+1 queries
         StudentPkl::with(['company', 'school', 'pklPeriod'])
-            ->where('status', 'active')
+            ->whereIn('status', ['assigned', 'active'])
             ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $scheduleService, $now, $today, $todayString, $yesterday, $yesterdayString) {
                 $spklIds = $activeStudentPkls->pluck('id');
                 $todayPreload = $scheduleService->preloadForPlacements($activeStudentPkls, $today);
@@ -52,14 +53,14 @@ class EvaluateDailyAbsence extends Command
                     ->whereDate('start_date', '<=', $todayString)
                     ->whereDate('end_date', '>=', $todayString)
                     ->get()
-                    ->keyBy('student_pkl_id');
+                    ->groupBy('student_pkl_id');
 
                 $approvedYesterdayRequests = AttendanceRequest::whereIn('student_pkl_id', $spklIds)
                     ->where('status', 'approved')
                     ->whereDate('start_date', '<=', $yesterdayString)
                     ->whereDate('end_date', '>=', $yesterdayString)
                     ->get()
-                    ->keyBy('student_pkl_id');
+                    ->groupBy('student_pkl_id');
 
                 foreach ($activeStudentPkls as $spkl) {
                     $company = $spkl->company;
@@ -86,14 +87,14 @@ class EvaluateDailyAbsence extends Command
                                 $alfaCount += $this->recordAbsenceOrLeave(
                                     $spkl,
                                     $yesterdayString,
-                                    $approvedYesterdayRequests->get($spkl->id)
+                                    $this->resolvePrioritizedApprovedRequest($approvedYesterdayRequests->get($spkl->id, collect()))
                                 );
                             }
                         }
                     }
 
                     // B. Evaluasi hari ini (khusus shift non-lintas-hari)
-                    if (! $spkl->isPklActiveToday() || isset($existingTodayIds[$spkl->id])) {
+                    if (! $spkl->coversDate($today) || isset($existingTodayIds[$spkl->id])) {
                         continue;
                     }
 
@@ -120,7 +121,7 @@ class EvaluateDailyAbsence extends Command
                     $alfaCount += $this->recordAbsenceOrLeave(
                         $spkl,
                         $todayString,
-                        $approvedTodayRequests->get($spkl->id)
+                        $this->resolvePrioritizedApprovedRequest($approvedTodayRequests->get($spkl->id, collect()))
                     );
                 }
             });
@@ -128,6 +129,21 @@ class EvaluateDailyAbsence extends Command
         $this->info("Evaluasi selesai. Total siswa ditandai alfa: {$alfaCount}");
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Prioritaskan pengajuan izin/sakit (LEAVE_TYPES) dibanding tugas luar jika ada beberapa pengajuan di tanggal yang sama.
+     *
+     * @param  Collection<int, AttendanceRequest>  $requests
+     */
+    protected function resolvePrioritizedApprovedRequest(Collection $requests): ?AttendanceRequest
+    {
+        if ($requests->isEmpty()) {
+            return null;
+        }
+
+        return $requests->first(fn (AttendanceRequest $req) => in_array($req->type, AttendanceRequest::LEAVE_TYPES, true))
+            ?? $requests->first();
     }
 
     /**

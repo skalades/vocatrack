@@ -19,10 +19,13 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\JournalService;
+use App\Services\KajurAttendanceService;
 use App\Services\StudentPasswordService;
 use App\Services\SupervisionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -37,7 +40,7 @@ class KajurController extends Controller
     /**
      * Dashboard analitik & ringkasan operasional jurusan.
      */
-    public function dashboard(JournalService $journalService)
+    public function dashboard(JournalService $journalService, KajurAttendanceService $kajurAttendanceService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
@@ -69,7 +72,8 @@ class KajurController extends Controller
         $terlambatToday = $todayAttendances->where('status', 'terlambat')->count();
         $hadirToday = $hadirTepatToday + $terlambatToday;
         $izinToday = $todayAttendances->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count();
-        $alfaToday = $todayAttendances->where('status', 'alfa')->count();
+        $alfaToday = $todayAttendances->where('status', 'alfa')->count()
+            + $kajurAttendanceService->resolveVirtualAlfaAttendances($schoolId, $spklIds, Carbon::today())->count();
         $attendancePct = $totalPlotted > 0 ? (int) round($hadirToday / $totalPlotted * 100) : 0;
 
         // Jurnal pending review guru untuk siswa jurusan
@@ -477,7 +481,7 @@ class KajurController extends Controller
     /**
      * Monitoring presensi harian seluruh siswa di jurusannya.
      */
-    public function attendance(Request $request)
+    public function attendance(Request $request, KajurAttendanceService $kajurAttendanceService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
@@ -491,37 +495,67 @@ class KajurController extends Controller
 
         $selectedDate = $request->input('date', Carbon::today()->toDateString());
 
-        $attendancesQuery = Attendance::where('school_id', $schoolId)
+        $baseAttendancesQuery = Attendance::where('school_id', $schoolId)
             ->whereIn('student_pkl_id', $spklIds)
             ->whereDate('date', $selectedDate)
             ->with(['studentPkl.student.user', 'studentPkl.student.schoolClass', 'studentPkl.company.workGroups', 'studentPkl.teacher.user', 'studentPkl.faceProfile', 'workGroup', 'shiftVerifiedBy']);
 
         if ($request->filled('class_id')) {
-            $attendancesQuery->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));
-        }
-
-        if ($request->filled('status')) {
-            $attendancesQuery->where('status', $request->status);
+            $baseAttendancesQuery->whereHas('studentPkl.student', fn ($q) => $q->where('class_id', $request->class_id));
         }
 
         if ($request->filled('search')) {
             $search = '%'.trim($request->search).'%';
-            $attendancesQuery->where(function ($q) use ($search) {
+            $baseAttendancesQuery->where(function ($q) use ($search) {
                 $q->whereHas('studentPkl.student.user', fn ($uq) => $uq->where('name', 'like', $search))
                     ->orWhereHas('studentPkl.student', fn ($sq) => $sq->where('nisn', 'like', $search)->orWhere('nis', 'like', $search))
                     ->orWhereHas('studentPkl.company', fn ($cq) => $cq->where('name', 'like', $search));
             });
         }
 
-        $attendances = $attendancesQuery->latest('created_at')->paginate(20)->withQueryString();
+        $virtualAlfas = $kajurAttendanceService->resolveVirtualAlfaAttendances(
+            $schoolId,
+            $spklIds,
+            Carbon::parse($selectedDate),
+            [
+                'class_id' => $request->input('class_id'),
+                'search' => $request->input('search'),
+            ]
+        );
+        $virtualAlfaCount = $virtualAlfas->count();
 
+        // Hitung statistik KPI dari base query (tanpa filter status) agar angka Total/Hadir/Telat/Alfa tidak ikut terpotong saat pill filter diklik.
         $stats = [
-            'total' => (clone $attendancesQuery)->count(),
-            'hadir' => (clone $attendancesQuery)->where('status', 'hadir')->count(),
-            'terlambat' => (clone $attendancesQuery)->where('status', 'terlambat')->count(),
-            'izin' => (clone $attendancesQuery)->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count(),
-            'alfa' => (clone $attendancesQuery)->where('status', 'alfa')->count(),
+            'total' => (clone $baseAttendancesQuery)->count() + $virtualAlfaCount,
+            'hadir' => (clone $baseAttendancesQuery)->where('status', 'hadir')->count(),
+            'terlambat' => (clone $baseAttendancesQuery)->where('status', 'terlambat')->count(),
+            'izin' => (clone $baseAttendancesQuery)->whereIn('status', ['izin', 'sakit', 'dinas_luar', 'luar_kantor'])->count(),
+            'alfa' => (clone $baseAttendancesQuery)->where('status', 'alfa')->count() + $virtualAlfaCount,
         ];
+
+        $attendancesQuery = clone $baseAttendancesQuery;
+        if ($request->filled('status')) {
+            $attendancesQuery->where('status', $request->status);
+        }
+
+        if ((! $request->filled('status') || $request->status === 'alfa') && $virtualAlfas->isNotEmpty()) {
+            $dbRecords = $attendancesQuery->latest('created_at')->get();
+            $merged = $dbRecords->concat($virtualAlfas)->values();
+            $perPage = 20;
+            $currentPage = Paginator::resolveCurrentPage();
+            $attendances = new LengthAwarePaginator(
+                $merged->forPage($currentPage, $perPage)->values(),
+                $merged->count(),
+                $perPage,
+                $currentPage,
+                [
+                    'path' => Paginator::resolveCurrentPath(),
+                    'query' => $request->query(),
+                ]
+            );
+        } else {
+            $attendances = $attendancesQuery->latest('created_at')->paginate(20)->withQueryString();
+        }
 
         $majorStudents = StudentPkl::where('school_id', $schoolId)
             ->whereIn('student_id', $studentIds)
