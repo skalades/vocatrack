@@ -136,6 +136,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'exempt' => 'Izin / Sakit / Libur / Off Shift',
             'pending_leave' => 'Sakit / Izin Menunggu ACC Guru',
             'overridden_staff' => 'Override Kajur / Guru Pembimbing',
+            'pending_shift' => 'Menunggu Verifikasi Shift Fleksibel',
             'face_flagged' => 'Terdeteksi Flag Verifikasi Wajah AI',
             default => 'Semua Siswa Aktif',
         };
@@ -151,6 +152,7 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
             'missing_journal' => 'Laporan_Belum_Isi_Jurnal',
             'pending_leave' => 'Laporan_Menunggu_ACC_Izin_Sakit',
             'overridden_staff' => 'Laporan_Override_Kajur_Guru',
+            'pending_shift' => 'Laporan_Verifikasi_Shift',
             'face_flagged' => 'Laporan_Flag_Verifikasi_Wajah_AI',
             default => 'Laporan_Monitoring_Absensi_Jurnal',
         };

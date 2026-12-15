@@ -235,6 +235,7 @@
                 'pending_leave' => ['label' => 'Menunggu ACC', 'count' => $stats['pending_leave'] ?? 0, 'color' => 'sky'],
                 'exempt' => ['label' => 'Izin / Sakit / Libur', 'count' => $stats['exempt'], 'color' => 'slate'],
                 'overridden_staff' => ['label' => 'Override Kajur / Guru', 'count' => $stats['overridden_staff'] ?? 0, 'color' => 'violet'],
+                'pending_shift' => ['label' => 'Verifikasi Shift', 'count' => $stats['pending_shift'] ?? 0, 'color' => 'amber'],
             ];
             if (($stats['face_flagged'] ?? 0) > 0 || (($school ?? null)?->isFaceRecognitionEntitled() ?? false)) {
                 $tabs['face_flagged'] = ['label' => 'Flag Wajah AI', 'count' => $stats['face_flagged'] ?? 0, 'color' => 'rose'];
@@ -301,6 +302,10 @@
                     <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'overridden_staff'])) }}"
                        class="block px-3.5 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50/70">
                         Override Kajur / Guru ({{ $stats['overridden_staff'] ?? 0 }})
+                    </a>
+                    <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'pending_shift'])) }}"
+                       class="block px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50/70">
+                        Verifikasi Shift ({{ $stats['pending_shift'] ?? 0 }})
                     </a>
                     @if(($stats['face_flagged'] ?? 0) > 0 || (($school ?? null)?->isFaceRecognitionEntitled() ?? false))
                         <a href="{{ route('adminsekolah.attendance-monitoring.pdf', array_merge($pdfBaseParams, ['compliance' => 'face_flagged'])) }}"

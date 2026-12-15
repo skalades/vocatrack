@@ -978,4 +978,33 @@ class AdminAttendanceMonitoringTest extends TestCase
             ->assertSee('Jam Terbaru')
             ->assertSeeInOrder(['Ariza Sore', 'Dhafin Sore', 'Agni Pagi']);
     }
+
+    public function test_pending_shift_compliance_filter_returns_only_pending_shift_verification_rows(): void
+    {
+        $date = '2026-12-09';
+        $classRpl = SchoolClass::where('school_id', $this->school->id)->first();
+        $spklPendingShift = $this->makePlacement('Siswa Shift Pending', '901', $classRpl, $this->companyA);
+
+        Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklPendingShift->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '08:05:00',
+            'is_flexible_shift' => true,
+            'shift_verification_status' => Attendance::SHIFT_VERIFICATION_PENDING,
+        ]);
+
+        $res = $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.attendance-monitoring', [
+                'date' => $date,
+                'compliance' => 'pending_shift',
+            ]));
+
+        $res->assertOk();
+        $res->assertSee('Verifikasi Shift');
+        $res->assertSee('Siswa Shift Pending');
+        $res->assertDontSee('Siswa Lengkap');
+        $res->assertDontSee('Siswa Belum Masuk');
+    }
 }

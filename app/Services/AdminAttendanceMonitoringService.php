@@ -162,6 +162,7 @@ class AdminAttendanceMonitoringService
                 'exempt' => $majorAllRows->where('is_exempt', true)->count(),
                 'pending_leave' => $majorAllRows->where('is_pending_leave', true)->count(),
                 'overridden_staff' => $majorAllRows->where('is_staff_overridden', true)->count(),
+                'pending_shift' => $majorAllRows->where('is_shift_pending_verification', true)->count(),
                 'face_flagged' => $majorAllRows->where('is_face_flagged', true)->count(),
                 'exported_count' => $majorFilteredRows->count(),
             ];
@@ -324,6 +325,7 @@ class AdminAttendanceMonitoringService
             'exempt' => $evaluatedRows->where('is_exempt', true)->count(),
             'pending_leave' => $evaluatedRows->where('is_pending_leave', true)->count(),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true)->count(),
+            'pending_shift' => $evaluatedRows->where('is_shift_pending_verification', true)->count(),
             'face_flagged' => $evaluatedRows->where('is_face_flagged', true)->count(),
         ];
 
@@ -355,6 +357,7 @@ class AdminAttendanceMonitoringService
             'exempt' => $evaluatedRows->where('is_exempt', true),
             'pending_leave' => $evaluatedRows->where('is_pending_leave', true),
             'overridden_staff' => $evaluatedRows->where('is_staff_overridden', true),
+            'pending_shift' => $evaluatedRows->where('is_shift_pending_verification', true),
             'face_flagged' => $evaluatedRows->where('is_face_flagged', true),
             default => $evaluatedRows,
         };
@@ -724,6 +727,7 @@ class AdminAttendanceMonitoringService
             'attendance_verify_shift_url' => $attendance ? route('adminsekolah.attendance-monitoring.verify-shift', $attendance) : null,
             'attendance_status' => $attendance?->status,
             'is_flexible_shift' => (bool) ($attendance?->is_flexible_shift ?? false),
+            'is_shift_pending_verification' => (bool) ($attendance?->isShiftPendingVerification() ?? false),
             'shift_work_group_id' => $attendance?->work_group_id,
             'shift_name' => $attendance?->effective_shift_label ?? $schedule['work_group']?->name,
             'shift_verification_status' => $attendance?->shift_verification_status,
