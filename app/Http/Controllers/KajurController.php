@@ -10,6 +10,7 @@ use App\Models\Journal;
 use App\Models\LearningObjective;
 use App\Models\PklPeriod;
 use App\Models\Profile;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\SupervisionAssignment;
@@ -18,6 +19,7 @@ use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Services\CompanyLogoService;
 use App\Services\JournalService;
 use App\Services\KajurAttendanceService;
 use App\Services\StudentPasswordService;
@@ -189,10 +191,16 @@ class KajurController extends Controller
             $request->boolean('gps_enabled'),
             $request->input('latitude'),
             $request->input('longitude')
-        ), Company::scheduleValidationRules()));
+        ), Company::scheduleValidationRules(), Company::logoValidationRules()));
 
-        DB::transaction(function () use ($request, $schoolId, $major) {
+        $school = School::findOrFail($schoolId);
+        $logoService = app(CompanyLogoService::class);
+
+        DB::transaction(function () use ($request, $schoolId, $major, $school, $logoService) {
             $schedule = Company::extractSchedulePayload($request);
+            $logoPath = $request->hasFile('logo')
+                ? $logoService->store($school, $request->file('logo'))
+                : null;
 
             $company = Company::create(array_merge([
                 'school_id' => $schoolId,
@@ -201,6 +209,7 @@ class KajurController extends Controller
                 'address' => $request->address,
                 'contact_person' => $request->contact_person,
                 'phone' => $request->phone,
+                'logo_path' => $logoPath,
                 'default_start_date' => $request->default_start_date,
                 'default_end_date' => $request->default_end_date,
                 'requires_industry_approval' => $request->boolean('requires_industry_approval'),
@@ -268,19 +277,31 @@ class KajurController extends Controller
             $request->boolean('gps_enabled'),
             $request->input('latitude'),
             $request->input('longitude')
-        ), Company::scheduleValidationRules()));
+        ), Company::scheduleValidationRules(), Company::logoValidationRules()));
 
-        DB::transaction(function () use ($request, $company) {
+        $school = School::findOrFail($schoolId);
+        $logoService = app(CompanyLogoService::class);
+
+        DB::transaction(function () use ($request, $company, $school, $logoService) {
             $oldDefaultStart = $company->default_start_date?->toDateString();
             $oldDefaultEnd = $company->default_end_date?->toDateString();
 
             $schedule = Company::extractSchedulePayload($request);
+            $logoPath = $company->logo_path;
+
+            if ($request->hasFile('logo')) {
+                $logoPath = $logoService->store($school, $request->file('logo'), $company->logo_path);
+            } elseif ($request->boolean('remove_logo')) {
+                $logoService->delete($school, $company->logo_path);
+                $logoPath = null;
+            }
 
             $company->update(array_merge([
                 'name' => $request->name,
                 'address' => $request->address,
                 'contact_person' => $request->contact_person,
                 'phone' => $request->phone,
+                'logo_path' => $logoPath,
                 'default_start_date' => $request->default_start_date,
                 'default_end_date' => $request->default_end_date,
                 'requires_industry_approval' => $request->boolean('requires_industry_approval'),
@@ -321,6 +342,10 @@ class KajurController extends Controller
 
         // Jika tidak terkait ke jurusan lain dan dibuat oleh Kajur ini, hapus permanen
         if ($company->majors()->count() === 0 && $company->created_by_user_id === Auth::id()) {
+            $school = School::find($schoolId);
+            if ($school && $company->logo_path) {
+                app(CompanyLogoService::class)->delete($school, $company->logo_path);
+            }
             $company->delete();
         }
 

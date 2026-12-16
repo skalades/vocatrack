@@ -308,6 +308,23 @@ class SchoolThemeFeatureTest extends TestCase
         }
     }
 
+    public function test_admin_dashboard_attendance_matrix_renders_cleanly_across_themes(): void
+    {
+        foreach (['forest', 'royal-gold'] as $themeKey) {
+            app(SchoolThemeService::class)->updateForSchool($this->schoolA, $themeKey);
+
+            $response = $this->actingAs($this->adminA)->get(route('adminsekolah.dashboard'));
+            $response->assertStatus(200);
+            $response->assertSee("data-school-theme=\"{$themeKey}\"", false);
+            $response->assertSee('Ringkasan Presensi Siswa Hari Ini');
+            $response->assertSee('Tepat Waktu');
+            $response->assertSee('Lewat Jam Masuk');
+            $response->assertSee('Permohonan Izin');
+            $response->assertSee('Surat Dokter');
+            $response->assertSee('Tanpa Keterangan');
+        }
+    }
+
     protected function tearDown(): void
     {
         Cache::flush();

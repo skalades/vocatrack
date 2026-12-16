@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CompanyLogoService;
 use App\Traits\BelongsToSchool;
 use App\Traits\HasMajorFilterScope;
 use Carbon\Carbon;
@@ -23,6 +24,7 @@ class Company extends Model
         'address',
         'contact_person',
         'phone',
+        'logo_path',
         'gps_enabled',
         'latitude',
         'longitude',
@@ -389,6 +391,21 @@ class Company extends Model
             'latitude' => $normalizeSingle($latStr),
             'longitude' => $normalizeSingle($lngStr),
         ];
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        return $this->logo_path ? asset('storage/'.$this->logo_path) : null;
+    }
+
+    /**
+     * Aturan validasi bersama untuk unggah/hapus logo mitra perusahaan.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function logoValidationRules(): array
+    {
+        return CompanyLogoService::validationRules();
     }
 
     /**

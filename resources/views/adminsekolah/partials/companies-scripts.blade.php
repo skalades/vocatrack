@@ -41,6 +41,9 @@
     }
 
     function openAddCompanyModal() {
+        if (window.populateCompanyLogoField) {
+            window.populateCompanyLogoField('add', null);
+        }
         document.getElementById('modal-add-company').classList.remove('hidden');
     }
 
@@ -109,6 +112,9 @@
         document.getElementById('edit-address').value = data.address || '';
         document.getElementById('edit-contact-person').value = data.contact_person || '';
         document.getElementById('edit-phone').value = data.phone || '';
+        if (window.populateCompanyLogoField) {
+            window.populateCompanyLogoField('edit', data.logo_url || null);
+        }
         window.populateCompanyScheduleFields('edit', data);
         document.getElementById('edit-start-date').value = data.default_start_date || '';
         document.getElementById('edit-end-date').value = data.default_end_date || '';

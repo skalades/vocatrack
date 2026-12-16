@@ -59,9 +59,15 @@
                 <div class="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-emerald-300 transition-all shadow-xs flex flex-col justify-between group">
                     <div class="space-y-3">
                         <div class="flex items-start justify-between gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shrink-0">
-                                {{ substr($c->name, 0, 2) }}
-                            </div>
+                            @if($c->logo_url)
+                                <div class="w-10 h-10 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                                    <img src="{{ $c->logo_url }}" alt="Logo {{ $c->name }}" class="w-full h-full object-contain">
+                                </div>
+                            @else
+                                <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shrink-0">
+                                    {{ substr($c->name, 0, 2) }}
+                                </div>
+                            @endif
                             <div class="flex items-center gap-1">
                                 <x-badge :variant="$c->work_days === '7_days' ? 'purple' : ($c->work_days === '6_days' ? 'indigo' : ($c->work_days === 'custom' ? 'amber' : 'blue'))" size="xs">
                                     {{ $c->work_days_label }}
@@ -124,6 +130,7 @@
                                     'address' => $c->address,
                                     'contact_person' => $c->contact_person,
                                     'phone' => $c->phone,
+                                    'logo_url' => $c->logo_url,
                                     'work_days' => $c->work_days,
                                     'custom_work_days' => $c->custom_work_days ?? [],
                                     'override_hours' => (bool) $c->override_hours,
@@ -186,7 +193,7 @@
             @include('kajur.partials.company-wizard-header', ['mode' => 'add', 'step2Label' => 'GPS, Status & Akun'])
         @endif
 
-        <form action="{{ route('kajur.companies.store') }}" method="POST"
+        <form action="{{ route('kajur.companies.store') }}" method="POST" enctype="multipart/form-data"
               class="{{ $isTeacherMobileModal ? 'flex flex-col flex-1 min-h-0' : 'space-y-4' }}">
             @csrf
 
@@ -204,6 +211,8 @@
                         <textarea name="address" rows="2" required placeholder="Alamat jalan, gedung, kota..." 
                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
                     </div>
+
+                    <x-company-logo-field prefix="kajur-add" accent="emerald" />
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -353,7 +362,7 @@
             @include('kajur.partials.company-wizard-header', ['mode' => 'edit', 'step2Label' => 'GPS & Kebijakan'])
         @endif
 
-        <form id="edit-company-form" method="POST"
+        <form id="edit-company-form" method="POST" enctype="multipart/form-data"
               class="{{ $isTeacherMobileModal ? 'flex flex-col flex-1 min-h-0' : 'space-y-4' }}">
             @csrf
             @method('PUT')
@@ -371,6 +380,8 @@
                         <textarea id="edit-address" name="address" rows="2" required 
                                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium text-slate-900"></textarea>
                     </div>
+
+                    <x-company-logo-field prefix="kajur-edit" accent="emerald" :showRemove="true" />
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -536,6 +547,9 @@
 
     function openAddCompanyModal() {
         setKajurCompanyWizardStep('add', 1);
+        if (window.populateCompanyLogoField) {
+            window.populateCompanyLogoField('kajur-add', null);
+        }
         document.getElementById('modal-add-company').classList.remove('hidden');
     }
 
@@ -546,6 +560,9 @@
         document.getElementById('edit-address').value = data.address;
         document.getElementById('edit-contact-person').value = data.contact_person;
         document.getElementById('edit-phone').value = data.phone;
+        if (window.populateCompanyLogoField) {
+            window.populateCompanyLogoField('kajur-edit', data.logo_url || null);
+        }
         window.populateCompanyScheduleFields('kajur-edit', data);
         document.getElementById('edit-default-start-date').value = data.default_start_date || '';
         document.getElementById('edit-default-end-date').value = data.default_end_date || '';

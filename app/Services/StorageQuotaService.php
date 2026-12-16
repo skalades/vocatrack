@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
+use App\Models\Company;
 use App\Models\JournalPhoto;
 use App\Models\School;
 use App\Models\StaffMessage;
@@ -94,6 +95,17 @@ class StorageQuotaService
                     foreach ($ann->all_image_paths as $imgPath) {
                         $totalBytes += $this->getFileSizeSafe($disk, $imgPath);
                     }
+                }
+            });
+
+        // 4d. Partner company logos (public disk)
+        Company::withoutGlobalScopes()
+            ->where('school_id', $school->id)
+            ->whereNotNull('logo_path')
+            ->select('id', 'logo_path')
+            ->chunk(250, function ($companies) use ($disk, &$totalBytes) {
+                foreach ($companies as $company) {
+                    $totalBytes += $this->getFileSizeSafe($disk, $company->logo_path);
                 }
             });
 

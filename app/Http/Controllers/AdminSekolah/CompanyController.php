@@ -7,10 +7,12 @@ use App\Http\Requests\AdminSekolah\UpdateCompanyRequest;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\Profile;
+use App\Models\School;
 use App\Models\StudentPkl;
 use App\Models\Supervisor;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\CompanyLogoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -92,9 +94,14 @@ class CompanyController extends BaseAdminSekolahController
     public function storeCompany(StoreCompanyRequest $request)
     {
         $schoolId = $this->getSchoolId();
+        $school = School::findOrFail($schoolId);
+        $logoService = app(CompanyLogoService::class);
 
-        DB::transaction(function () use ($request, $schoolId) {
+        DB::transaction(function () use ($request, $schoolId, $school, $logoService) {
             $schedule = Company::extractSchedulePayload($request);
+            $logoPath = $request->hasFile('logo')
+                ? $logoService->store($school, $request->file('logo'))
+                : null;
 
             $company = Company::create(array_merge([
                 'school_id' => $schoolId,
@@ -102,6 +109,7 @@ class CompanyController extends BaseAdminSekolahController
                 'address' => $request->address,
                 'contact_person' => $request->contact_person,
                 'phone' => $request->phone,
+                'logo_path' => $logoPath,
                 'default_start_date' => $request->default_start_date,
                 'default_end_date' => $request->default_end_date,
                 'requires_industry_approval' => $request->boolean('requires_industry_approval'),
@@ -146,18 +154,29 @@ class CompanyController extends BaseAdminSekolahController
     {
         $schoolId = $this->getSchoolId();
         abort_if($company->school_id !== $schoolId, 403);
+        $school = School::findOrFail($schoolId);
+        $logoService = app(CompanyLogoService::class);
 
-        DB::transaction(function () use ($request, $company) {
+        DB::transaction(function () use ($request, $company, $school, $logoService) {
             $oldDefaultStart = $company->default_start_date?->toDateString();
             $oldDefaultEnd = $company->default_end_date?->toDateString();
 
             $schedule = Company::extractSchedulePayload($request);
+            $logoPath = $company->logo_path;
+
+            if ($request->hasFile('logo')) {
+                $logoPath = $logoService->store($school, $request->file('logo'), $company->logo_path);
+            } elseif ($request->boolean('remove_logo')) {
+                $logoService->delete($school, $company->logo_path);
+                $logoPath = null;
+            }
 
             $company->update(array_merge([
                 'name' => $request->name,
                 'address' => $request->address,
                 'contact_person' => $request->contact_person,
                 'phone' => $request->phone,
+                'logo_path' => $logoPath,
                 'default_start_date' => $request->default_start_date,
                 'default_end_date' => $request->default_end_date,
                 'requires_industry_approval' => $request->boolean('requires_industry_approval'),
@@ -189,7 +208,11 @@ class CompanyController extends BaseAdminSekolahController
             return back()->withErrors(['company' => 'Mitra DU/DI tidak dapat dihapus karena memiliki riwayat penugasan siswa PKL.']);
         }
 
-        DB::transaction(function () use ($company) {
+        $school = School::findOrFail($schoolId);
+        $logoService = app(CompanyLogoService::class);
+
+        DB::transaction(function () use ($company, $school, $logoService) {
+            $logoService->delete($school, $company->logo_path);
             $company->supervisors()->each(function ($sup) {
                 $user = $sup->user;
                 $sup->delete();

@@ -38,6 +38,6 @@ class UpdateCompanyRequest extends FormRequest
             $this->boolean('gps_enabled'),
             $this->input('latitude'),
             $this->input('longitude')
-        ), Company::scheduleValidationRules());
+        ), Company::scheduleValidationRules(), Company::logoValidationRules());
     }
 }

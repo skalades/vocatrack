@@ -116,26 +116,26 @@
 
     <!-- Mobile Quick Actions 4-Tile Strip (Consistent with Guru & Kajur Mobile) -->
     <section class="admin-mobile-grid grid-cols-4 gap-2">
-        <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+        <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25]/35 active:scale-95 transition-all">
+            <div class="w-10 h-10 rounded-xl bg-[#0B2B25]/8 text-[#0B2B25] border border-[#0B2B25]/15 flex items-center justify-center">
                 <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Absensi</span>
         </a>
-        <a href="{{ route('adminsekolah.companies') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+        <a href="{{ route('adminsekolah.companies') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25]/35 active:scale-95 transition-all">
+            <div class="w-10 h-10 rounded-xl bg-[#DDF3EC] text-[#0B5E4E] border border-[#0F7A66]/20 flex items-center justify-center">
                 <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">DU/DI</span>
         </a>
-        <a href="{{ route('adminsekolah.compliance-analytics') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+        <a href="{{ route('adminsekolah.compliance-analytics') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25]/35 active:scale-95 transition-all">
+            <div class="w-10 h-10 rounded-xl bg-[#EEF6DF] text-[#0B2B25] border border-[#CDE4A3] flex items-center justify-center">
                 <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Analitik</span>
         </a>
-        <a href="{{ route('adminsekolah.settings') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25] active:scale-95 transition-all">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center">
+        <a href="{{ route('adminsekolah.settings') }}" class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:border-[#0B2B25]/35 active:scale-95 transition-all">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center justify-center">
                 <svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
             </div>
             <span class="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Aturan</span>
@@ -213,72 +213,110 @@
         <!-- Mobile 2-Row Legible Attendance Breakdown -->
         <div class="admin-mobile-only space-y-2">
             <div class="grid grid-cols-2 gap-2">
-                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'complete']) }}" class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200/70 flex items-center justify-between gap-2 active:scale-[0.98] transition-transform">
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'complete']) }}" class="relative overflow-hidden p-3 rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 flex items-center justify-between gap-2 active:scale-[0.98] transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-[#0B2B25]"></span>
                     <div>
-                        <span class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider block">Hadir</span>
-                        <span class="text-[10px] text-emerald-600 font-medium">Tepat Waktu</span>
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#0B2B25]"></span>
+                            Hadir
+                        </span>
+                        <span class="block text-[10px] text-slate-500 font-medium mt-0.5">Tepat Waktu</span>
                     </div>
-                    <span class="font-space text-2xl font-black text-emerald-700 tabular-nums">{{ $attendanceStats['hadir'] }}</span>
+                    <span class="font-space text-2xl font-black text-[#0B2B25] tabular-nums">{{ $attendanceStats['hadir'] }}</span>
                 </a>
-                <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center justify-between gap-2 active:scale-[0.98] transition-transform">
+                <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="relative overflow-hidden p-3 rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 flex items-center justify-between gap-2 active:scale-[0.98] transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-amber-400"></span>
                     <div>
-                        <span class="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider block">Terlambat</span>
-                        <span class="text-[10px] text-amber-600 font-medium">Lewat Batas</span>
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Terlambat
+                        </span>
+                        <span class="block text-[10px] text-slate-500 font-medium mt-0.5">Lewat Batas</span>
                     </div>
                     <span class="font-space text-2xl font-black text-amber-700 tabular-nums">{{ $attendanceStats['terlambat'] }}</span>
                 </a>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
-                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="py-2.5 px-2 rounded-xl bg-sky-50/80 border border-sky-200/70 active:scale-95 transition-transform">
-                    <span class="font-space text-lg font-black text-sky-700 block leading-none tabular-nums">{{ $attendanceStats['izin'] }}</span>
-                    <span class="text-[9.5px] font-bold text-sky-800 uppercase tracking-wider mt-1 block">Izin</span>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="relative overflow-hidden py-2.5 px-2 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 active:scale-95 transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-sky-500"></span>
+                    <span class="font-space text-lg font-black text-sky-700 block leading-none tabular-nums mt-0.5">{{ $attendanceStats['izin'] }}</span>
+                    <span class="inline-flex items-center gap-1 text-[9.5px] font-bold text-slate-600 uppercase tracking-wider mt-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                        Izin
+                    </span>
                 </a>
-                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="py-2.5 px-2 rounded-xl bg-purple-50/80 border border-purple-200/70 active:scale-95 transition-transform">
-                    <span class="font-space text-lg font-black text-purple-700 block leading-none tabular-nums">{{ $attendanceStats['sakit'] }}</span>
-                    <span class="text-[9.5px] font-bold text-purple-800 uppercase tracking-wider mt-1 block">Sakit</span>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="relative overflow-hidden py-2.5 px-2 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 active:scale-95 transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-purple-500"></span>
+                    <span class="font-space text-lg font-black text-purple-700 block leading-none tabular-nums mt-0.5">{{ $attendanceStats['sakit'] }}</span>
+                    <span class="inline-flex items-center gap-1 text-[9.5px] font-bold text-slate-600 uppercase tracking-wider mt-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                        Sakit
+                    </span>
                 </a>
-                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'missing_checkin']) }}" class="py-2.5 px-2 rounded-xl bg-rose-50/80 border border-rose-200/70 active:scale-95 transition-transform">
-                    <span class="font-space text-lg font-black text-rose-700 block leading-none tabular-nums">{{ $attendanceStats['alfa'] }}</span>
-                    <span class="text-[9.5px] font-bold text-rose-800 uppercase tracking-wider mt-1 block">Alfa</span>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'missing_checkin']) }}" class="relative overflow-hidden py-2.5 px-2 rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 active:scale-95 transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-rose-500"></span>
+                    <span class="font-space text-lg font-black text-rose-700 block leading-none tabular-nums mt-0.5">{{ $attendanceStats['alfa'] }}</span>
+                    <span class="inline-flex items-center gap-1 text-[9.5px] font-bold text-slate-600 uppercase tracking-wider mt-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        Alfa
+                    </span>
                 </a>
             </div>
         </div>
 
         <!-- Desktop 5-Column Attendance Matrix -->
         <div class="admin-desktop-only">
-        <div class="grid grid-cols-5 gap-3.5">
-            
-            <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-emerald-50">
-                <span class="text-[9px] sm:text-xs font-bold text-emerald-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Hadir</span>
-                <span class="text-lg sm:text-3xl font-black text-emerald-700 tracking-tight stat-counter" data-target="{{ $attendanceStats['hadir'] }}">{{ $attendanceStats['hadir'] }}</span>
-                <span class="hidden sm:block text-[10px] text-emerald-600 font-semibold mt-1">Tepat Waktu</span>
-            </div>
+            <div class="grid grid-cols-5 gap-3.5">
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'complete']) }}" class="group relative overflow-hidden p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#0B2B25]/35 flex flex-col items-center justify-center text-center hover-lift transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-[#0B2B25]"></span>
+                    <span class="inline-flex items-center gap-1.5 text-[9px] sm:text-xs font-bold text-slate-700 tracking-wider uppercase mb-1 truncate max-w-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#0B2B25] shrink-0"></span>
+                        Hadir
+                    </span>
+                    <span class="font-space text-lg sm:text-3xl font-black text-[#0B2B25] tracking-tight stat-counter tabular-nums" data-target="{{ $attendanceStats['hadir'] }}">{{ $attendanceStats['hadir'] }}</span>
+                    <span class="hidden sm:block text-[10px] text-slate-500 font-semibold mt-1">Tepat Waktu</span>
+                </a>
 
-            <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-amber-50/70 border border-amber-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-amber-50">
-                <span class="text-[9px] sm:text-xs font-bold text-amber-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Telat</span>
-                <span class="text-lg sm:text-3xl font-black text-amber-700 tracking-tight stat-counter" data-target="{{ $attendanceStats['terlambat'] }}">{{ $attendanceStats['terlambat'] }}</span>
-                <span class="hidden sm:block text-[10px] text-amber-600 font-semibold mt-1">Lewat Jam Masuk</span>
-            </div>
+                <a href="{{ route('adminsekolah.attendance-monitoring') }}" class="group relative overflow-hidden p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-amber-300 flex flex-col items-center justify-center text-center hover-lift transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-amber-400"></span>
+                    <span class="inline-flex items-center gap-1.5 text-[9px] sm:text-xs font-bold text-slate-700 tracking-wider uppercase mb-1 truncate max-w-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                        Telat
+                    </span>
+                    <span class="font-space text-lg sm:text-3xl font-black text-amber-700 tracking-tight stat-counter tabular-nums" data-target="{{ $attendanceStats['terlambat'] }}">{{ $attendanceStats['terlambat'] }}</span>
+                    <span class="hidden sm:block text-[10px] text-slate-500 font-semibold mt-1">Lewat Jam Masuk</span>
+                </a>
 
-            <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-sky-50/70 border border-sky-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-sky-50">
-                <span class="text-[9px] sm:text-xs font-bold text-sky-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Izin</span>
-                <span class="text-lg sm:text-3xl font-black text-sky-700 tracking-tight stat-counter" data-target="{{ $attendanceStats['izin'] }}">{{ $attendanceStats['izin'] }}</span>
-                <span class="hidden sm:block text-[10px] text-sky-600 font-semibold mt-1">Permohonan Izin</span>
-            </div>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="group relative overflow-hidden p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-sky-300 flex flex-col items-center justify-center text-center hover-lift transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-sky-500"></span>
+                    <span class="inline-flex items-center gap-1.5 text-[9px] sm:text-xs font-bold text-slate-700 tracking-wider uppercase mb-1 truncate max-w-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span>
+                        Izin
+                    </span>
+                    <span class="font-space text-lg sm:text-3xl font-black text-sky-700 tracking-tight stat-counter tabular-nums" data-target="{{ $attendanceStats['izin'] }}">{{ $attendanceStats['izin'] }}</span>
+                    <span class="hidden sm:block text-[10px] text-slate-500 font-semibold mt-1">Permohonan Izin</span>
+                </a>
 
-            <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-purple-50/70 border border-purple-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-purple-50">
-                <span class="text-[9px] sm:text-xs font-bold text-purple-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Sakit</span>
-                <span class="text-lg sm:text-3xl font-black text-purple-700 tracking-tight stat-counter" data-target="{{ $attendanceStats['sakit'] }}">{{ $attendanceStats['sakit'] }}</span>
-                <span class="hidden sm:block text-[10px] text-purple-600 font-semibold mt-1">Surat Dokter</span>
-            </div>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'exempt']) }}" class="group relative overflow-hidden p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-purple-300 flex flex-col items-center justify-center text-center hover-lift transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-purple-500"></span>
+                    <span class="inline-flex items-center gap-1.5 text-[9px] sm:text-xs font-bold text-slate-700 tracking-wider uppercase mb-1 truncate max-w-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0"></span>
+                        Sakit
+                    </span>
+                    <span class="font-space text-lg sm:text-3xl font-black text-purple-700 tracking-tight stat-counter tabular-nums" data-target="{{ $attendanceStats['sakit'] }}">{{ $attendanceStats['sakit'] }}</span>
+                    <span class="hidden sm:block text-[10px] text-slate-500 font-semibold mt-1">Surat Dokter</span>
+                </a>
 
-            <div class="p-2 sm:p-4 rounded-xl sm:rounded-2xl bg-rose-50/70 border border-rose-100 flex flex-col items-center justify-center text-center hover-lift transition-all hover:bg-rose-50">
-                <span class="text-[9px] sm:text-xs font-bold text-rose-800 tracking-wider uppercase mb-0.5 sm:mb-1 truncate max-w-full">Alfa</span>
-                <span class="text-lg sm:text-3xl font-black text-rose-700 tracking-tight stat-counter" data-target="{{ $attendanceStats['alfa'] }}">{{ $attendanceStats['alfa'] }}</span>
-                <span class="hidden sm:block text-[10px] text-rose-600 font-semibold mt-1">Tanpa Keterangan</span>
+                <a href="{{ route('adminsekolah.attendance-monitoring', ['compliance' => 'missing_checkin']) }}" class="group relative overflow-hidden p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-rose-300 flex flex-col items-center justify-center text-center hover-lift transition-all">
+                    <span class="absolute top-0 inset-x-0 h-[3px] bg-rose-500"></span>
+                    <span class="inline-flex items-center gap-1.5 text-[9px] sm:text-xs font-bold text-slate-700 tracking-wider uppercase mb-1 truncate max-w-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                        Alfa
+                    </span>
+                    <span class="font-space text-lg sm:text-3xl font-black text-rose-700 tracking-tight stat-counter tabular-nums" data-target="{{ $attendanceStats['alfa'] }}">{{ $attendanceStats['alfa'] }}</span>
+                    <span class="hidden sm:block text-[10px] text-slate-500 font-semibold mt-1">Tanpa Keterangan</span>
+                </a>
             </div>
-
-        </div>
         </div>
     </x-card>
 
@@ -336,39 +374,39 @@
         <h3 class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5 sm:mb-3 px-1">Navigasi Operasional Cepat</h3>
         <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
             
-            <a href="{{ route('adminsekolah.students') }}" class="p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-indigo-300 hover:shadow-md transition-all group flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3.5">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <a href="{{ route('adminsekolah.students') }}" class="p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-[#0B2B25]/35 hover:shadow-md transition-all group flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3.5">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#0B2B25]/8 border border-[#0B2B25]/15 text-[#0B2B25] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <svg class="w-4.5 h-4.5 sm:w-5 sm:h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-indigo-600 transition-colors block">Kelola Siswa & Impor</span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#0B2B25] transition-colors block">Kelola Siswa & Impor</span>
                     <span class="hidden sm:block text-xs text-slate-500 mt-0.5 leading-relaxed">Tambah siswa baru atau impor massal via file Excel/CSV sesuai template resmi.</span>
                 </div>
             </a>
 
-            <a href="{{ route('adminsekolah.companies') }}" class="p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3.5">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <a href="{{ route('adminsekolah.companies') }}" class="p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-[#0B2B25]/35 hover:shadow-md transition-all group flex flex-col sm:flex-row items-start gap-2.5 sm:space-x-3.5">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#DDF3EC] border border-[#0F7A66]/20 text-[#0B5E4E] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <svg class="w-4.5 h-4.5 sm:w-5 sm:h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-blue-600 transition-colors block">Mitra DU/DI & GPS</span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#0B5E4E] transition-colors block">Mitra DU/DI & GPS</span>
                     <span class="hidden sm:block text-xs text-slate-500 mt-0.5 leading-relaxed">Kelola data mitra industri rekanan, atur koordinat GPS kantor dan radius toleransi presensi.</span>
                 </div>
             </a>
 
-            <a href="{{ route('adminsekolah.plotting') }}" class="col-span-2 md:col-span-1 p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-emerald-300 hover:shadow-md transition-all group flex flex-row items-center sm:items-start gap-3 sm:space-x-3.5">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <a href="{{ route('adminsekolah.plotting') }}" class="col-span-2 md:col-span-1 p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-[#0B2B25]/35 hover:shadow-md transition-all group flex flex-row items-center sm:items-start gap-3 sm:space-x-3.5">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                     <svg class="w-4.5 h-4.5 sm:w-5 sm:h-5 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-emerald-600 transition-colors block">Plotting Penugasan PKL</span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#0B2B25] transition-colors block">Plotting Penugasan PKL</span>
                     <span class="hidden sm:block text-xs text-slate-500 mt-0.5 leading-relaxed">Petakan siswa ke perusahaan rekanan dan tugaskan guru pembimbing sekolah terkait.</span>
                 </div>
             </a>

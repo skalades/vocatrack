@@ -131,6 +131,7 @@
             'address' => $cp->address,
             'contact_person' => $cp->contact_person,
             'phone' => $cp->phone,
+            'logo_url' => $cp->logo_url,
             'work_days' => $cp->work_days,
             'custom_work_days' => $cp->custom_work_days ?? [],
             'override_hours' => (bool) $cp->override_hours,
@@ -212,14 +213,26 @@
                 <div class="rounded-2xl border border-l-4 {{ $cp->is_pkl_started ? 'border-l-emerald-500 border-slate-200/80' : 'border-l-slate-300 border-slate-200/80' }} bg-white p-3.5 space-y-2.5 shadow-2xs flex flex-col justify-between">
                     <div class="space-y-2">
                         <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <h4 class="font-bold text-slate-900 text-xs truncate">{{ $cp->name }}</h4>
-                                <p class="text-[10.5px] text-slate-500 line-clamp-1">{{ $cp->address }}</p>
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                @if($cp->logo_url)
+                                    <div class="w-9 h-9 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                                        <img src="{{ $cp->logo_url }}" alt="Logo {{ $cp->name }}" class="w-full h-full object-contain">
+                                    </div>
+                                @endif
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-slate-900 text-xs truncate">{{ $cp->name }}</h4>
+                                    <p class="text-[10.5px] text-slate-500 line-clamp-1">{{ $cp->address }}</p>
+                                </div>
                             </div>
                             <x-badge variant="indigo" size="xs">{{ $cp->studentPkls->count() }} Siswa</x-badge>
                         </div>
 
                         <div class="flex flex-wrap gap-1">
+                            @if($cp->logo_url)
+                                <span class="inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                                    Logo Sertifikat
+                                </span>
+                            @endif
                             <span class="inline-flex items-center text-[9.5px] font-bold px-1.5 py-0.5 rounded border {{ $cp->is_pkl_started ? 'text-emerald-700 bg-emerald-50 border-emerald-200/60' : 'text-slate-600 bg-slate-100 border-slate-200' }}">
                                 {{ $cp->is_pkl_started ? 'Sudah Mulai' : 'Belum Mulai' }}
                             </span>
@@ -304,9 +317,15 @@
                         <tr class="hover:bg-slate-50/70 transition-colors group">
                             <td class="py-3 px-4 max-w-[260px]">
                                 <div class="flex items-start space-x-2.5">
-                                    <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                                        <svg class="w-4 h-4 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                    </div>
+                                    @if($cp->logo_url)
+                                        <div class="w-9 h-9 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden shadow-2xs">
+                                            <img src="{{ $cp->logo_url }}" alt="Logo {{ $cp->name }}" class="w-full h-full object-contain">
+                                        </div>
+                                    @else
+                                        <div class="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                                            <svg class="w-4 h-4 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                        </div>
+                                    @endif
                                     <div class="min-w-0 flex-1">
                                         <span class="font-bold text-slate-900 block truncate" title="{{ $cp->name }}">{{ $cp->name }}</span>
                                         <span class="text-[11px] text-slate-500 block truncate leading-snug font-normal mt-0.5" title="{{ $cp->address }}">{{ $cp->address }}</span>
@@ -445,7 +464,7 @@
             </button>
         </div>
 
-        <form action="{{ route('adminsekolah.companies.store') }}" method="POST" class="space-y-4">
+        <form action="{{ route('adminsekolah.companies.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Perusahaan / Industri</label>
@@ -458,6 +477,8 @@
                 <textarea name="address" rows="2" required placeholder="Jl. Raya Kawasan Industri No. 45..." 
                           class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium text-slate-900 leading-relaxed"></textarea>
             </div>
+
+            <x-company-logo-field prefix="add" accent="indigo" />
 
             <!-- Jurusan Terkait / Program Keahlian -->
             <div class="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100/80 space-y-2.5">
@@ -676,7 +697,7 @@
 
         <!-- ================= TAB 1: PROFIL & GEOFENCING FORM ================= -->
         <div id="tab-profile" class="company-tab-pane space-y-4">
-            <form id="form-edit-company" method="POST" class="space-y-4">
+            <form id="form-edit-company" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 @method('PUT')
 
@@ -691,6 +712,8 @@
                     <textarea name="address" id="edit-address" rows="2" required 
                               class="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium text-slate-900 leading-relaxed"></textarea>
                 </div>
+
+                <x-company-logo-field prefix="edit" accent="indigo" :showRemove="true" />
 
                 <!-- Jurusan Terkait / Program Keahlian -->
                 <div class="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100/80 space-y-2.5">

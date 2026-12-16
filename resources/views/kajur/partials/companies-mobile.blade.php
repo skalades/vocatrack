@@ -22,9 +22,15 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-800 font-space font-bold text-xs flex items-center justify-center shrink-0">
-                            {{ strtoupper(substr($c->name, 0, 2)) }}
-                        </div>
+                        @if($c->logo_url)
+                            <div class="w-9 h-9 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                                <img src="{{ $c->logo_url }}" alt="Logo {{ $c->name }}" class="w-full h-full object-contain">
+                            </div>
+                        @else
+                            <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-800 font-space font-bold text-xs flex items-center justify-center shrink-0">
+                                {{ strtoupper(substr($c->name, 0, 2)) }}
+                            </div>
+                        @endif
                         <div class="min-w-0">
                             <h4 class="font-bold text-slate-900 text-xs truncate">{{ $c->name }}</h4>
                             <p class="text-[10px] text-slate-500 truncate">{{ $c->contact_person }} &bull; {{ $c->phone }}</p>
@@ -57,6 +63,7 @@
                                     'address' => $c->address,
                                     'contact_person' => $c->contact_person,
                                     'phone' => $c->phone,
+                                    'logo_url' => $c->logo_url,
                                     'work_days' => $c->work_days,
                                     'custom_work_days' => $c->custom_work_days ?? [],
                                     'override_hours' => (bool) $c->override_hours,
