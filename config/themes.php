@@ -54,4 +54,62 @@ return [
             ],
         ],
     ],
+
+    'vocational_emblems' => [
+        [
+            'code' => 'DPIB',
+            'name' => 'Desain Pemodelan dan Informasi Bangunan',
+            'tone' => 'primary',
+        ],
+        [
+            'code' => 'GP',
+            'name' => 'Teknik Geologi Pertambangan',
+            'tone' => 'accent',
+        ],
+        [
+            'code' => 'TKR',
+            'name' => 'Teknik Kendaraan Ringan Otomotif',
+            'tone' => 'primary',
+        ],
+        [
+            'code' => 'TP',
+            'name' => 'Teknik Pemesinan',
+            'tone' => 'accent',
+        ],
+        [
+            'code' => 'TITL',
+            'name' => 'Teknik Instalasi Tenaga Listrik',
+            'tone' => 'accent',
+        ],
+        [
+            'code' => 'TAV',
+            'name' => 'Teknik Audio Video',
+            'tone' => 'primary',
+        ],
+        [
+            'code' => 'TEI',
+            'name' => 'Teknik Elektronika Industri',
+            'tone' => 'heritage',
+        ],
+        [
+            'code' => 'DKV',
+            'name' => 'Desain Komunikasi Visual',
+            'tone' => 'heritage',
+        ],
+        [
+            'code' => 'PSPT',
+            'name' => 'Produksi dan Siaran Program Televisi',
+            'tone' => 'accent',
+        ],
+        [
+            'code' => 'TL',
+            'name' => 'Teknik Logistik',
+            'tone' => 'primary',
+        ],
+        [
+            'code' => 'FI',
+            'name' => 'Farmasi Industri',
+            'tone' => 'heritage',
+        ],
+    ],
 ];

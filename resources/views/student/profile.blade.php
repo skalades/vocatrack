@@ -7,15 +7,8 @@
 
     <!-- 1. Digital Student Identity Card -->
     <div class="relative overflow-hidden rounded-[26px] bg-[#0B2B25] text-white shadow-[0_12px_30px_rgba(11,43,37,0.18)]">
-        <!-- Animated decorative rings -->
-        <svg viewBox="0 0 340 220" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none">
-            <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:310px 30px">
-                <circle cx="310" cy="30" r="50" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                <circle cx="310" cy="30" r="90" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                <circle cx="310" cy="30" r="130" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="6 10"/>
-                <circle class="hdr-ring-wave" cx="310" cy="30" r="50" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-            </g>
-        </svg>
+        <!-- Animated 11-major vocational constellation backdrop -->
+        <x-theme.hero-backdrop variant="mobile-medium" />
 
         <div class="relative p-5">
             <!-- Card label row -->

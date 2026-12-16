@@ -50,11 +50,7 @@
     @else
         <!-- Top Dark Green Curved Header Banner -->
         <div class="absolute left-0 top-0 right-0 h-[176px] bg-[#0B2B25] rounded-b-[32px] overflow-hidden pointer-events-none">
-            <svg width="390" height="176" viewBox="0 0 390 176" aria-hidden="true" class="absolute left-0 top-0 w-full h-full object-cover opacity-60">
-                <circle cx="360" cy="20" r="56" fill="none" stroke="#12382F" stroke-width="2"/>
-                <circle cx="360" cy="20" r="96" fill="none" stroke="#12382F" stroke-width="2"/>
-                <circle cx="360" cy="20" r="136" fill="none" stroke="#12382F" stroke-width="2"/>
-            </svg>
+            <x-theme.hero-backdrop variant="mobile-compact" />
         </div>
 
     <!-- Main Content Container with relative positioning -->

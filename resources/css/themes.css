@@ -435,3 +435,20 @@ html[data-school-theme="royal-gold"] .vt-hero::before {
 html[data-school-theme="royal-gold"] svg .hdr-ring-wave--late {
     stroke: var(--vt-heritage);
 }
+
+html[data-school-theme="royal-gold"] .vt-major-tone-primary .vt-major-badge {
+    stroke: #2A65BC;
+}
+html[data-school-theme="royal-gold"] .vt-major-tone-primary .vt-major-icon {
+    stroke: #7FA8E3;
+    fill: none;
+}
+html[data-school-theme="royal-gold"] .vt-major-tone-primary .vt-major-label {
+    fill: #7FA8E3;
+}
+html[data-school-theme="royal-gold"] .vt-major-tone-heritage .vt-major-badge {
+    stroke: rgba(255, 107, 115, 0.55);
+}
+html[data-school-theme="royal-gold"] .vt-major-tone-heritage .vt-major-icon {
+    stroke: #FF6B73;
+}

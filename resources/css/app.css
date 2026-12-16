@@ -579,20 +579,77 @@ nav[aria-label="Navigasi Siswa"] a:active svg { transform: scale(0.82) translate
 }
 
 /* ==========================================================================
-   SHARED DECORATIVE FOREST HEADER RINGS (Student, Teacher & Admin Mobile)
+   SHARED DECORATIVE HEADER CONSTELLATION (11 Jurusan SMKN 2 Garut & Rings)
    ========================================================================== */
-.hdr-rings { opacity: .7; }
+.hdr-rings { opacity: .82; }
 .hdr-ring-group { transform-box: view-box; }
 .hdr-ring-group--a { animation: hdr-spin 40s linear infinite; }
 .hdr-ring-group--b { animation: hdr-spin 55s linear infinite reverse; }
 .hdr-ring-group circle:not(.hdr-ring-wave) { animation: hdr-breathe 6s ease-in-out infinite; }
 .hdr-ring-wave { transform-box: fill-box; transform-origin: center; opacity: 0; animation: hdr-wave 5s ease-out infinite; }
 .hdr-ring-wave--late { animation-delay: 2.5s; }
+
+.vt-backdrop-ring { stroke: var(--vt-ring-stroke); opacity: 0.72; }
+.vt-backdrop-connector { stroke: var(--vt-ring-stroke); stroke-dasharray: 3 6; opacity: 0.45; }
+.vt-backdrop-orbit-a { transform-box: view-box; animation: hdr-spin 58s linear infinite; }
+.vt-backdrop-orbit-b { transform-box: view-box; animation: hdr-spin 48s linear infinite reverse; }
+.vt-backdrop-wave { stroke: var(--vt-accent); transform-box: fill-box; transform-origin: center; opacity: 0; animation: hdr-wave 5.5s ease-out infinite; }
+.vt-backdrop-wave--alt { stroke: var(--vt-heritage); animation-delay: 2.75s; }
+
+@keyframes vtMajorFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3.5px); }
+}
+@keyframes vtMajorPulse {
+    0%, 100% { opacity: 0.24; }
+    50% { opacity: 0.50; }
+}
+
+.vt-major-node-inner {
+    animation: vtMajorFloat 8.5s ease-in-out infinite, vtMajorPulse 9.5s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+.vt-major-node--1 .vt-major-node-inner { animation-delay: 0s, 0s; }
+.vt-major-node--2 .vt-major-node-inner { animation-delay: -0.9s, -0.9s; }
+.vt-major-node--3 .vt-major-node-inner { animation-delay: -1.8s, -1.8s; }
+.vt-major-node--4 .vt-major-node-inner { animation-delay: -2.7s, -2.7s; }
+.vt-major-node--5 .vt-major-node-inner { animation-delay: -3.6s, -3.6s; }
+.vt-major-node--6 .vt-major-node-inner { animation-delay: -4.5s, -4.5s; }
+.vt-major-node--7 .vt-major-node-inner { animation-delay: -5.4s, -5.4s; }
+.vt-major-node--8 .vt-major-node-inner { animation-delay: -6.3s, -6.3s; }
+.vt-major-node--9 .vt-major-node-inner { animation-delay: -7.2s, -7.2s; }
+.vt-major-node--10 .vt-major-node-inner { animation-delay: -8.1s, -8.1s; }
+.vt-major-node--11 .vt-major-node-inner { animation-delay: -9.0s, -9.0s; }
+
+.vt-major-tone-primary .vt-major-badge {
+    fill: rgba(255, 255, 255, 0.03);
+    stroke: var(--vt-ring-stroke);
+}
+.vt-major-tone-primary .vt-major-icon { stroke: var(--vt-muted-dark); }
+.vt-major-tone-primary .vt-major-label { fill: var(--vt-muted-dark); }
+
+.vt-major-tone-accent .vt-major-badge {
+    fill: rgba(var(--vt-accent-rgb), 0.06);
+    stroke: rgba(var(--vt-accent-rgb), 0.45);
+}
+.vt-major-tone-accent .vt-major-icon { stroke: var(--vt-accent); }
+.vt-major-tone-accent .vt-major-label { fill: var(--vt-accent); }
+
+.vt-major-tone-heritage .vt-major-badge {
+    fill: rgba(var(--vt-heritage-rgb), 0.07);
+    stroke: rgba(var(--vt-heritage-rgb), 0.50);
+}
+.vt-major-tone-heritage .vt-major-icon { stroke: var(--vt-heritage); }
+.vt-major-tone-heritage .vt-major-label { fill: var(--vt-muted-dark); }
+
 @keyframes hdr-spin    { to { transform: rotate(360deg); } }
 @keyframes hdr-breathe { 0%, 100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
 @keyframes hdr-wave    { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(2.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-    .hdr-ring-group, .hdr-ring-group circle, .hdr-ring-wave { animation: none !important; }
+    .hdr-ring-group, .hdr-ring-group circle, .hdr-ring-wave,
+    .vt-backdrop-orbit-a, .vt-backdrop-orbit-b, .vt-backdrop-wave,
+    .vt-major-node-inner { animation: none !important; }
+    .vt-major-node-inner { opacity: 0.28 !important; }
 }
 
 /* ==========================================================================

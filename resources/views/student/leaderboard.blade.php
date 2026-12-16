@@ -19,12 +19,7 @@
 <div class="relative w-full flex flex-col font-sans pb-8">
     <!-- Hero Header -->
     <header class="relative px-4 pt-4 pb-6 bg-[#0B2B25] text-white rounded-b-[30px] overflow-hidden shadow-sm">
-        <svg viewBox="0 0 390 240" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none opacity-60">
-            <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:340px 30px">
-                <circle cx="340" cy="30" r="55" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                <circle cx="340" cy="30" r="95" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="5 9"/>
-            </g>
-        </svg>
+        <x-theme.hero-backdrop variant="mobile-medium" class="opacity-80" />
 
         <div class="relative space-y-4">
             <!-- Top Row -->

@@ -290,6 +290,24 @@ class SchoolThemeFeatureTest extends TestCase
         ]);
     }
 
+    public function test_hero_backdrop_renders_all_eleven_smkn2_garut_majors(): void
+    {
+        $expectedMajors = ['DPIB', 'GP', 'TKR', 'TP', 'TITL', 'TAV', 'TEI', 'DKV', 'PSPT', 'TL', 'FI'];
+
+        foreach ([
+            [$this->studentUserA, 'student.home'],
+            [$this->teacherA, 'guru.dashboard'],
+            [$this->adminA, 'adminsekolah.dashboard'],
+        ] as [$user, $route]) {
+            $response = $this->actingAs($user)->get(route($route));
+            $response->assertStatus(200);
+            $response->assertSee('vt-majors-bg', false);
+            foreach ($expectedMajors as $code) {
+                $response->assertSee("data-major=\"{$code}\"", false);
+            }
+        }
+    }
+
     protected function tearDown(): void
     {
         Cache::flush();

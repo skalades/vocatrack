@@ -57,19 +57,7 @@
 
             <!-- Header Banner (self-contained, content-sized) -->
             <header class="relative -mx-5 px-5 pt-6 pb-14 bg-[#0B2B25] rounded-b-[32px] overflow-hidden">
-                <svg viewBox="0 0 390 260" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none">
-                    <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:350px 40px">
-                        <circle cx="350" cy="40" r="60" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                        <circle cx="350" cy="40" r="100" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                        <circle cx="350" cy="40" r="140" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="6 10"/>
-                        <circle class="hdr-ring-wave" cx="350" cy="40" r="60" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-                    </g>
-                    <g class="hdr-ring-group hdr-ring-group--b" style="transform-origin:40px 240px">
-                        <circle cx="40" cy="240" r="80" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                        <circle cx="40" cy="240" r="120" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="4 12"/>
-                        <circle class="hdr-ring-wave hdr-ring-wave--late" cx="40" cy="240" r="80" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-                    </g>
-                </svg>
+                <x-theme.hero-backdrop variant="mobile-tall" />
 
                 <div class="relative flex flex-col gap-4">
                     <!-- Profile Row -->

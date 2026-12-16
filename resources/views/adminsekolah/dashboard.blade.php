@@ -10,8 +10,7 @@
 
     <!-- Hero Welcome Banner (Desktop only; Mobile uses unified Forest Mobile Header) -->
     <div data-reveal data-spotlight class="admin-desktop-only vt-hero relative overflow-hidden bg-[#0B2B25] rounded-2xl sm:rounded-[28px] p-4 sm:p-6 lg:p-7 text-white shadow-xl shadow-[#0B2B25]/20">
-        <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07] pointer-events-none"></div>
-        <div class="absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07] pointer-events-none"></div>
+        <x-theme.hero-backdrop variant="desktop-hero" />
         <div class="absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl pointer-events-none"></div>
 
         <div class="relative space-y-3 sm:space-y-4">

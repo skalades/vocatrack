@@ -27,22 +27,6 @@
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
         .font-space { font-family: 'Space Grotesk', system-ui, sans-serif; }
     </style>
-    <style>
-        /* Animated decorative background rings (shared: beranda header, kartu profil) */
-        .hdr-rings { opacity: .7; }
-        .hdr-ring-group { transform-box: view-box; }
-        .hdr-ring-group--a { animation: hdr-spin 40s linear infinite; }
-        .hdr-ring-group--b { animation: hdr-spin 55s linear infinite reverse; }
-        .hdr-ring-group circle:not(.hdr-ring-wave) { animation: hdr-breathe 6s ease-in-out infinite; }
-        .hdr-ring-wave { transform-box: fill-box; transform-origin: center; opacity: 0; animation: hdr-wave 5s ease-out infinite; }
-        .hdr-ring-wave--late { animation-delay: 2.5s; }
-        @keyframes hdr-spin    { to { transform: rotate(360deg); } }
-        @keyframes hdr-breathe { 0%, 100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
-        @keyframes hdr-wave    { 0% { transform: scale(1); opacity: .35; } 100% { transform: scale(2.4); opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) {
-            .hdr-ring-group, .hdr-ring-group circle, .hdr-ring-wave { animation: none !important; }
-        }
-    </style>
     @stack('styles')
 </head>
 <body data-app="student"

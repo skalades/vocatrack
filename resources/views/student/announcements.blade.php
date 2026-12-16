@@ -28,14 +28,7 @@
 
     <!-- Hero -->
     <section class="relative overflow-hidden rounded-[24px] bg-[#0B2B25] text-white p-5">
-        <svg viewBox="0 0 340 160" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none">
-            <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:310px 20px">
-                <circle cx="310" cy="20" r="45" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                <circle cx="310" cy="20" r="80" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-                <circle cx="310" cy="20" r="115" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="6 10"/>
-                <circle class="hdr-ring-wave" cx="310" cy="20" r="45" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-            </g>
-        </svg>
+        <x-theme.hero-backdrop variant="mobile-compact" />
         <div class="relative">
             <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#C6F26B]">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C6F26B]"></span>

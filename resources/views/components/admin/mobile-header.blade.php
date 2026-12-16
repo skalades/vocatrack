@@ -187,20 +187,8 @@
 <!-- ====================================================================== -->
 <header id="admin-mobile-header"
         class="admin-mobile-only relative bg-[#0B2B25] text-white {{ $isDashboard ? 'rounded-b-[30px] px-4 pt-5 pb-5' : 'rounded-b-[24px] px-4 pt-4 pb-4' }} overflow-hidden shadow-lg shadow-[#0B2B25]/20 select-none z-20">
-    <!-- Animated Decorative Concentric Rings (Consistent with Student & Teacher Mobile) -->
-    <svg viewBox="0 0 390 220" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" class="hdr-rings absolute inset-0 w-full h-full pointer-events-none">
-        <g class="hdr-ring-group hdr-ring-group--a" style="transform-origin:350px 30px">
-            <circle cx="350" cy="30" r="55" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-            <circle cx="350" cy="30" r="95" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-            <circle cx="350" cy="30" r="135" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="6 10"/>
-            <circle class="hdr-ring-wave" cx="350" cy="30" r="55" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-        </g>
-        <g class="hdr-ring-group hdr-ring-group--b" style="transform-origin:35px 210px">
-            <circle cx="35" cy="210" r="70" fill="none" stroke="#1C4A3E" stroke-width="2"/>
-            <circle cx="35" cy="210" r="110" fill="none" stroke="#1C4A3E" stroke-width="2" stroke-dasharray="4 12"/>
-            <circle class="hdr-ring-wave hdr-ring-wave--late" cx="35" cy="210" r="70" fill="none" stroke="#C6F26B" stroke-width="1.5"/>
-        </g>
-    </svg>
+    <!-- Animated 11-Major Vocational Constellation Backdrop -->
+    <x-theme.hero-backdrop variant="mobile-medium" />
 
     <div class="relative flex flex-col gap-3.5">
         <!-- Primary Top Row: Back/Avatar + Title + Glass Action Capsule -->

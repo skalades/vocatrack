@@ -54,8 +54,7 @@
 <div {{ $attributes->merge(['class' => $wrapperClass]) }} @if($isForest) data-reveal data-spotlight @endif>
     <div class="absolute inset-0 overflow-hidden {{ $isForest ? 'rounded-2xl sm:rounded-[28px]' : 'rounded-2xl sm:rounded-3xl' }} pointer-events-none" aria-hidden="true">
         @if($isForest)
-            <div class="{{ $heroChromeClass }}absolute -right-24 -top-24 w-96 h-96 rounded-full border border-white/[0.07]"></div>
-            <div class="{{ $heroChromeClass }}absolute -right-6 -top-6 w-60 h-60 rounded-full border border-white/[0.07]"></div>
+            <x-theme.hero-backdrop variant="desktop-hero" class="{{ $heroChromeClass }}" />
             <div class="{{ $heroChromeClass }}absolute -left-16 -bottom-24 w-72 h-72 rounded-full bg-[#C6F26B]/10 blur-3xl"></div>
         @else
             <!-- Radial Glow Light Orb -->
