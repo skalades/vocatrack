@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\PlatformSetting;
+use App\Services\SchoolThemeService;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
@@ -45,6 +46,17 @@ class AppServiceProvider extends ServiceProvider
                 'systemLogo' => PlatformSetting::getLogoUrl(),
                 'systemName' => PlatformSetting::get('platform_name', 'VokaTrack'),
                 'systemTagline' => PlatformSetting::get('platform_tagline', 'Enterprise Cloud'),
+            ]);
+        });
+
+        // Share resolved school color theme with layouts and theme-aware views
+        View::composer(['layouts.*', 'auth.first-login-password', 'adminsekolah.settings'], function ($view) {
+            $schoolTheme = app(SchoolThemeService::class)->resolveForUser(auth()->user());
+            $view->with([
+                'schoolThemeKey' => $schoolTheme['key'],
+                'schoolTheme' => $schoolTheme,
+                'schoolThemeMetaColor' => $schoolTheme['meta_color'],
+                'schoolThemeBgColor' => $schoolTheme['background_color'],
             ]);
         });
     }

@@ -1,8 +1,13 @@
+@php
+    $parentSchoolId = isset($student) ? ($student->user?->school_id ?? null) : null;
+    $parentTheme = app(\App\Services\SchoolThemeService::class)->resolveForSchoolId($parentSchoolId);
+@endphp
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-school-theme="{{ $parentTheme['key'] }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="{{ $parentTheme['meta_color'] }}">
     <title>
         @if($status === 'active' && isset($student))
             Monitoring PKL: {{ $student->user->name }} — VokaTrack

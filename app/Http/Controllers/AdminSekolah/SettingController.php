@@ -14,6 +14,7 @@ use App\Models\StudentFaceSample;
 use App\Models\StudentPkl;
 use App\Services\AuditLogService;
 use App\Services\FaceCalibrationService;
+use App\Services\SchoolThemeService;
 use App\Services\StorageQuotaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class SettingController extends BaseAdminSekolahController
 {
@@ -30,8 +32,17 @@ class SettingController extends BaseAdminSekolahController
         $school = School::findOrFail($schoolId);
         $settings = SchoolSetting::where('school_id', $schoolId)->pluck('value', 'key');
         $periods = PklPeriod::where('school_id', $schoolId)->withCount('studentPkls')->latest()->get();
+        $themeService = app(SchoolThemeService::class);
+        $availableThemes = $themeService->all();
+        $activeThemeKey = $school->getSystemThemeKey();
 
-        return view('adminsekolah.settings', compact('school', 'settings', 'periods'));
+        return view('adminsekolah.settings', compact(
+            'school',
+            'settings',
+            'periods',
+            'availableThemes',
+            'activeThemeKey'
+        ));
     }
 
     public function updateSettings(UpdateSettingsRequest $request)
@@ -174,6 +185,31 @@ class SettingController extends BaseAdminSekolahController
         );
 
         return back()->with('success', 'Efek animasi & wiremesh kamera selfie siswa berhasil '.($enabled ? 'diaktifkan.' : 'dinonaktifkan.'));
+    }
+
+    /**
+     * Perbarui tema sistem / palet warna sekolah yang dipilih oleh Admin Sekolah.
+     */
+    public function updateTheme(Request $request)
+    {
+        $schoolId = $this->getSchoolId();
+        $school = School::findOrFail($schoolId);
+        $themeService = app(SchoolThemeService::class);
+
+        $validated = $request->validate([
+            'system_theme' => ['required', 'string', Rule::in($themeService->allowedKeys())],
+        ]);
+
+        $theme = $themeService->updateForSchool($school, $validated['system_theme']);
+
+        AuditLogService::log(
+            'system_theme_updated',
+            'school_settings',
+            "Memperbarui tema sistem sekolah menjadi {$theme['name']} ({$theme['key']}).",
+            $school
+        );
+
+        return back()->with('success', "Tema sistem sekolah berhasil diubah ke \"{$theme['name']}\".");
     }
 
     public function toggleTestMode(Request $request)

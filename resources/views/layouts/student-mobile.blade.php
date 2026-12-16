@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-200">
+<html lang="id" data-school-theme="{{ $schoolThemeKey ?? 'forest' }}" class="h-full bg-slate-200">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +10,7 @@
 
     <!-- PWA: dapat dipasang di HP & tetap bisa mengisi jurnal tanpa sinyal -->
     <link rel="manifest" href="/manifest.webmanifest?v={{ substr(md5($systemLogo ?? 'v1'), 0, 8) }}">
-    <meta name="theme-color" content="#0B2B25">
+    <meta name="theme-color" content="{{ $schoolThemeMetaColor ?? '#0B2B25' }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

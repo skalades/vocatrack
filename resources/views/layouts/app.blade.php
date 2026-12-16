@@ -7,7 +7,7 @@
     $adminViewMode = $currentRole === 'admin-sekolah' ? \App\Services\DeviceService::adminViewMode() : null;
 @endphp
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-50 theme-forest">
+<html lang="id" data-school-theme="{{ $schoolThemeKey ?? 'forest' }}" class="h-full bg-slate-50 theme-forest">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" href="{{ $systemLogo ?? asset('images/logo.png') }}">
     @if($currentRole === 'guru-pembimbing')
         <link rel="manifest" href="/manifest-guru.webmanifest?v={{ substr(md5($systemLogo ?? 'v1'), 0, 8) }}">
-        <meta name="theme-color" content="#0B2B25">
+        <meta name="theme-color" content="{{ $schoolThemeMetaColor ?? '#0B2B25' }}">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,7 +25,7 @@
         <link rel="apple-touch-icon" href="{{ $systemLogo ?? asset('icons/apple-touch-icon.png') }}">
     @elseif($currentRole === 'admin-sekolah')
         <link rel="manifest" href="/manifest-admin.webmanifest?v={{ substr(md5($systemLogo ?? 'v1'), 0, 8) }}">
-        <meta name="theme-color" content="#0B2B25">
+        <meta name="theme-color" content="{{ $schoolThemeMetaColor ?? '#0B2B25' }}">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

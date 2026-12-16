@@ -277,6 +277,19 @@ class School extends Model
         return $this->isFeatureEnabled('face_camera_wiremesh_enabled', true);
     }
 
+    public function getSystemThemeKey(): string
+    {
+        return app(\App\Services\SchoolThemeService::class)->resolveKeyForSchoolId((int) $this->id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getSystemTheme(): array
+    {
+        return app(\App\Services\SchoolThemeService::class)->resolveForSchoolId((int) $this->id);
+    }
+
     public function getStorageUsedMbAttribute(): float
     {
         return round(($this->storage_used_bytes ?? 0) / (1024 * 1024), 2);

@@ -68,10 +68,19 @@ $servePwaManifest = function (string $filename) {
     }
     $manifest = json_decode(@file_get_contents($path), true) ?: [];
 
-    return response()->json($manifest, 200, [
+    $headers = [
         'Content-Type' => 'application/manifest+json; charset=utf-8',
         'Cache-Control' => 'public, max-age=86400, stale-while-revalidate=3600',
-    ]);
+    ];
+
+    if (auth()->check()) {
+        $schoolTheme = app(\App\Services\SchoolThemeService::class)->resolveForUser(auth()->user());
+        $manifest['theme_color'] = $schoolTheme['meta_color'] ?? ($manifest['theme_color'] ?? '#0B2B25');
+        $manifest['background_color'] = $schoolTheme['background_color'] ?? ($manifest['background_color'] ?? '#F1F4EC');
+        $headers['Cache-Control'] = 'private, max-age=300';
+    }
+
+    return response()->json($manifest, 200, $headers);
 };
 
 Route::get('/manifest.webmanifest', fn () => $servePwaManifest('manifest.webmanifest'))->name('pwa.manifest');
@@ -215,6 +224,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::post('/settings', [AdminSekolahSettingController::class, 'updateSettings'])->name('adminsekolah.settings.update');
     Route::post('/settings/face-recognition', [AdminSekolahSettingController::class, 'updateFaceRecognitionSettings'])->name('adminsekolah.settings.face-recognition');
     Route::post('/settings/camera-effects', [AdminSekolahSettingController::class, 'updateCameraEffects'])->name('adminsekolah.settings.camera-effects');
+    Route::post('/settings/theme', [AdminSekolahSettingController::class, 'updateTheme'])->name('adminsekolah.settings.theme');
     Route::post('/test-mode/toggle', [AdminSekolahSettingController::class, 'toggleTestMode'])->name('adminsekolah.test-mode.toggle');
     Route::get('/test-mode/stats', [AdminSekolahSettingController::class, 'getTestModeStats'])->name('adminsekolah.test-mode.stats');
     Route::post('/test-mode/clean', [AdminSekolahSettingController::class, 'cleanTestData'])->name('adminsekolah.test-mode.clean');

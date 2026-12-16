@@ -75,6 +75,10 @@
                 class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-extrabold bg-[#0B2B25] text-[#C6F26B] shadow-xs cursor-pointer">
             Profil &amp; Kop
         </button>
+        <button type="button" data-settings-tab="tema" onclick="switchSettingsMobileTab('tema')"
+                class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
+            Tema
+        </button>
         <button type="button" data-settings-tab="jam" onclick="switchSettingsMobileTab('jam')"
                 class="settings-m-tab shrink-0 flex-1 py-2 px-3 rounded-xl text-[11px] font-bold text-slate-600 cursor-pointer">
             Jam &amp; Bobot
@@ -291,10 +295,160 @@
         </div>
     </form>
 
+    <!-- 4. Tema & Palet Warna Sistem Sekolah -->
+    @php
+        $savedThemeKey = $activeThemeKey ?? ($schoolThemeKey ?? 'forest');
+        $themesList = $availableThemes ?? app(\App\Services\SchoolThemeService::class)->all();
+        $savedThemeMetaColor = $themesList[$savedThemeKey]['meta_color'] ?? '#0B2B25';
+    @endphp
+    <div id="settings-sec-tema" data-mobile-tab-hidden="1">
+        <x-card
+            title="4. Tema & Palet Warna Sistem Sekolah"
+            subtitle="Sesuaikan identitas visual seluruh portal sekolah (Admin, Guru, Kepala Sekolah, DU/DI, Siswa, dan Portal Orang Tua)."
+        >
+            <form id="form-school-theme" method="POST" action="{{ route('adminsekolah.settings.theme') }}" class="space-y-4">
+                @csrf
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    @foreach($themesList as $themeKey => $theme)
+                        @php
+                            $isSaved = $savedThemeKey === $themeKey;
+                            $preview = $theme['preview'] ?? [];
+                            $pPrimary = $preview['primary'] ?? '#0B2B25';
+                            $pPrimaryDark = $preview['primary_dark'] ?? '#071E1A';
+                            $pAccent = $preview['accent'] ?? '#C6F26B';
+                            $pAccentInk = $preview['accent_ink'] ?? '#0B2B25';
+                            $pHeritage = $preview['heritage'] ?? '#0F7A66';
+                            $pCanvas = $preview['canvas'] ?? '#F1F4EC';
+                            $pMuted = $preview['muted'] ?? '#A9C2B9';
+                            $metaColor = $theme['meta_color'] ?? $pPrimary;
+                        @endphp
+                        <label
+                            data-theme-card="{{ $themeKey }}"
+                            class="group relative flex flex-col justify-between p-4 rounded-2xl border-2 transition-all cursor-pointer bg-white hover:shadow-md {{ $isSaved ? 'border-slate-900 ring-2 ring-slate-900/10' : 'border-slate-200 hover:border-slate-300' }}"
+                        >
+                            <input
+                                type="radio"
+                                name="system_theme"
+                                value="{{ $themeKey }}"
+                                {{ $isSaved ? 'checked' : '' }}
+                                onchange="previewSystemTheme('{{ $themeKey }}', '{{ $metaColor }}')"
+                                class="sr-only peer"
+                            >
+
+                            <div class="space-y-3.5">
+                                <!-- Authentic Inline-Styled Mini UI Preview (Isolated from live CSS theme overrides) -->
+                                <div class="rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs" style="background-color: {{ $pCanvas }};">
+                                    <div class="h-1 w-full" style="background: linear-gradient(90deg, {{ $pHeritage }} 0%, {{ $pHeritage }} 22%, {{ $pAccent }} 22%, {{ $pAccent }} 52%, {{ $pPrimary }} 52%, {{ $pPrimary }} 100%);"></div>
+                                    <div class="flex h-24">
+                                        <!-- Mini Sidebar -->
+                                        <div class="w-16 p-2 flex flex-col justify-between shrink-0" style="background-color: {{ $pPrimaryDark }};">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="w-3 h-3 rounded-md shrink-0" style="background-color: {{ $pAccent }};"></span>
+                                                <span class="h-1.5 w-8 rounded-full opacity-90" style="background-color: #FFFFFF;"></span>
+                                            </div>
+                                            <div class="space-y-1.5">
+                                                <div class="h-2.5 w-full rounded-md" style="background-color: {{ $pAccent }};"></div>
+                                                <div class="h-1.5 w-9 rounded-full opacity-60" style="background-color: {{ $pMuted }};"></div>
+                                                <div class="h-1.5 w-7 rounded-full opacity-45" style="background-color: {{ $pMuted }};"></div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Mini Main Workspace -->
+                                        <div class="flex-1 p-2.5 flex flex-col justify-between min-w-0">
+                                            <div class="rounded-lg p-2 flex items-center justify-between gap-2" style="background-color: {{ $pPrimary }};">
+                                                <div class="space-y-1 min-w-0">
+                                                    <div class="h-1.5 w-16 rounded-full" style="background-color: #FFFFFF;"></div>
+                                                    <div class="h-1 w-11 rounded-full opacity-75" style="background-color: {{ $pMuted }};"></div>
+                                                </div>
+                                                <span class="px-2 py-0.5 rounded-md text-[8px] font-extrabold shrink-0" style="background-color: {{ $pAccent }}; color: {{ $pAccentInk }};">
+                                                    AKSI
+                                                </span>
+                                            </div>
+
+                                            <div class="grid grid-cols-3 gap-1.5">
+                                                <div class="h-5 rounded-md bg-white border border-slate-200/80 px-1.5 flex items-center">
+                                                    <span class="w-2 h-2 rounded-full" style="background-color: {{ $pPrimary }};"></span>
+                                                </div>
+                                                <div class="h-5 rounded-md bg-white border border-slate-200/80 px-1.5 flex items-center">
+                                                    <span class="w-2 h-2 rounded-full" style="background-color: {{ $pAccent }};"></span>
+                                                </div>
+                                                <div class="h-5 rounded-md bg-white border border-slate-200/80 px-1.5 flex items-center">
+                                                    <span class="w-2 h-2 rounded-full" style="background-color: {{ $pHeritage }};"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Theme Title & Badges -->
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">{{ $theme['name'] }}</span>
+                                            <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider" style="background-color: {{ $pPrimary }}; color: {{ $pAccent }};">
+                                                {{ $theme['badge'] ?? 'TEMA' }}
+                                            </span>
+                                            @if($isSaved)
+                                                <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                    AKTIF
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                                            {{ $theme['description'] }}
+                                        </p>
+                                    </div>
+
+                                    <span data-theme-radio-dot class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-colors {{ $isSaved ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-transparent' }}">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Color Swatches -->
+                            <div class="mt-3.5 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                @foreach(($theme['swatches'] ?? []) as $swatch)
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <span class="w-5 h-5 rounded-lg border border-black/10 shrink-0 shadow-2xs" style="background-color: {{ $swatch['hex'] }};"></span>
+                                        <div class="min-w-0">
+                                            <span class="block text-[9.5px] font-bold text-slate-700 truncate leading-tight">{{ $swatch['label'] }}</span>
+                                            <span class="block text-[9px] font-mono text-slate-500 leading-tight">{{ $swatch['hex'] }}</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </label>
+                    @endforeach
+                </div>
+
+                <!-- Live Preview Notice & Submit Controls -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <div class="flex-1 min-w-0">
+                        <div id="theme-preview-banner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold flex flex-wrap items-center justify-between gap-2">
+                            <span>Pratinjau langsung aktif. Klik <strong>Terapkan Tema Sekolah</strong> untuk menyimpan ke seluruh akun sekolah.</span>
+                            <button type="button" onclick="resetSystemThemePreview()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[10.5px] font-extrabold cursor-pointer">
+                                Batalkan Pratinjau
+                            </button>
+                        </div>
+                        <p id="theme-saved-note" class="text-[11px] text-slate-500 font-medium">
+                            Klik kartu tema di atas untuk melihat pratinjau langsung sebelum menyimpan perubahan.
+                        </p>
+                    </div>
+
+                    <x-button type="submit" variant="primary" size="md" class="shrink-0">
+                        <svg class="w-4 h-4 mr-1.5 stroke-[2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        <span>Terapkan Tema Sekolah</span>
+                    </x-button>
+                </div>
+            </form>
+        </x-card>
+    </div>
+
     <!-- 5. Periode Pelaksanaan PKL (Gelombang / Angkatan) -->
     <div id="settings-sec-periode" data-mobile-tab-hidden="1">
     <x-card 
-        title="4. Periode & Gelombang Pelaksanaan PKL" 
+        title="5. Periode & Gelombang Pelaksanaan PKL" 
         subtitle="Kelola gelombang pelaksanaan PKL, rentang tanggal pelaksanaan, dan status keaktifan periode."
     >
         <x-slot:headerActions>
@@ -363,10 +517,10 @@
     </x-card>
     </div>
 
-    <!-- 5. Mode Simulasi & Uji Coba Presensi (Stress Test) -->
+    <!-- 6. Mode Simulasi & Uji Coba Presensi (Stress Test) -->
     <div id="settings-sec-simulasi" data-mobile-tab-hidden="1">
     <x-card 
-        title="5. Mode Simulasi & Uji Coba Presensi (Stress Test)" 
+        title="6. Mode Simulasi & Uji Coba Presensi (Stress Test)" 
         subtitle="Aktifkan untuk menguji beban server secara massal bersama siswa yang belum mulai PKL tanpa batasan radius GPS."
     >
         <div class="space-y-4">
@@ -460,10 +614,10 @@
     </x-card>
     </div>
 
-    <!-- 6. Verifikasi Wajah Presensi (AI Face Recognition) -->
+    <!-- 7. Verifikasi Wajah Presensi (AI Face Recognition) -->
     <div id="settings-sec-wajah" data-mobile-tab-hidden="1">
     <x-card
-        title="6. Verifikasi Wajah Presensi Siswa (AI Face Recognition)"
+        title="7. Verifikasi Wajah Presensi Siswa (AI Face Recognition)"
         subtitle="Pencocokan wajah 1:1 terhadap profil wajah siswa dari riwayat swafoto presensi untuk mencegah titip absen."
     >
         @php
@@ -602,9 +756,57 @@
 </div>
 
 <script>
+    const SAVED_SCHOOL_THEME_KEY = @json($savedThemeKey);
+    const SAVED_SCHOOL_THEME_META = @json($savedThemeMetaColor);
+
+    function syncThemeCardSelection(selectedKey) {
+        document.querySelectorAll('[data-theme-card]').forEach(card => {
+            const isSelected = card.dataset.themeCard === selectedKey;
+            const dot = card.querySelector('[data-theme-radio-dot]');
+            card.classList.toggle('border-slate-900', isSelected);
+            card.classList.toggle('ring-2', isSelected);
+            card.classList.toggle('ring-slate-900/10', isSelected);
+            card.classList.toggle('border-slate-200', !isSelected);
+            if (dot) {
+                dot.classList.toggle('border-slate-900', isSelected);
+                dot.classList.toggle('bg-slate-900', isSelected);
+                dot.classList.toggle('text-white', isSelected);
+                dot.classList.toggle('border-slate-300', !isSelected);
+                dot.classList.toggle('bg-white', !isSelected);
+                dot.classList.toggle('text-transparent', !isSelected);
+            }
+        });
+    }
+
+    function previewSystemTheme(key, metaColor) {
+        document.documentElement.dataset.schoolTheme = key;
+        const metaTag = document.querySelector('meta[name="theme-color"]');
+        if (metaTag && metaColor) {
+            metaTag.setAttribute('content', metaColor);
+        }
+        syncThemeCardSelection(key);
+
+        const banner = document.getElementById('theme-preview-banner');
+        const note = document.getElementById('theme-saved-note');
+        const isChanged = key !== SAVED_SCHOOL_THEME_KEY;
+        if (banner && note) {
+            banner.classList.toggle('hidden', !isChanged);
+            note.classList.toggle('hidden', isChanged);
+        }
+    }
+
+    function resetSystemThemePreview() {
+        const savedRadio = document.querySelector(`input[name="system_theme"][value="${SAVED_SCHOOL_THEME_KEY}"]`);
+        if (savedRadio) {
+            savedRadio.checked = true;
+        }
+        previewSystemTheme(SAVED_SCHOOL_THEME_KEY, SAVED_SCHOOL_THEME_META);
+    }
+
     function switchSettingsMobileTab(tab) {
         const map = {
             kop: document.getElementById('settings-sec-kop'),
+            tema: document.getElementById('settings-sec-tema'),
             jam: document.getElementById('settings-sec-jam'),
             periode: document.getElementById('settings-sec-periode'),
             simulasi: document.getElementById('settings-sec-simulasi'),

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-[#F1F4EC]">
+<html lang="id" data-school-theme="{{ $schoolThemeKey ?? 'forest' }}" class="h-full bg-[#F1F4EC]">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0B2B25">
+    <meta name="theme-color" content="{{ $schoolThemeMetaColor ?? '#0B2B25' }}">
     <title>Buat Kata Sandi Baru — {{ $systemName ?? 'VokaTrack' }} PKL SMK Enterprise</title>
     <link rel="icon" type="image/png" href="{{ $systemLogo ?? asset('images/logo.png') }}">
 
@@ -18,18 +18,18 @@
         .font-space { font-family: 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em; }
 
         .forest-panel {
-            background-color: #0B2B25;
+            background-color: var(--vt-primary, #0B2B25);
             background-image:
-                radial-gradient(ellipse at 15% 0%, rgba(198, 242, 107, 0.14) 0, transparent 55%),
-                radial-gradient(ellipse at 100% 100%, rgba(46, 107, 79, 0.55) 0, transparent 60%),
+                radial-gradient(ellipse at 15% 0%, rgba(var(--vt-accent-rgb, 198, 242, 107), 0.14) 0, transparent 55%),
+                radial-gradient(ellipse at 100% 100%, rgba(var(--vt-primary-rgb, 11, 43, 37), 0.55) 0, transparent 60%),
                 linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
             background-size: auto, auto, 32px 32px, 32px 32px;
         }
 
         .login-input:focus {
-            border-color: #12382F;
-            box-shadow: 0 0 0 3px rgba(198, 242, 107, 0.45);
+            border-color: var(--vt-primary-surface, #12382F);
+            box-shadow: 0 0 0 3px rgba(var(--vt-accent-rgb, 198, 242, 107), 0.45);
             background-color: #fff;
             outline: none;
         }
