@@ -325,6 +325,35 @@ class SchoolThemeFeatureTest extends TestCase
         }
     }
 
+    public function test_royal_gold_theme_harmonizes_all_tailwind_accent_scales_and_menu_sheet(): void
+    {
+        $themesCss = file_get_contents(resource_path('css/themes.css'));
+        $this->assertNotFalse($themesCss);
+
+        foreach ([
+            '--color-violet-50',
+            '--color-orange-50',
+            '--color-cyan-50',
+            '--color-pink-50',
+            '--color-fuchsia-50',
+            '--color-lime-50',
+            '--color-green-50',
+            '--color-yellow-50',
+            '--color-red-50',
+            '.bg-\[\#F8FAF9\]',
+        ] as $tokenOrSelector) {
+            $this->assertStringContainsString($tokenOrSelector, $themesCss);
+        }
+
+        app(SchoolThemeService::class)->updateForSchool($this->schoolA, 'royal-gold');
+
+        $response = $this->actingAs($this->adminA)->get(route('adminsekolah.dashboard'));
+        $response->assertStatus(200);
+        $response->assertSee('id="admin-menu-sheet"', false);
+        $response->assertSee('bg-lime-50 text-lime-700', false);
+        $response->assertDontSee('bg-lime-100 text-lime-800', false);
+    }
+
     protected function tearDown(): void
     {
         Cache::flush();

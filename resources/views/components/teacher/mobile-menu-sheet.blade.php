@@ -66,7 +66,7 @@
                 ['guru.reports', 'guru.reports*', 'Laporan PDF', 'ekspor unduh cetak', 'M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', 'bg-emerald-50 text-emerald-800', 0],
                 ['guru.announcements', 'guru.announcements*', 'Pengumuman', 'siaran berita arahan', 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z', 'bg-amber-50 text-amber-800', 0],
                 ['guru.parent-links', 'guru.parent-links*', 'Link Ortu', 'orang tua portal token', 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1', 'bg-pink-50 text-pink-700', 0],
-                ['guru.map', 'guru.map*', 'Peta PKL', 'map sebaran dudi', 'M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7', 'bg-lime-100 text-lime-800', 0],
+                ['guru.map', 'guru.map*', 'Peta PKL', 'map sebaran dudi', 'M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7', 'bg-lime-50 text-lime-700', 0],
             ],
         ];
     }

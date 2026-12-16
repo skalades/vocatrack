@@ -203,9 +203,9 @@
                     </svg>
                 </a>
             @else
-                <div class="w-10 h-10 rounded-2xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-extrabold text-sm shrink-0 shadow-sm ring-2 ring-white/15">
+                <div class="w-14 h-14 rounded-2xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-extrabold text-base shrink-0 shadow-sm ring-2 ring-white/15 overflow-hidden {{ $school?->logo_path ? 'p-0.5' : '' }}">
                     @if($school?->logo_path)
-                        <img src="{{ asset('storage/' . $school->logo_path) }}" alt="{{ $school->name }}" class="w-7 h-7 object-contain">
+                        <img src="{{ asset('storage/' . $school->logo_path) }}" alt="{{ $school->name }}" class="w-full h-full object-contain rounded-xl">
                     @else
                         {{ $initials }}
                     @endif
