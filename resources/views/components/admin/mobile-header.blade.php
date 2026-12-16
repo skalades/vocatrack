@@ -203,13 +203,11 @@
                     </svg>
                 </a>
             @else
-                <div class="w-14 h-14 rounded-2xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-extrabold text-base shrink-0 shadow-sm ring-2 ring-white/15 overflow-hidden {{ $school?->logo_path ? 'p-0.5' : '' }}">
-                    @if($school?->logo_path)
-                        <img src="{{ asset('storage/' . $school->logo_path) }}" alt="{{ $school->name }}" class="w-full h-full object-contain rounded-xl">
-                    @else
-                        {{ $initials }}
-                    @endif
-                </div>
+                <x-school-logo-badge size="md"
+                                     :school-id="$school?->id"
+                                     :logo-url="$school?->logo_url"
+                                     :school-name="$school?->name"
+                                     :fallback="$initials" />
             @endif
 
             <div class="flex-1 min-w-0">

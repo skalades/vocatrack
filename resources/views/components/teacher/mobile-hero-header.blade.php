@@ -215,7 +215,7 @@
         {{-- ========================================================== --}}
         {{-- TOP ROW: Back / Avatar + Page Title + Header Action Capsule --}}
         {{-- ========================================================== --}}
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
             @if($isStudentDetail)
                 <!-- Tombol Kembali ke Daftar Siswa untuk Profil 360° -->
                 <a href="{{ $isWaliKelasRoute ? route('walikelas.students') : ($isKajurRoute ? route('kajur.students') : route('guru.students')) }}"
@@ -238,10 +238,7 @@
             @endif
 
             @if(!$isStudentDetail)
-            <!-- Avatar in Neon Lime -->
-            <div class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-bold text-base shrink-0 shadow-sm ring-2 ring-white/10" aria-label="Profil {{ $teacherName }}">
-                {{ $initials }}
-            </div>
+            <x-school-logo-badge size="md" :fallback="$initials" aria-label="Profil {{ $teacherName }}" />
             @endif
 
             <!-- Identity / Page Information Tailored Per Page -->

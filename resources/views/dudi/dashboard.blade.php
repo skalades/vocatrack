@@ -28,16 +28,19 @@
                     <span class="text-xs font-semibold text-[#A9C2B9] truncate">{{ $company->name }}</span>
                 </div>
 
-                <div class="space-y-1.5">
-                    <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight">Halo, {{ auth()->user()->name }}</h2>
-                    <p class="text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
-                        Anda mendampingi <strong class="text-white">{{ $internCount }} siswa magang</strong> di {{ $company->name }}.
-                        @if($pendingTotal > 0)
-                            Ada <strong class="text-[#C6F26B]">{{ $pendingTotal }} hal</strong> yang menunggu persetujuan Anda.
-                        @else
-                            Semua pengajuan &amp; jurnal sudah ditinjau — kerja bagus.
-                        @endif
-                    </p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <x-school-logo-badge size="md" :only-when-logo="true" />
+                    <div class="space-y-1.5 min-w-0">
+                        <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight">Halo, {{ auth()->user()->name }}</h2>
+                        <p class="text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
+                            Anda mendampingi <strong class="text-white">{{ $internCount }} siswa magang</strong> di {{ $company->name }}.
+                            @if($pendingTotal > 0)
+                                Ada <strong class="text-[#C6F26B]">{{ $pendingTotal }} hal</strong> yang menunggu persetujuan Anda.
+                            @else
+                                Semua pengajuan &amp; jurnal sudah ditinjau — kerja bagus.
+                            @endif
+                        </p>
+                    </div>
                 </div>
 
                 <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-4 space-y-2.5">

@@ -354,6 +354,98 @@ class SchoolThemeFeatureTest extends TestCase
         $response->assertDontSee('bg-lime-100 text-lime-800', false);
     }
 
+    public function test_school_logo_renders_across_all_portal_levels_with_fallback_when_absent(): void
+    {
+        $logoPath = 'schools/1/logo/smkn2.png';
+        $logoUrlFragment = 'storage/'.$logoPath;
+
+        $companyA = Company::where('school_id', $this->schoolA->id)->firstOrFail();
+        $dudiHttpUser = User::create([
+            'school_id' => $this->schoolA->id,
+            'name' => 'Mentor DUDI HTTP',
+            'email' => 'dudi.http@mitragarut.co.id',
+            'password' => bcrypt('password'),
+            'role' => 'pembimbing-dudi',
+            'is_active' => true,
+        ]);
+        Supervisor::create([
+            'user_id' => $dudiHttpUser->id,
+            'company_id' => $companyA->id,
+            'position' => 'Supervisor Lapangan',
+        ]);
+
+        // Without logo uploaded, all portals render cleanly using initials / fallback
+        $this->actingAs($this->adminA)
+            ->get(route('adminsekolah.dashboard'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        $this->actingAs($this->studentUserA)
+            ->get(route('student.home'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        $this->actingAs($this->studentUserA)
+            ->get(route('student.profile'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        $this->actingAs($this->teacherA)
+            ->get(route('guru.dashboard'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        $this->actingAs($dudiHttpUser)
+            ->get(route('dudi.dashboard'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        $this->get(route('parent.monitor', ['token' => $this->studentA->parent_token]))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+
+        // Warm branding cache, then update School A logo and confirm automatic cache invalidation
+        app(SchoolThemeService::class)->resolveBrandingForSchoolId($this->schoolA->id);
+        $this->schoolA->update(['logo_path' => $logoPath]);
+
+        $this->assertSame($logoPath, app(SchoolThemeService::class)->resolveBrandingForUser($this->dudiUserA)['logo_path']);
+
+        $this->actingAs($this->adminA)
+            ->get(route('adminsekolah.dashboard'))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        $this->actingAs($this->studentUserA)
+            ->get(route('student.home'))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        $this->actingAs($this->studentUserA)
+            ->get(route('student.profile'))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        $this->actingAs($this->teacherA)
+            ->get(route('guru.dashboard'))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        $this->actingAs($dudiHttpUser)
+            ->get(route('dudi.dashboard'))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        $this->get(route('parent.monitor', ['token' => $this->studentA->parent_token]))
+            ->assertStatus(200)
+            ->assertSee($logoUrlFragment, false);
+
+        // School B remains isolated without School A's logo
+        $this->actingAs($this->adminB)
+            ->get(route('adminsekolah.dashboard'))
+            ->assertStatus(200)
+            ->assertDontSee($logoUrlFragment, false);
+    }
+
     protected function tearDown(): void
     {
         Cache::flush();

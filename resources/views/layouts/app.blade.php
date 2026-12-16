@@ -91,9 +91,11 @@
             <!-- School Context Banner -->
             @if(auth()->user()->school)
                 <div class="px-5 py-3.5 bg-forest-dark/45 border-b border-white/10 flex items-center space-x-3">
-                    <div class="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-lime-accent"></span>
-                    </div>
+                    <x-school-logo-badge size="sm"
+                                         :school-id="auth()->user()->school->id"
+                                         :logo-url="auth()->user()->school->logo_url"
+                                         :school-name="auth()->user()->school->name"
+                                         :fallback="strtoupper(mb_substr(auth()->user()->school->name ?? 'S', 0, 2))" />
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-100 truncate">{{ auth()->user()->school->name }}</p>
                         <p class="text-[10px] text-[#A9C2B9] font-mono tracking-tight">NPSN: {{ auth()->user()->school->npsn }}</p>
@@ -101,9 +103,8 @@
                 </div>
             @elseif(auth()->user()->supervisor && auth()->user()->supervisor->company)
                 <div class="px-5 py-3.5 bg-forest-dark/45 border-b border-white/10 flex items-center space-x-3">
-                    <div class="relative flex items-center justify-center w-2.5 h-2.5 shrink-0">
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-lime-accent"></span>
-                    </div>
+                    <x-school-logo-badge size="sm"
+                                         :fallback="strtoupper(mb_substr(auth()->user()->supervisor->company->name ?? 'D', 0, 2))" />
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold text-slate-100 truncate">{{ auth()->user()->supervisor->company->name }}</p>
                         <p class="text-[10px] text-lime-accent font-mono tracking-tight uppercase">Mitra Industri DU/DI</p>

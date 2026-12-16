@@ -30,9 +30,7 @@
     <header class="bg-[#0B2B25] text-white border-b border-white/10 sticky top-0 z-30 shadow-xs">
         <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-xl bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-extrabold text-sm shadow-xs shrink-0">
-                    V
-                </div>
+                <x-school-logo-badge size="sm" :school-id="$parentSchoolId" fallback="V" />
                 <div>
                     <span class="text-sm font-space font-bold tracking-tight text-white block">VokaTrack</span>
                     <span class="text-[10px] font-bold text-[#A9C2B9] block -mt-1 tracking-wider uppercase">Portal Monitoring Orang Tua</span>

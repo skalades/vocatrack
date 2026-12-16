@@ -61,10 +61,14 @@
 
                 <div class="relative flex flex-col gap-4">
                     <!-- Profile Row -->
-                    <div class="flex items-center gap-3">
-                        <a href="{{ route('student.profile') }}" title="Lihat Profil Siswa"
-                           class="w-11 h-11 rounded-full bg-[#C6F26B] text-[#0B2B25] flex items-center justify-center font-space font-bold text-base shrink-0 shadow-sm ring-2 ring-white/10 hover:ring-[#C6F26B]/50 active:scale-95 transition-all" aria-label="Profil {{ $studentName }}">
-                            {{ $initials }}
+                    <div class="flex items-center gap-2.5">
+                        <a href="{{ route('student.profile') }}" title="Lihat Profil Siswa" aria-label="Profil {{ $studentName }}" class="shrink-0 block">
+                            <x-school-logo-badge size="md"
+                                                 :school-id="$school?->id"
+                                                 :logo-url="$school?->logo_url"
+                                                 :school-name="$school?->name"
+                                                 :fallback="$initials"
+                                                 class="hover:ring-[#C6F26B]/50 active:scale-95 transition-all" />
                         </a>
 
                         <a href="{{ route('student.profile') }}" class="flex-1 min-w-0 group" title="Lihat Profil Siswa">

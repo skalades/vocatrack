@@ -49,13 +49,16 @@
             </div>
 
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
-                <div class="space-y-1.5 min-w-0">
-                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                        Selamat Datang, {{ auth()->user()->name }}
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-300 font-medium max-w-2xl leading-relaxed">
-                        Pantau kehadiran harian, kepatuhan jurnal, pembinaan kendala, serta distribusi link portal orang tua untuk peserta didik rombel ampuannya.
-                    </p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <x-school-logo-badge size="md" :only-when-logo="true" />
+                    <div class="space-y-1.5 min-w-0">
+                        <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                            Selamat Datang, {{ auth()->user()->name }}
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-300 font-medium max-w-2xl leading-relaxed">
+                            Pantau kehadiran harian, kepatuhan jurnal, pembinaan kendala, serta distribusi link portal orang tua untuk peserta didik rombel ampuannya.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">

@@ -40,13 +40,16 @@
 
             <!-- Main Greeting & Action Buttons -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5">
-                <div class="space-y-1 sm:space-y-1.5 min-w-0">
-                    <h2 class="font-display text-lg sm:text-2xl lg:text-[28px] font-bold tracking-tight leading-tight text-white">
-                        Halo, {{ auth()->user()->name }}
-                    </h2>
-                    <p class="text-[11px] sm:text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed line-clamp-2 sm:line-clamp-none">
-                        Selamat datang di panel kontrol operasional PKL. Pantau presensi harian, plotting penugasan siswa, dan kemitraan industri.
-                    </p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <x-school-logo-badge size="md" :only-when-logo="true" />
+                    <div class="space-y-1 sm:space-y-1.5 min-w-0">
+                        <h2 class="font-display text-lg sm:text-2xl lg:text-[28px] font-bold tracking-tight leading-tight text-white">
+                            Halo, {{ auth()->user()->name }}
+                        </h2>
+                        <p class="text-[11px] sm:text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed line-clamp-2 sm:line-clamp-none">
+                            Selamat datang di panel kontrol operasional PKL. Pantau presensi harian, plotting penugasan siswa, dan kemitraan industri.
+                        </p>
+                    </div>
                 </div>
 
                 <!-- Header Quick Actions (hidden on mobile where 4-grid quick strip appears below) -->

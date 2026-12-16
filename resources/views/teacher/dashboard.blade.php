@@ -55,16 +55,19 @@
                     @endif
                 </div>
 
-                <div class="space-y-1.5">
-                    <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight">Halo, {{ auth()->user()->name }}</h2>
-                    <p class="text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
-                        Anda membimbing <strong class="text-white">{{ $totalStudents }} siswa</strong> di <strong class="text-white">{{ $totalCompanies }} DU/DI</strong>.
-                        @if($verifTotal > 0 || $openIncidentsCount > 0)
-                            Ada <strong class="text-[#C6F26B]">{{ $verifTotal + $openIncidentsCount }} hal</strong> yang menunggu tindakan Anda hari ini.
-                        @else
-                            Semua verifikasi sudah tuntas — kerja bagus.
-                        @endif
-                    </p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <x-school-logo-badge size="md" :only-when-logo="true" />
+                    <div class="space-y-1.5 min-w-0">
+                        <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight">Halo, {{ auth()->user()->name }}</h2>
+                        <p class="text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
+                            Anda membimbing <strong class="text-white">{{ $totalStudents }} siswa</strong> di <strong class="text-white">{{ $totalCompanies }} DU/DI</strong>.
+                            @if($verifTotal > 0 || $openIncidentsCount > 0)
+                                Ada <strong class="text-[#C6F26B]">{{ $verifTotal + $openIncidentsCount }} hal</strong> yang menunggu tindakan Anda hari ini.
+                            @else
+                                Semua verifikasi sudah tuntas — kerja bagus.
+                            @endif
+                        </p>
+                    </div>
                 </div>
 
                 @if($periodProgress)

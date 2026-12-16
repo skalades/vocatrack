@@ -115,6 +115,44 @@ class SchoolThemeService
     }
 
     /**
+     * Resolve cached school branding (name & logo URL) without triggering lazy loading.
+     *
+     * @return array{school_id: int|null, name: string|null, logo_path: string|null, logo_url: string|null}
+     */
+    public function resolveBrandingForSchoolId(?int $schoolId): array
+    {
+        if (! $schoolId) {
+            return [
+                'school_id' => null,
+                'name' => null,
+                'logo_path' => null,
+                'logo_url' => null,
+            ];
+        }
+
+        return Cache::remember("school_branding_{$schoolId}", 3600, function () use ($schoolId): array {
+            $school = School::query()
+                ->select(['id', 'name', 'logo_path'])
+                ->find($schoolId);
+
+            return [
+                'school_id' => $school?->id,
+                'name' => $school?->name,
+                'logo_path' => $school?->logo_path,
+                'logo_url' => $school?->logo_url,
+            ];
+        });
+    }
+
+    /**
+     * @return array{school_id: int|null, name: string|null, logo_path: string|null, logo_url: string|null}
+     */
+    public function resolveBrandingForUser(?User $user): array
+    {
+        return $this->resolveBrandingForSchoolId($this->resolveSchoolIdForUser($user));
+    }
+
+    /**
      * Persist the selected theme key for a school and flush its cached settings.
      *
      * @return array<string, mixed>

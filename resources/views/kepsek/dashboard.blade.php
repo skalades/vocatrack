@@ -42,13 +42,16 @@
 
             {{-- Greeting & Quick Action Buttons --}}
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="space-y-1.5 min-w-0">
-                    <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight text-white">
-                        Halo, {{ auth()->user()->name }}
-                    </h2>
-                    <p class="text-xs sm:text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
-                        Pantau performa PKL seluruh jurusan secara langsung, deteksi siswa berisiko sejak dini, dan telusuri profil lengkap hingga foto absensi serta jurnal setiap siswa.
-                    </p>
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <x-school-logo-badge size="md" :only-when-logo="true" />
+                    <div class="space-y-1.5 min-w-0">
+                        <h2 class="font-display text-2xl sm:text-[28px] font-bold tracking-tight leading-tight text-white">
+                            Halo, {{ auth()->user()->name }}
+                        </h2>
+                        <p class="text-xs sm:text-sm text-[#A9C2B9] font-medium max-w-2xl leading-relaxed">
+                            Pantau performa PKL seluruh jurusan secara langsung, deteksi siswa berisiko sejak dini, dan telusuri profil lengkap hingga foto absensi serta jurnal setiap siswa.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">

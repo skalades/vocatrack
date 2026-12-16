@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class School extends Model
 {
@@ -26,6 +27,21 @@ class School extends Model
         'is_active' => 'boolean',
         'storage_used_bytes' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        $flushBrandingCache = static function (self $school): void {
+            Cache::forget("school_branding_{$school->id}");
+        };
+
+        static::saved($flushBrandingCache);
+        static::deleted($flushBrandingCache);
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        return $this->logo_path ? asset('storage/'.ltrim($this->logo_path, '/')) : null;
+    }
 
     public function activityLogs(): HasMany
     {

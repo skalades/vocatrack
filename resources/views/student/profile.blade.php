@@ -25,9 +25,9 @@
             <!-- Identity row: avatar + name -->
             <div class="flex items-center gap-4 mt-4">
                 <div class="relative shrink-0">
-                    <div class="w-16 h-16 rounded-[20px] bg-[#C6F26B] text-[#0B2B25] font-space font-bold text-2xl flex items-center justify-center select-none shadow-md">
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                    </div>
+                    <x-school-logo-badge size="lg"
+                                         :fallback="strtoupper(substr(auth()->user()->name, 0, 1))"
+                                         class="select-none shadow-md" />
                     <span class="absolute -bottom-1 -right-1 flex h-4 w-4" title="Siswa Aktif">
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                         <span class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-[#0B2B25]"></span>
