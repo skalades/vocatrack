@@ -697,7 +697,7 @@ class StudentMessageService
         $pageTemplateMsgIds = $pageSummaries->pluck('latest_template_msg_id')->filter()->values();
 
         $spklMap = StudentPkl::whereIn('id', $pageSpklIds)
-            ->with(['student.user:id,name', 'student.class:id,name', 'company:id,name', 'teacher.user:id,name'])
+            ->with(['student.user:id,name', 'student.class:id,name', 'company:id,name', 'teacher.user:id,name,role,school_id,is_active'])
             ->get()
             ->keyBy('id');
 

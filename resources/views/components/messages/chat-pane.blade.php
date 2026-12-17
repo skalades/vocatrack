@@ -33,7 +33,8 @@
         $studentClass = $selectedSpkl->student?->class?->name ?? '-';
         $studentNis = $selectedSpkl->student?->nis ?? '-';
         $companyName = $selectedSpkl->company?->name ?? 'Belum ditempatkan';
-        $teacherName = $selectedSpkl->teacher?->user?->name ?? 'Belum dialokasikan';
+        $teacherUser = $selectedSpkl->teacher?->user;
+        $teacherName = $teacherUser?->name ?? 'Belum dialokasikan';
         $initials = collect(explode(' ', trim($studentName)))
             ->filter()
             ->take(2)
@@ -116,6 +117,9 @@
                 </div>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                @if($viewerRole === 'admin-sekolah' && $teacherUser)
+                    <x-messages.impersonate-teacher-button :teacher-user="$teacherUser" />
+                @endif
                 @if($resolvedEditCompanyUrl)
                     <a href="{{ $resolvedEditCompanyUrl }}"
                        title="Edit DU/DI: {{ $companyName }}"
@@ -133,7 +137,7 @@
                         <span class="sm:hidden">Profil</span>
                     </a>
                 @endif
-                <span class="msg-desktop-only hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+                <span class="msg-desktop-only hidden 2xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                     <span>Privat · Non-DU/DI</span>
                 </span>

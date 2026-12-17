@@ -312,4 +312,61 @@ class StudentMessageSessionLifecycleTest extends TestCase
         $this->assertTrue($session2->isClosed());
         $this->assertSame('admin-sekolah', $session2->closed_by_role);
     }
+
+    public function test_admin_sees_login_as_guru_button_in_message_chat_headers_with_proper_guards(): void
+    {
+        // Siswa mengirim pesan agar thread muncul di inbox default Admin Sekolah
+        $this->actingAs($this->studentUser)->post(route('student.messages.store'), [
+            'template_key' => 'konsultasi_umum',
+            'subject' => 'Bimbingan laporan',
+            'body' => 'Mohon arahan terkait laporan PKL.',
+        ])->assertRedirect(route('student.messages'));
+
+        $impersonateUrl = route('impersonate.start', $this->teacherUser);
+
+        // 1a. Admin Sekolah membuka Pusat Pesan (default thread pertama)
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.messages'))
+            ->assertOk()
+            ->assertSee('Login As Guru')
+            ->assertSee($impersonateUrl, false);
+
+        // 1b. Admin Sekolah membuka Pusat Pesan dengan parameter ?spkl=...
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.messages', ['spkl' => $this->spkl->id]))
+            ->assertOk()
+            ->assertSee('Login As Guru')
+            ->assertSee($impersonateUrl, false);
+
+        // 2. Admin Sekolah membuka tab Pesan Guru (?tab=guru&teacher=...)
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.messages', ['tab' => 'guru', 'teacher' => $this->teacher->id]))
+            ->assertOk()
+            ->assertSee('Login As Guru')
+            ->assertSee($impersonateUrl, false);
+
+        // 3. Guru Pembimbing tidak melihat tombol Login As Guru pada chat siswa
+        $this->actingAs($this->teacherUser)
+            ->get(route('guru.messages', ['spkl' => $this->spkl->id]))
+            ->assertOk()
+            ->assertDontSee('Login As Guru')
+            ->assertDontSee($impersonateUrl, false);
+
+        // 4. Ketika sudah dalam mode impersonasi, tombol Login As Guru tidak dirender (cegah impersonasi bertingkat)
+        $this->actingAs($this->adminUser)
+            ->withSession(['impersonator_id' => 99999])
+            ->get(route('adminsekolah.messages', ['spkl' => $this->spkl->id]))
+            ->assertOk()
+            ->assertDontSee('Login As Guru')
+            ->assertDontSee($impersonateUrl, false);
+
+        // 5. Ketika akun guru nonaktif, tombol Login As Guru tidak dirender
+        $this->teacherUser->update(['is_active' => false]);
+
+        $this->actingAs($this->adminUser)
+            ->get(route('adminsekolah.messages', ['spkl' => $this->spkl->id]))
+            ->assertOk()
+            ->assertDontSee('Login As Guru')
+            ->assertDontSee($impersonateUrl, false);
+    }
 }

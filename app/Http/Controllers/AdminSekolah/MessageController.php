@@ -106,7 +106,7 @@ class MessageController extends BaseAdminSekolahController
             if ($selectedTeacherId > 0) {
                 $selectedTeacher = Teacher::where('id', $selectedTeacherId)
                     ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
-                    ->with('user:id,name,email')
+                    ->with('user:id,name,email,role,school_id,is_active')
                     ->first();
             } elseif (! $isMobileRequest && $staffThreads->isNotEmpty()) {
                 $selectedTeacher = $staffThreads->first()->teacher;

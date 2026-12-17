@@ -278,7 +278,7 @@ class StaffMessageService
     public function getInboxForSchool(int $schoolId, array $filters = []): array
     {
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId)->where('is_active', true))
-            ->with('user:id,name,email')
+            ->with('user:id,name,email,role,school_id,is_active')
             ->get();
 
         if ($teachers->isEmpty()) {

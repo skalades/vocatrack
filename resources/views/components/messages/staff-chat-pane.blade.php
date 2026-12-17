@@ -24,8 +24,9 @@
 @else
     @php
         $isAdminViewer = $viewerRole === 'admin-sekolah';
-        $teacherName = $teacher->user?->name ?? 'Guru Pembimbing';
-        $teacherSub = $teacher->nip ? 'NIP: ' . $teacher->nip : ($teacher->user?->email ?? 'Guru Pembimbing PKL');
+        $teacherUser = $teacher->user;
+        $teacherName = $teacherUser?->name ?? 'Guru Pembimbing';
+        $teacherSub = $teacher->nip ? 'NIP: ' . $teacher->nip : ($teacherUser?->email ?? 'Guru Pembimbing PKL');
         $headerTitle = $isAdminViewer ? $teacherName : 'Admin Sekolah';
         $headerSubtitle = $isAdminViewer
             ? $teacherSub
@@ -74,10 +75,15 @@
                     <p class="text-[10.5px] sm:text-[11px] text-[#A9C2B9] truncate mt-0.5">{{ $headerSubtitle }}</p>
                 </div>
             </div>
-            <span class="msg-desktop-only hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                <span>Privat · Admin ↔ Guru</span>
-            </span>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                @if($isAdminViewer && $teacherUser)
+                    <x-messages.impersonate-teacher-button :teacher-user="$teacherUser" />
+                @endif
+                <span class="msg-desktop-only hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-[#C6F26B] shrink-0">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Privat · Admin ↔ Guru</span>
+                </span>
+            </div>
         </div>
 
         <!-- Timeline Pesan -->
