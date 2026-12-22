@@ -191,21 +191,51 @@ class ParentMonitoringService
     }
 
     /**
-     * Terapkan isolasi cakupan akses (Guru Pembimbing dan/atau Wali Kelas).
+     * Terapkan isolasi cakupan akses (Guru Pembimbing, Wali Kelas, dan/atau Kajur).
      */
-    protected function applyAccessScope(Builder $query, ?int $teacherId = null, ?array $allowedClassIds = null, ?string $scopeOverride = null): void
+    protected function applyAccessScope(Builder $query, ?int $teacherId = null, ?array $allowedClassIds = null, ?string $scopeOverride = null, ?array $allowedScopes = null): void
     {
         if ($allowedClassIds !== null) {
             $query->whereIn('class_id', empty($allowedClassIds) ? [-1] : $allowedClassIds);
         }
 
+        if ($allowedScopes !== null) {
+            $scopedTeacherId = $allowedScopes['teacher_id'] ?? null;
+            $scopedClassIds = array_values(array_unique(array_map('intval', $allowedScopes['class_ids'] ?? [])));
+            $scopedMajorIds = array_values(array_unique(array_map('intval', $allowedScopes['major_ids'] ?? [])));
+
+            $query->where(function (Builder $q) use ($scopedTeacherId, $scopedClassIds, $scopedMajorIds) {
+                $hasCondition = false;
+
+                if ($scopedTeacherId) {
+                    $q->whereHas('studentPkls', fn (Builder $sq) => $sq->where('teacher_id', $scopedTeacherId));
+                    $hasCondition = true;
+                }
+
+                if (! empty($scopedClassIds)) {
+                    $method = $hasCondition ? 'orWhereIn' : 'whereIn';
+                    $q->{$method}('class_id', $scopedClassIds);
+                    $hasCondition = true;
+                }
+
+                if (! empty($scopedMajorIds)) {
+                    $method = $hasCondition ? 'orWhereHas' : 'whereHas';
+                    $q->{$method}('class', fn (Builder $cq) => $cq->whereIn('major_id', $scopedMajorIds));
+                    $hasCondition = true;
+                }
+
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            });
+
+            return;
+        }
+
         if ($teacherId) {
-            $scope = $scopeOverride ?? 'bimbingan';
-            if ($scope === 'bimbingan') {
-                $query->whereHas('studentPkls', function ($q) use ($teacherId) {
-                    $q->where('teacher_id', $teacherId);
-                });
-            }
+            $query->whereHas('studentPkls', function ($q) use ($teacherId) {
+                $q->where('teacher_id', $teacherId);
+            });
         }
     }
 
@@ -214,7 +244,7 @@ class ParentMonitoringService
      * Mendukung pemfilteran jurusan, rombel, status token, status aktif portal, pencarian nama/NISN/NIS,
      * serta scoping khusus guru pembimbing atau wali kelas.
      */
-    public function getStudentsQuery(int $schoolId, array $filters = [], ?int $teacherId = null, ?array $allowedClassIds = null): Builder
+    public function getStudentsQuery(int $schoolId, array $filters = [], ?int $teacherId = null, ?array $allowedClassIds = null, ?array $allowedScopes = null): Builder
     {
         $query = Student::whereHas('user', function ($q) use ($schoolId) {
             $q->where('school_id', $schoolId);
@@ -226,7 +256,7 @@ class ParentMonitoringService
                 'activePkl.teacher.user',
             ]);
 
-        $this->applyAccessScope($query, $teacherId, $allowedClassIds, $filters['scope'] ?? 'bimbingan');
+        $this->applyAccessScope($query, $teacherId, $allowedClassIds, $filters['scope'] ?? 'bimbingan', $allowedScopes);
 
         // Filter berdasarkan Jurusan (Major)
         if (! empty($filters['major_id']) && $filters['major_id'] !== 'all') {
@@ -307,7 +337,7 @@ class ParentMonitoringService
      * Generate atau perbarui parent token secara batch berdasarkan daftar ID siswa.
      * Menggunakan pengecekan ketat tenant isolasi per sekolah dan pembimbing/wali kelas jika ada.
      */
-    public function batchGenerateTokens(array $studentIds, int $schoolId, bool $forceRegenerate = false, ?int $teacherId = null, ?array $allowedClassIds = null): int
+    public function batchGenerateTokens(array $studentIds, int $schoolId, bool $forceRegenerate = false, ?int $teacherId = null, ?array $allowedClassIds = null, ?array $allowedScopes = null): int
     {
         if (empty($studentIds)) {
             return 0;
@@ -316,7 +346,7 @@ class ParentMonitoringService
         $query = Student::whereIn('id', $studentIds)
             ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId));
 
-        $this->applyAccessScope($query, $teacherId, $allowedClassIds, request()->input('scope', 'bimbingan'));
+        $this->applyAccessScope($query, $teacherId, $allowedClassIds, null, $allowedScopes);
 
         $students = $query->get();
         $updatedCount = 0;
@@ -337,9 +367,9 @@ class ParentMonitoringService
     /**
      * Generate atau perbarui parent token secara batch berdasarkan filter rombel dan jurusan aktif.
      */
-    public function batchGenerateByFilter(int $schoolId, array $filters = [], bool $forceRegenerate = false, ?int $teacherId = null, ?array $allowedClassIds = null): int
+    public function batchGenerateByFilter(int $schoolId, array $filters = [], bool $forceRegenerate = false, ?int $teacherId = null, ?array $allowedClassIds = null, ?array $allowedScopes = null): int
     {
-        $query = $this->getStudentsQuery($schoolId, $filters, $teacherId, $allowedClassIds);
+        $query = $this->getStudentsQuery($schoolId, $filters, $teacherId, $allowedClassIds, $allowedScopes);
 
         if (! $forceRegenerate) {
             $query->where(function ($q) {
@@ -364,7 +394,7 @@ class ParentMonitoringService
     /**
      * Toggle status aktif portal orang tua secara massal untuk siswa terpilih.
      */
-    public function batchTogglePortal(array $studentIds, int $schoolId, bool $isActive, ?int $teacherId = null, ?array $allowedClassIds = null): int
+    public function batchTogglePortal(array $studentIds, int $schoolId, bool $isActive, ?int $teacherId = null, ?array $allowedClassIds = null, ?array $allowedScopes = null): int
     {
         if (empty($studentIds)) {
             return 0;
@@ -373,7 +403,7 @@ class ParentMonitoringService
         $query = Student::whereIn('id', $studentIds)
             ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId));
 
-        $this->applyAccessScope($query, $teacherId, $allowedClassIds, request()->input('scope', 'bimbingan'));
+        $this->applyAccessScope($query, $teacherId, $allowedClassIds, null, $allowedScopes);
 
         return $query->update(['is_parent_portal_active' => $isActive]);
     }
@@ -405,9 +435,9 @@ class ParentMonitoringService
      * Ekspor daftar link monitoring orang tua ke file CSV dengan encoding UTF-8 BOM,
      * dikelompokkan dan difilter berdasarkan Jurusan dan Rombel (atau siswa terpilih).
      */
-    public function exportStudentsCsvStream(int $schoolId, array $filters = [], ?int $teacherId = null, ?array $allowedClassIds = null): StreamedResponse
+    public function exportStudentsCsvStream(int $schoolId, array $filters = [], ?int $teacherId = null, ?array $allowedClassIds = null, ?array $allowedScopes = null): StreamedResponse
     {
-        $query = $this->getStudentsQuery($schoolId, $filters, $teacherId, $allowedClassIds)
+        $query = $this->getStudentsQuery($schoolId, $filters, $teacherId, $allowedClassIds, $allowedScopes)
             ->join('classes', 'students.class_id', '=', 'classes.id')
             ->join('users', 'students.user_id', '=', 'users.id')
             ->orderBy('classes.name', 'asc')

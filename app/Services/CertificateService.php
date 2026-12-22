@@ -210,18 +210,27 @@ class CertificateService
      */
     public function verifyByUuid(string $uuid): ?Certificate
     {
-        return Certificate::where('uuid', $uuid)
+        $certificate = Certificate::withoutGlobalScopes()
+            ->where('uuid', $uuid)
             ->with([
                 'school',
+                'studentPkl' => fn ($q) => $q->withoutGlobalScopes(),
                 'studentPkl.student.user',
-                'studentPkl.student.class.major',
-                'studentPkl.company',
-                'studentPkl.assessment',
+                'studentPkl.student.class' => fn ($q) => $q->withoutGlobalScopes(),
+                'studentPkl.student.class.major' => fn ($q) => $q->withoutGlobalScopes(),
+                'studentPkl.company' => fn ($q) => $q->withoutGlobalScopes(),
+                'studentPkl.assessment' => fn ($q) => $q->withoutGlobalScopes(),
                 'studentPkl.teacher.user',
                 'studentPkl.supervisor.user',
-                'studentPkl.pklPeriod',
+                'studentPkl.pklPeriod' => fn ($q) => $q->withoutGlobalScopes(),
             ])
             ->first();
+
+        if (! $certificate || ! $certificate->school?->is_active) {
+            return null;
+        }
+
+        return $certificate;
     }
 
     /**

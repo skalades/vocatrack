@@ -33,7 +33,7 @@ fi
 
 if [ "$CAN_BUILD_VITE" -eq 1 ]; then
     echo "🎨 [4/7] Terdeteksi Node $(node -v) & NPM: Mengompilasi Asset Frontend (Vite)..."
-    npm install --no-audit --no-fund
+    npm ci --no-audit --no-fund
     npm run build
 elif [ -f "public/build/manifest.json" ]; then
     echo "⚠️  [4/7] Node.js ($(node -v 2>/dev/null || echo 'tidak terpasang')) < v20.19 yang dibutuhkan Vite 7. Menggunakan public/build yang sudah ter-commit."
@@ -61,7 +61,12 @@ php artisan vokatrack:sync-pwa || true
 
 echo "🔒 [7/7] Menyesuaikan Izin File (Ownership & Permissions)..."
 chown -R www:www storage bootstrap/cache public/build 2>/dev/null || true
-chmod -R 775 storage bootstrap/cache
+find storage -path 'storage/app/backups*' -prune -o -type d -exec chmod 775 {} +
+find storage -path 'storage/app/backups*' -prune -o -type f -exec chmod 664 {} +
+chmod -R 775 bootstrap/cache
+mkdir -p storage/app/backups
+chmod 700 storage/app/backups
+chmod 600 storage/app/backups/*.vtbak 2>/dev/null || true
 
 php artisan queue:restart || true
 php artisan reverb:restart || true

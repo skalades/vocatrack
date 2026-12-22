@@ -211,23 +211,49 @@ class SupervisionService
                 ]);
             }
 
-            $photoStudentsPath = $photoStudents ? $photoStudents->store('supervisions/students', 'public') : null;
-            $photoSupervisorPath = $photoSupervisor ? $photoSupervisor->store('supervisions/supervisors', 'public') : null;
+            $school = $teacher->user?->school;
+            $schoolId = (int) $teacher->user->school_id;
+            $secureFileService = app(SecureFileService::class);
+            $quotaService = app(StorageQuotaService::class);
+            $totalPhotoBytes = ($photoStudents?->getSize() ?: 0) + ($photoSupervisor?->getSize() ?: 0);
 
-            $visit = SupervisionVisit::create([
-                'school_id' => $teacher->user->school_id,
-                'teacher_id' => $teacher->id,
-                'company_id' => $companyId,
-                'pkl_period_id' => $periodId,
-                'supervision_assignment_id' => $eligible['assignment_id'],
-                'stage' => $stage,
-                'visit_date' => $data['visit_date'],
-                'student_progress_summary' => $data['student_progress_summary'],
-                'company_feedback' => $data['company_feedback'],
-                'follow_up_agreement' => $data['follow_up_agreement'] ?? null,
-                'photo_with_students_path' => $photoStudentsPath,
-                'photo_with_supervisor_path' => $photoSupervisorPath,
-            ]);
+            if ($school && $totalPhotoBytes > 0 && ! $quotaService->canUpload($school, $totalPhotoBytes)) {
+                throw ValidationException::withMessages([
+                    'photo_with_students' => 'Kapasitas penyimpanan sekolah tidak mencukupi untuk mengunggah foto supervisi.',
+                ]);
+            }
+
+            $photoStudentsPath = $photoStudents
+                ? $secureFileService->storeUploadedFile($photoStudents, "schools/{$schoolId}/supervisions/students")
+                : null;
+            $photoSupervisorPath = $photoSupervisor
+                ? $secureFileService->storeUploadedFile($photoSupervisor, "schools/{$schoolId}/supervisions/supervisors")
+                : null;
+
+            try {
+                $visit = SupervisionVisit::create([
+                    'school_id' => $schoolId,
+                    'teacher_id' => $teacher->id,
+                    'company_id' => $companyId,
+                    'pkl_period_id' => $periodId,
+                    'supervision_assignment_id' => $eligible['assignment_id'],
+                    'stage' => $stage,
+                    'visit_date' => $data['visit_date'],
+                    'student_progress_summary' => $data['student_progress_summary'],
+                    'company_feedback' => $data['company_feedback'],
+                    'follow_up_agreement' => $data['follow_up_agreement'] ?? null,
+                    'photo_with_students_path' => $photoStudentsPath,
+                    'photo_with_supervisor_path' => $photoSupervisorPath,
+                ]);
+            } catch (\Throwable $e) {
+                $secureFileService->delete($photoStudentsPath);
+                $secureFileService->delete($photoSupervisorPath);
+                throw $e;
+            }
+
+            if ($school && $totalPhotoBytes > 0) {
+                $quotaService->recordUpload($school, $totalPhotoBytes);
+            }
 
             $coveredIds = $eligible['students']->pluck('id')->all();
             $visit->studentPkls()->syncWithoutDetaching($coveredIds);
@@ -468,20 +494,27 @@ class SupervisionService
             ->get()
             ->keyBy('student_pkl_id');
 
+        $maxRowsPerStudent = max(1, count($spklIds));
         $recentAttendances = Attendance::whereIn('student_pkl_id', $spklIds)
+            ->select(['id', 'student_pkl_id', 'date', 'status', 'checkin_time', 'checkout_time'])
             ->orderByDesc('date')
+            ->limit($maxRowsPerStudent * 10)
             ->get()
             ->groupBy('student_pkl_id')
             ->map(fn (Collection $rows) => $rows->take(7)->values());
 
         $recentJournals = Journal::whereIn('student_pkl_id', $spklIds)
+            ->select(['id', 'student_pkl_id', 'date', 'status', 'activity_description'])
             ->orderByDesc('date')
+            ->limit($maxRowsPerStudent * 7)
             ->get()
             ->groupBy('student_pkl_id')
             ->map(fn (Collection $rows) => $rows->take(5)->values());
 
         $incidents = IncidentReport::whereIn('student_pkl_id', $spklIds)
+            ->select(['id', 'student_pkl_id', 'category', 'urgency', 'subject', 'status', 'created_at'])
             ->latest()
+            ->limit($maxRowsPerStudent * 5)
             ->get()
             ->groupBy('student_pkl_id');
 
@@ -804,7 +837,7 @@ class SupervisionService
             return false;
         }
 
-        if (in_array($user->role, ['admin-sekolah', 'kepsek'], true)) {
+        if (in_array($user->role, ['admin-sekolah', 'kepala-sekolah', 'kepsek'], true)) {
             return true;
         }
 

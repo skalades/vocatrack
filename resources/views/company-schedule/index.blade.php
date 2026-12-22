@@ -62,7 +62,7 @@
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </x-slot:icon>
         </x-stat-card>
-        <x-stat-card title="Override Tanggal" :value="$overrides->count()" subtitle="Pengecualian jadwal tercatat" color="amber">
+        <x-stat-card title="Override Tanggal" :value="$overrideGroups->count()" subtitle="Pengecualian jadwal tercatat" color="amber">
             <x-slot:icon>
                 <svg class="w-6 h-6 stroke-[1.8]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </x-slot:icon>
@@ -386,26 +386,55 @@
         <x-card class="lg:col-span-5 space-y-4">
             <div class="pb-3 border-b border-slate-100">
                 <h3 class="text-sm font-extrabold text-slate-900">3. Override / Pengecualian Tanggal</h3>
-                <p class="text-xs text-slate-500 font-medium">Gunakan untuk tukar shift 1 hari, meliburkan grup tertentu, atau memanggil masuk saat jadwal libur.</p>
+                <p class="text-xs text-slate-500 font-medium">Gunakan untuk libur 1 hari, 7 hari, 1 bulan, rentang custom, tukar shift, atau memanggil masuk saat jadwal libur.</p>
             </div>
 
-            <form action="{{ $routes['overrides_store'] }}" method="POST" class="space-y-3">
+            <form action="{{ $routes['overrides_store'] }}" method="POST" class="space-y-3" id="override-form">
                 @csrf
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal</label>
-                        <input type="date" name="override_date" required value="{{ Carbon\Carbon::today()->format('Y-m-d') }}"
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1.5">Durasi Override</label>
+                    <input type="hidden" name="duration_mode" id="override-duration-mode" value="{{ old('duration_mode', 'single') }}">
+                    <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Pilih durasi override">
+                        @foreach([
+                            'single' => '1 Hari',
+                            '7_days' => '7 Hari',
+                            '1_month' => '1 Bulan',
+                            'custom' => 'Custom',
+                        ] as $modeKey => $modeLabel)
+                            <button type="button"
+                                    data-duration-btn="{{ $modeKey }}"
+                                    onclick="setOverrideDuration('{{ $modeKey }}')"
+                                    class="py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100">
+                                {{ $modeLabel }}
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div id="override-start-col">
+                        <label id="override-start-label" class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal</label>
+                        <input type="date" name="override_date" id="override-start-date" required value="{{ old('override_date', Carbon\Carbon::today()->format('Y-m-d')) }}"
+                               onchange="syncOverrideEndDate()"
                                class="w-full text-xs p-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
                     </div>
-                    <div>
+                    <div id="override-end-col" class="hidden">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Sampai Tanggal</label>
+                        <input type="date" name="override_end_date" id="override-end-date" value="{{ old('override_end_date', Carbon\Carbon::today()->format('Y-m-d')) }}"
+                               onchange="updateOverrideRangeSummary()"
+                               class="w-full text-xs p-2 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                    </div>
+                    <div id="override-type-col">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Status Tanggal</label>
                         <select name="override_type" id="override-type-select" onchange="toggleOverrideFields()"
                                 class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
-                            <option value="off">Liburkan (Off)</option>
-                            <option value="work">Wajib Masuk (Work / Tukar Shift)</option>
+                            <option value="off" @selected(old('override_type') === 'off')>Liburkan (Off)</option>
+                            <option value="work" @selected(old('override_type') === 'work')>Wajib Masuk (Work / Tukar Shift)</option>
                         </select>
                     </div>
                 </div>
+
+                <p id="override-range-summary" class="hidden text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-1.5"></p>
 
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Cakupan Target</label>
@@ -484,7 +513,7 @@
                            class="w-full text-xs px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-medium">
                 </div>
 
-                <x-button type="submit" variant="primary" size="md" class="w-full justify-center">
+                <x-button type="submit" variant="primary" size="md" id="override-submit-btn" class="w-full justify-center">
                     Simpan Override Tanggal
                 </x-button>
             </form>
@@ -508,32 +537,48 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @forelse($overrides as $ovr)
+                        @forelse($overrideGroups as $ovr)
                             <tr>
                                 <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
-                                    {{ $ovr->override_date->isoFormat('ddd, D MMM Y') }}
+                                    @if($ovr['is_batch'])
+                                        <span>{{ $ovr['start_date']->isoFormat('D MMM') }} – {{ $ovr['end_date']->isoFormat('D MMM Y') }}</span>
+                                        <span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                            {{ $ovr['is_partial'] ? $ovr['day_count'].'/'.$ovr['span_days'] : $ovr['day_count'] }} hari
+                                        </span>
+                                    @else
+                                        {{ $ovr['start_date']->isoFormat('ddd, D MMM Y') }}
+                                    @endif
                                 </td>
-                                <td class="py-2.5 px-3 font-semibold text-slate-700">{{ $ovr->target_label }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-slate-700">{{ $ovr['target_label'] }}</td>
                                 <td class="py-2.5 px-3">
-                                    @if($ovr->override_type === 'work')
+                                    @if($ovr['override_type'] === 'work')
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">MASUK</span>
                                     @else
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">LIBUR</span>
                                     @endif
                                 </td>
                                 <td class="py-2.5 px-3 text-slate-600">
-                                    {{ $ovr->reason ?: '-' }}
-                                    @if($ovr->targetWorkGroup)
-                                        <span class="block text-[10px] text-indigo-600 font-semibold">Jam: {{ $ovr->targetWorkGroup->name }}</span>
+                                    {{ $ovr['reason'] ?: '-' }}
+                                    @if($ovr['target_work_group'])
+                                        <span class="block text-[10px] text-indigo-600 font-semibold">Jam: {{ $ovr['target_work_group']->name }}</span>
                                     @endif
                                 </td>
-                                <td class="py-2.5 px-3 text-right">
-                                    <form action="{{ route($routes['prefix'] . '.overrides.destroy', array_merge($routes['company_param'], ['override' => $ovr->id])) }}"
-                                          method="POST" onsubmit="return confirm('Hapus override tanggal ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Hapus</button>
-                                    </form>
+                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                    @if($ovr['is_batch'])
+                                        <form action="{{ route($routes['prefix'] . '.overrides.destroy-batch', array_merge($routes['company_param'], ['batchId' => $ovr['batch_id']])) }}"
+                                              method="POST" onsubmit="return confirm('Hapus seluruh override rentang ({{ $ovr['day_count'] }} hari) ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Hapus Rentang</button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route($routes['prefix'] . '.overrides.destroy', array_merge($routes['company_param'], ['override' => $ovr['override_id']])) }}"
+                                              method="POST" onsubmit="return confirm('Hapus override tanggal ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Hapus</button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -544,6 +589,9 @@
                     </tbody>
                 </table>
             </div>
+            <p class="text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+                Tips: Jika ada 1 hari tetap masuk di tengah masa libur panjang (mis. piket), tambahkan override <strong>Wajib Masuk</strong> khusus pada tanggal tersebut.
+            </p>
         </x-card>
     </div>
 
@@ -910,6 +958,114 @@
         });
     }
 
+    function parseLocalDate(str) {
+        if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+    }
+
+    function formatLocalDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function addMonthNoOverflow(date) {
+        const targetYear = date.getFullYear() + Math.floor((date.getMonth() + 1) / 12);
+        const targetMonth = (date.getMonth() + 1) % 12;
+        const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        return new Date(targetYear, targetMonth, Math.min(date.getDate(), lastDay));
+    }
+
+    function formatIndoShortDate(date) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    function setOverrideDuration(mode) {
+        const modeInput = document.getElementById('override-duration-mode');
+        const endCol = document.getElementById('override-end-col');
+        const typeCol = document.getElementById('override-type-col');
+        const startLabel = document.getElementById('override-start-label');
+        const endInput = document.getElementById('override-end-date');
+        const submitBtn = document.getElementById('override-submit-btn');
+
+        modeInput.value = mode;
+        const isRange = mode !== 'single';
+
+        document.querySelectorAll('[data-duration-btn]').forEach(btn => {
+            const active = btn.dataset.durationBtn === mode;
+            btn.classList.toggle('bg-indigo-600', active);
+            btn.classList.toggle('border-indigo-600', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('bg-slate-50', !active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('text-slate-600', !active);
+        });
+
+        endCol.classList.toggle('hidden', !isRange);
+        typeCol.classList.toggle('sm:col-span-2', isRange);
+        startLabel.textContent = isRange ? 'Mulai Tanggal' : 'Tanggal';
+        endInput.required = isRange;
+        if (submitBtn) {
+            submitBtn.textContent = isRange ? 'Simpan Override Rentang' : 'Simpan Override Tanggal';
+        }
+
+        syncOverrideEndDate();
+    }
+
+    function syncOverrideEndDate() {
+        const mode = document.getElementById('override-duration-mode').value;
+        const startInput = document.getElementById('override-start-date');
+        const endInput = document.getElementById('override-end-date');
+        const startDate = parseLocalDate(startInput.value);
+
+        if (!startDate) return;
+
+        endInput.min = startInput.value;
+
+        if (mode === 'single') {
+            endInput.value = startInput.value;
+        } else if (mode === '7_days') {
+            const end = new Date(startDate);
+            end.setDate(end.getDate() + 6);
+            endInput.value = formatLocalDate(end);
+        } else if (mode === '1_month') {
+            const end = addMonthNoOverflow(startDate);
+            end.setDate(end.getDate() - 1);
+            endInput.value = formatLocalDate(end);
+        } else if (mode === 'custom') {
+            const currentEnd = parseLocalDate(endInput.value);
+            if (!currentEnd || currentEnd < startDate) {
+                endInput.value = startInput.value;
+            }
+        }
+
+        updateOverrideRangeSummary();
+    }
+
+    function updateOverrideRangeSummary() {
+        const mode = document.getElementById('override-duration-mode').value;
+        const summary = document.getElementById('override-range-summary');
+        if (mode === 'single') {
+            summary.classList.add('hidden');
+            return;
+        }
+
+        const startDate = parseLocalDate(document.getElementById('override-start-date').value);
+        const endDate = parseLocalDate(document.getElementById('override-end-date').value);
+        if (!startDate || !endDate || endDate < startDate) {
+            summary.classList.add('hidden');
+            return;
+        }
+
+        const msPerDay = 24 * 60 * 60 * 1000;
+        const totalDays = Math.round((endDate - startDate) / msPerDay) + 1;
+        summary.textContent = `Total: ${totalDays} hari (${formatIndoShortDate(startDate)} – ${formatIndoShortDate(endDate)})`;
+        summary.classList.remove('hidden');
+    }
+
     function toggleOverrideFields() {
         const type = document.getElementById('override-type-select').value;
         const scope = document.getElementById('override-scope-select').value;
@@ -923,5 +1079,11 @@
             document.getElementById('override-custom-hours-box').classList.toggle('hidden', !customHoursCheck.checked);
         }
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const initialMode = document.getElementById('override-duration-mode')?.value || 'single';
+        setOverrideDuration(initialMode);
+        toggleOverrideFields();
+    });
 </script>
 @endsection

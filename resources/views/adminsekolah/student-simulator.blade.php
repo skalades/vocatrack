@@ -41,7 +41,7 @@
             <span id="sim-feedback-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
             <span id="sim-feedback-text" class="truncate"></span>
         </div>
-        <button type="button" onclick="document.getElementById('sim-feedback-toast').classList.add('hidden')"
+        <button type="button" aria-label="Tutup notifikasi" onclick="document.getElementById('sim-feedback-toast').classList.add('hidden')"
                 class="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0">✕</button>
     </div>
 
@@ -265,7 +265,7 @@
 
                     <button type="button" onclick="triggerPhoneQuotePreview('pre_checkout')"
                             class="p-3 rounded-2xl bg-[#FFFDF6] hover:bg-[#FFF6DF] border border-[#F3D28B] text-left transition-all cursor-pointer group">
-                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-amber-950">
                             3 · Cegatan Pra-Pulang
                         </span>
                         <span class="block text-xs font-extrabold text-slate-900 mt-1.5">

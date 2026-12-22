@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\ClassPromotionService;
+use App\Services\LearningObjectiveService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -65,7 +66,7 @@ class AcademicController extends BaseAdminSekolahController
             'default_pkl_duration_months' => ['nullable', 'integer', 'min:1', 'max:24'],
             'head_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->select('id'))),
             ],
         ], [
             'code.unique' => 'Kode jurusan ini sudah digunakan.',
@@ -96,69 +97,48 @@ class AcademicController extends BaseAdminSekolahController
         return back()->with('success', 'Jurusan berhasil dihapus.');
     }
 
-    public function storeMajorCompetency(Request $request, Major $major)
+    public function storeMajorCompetency(Request $request, Major $major, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         abort_if($major->school_id !== $schoolId, 403);
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30'],
-            'title' => ['required', 'string', 'max:255'],
-            'element_name' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
-            'target_hours' => ['nullable', 'integer', 'min:0'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $validated = $request->validate($learningObjectiveService->validationRules());
 
-        LearningObjective::create([
-            'school_id' => $schoolId,
-            'major_id' => $major->id,
-            'code' => strtoupper($validated['code']),
-            'title' => $validated['title'],
-            'element_name' => $validated['element_name'] ?? 'Keterampilan Teknis Kejuruan',
-            'description' => $validated['description'] ?? null,
-            'target_hours' => $validated['target_hours'] ?? 0,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $learningObjectiveService->createForMajor(
+            $schoolId,
+            $major,
+            $validated,
+            $request->boolean('is_active', true)
+        );
 
         return back()->with('success', 'Capaian Pembelajaran (CP) berhasil ditambahkan ke jurusan '.$major->code.'.');
     }
 
-    public function updateMajorCompetency(Request $request, LearningObjective $learningObjective)
+    public function updateMajorCompetency(Request $request, LearningObjective $learningObjective, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         abort_if($learningObjective->school_id !== $schoolId, 403);
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30'],
-            'title' => ['required', 'string', 'max:255'],
-            'element_name' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
-            'target_hours' => ['nullable', 'integer', 'min:0'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validate(array_merge(
+            $learningObjectiveService->validationRules(),
+            ['is_active' => ['nullable', 'boolean']]
+        ));
 
-        $learningObjective->update([
-            'code' => strtoupper($validated['code']),
-            'title' => $validated['title'],
-            'element_name' => $validated['element_name'] ?? 'Keterampilan Teknis Kejuruan',
-            'description' => $validated['description'] ?? null,
-            'target_hours' => $validated['target_hours'] ?? 0,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $learningObjective->is_active,
-        ]);
+        $learningObjectiveService->update(
+            $learningObjective,
+            $validated,
+            $request->has('is_active') ? $request->boolean('is_active') : null
+        );
 
         return back()->with('success', 'Data Capaian Pembelajaran berhasil diperbarui.');
     }
 
-    public function destroyMajorCompetency(LearningObjective $learningObjective)
+    public function destroyMajorCompetency(LearningObjective $learningObjective, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         abort_if($learningObjective->school_id !== $schoolId, 403);
 
-        $learningObjective->delete();
+        $learningObjectiveService->delete($learningObjective);
 
         return back()->with('success', 'Capaian Pembelajaran berhasil dihapus.');
     }
@@ -193,7 +173,7 @@ class AcademicController extends BaseAdminSekolahController
             'major_id' => ['required', Rule::exists('majors', 'id')->where('school_id', $schoolId)],
             'homeroom_teacher_id' => [
                 'nullable',
-                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->select('id'))),
             ],
             'name' => [
                 'required', 'string', 'max:50',

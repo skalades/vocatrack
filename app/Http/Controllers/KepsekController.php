@@ -15,9 +15,12 @@ use App\Models\StudentPkl;
 use App\Models\SupervisionVisit;
 use App\Services\AnnouncementService;
 use App\Services\StudentScheduleService;
+use App\Support\CsvSanitizer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class KepsekController extends Controller
 {
@@ -32,7 +35,10 @@ class KepsekController extends Controller
         $todayStr = Carbon::today()->toDateString();
 
         $allMajors = Major::where('school_id', $schoolId)
-            ->withCount(['classes', 'students'])
+            ->withCount([
+                'classes',
+                'students' => fn ($q) => $q->where('students.nis', 'not like', 'SIM-PKL-%'),
+            ])
             ->orderBy('name')
             ->get();
 
@@ -48,8 +54,9 @@ class KepsekController extends Controller
             ? (int) $request->get('period_id')
             : null;
 
-        // Scope penempatan PKL berdasarkan filter jurusan & periode
+        // Scope penempatan PKL berdasarkan filter jurusan & periode (eksklusif dari siswa sandbox simulator)
         $spklScopeQuery = StudentPkl::where('school_id', $schoolId)
+            ->whereHas('student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->when($selectedMajorId, fn ($q) => $q->whereHas('student.class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
             ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId));
 
@@ -57,7 +64,8 @@ class KepsekController extends Controller
         $activeSpklIds = (clone $spklScopeQuery)->where('status', 'active')->pluck('id');
 
         $totalActivePkl = $activeSpklIds->count();
-        $totalStudents = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+        $totalStudents = Student::where('nis', 'not like', 'SIM-PKL-%')
+            ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->when($selectedMajorId, fn ($q) => $q->whereHas('class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
             ->count();
 
@@ -66,6 +74,7 @@ class KepsekController extends Controller
 
         // 1. Statistik Kehadiran Agregat & Hari Ini (Real-Time Pulse)
         $scopedAttendancesQuery = Attendance::where('school_id', $schoolId)
+            ->whereHas('studentPkl.student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
 
         $totalAttendances = (clone $scopedAttendancesQuery)->count();
@@ -109,6 +118,7 @@ class KepsekController extends Controller
 
         // 2. Jurnal & Penilaian
         $scopedJournalsQuery = Journal::where('school_id', $schoolId)
+            ->whereHas('studentPkl.student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
 
         $totalJournals = (clone $scopedJournalsQuery)->count();
@@ -118,6 +128,7 @@ class KepsekController extends Controller
 
         $assessmentsQuery = Assessment::where('school_id', $schoolId)
             ->whereNotNull('final_score')
+            ->whereHas('studentPkl.student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
         $gradedCount = (clone $assessmentsQuery)->count();
         $averageFinalScore = $gradedCount > 0 ? round((float) (clone $assessmentsQuery)->avg('final_score'), 1) : null;
@@ -182,6 +193,7 @@ class KepsekController extends Controller
 
         // 6. Laporan Kendala & SOS Aktif / Terbaru
         $incidentsBase = IncidentReport::where('school_id', $schoolId)
+            ->whereHas('studentPkl.student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->when($selectedMajorId || $selectedPeriodId, fn ($q) => $q->whereIn('student_pkl_id', $scopedSpklIds->isEmpty() ? [-1] : $scopedSpklIds));
         $openIncidentsCount = (clone $incidentsBase)->whereIn('status', ['submitted', 'in_progress'])->count();
         $recentIncidents = (clone $incidentsBase)
@@ -191,35 +203,72 @@ class KepsekController extends Controller
             ->take(4)
             ->get();
 
-        // 7. Analitik Perbandingan Per Jurusan
-        $majorAnalytics = $allMajors->map(function (Major $major) use ($schoolId, $selectedPeriodId) {
-            $majorSpklIds = StudentPkl::where('school_id', $schoolId)
-                ->whereHas('student.class', fn ($q) => $q->where('major_id', $major->id))
-                ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
-                ->pluck('id');
+        // 7. Analitik Perbandingan Per Jurusan (pre-agregasi SQL untuk menghindari query N+1 per jurusan)
+        $majorActiveCounts = DB::table('student_pkl')
+            ->join('students', 'student_pkl.student_id', '=', 'students.id')
+            ->join('classes', 'students.class_id', '=', 'classes.id')
+            ->where('student_pkl.school_id', $schoolId)
+            ->where('student_pkl.status', 'active')
+            ->where('students.nis', 'not like', 'SIM-PKL-%')
+            ->when($selectedPeriodId, fn ($q) => $q->where('student_pkl.pkl_period_id', $selectedPeriodId))
+            ->selectRaw('classes.major_id, COUNT(*) as total')
+            ->groupBy('classes.major_id')
+            ->pluck('total', 'major_id');
 
-            $activeCount = StudentPkl::where('school_id', $schoolId)
-                ->where('status', 'active')
-                ->whereHas('student.class', fn ($q) => $q->where('major_id', $major->id))
-                ->when($selectedPeriodId, fn ($q) => $q->where('pkl_period_id', $selectedPeriodId))
-                ->count();
+        $presentList = implode("','", Attendance::PRESENT_STATUSES);
+        $majorAttendanceStats = DB::table('attendances')
+            ->join('student_pkl', 'attendances.student_pkl_id', '=', 'student_pkl.id')
+            ->join('students', 'student_pkl.student_id', '=', 'students.id')
+            ->join('classes', 'students.class_id', '=', 'classes.id')
+            ->where('student_pkl.school_id', $schoolId)
+            ->where('students.nis', 'not like', 'SIM-PKL-%')
+            ->when($selectedPeriodId, fn ($q) => $q->where('student_pkl.pkl_period_id', $selectedPeriodId))
+            ->selectRaw("classes.major_id, COUNT(*) as att_total, SUM(CASE WHEN attendances.status IN ('{$presentList}') THEN 1 ELSE 0 END) as att_present, SUM(CASE WHEN attendances.status = 'alfa' THEN 1 ELSE 0 END) as alfa_count")
+            ->groupBy('classes.major_id')
+            ->get()
+            ->keyBy('major_id');
 
-            $attTotal = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->count();
-            $attPresent = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->whereIn('status', Attendance::PRESENT_STATUSES)->count();
-            $alfaCount = $majorSpklIds->isEmpty() ? 0 : Attendance::whereIn('student_pkl_id', $majorSpklIds)->where('status', 'alfa')->count();
+        $majorJournalStats = DB::table('journals')
+            ->join('student_pkl', 'journals.student_pkl_id', '=', 'student_pkl.id')
+            ->join('students', 'student_pkl.student_id', '=', 'students.id')
+            ->join('classes', 'students.class_id', '=', 'classes.id')
+            ->where('student_pkl.school_id', $schoolId)
+            ->where('students.nis', 'not like', 'SIM-PKL-%')
+            ->when($selectedPeriodId, fn ($q) => $q->where('student_pkl.pkl_period_id', $selectedPeriodId))
+            ->selectRaw("classes.major_id, COUNT(*) as j_total, SUM(CASE WHEN journals.status = 'approved' THEN 1 ELSE 0 END) as j_approved")
+            ->groupBy('classes.major_id')
+            ->get()
+            ->keyBy('major_id');
 
-            $jTotal = $majorSpklIds->isEmpty() ? 0 : Journal::whereIn('student_pkl_id', $majorSpklIds)->count();
-            $jApproved = $majorSpklIds->isEmpty() ? 0 : Journal::whereIn('student_pkl_id', $majorSpklIds)->where('status', 'approved')->count();
+        $majorAssessmentAvg = DB::table('assessments')
+            ->join('student_pkl', 'assessments.student_pkl_id', '=', 'student_pkl.id')
+            ->join('students', 'student_pkl.student_id', '=', 'students.id')
+            ->join('classes', 'students.class_id', '=', 'classes.id')
+            ->where('student_pkl.school_id', $schoolId)
+            ->where('students.nis', 'not like', 'SIM-PKL-%')
+            ->whereNotNull('assessments.final_score')
+            ->when($selectedPeriodId, fn ($q) => $q->where('student_pkl.pkl_period_id', $selectedPeriodId))
+            ->selectRaw('classes.major_id, AVG(assessments.final_score) as avg_score')
+            ->groupBy('classes.major_id')
+            ->pluck('avg_score', 'major_id');
 
-            $avgScore = $majorSpklIds->isEmpty()
-                ? null
-                : Assessment::whereIn('student_pkl_id', $majorSpklIds)->whereNotNull('final_score')->avg('final_score');
+        $majorAnalytics = $allMajors->map(function (Major $major) use ($majorActiveCounts, $majorAttendanceStats, $majorJournalStats, $majorAssessmentAvg) {
+            $attRow = $majorAttendanceStats->get($major->id);
+            $attTotal = (int) ($attRow->att_total ?? 0);
+            $attPresent = (int) ($attRow->att_present ?? 0);
+            $alfaCount = (int) ($attRow->alfa_count ?? 0);
+
+            $jRow = $majorJournalStats->get($major->id);
+            $jTotal = (int) ($jRow->j_total ?? 0);
+            $jApproved = (int) ($jRow->j_approved ?? 0);
+
+            $avgScore = $majorAssessmentAvg->get($major->id);
 
             return [
                 'major' => $major,
                 'classes_count' => $major->classes_count,
                 'students_count' => $major->students_count,
-                'active_pkl_count' => $activeCount,
+                'active_pkl_count' => (int) ($majorActiveCounts->get($major->id) ?? 0),
                 'attendance_rate' => $attTotal > 0 ? round(($attPresent / $attTotal) * 100, 1) : null,
                 'journal_rate' => $jTotal > 0 ? round(($jApproved / $jTotal) * 100, 1) : null,
                 'alfa_count' => $alfaCount,
@@ -231,6 +280,7 @@ class KepsekController extends Controller
         $topCompanies = Company::where('school_id', $schoolId)
             ->withCount([
                 'studentPkls as active_students_count' => fn ($q) => $q->where('status', 'active')
+                    ->whereHas('student', fn ($sq) => $sq->where('nis', 'not like', 'SIM-PKL-%'))
                     ->when($selectedMajorId, fn ($mq) => $mq->whereHas('student.class', fn ($cq) => $cq->where('major_id', $selectedMajorId)))
                     ->when($selectedPeriodId, fn ($pq) => $pq->where('pkl_period_id', $selectedPeriodId)),
             ])
@@ -294,7 +344,8 @@ class KepsekController extends Controller
         $status = $request->get('status', 'all');
         $risk = $request->get('risk', 'all');
 
-        $query = Student::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
+        $query = Student::where('nis', 'not like', 'SIM-PKL-%')
+            ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with([
                 'user.profile',
                 'class.major',
@@ -420,9 +471,11 @@ class KepsekController extends Controller
         $daysInMonth = $rekap['daysInMonth'];
         $rows = $rekap['rows'];
 
+        $safeClassName = Str::slug($schoolClass->name, '_');
+        $safeMonth = preg_replace('/[^0-9A-Za-z_-]/', '', (string) $month);
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=Rekap_Presensi_{$schoolClass->name}_{$month}.csv",
+            'Content-Disposition' => "attachment; filename=\"Rekap_Presensi_{$safeClassName}_{$safeMonth}.csv\"",
         ];
 
         $callback = function () use ($rows, $daysInMonth) {
@@ -460,7 +513,7 @@ class KepsekController extends Controller
                 $row[] = $item['scheduled_days'];
                 $row[] = $item['attendance_rate'] !== null ? ($item['attendance_rate'].'%') : '-';
 
-                fputcsv($file, $row);
+                fputcsv($file, CsvSanitizer::escapeRow($row));
             }
 
             fclose($file);
@@ -482,7 +535,7 @@ class KepsekController extends Controller
 
         $studentPkls = $classId
             ? StudentPkl::where('school_id', $schoolId)
-                ->whereHas('student', fn ($q) => $q->where('class_id', $classId))
+                ->whereHas('student', fn ($q) => $q->where('class_id', $classId)->where('nis', 'not like', 'SIM-PKL-%'))
                 ->with([
                     'student.user',
                     'company',

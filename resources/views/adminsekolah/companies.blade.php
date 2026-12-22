@@ -459,7 +459,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Mitra DU/DI Baru</h3>
                 <p class="text-xs text-slate-500 font-medium">Lengkapi profil industri, jurusan kejuruan terkait, dan akun mentor</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-add-company').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-add-company').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -660,7 +660,7 @@
                 </div>
                 <p class="text-xs text-slate-500 font-medium mt-0.5">Kelola profil industri, pantau siswa PKL aktif, guru pembimbing, dan mentor lapangan</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-company').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-company').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -1034,7 +1034,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Jadwal &amp; Pembimbing Siswa</h3>
                 <p id="single-reassign-student-name" class="text-xs text-slate-500 font-medium mt-0.5">Nama Siswa</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-single-reassign').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-single-reassign').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -1108,7 +1108,7 @@
                 <h3 id="batch-reassign-modal-title" class="text-base font-extrabold text-slate-900 tracking-tight">Ganti Pembimbing Massal</h3>
                 <p id="batch-reassign-company-name" class="text-xs text-slate-500 font-medium mt-0.5">Nama Perusahaan</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-batch-reassign').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-batch-reassign').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -1183,7 +1183,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Data Mentor DU/DI</h3>
                 <p class="text-xs text-slate-500 font-medium mt-0.5">Perbarui informasi profil dan akun login mentor industri</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-supervisor').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-supervisor').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -1245,7 +1245,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Hapus Akun Mentor DU/DI</h3>
                 <p id="remove-sup-title-name" class="text-xs text-rose-600 font-bold mt-0.5">Nama Mentor</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-remove-supervisor').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-remove-supervisor').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

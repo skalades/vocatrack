@@ -6,13 +6,13 @@
 <html lang="id" data-school-theme="{{ $parentTheme['key'] }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="{{ $parentTheme['meta_color'] }}">
     <title>
         @if($status === 'active' && isset($student))
-            Monitoring PKL: {{ $student->user->name }} — VokaTrack
+            Monitoring PKL: {{ $student->user->name }} — {{ $systemName ?? 'VokaTrack' }}
         @else
-            Portal Monitoring Orang Tua — VokaTrack
+            Portal Monitoring Orang Tua — {{ $systemName ?? 'VokaTrack' }}
         @endif
     </title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -30,9 +30,9 @@
     <header class="bg-[#0B2B25] text-white border-b border-white/10 sticky top-0 z-30 shadow-xs">
         <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <x-school-logo-badge size="sm" :school-id="$parentSchoolId" fallback="V" />
+                <x-school-logo-badge size="sm" :school-id="$parentSchoolId" :fallback="strtoupper(mb_substr($systemName ?? 'V', 0, 1))" />
                 <div>
-                    <span class="text-sm font-space font-bold tracking-tight text-white block">VokaTrack</span>
+                    <span class="text-sm font-space font-bold tracking-tight text-white block">{{ $systemName ?? 'VokaTrack' }}</span>
                     <span class="text-[10px] font-bold text-[#A9C2B9] block -mt-1 tracking-wider uppercase">Portal Monitoring Orang Tua</span>
                 </div>
             </div>
@@ -81,7 +81,7 @@
                         <span>Petunjuk untuk Orang Tua / Wali:</span>
                     </div>
                     <p class="leading-relaxed text-[#5A6B65] pl-6">
-                        Silakan hubungi putra/putri Anda dan minta mereka membuka menu <strong>Profil &raquo; Bagikan Link Orang Tua</strong> di aplikasi VokaTrack mereka untuk mengirimkan link terbaru via WhatsApp.
+                        Silakan hubungi putra/putri Anda dan minta mereka membuka menu <strong>Profil &raquo; Bagikan Link Orang Tua</strong> di aplikasi {{ $systemName ?? 'VokaTrack' }} mereka untuk mengirimkan link terbaru via WhatsApp.
                     </p>
                 </div>
             </div>
@@ -343,7 +343,7 @@
                 Halaman ini diformulasikan untuk memudahkan orang tua memantau kedisiplinan dan keselamatan siswa selama PKL tanpa perlu mengingat akun atau kata sandi.
             </p>
             <div class="text-[10px] font-bold text-[#0B2B25] pt-1">
-                VokaTrack &bull; Sistem Monitoring PKL Vokasi Terintegrasi
+                {{ $systemName ?? 'VokaTrack' }} &bull; Sistem Monitoring PKL Vokasi Terintegrasi
             </div>
         </div>
 

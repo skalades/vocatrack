@@ -18,6 +18,7 @@ use App\Models\StudentPkl;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\SecureFileService;
+use App\Services\StudentDetailService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -506,7 +507,7 @@ class StudentDetailAndKepsekPortalTest extends TestCase
             ]);
 
             // 1 hari izin disetujui tanpa baris Attendance DB (2026-12-14)
-            \App\Models\AttendanceRequest::create([
+            AttendanceRequest::create([
                 'school_id' => $this->school->id,
                 'student_pkl_id' => $this->spklA->id,
                 'type' => 'izin',
@@ -518,7 +519,7 @@ class StudentDetailAndKepsekPortalTest extends TestCase
                 'reviewed_at' => now(),
             ]);
 
-            $detail = app(\App\Services\StudentDetailService::class)->buildDetailData($this->studentA);
+            $detail = app(StudentDetailService::class)->buildDetailData($this->studentA);
 
             $this->assertSame(11, $detail['attendanceStats']['scheduled_days']);
             $this->assertSame(10, $detail['attendanceStats']['alfa']);

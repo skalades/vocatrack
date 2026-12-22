@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 class SystemHealthController extends Controller
 {
@@ -84,7 +85,9 @@ class SystemHealthController extends Controller
 
             return back()->with('success', "Pekerjaan antrean #{$id} berhasil dimasukkan ulang ke antrean.");
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal me-retry job: '.$e->getMessage());
+            Log::error("Gagal me-retry job #{$id}: ".$e->getMessage(), ['exception' => $e]);
+
+            return back()->with('error', 'Gagal me-retry job antrean. Periksa log server untuk detailnya.');
         }
     }
 
@@ -126,7 +129,9 @@ class SystemHealthController extends Controller
 
             return back()->with('success', "Cache sistem ({$type}) berhasil dibersihkan.");
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal membersihkan cache: '.$e->getMessage());
+            Log::error("Gagal membersihkan cache ({$type}): ".$e->getMessage(), ['exception' => $e]);
+
+            return back()->with('error', 'Gagal membersihkan cache sistem. Periksa log server untuk detailnya.');
         }
     }
 

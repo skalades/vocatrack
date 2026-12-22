@@ -197,9 +197,19 @@ class SupervisorController extends Controller
                 'student.user',
                 'student.class.major',
                 'company',
-                'journals' => fn ($q) => $q->orderBy('date', 'desc')->with(['photos', 'approvals.approver']),
+                'journals' => fn ($q) => $q->orderBy('date', 'desc')->with(['photos', 'approvals.approver', 'learningObjectives']),
+            ])
+            ->withCount([
+                'journals',
+                'journals as pending_dudi_journals_count' => fn ($q) => $q->where('status', 'submitted'),
+                'journals as approved_level1_journals_count' => fn ($q) => $q->whereIn('status', ['review_guru', 'approved']),
             ])
             ->get();
+
+        $studentPkls->each(function (StudentPkl $sp): void {
+            $sp->journals->each->setRelation('studentPkl', $sp);
+        });
+
         $spklIds = $studentPkls->pluck('id');
 
         $query = Journal::whereIn('student_pkl_id', $spklIds)

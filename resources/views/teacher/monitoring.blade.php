@@ -46,13 +46,16 @@
                             <span class="text-slate-600">{{ $req->email }}</span>
                             <span class="text-slate-400 text-[10px] ml-2">Diajukan: {{ $req->created_at->diffForHumans() }}</span>
                         </div>
-                        <form method="POST" action="{{ route('guru.students.reset-password', $req->student) }}" class="inline" onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini sekarang?');">
-                            @csrf
-                            <input type="hidden" name="new_password" value="">
-                            <button type="submit" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-sm cursor-pointer">
-                                Reset Kata Sandi Sekarang
-                            </button>
-                        </form>
+                        <button type="button"
+                                onclick="openResetPasswordModal({{ json_encode([
+                                    'name' => $req->student->user?->name ?? 'Siswa',
+                                    'email' => $req->student->user?->email ?? $req->email ?? '',
+                                    'reset_url' => route('guru.students.reset-password', $req->student),
+                                    'skip_prompt' => (bool) ($req->student->user?->skip_default_password_prompt ?? false),
+                                ]) }})"
+                                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-sm cursor-pointer">
+                            Reset Kata Sandi Sekarang
+                        </button>
                     </div>
                 @endforeach
             </div>
@@ -430,11 +433,17 @@
                             <td class="py-3 px-4 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-1">
                                     @if(in_array($a->studentPkl->status, ['assigned', 'active'], true))
-                                        <form method="POST" action="{{ route('guru.students.reset-password', $a->studentPkl->student) }}" class="inline" onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini? Siswa wajib menggantinya saat login berikutnya.');">
-                                            @csrf
-                                            <input type="hidden" name="new_password" value="">
-                                            <button type="submit" class="py-1 px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10.5px] cursor-pointer whitespace-nowrap" title="Reset kata sandi siswa">Reset</button>
-                                        </form>
+                                        <button type="button"
+                                                onclick="openResetPasswordModal({{ json_encode([
+                                                    'name' => $a->studentPkl->student->user?->name ?? 'Siswa',
+                                                    'email' => $a->studentPkl->student->user?->email ?? '',
+                                                    'reset_url' => route('guru.students.reset-password', $a->studentPkl->student),
+                                                    'skip_prompt' => (bool) ($a->studentPkl->student->user?->skip_default_password_prompt ?? false),
+                                                ]) }})"
+                                                class="py-1 px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10.5px] cursor-pointer whitespace-nowrap"
+                                                title="Reset kata sandi siswa">
+                                            Reset
+                                        </button>
                                     @endif
                                     @if($a->canOverrideCheckin())
                                         <button type="button"
@@ -531,4 +540,6 @@
 
 </div>
 @endif
+
+<x-admin.reset-password-modals entity-label="Siswa" />
 @endsection

@@ -48,6 +48,8 @@
     </style>
 </head>
 <body data-app="{{ $appKey }}"
+      data-is-simulated="{{ (session('admin_student_simulator.active') || session()->has('impersonator_id')) ? '1' : '0' }}"
+      data-app-timezone="{{ config('app.timezone') }}"
       @if($adminViewMode)
           data-admin-view="{{ $adminViewMode }}"
       @endif
@@ -207,8 +209,8 @@
 
             <!-- Global Maintenance / Platform Broadcast Alert -->
             @php
-                $isMaintenanceNoticeActive = (bool) \App\Models\PlatformSetting::get('maintenance_active', false);
-                $maintenanceNoticeText = \App\Models\PlatformSetting::get('maintenance_notice', '');
+                $isMaintenanceNoticeActive = $isMaintenanceNoticeActive ?? (bool) \App\Models\PlatformSetting::get('maintenance_active', false);
+                $maintenanceNoticeText = $maintenanceNoticeText ?? \App\Models\PlatformSetting::get('maintenance_notice', '');
             @endphp
             @if($isMaintenanceNoticeActive && !empty($maintenanceNoticeText))
                 <div class="bg-indigo-950 text-indigo-100 px-4 sm:px-6 py-2.5 text-xs font-semibold flex items-center justify-between border-b border-indigo-800 shadow-sm">
@@ -377,9 +379,7 @@
                 <div class="max-w-[1600px] mx-auto w-full flex-1 flex flex-col">
                     <!-- Global Platform Announcements / Broadcasts -->
                     @php
-                        $activeBroadcasts = \Illuminate\Support\Facades\Schema::hasTable('platform_announcements')
-                            ? \App\Models\PlatformAnnouncement::active()->forRole(auth()->user()?->role)->get()
-                            : collect();
+                        $activeBroadcasts = $activePlatformAnnouncements ?? collect();
                     @endphp
                     @foreach($activeBroadcasts as $bc)
                         <div id="broadcast-banner-{{ $bc->id }}" class="mb-5 p-4 rounded-2xl border flex items-start justify-between gap-3 shadow-xs transition-all {{ $bc->type === 'emergency' ? 'bg-rose-50 border-rose-200 text-rose-900' : ($bc->type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-900' : ($bc->type === 'update' ? 'bg-indigo-50 border-indigo-200 text-indigo-900' : 'bg-blue-50 border-blue-200 text-blue-900')) }}">
@@ -469,15 +469,26 @@
 
         // Global Synchronized Live Clock Updater for All Pages
         function updateGlobalLiveClocks() {
+            const tz = document.body?.dataset?.appTimezone || 'Asia/Jakarta';
             const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const seconds = String(now.getSeconds()).padStart(2, '0');
-            const timeStr = `${hours}:${minutes}:${seconds} WIB`;
+            const timeParts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: tz,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+            }).formatToParts(now);
+            const getPart = (type) => timeParts.find((p) => p.type === type)?.value || '00';
+            const tzSuffix = tz === 'Asia/Makassar' ? 'WITA' : (tz === 'Asia/Jayapura' ? 'WIT' : 'WIB');
+            const timeStr = `${getPart('hour')}:${getPart('minute')}:${getPart('second')} ${tzSuffix}`;
 
-            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+            const dateStr = new Intl.DateTimeFormat('id-ID', {
+                timeZone: tz,
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+            }).format(now);
 
             document.querySelectorAll('.live-clock-time, #banner-live-clock').forEach(el => el.textContent = timeStr);
             document.querySelectorAll('.live-clock-date, #banner-live-date').forEach(el => el.textContent = dateStr);
@@ -531,6 +542,8 @@
 
                 const trigger = document.createElement('button');
                 trigger.type = 'button';
+                trigger.setAttribute('aria-haspopup', 'listbox');
+                trigger.setAttribute('aria-expanded', 'false');
                 trigger.className = `w-full text-xs font-semibold px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white focus:bg-white focus:outline-none focus:ring-2 ${focusRing} transition-all`;
 
                 const labelSpan = document.createElement('span');
@@ -564,6 +577,7 @@
                 searchWrap.appendChild(searchInner);
 
                 const listEl = document.createElement('div');
+                listEl.setAttribute('role', 'listbox');
                 listEl.className = 'max-h-56 overflow-y-auto py-1 divide-y divide-slate-50';
 
                 panel.appendChild(searchWrap);
@@ -617,7 +631,7 @@
                                 e.stopPropagation();
                                 protoDesc.set.call(select, opt.value);
                                 syncLabel();
-                                panel.classList.add('hidden');
+                                closePanel();
                                 select.dispatchEvent(new Event('change', { bubbles: true }));
                             });
                         }
@@ -628,16 +642,19 @@
 
                 function closePanel() {
                     panel.classList.add('hidden');
+                    trigger.setAttribute('aria-expanded', 'false');
                 }
 
                 trigger.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const willOpen = panel.classList.contains('hidden');
                     document.querySelectorAll('[data-searchable-panel]').forEach(p => p.classList.add('hidden'));
+                    document.querySelectorAll('[data-searchable-wrapper] > button[aria-haspopup="listbox"]').forEach(t => t.setAttribute('aria-expanded', 'false'));
                     if (willOpen) {
                         searchInput.value = '';
                         renderList('');
                         panel.classList.remove('hidden');
+                        trigger.setAttribute('aria-expanded', 'true');
                         setTimeout(() => searchInput.focus(), 10);
                     }
                 });
@@ -738,6 +755,7 @@
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('[data-searchable-wrapper]')) {
                     document.querySelectorAll('[data-searchable-panel]').forEach(p => p.classList.add('hidden'));
+                    document.querySelectorAll('[data-searchable-wrapper] > button[aria-haspopup="listbox"]').forEach(t => t.setAttribute('aria-expanded', 'false'));
                 }
             });
 
@@ -750,6 +768,7 @@
     @if($role === 'guru-pembimbing')
         <x-teacher.profile-modal />
     @endif
+    <x-student.app-dialog />
 
     @stack('scripts')
 </body>

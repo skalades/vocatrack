@@ -718,7 +718,7 @@
                     <span>Profil Lengkap</span>
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                 </a>
-                <button type="button" onclick="document.getElementById('modal-detail-escalation').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
+                <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-detail-escalation').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -1109,6 +1109,10 @@
             detailAttendanceLayerGroup.clearLayers();
         }
 
+        const escMon = (v) => window.vtEscapeHtml
+            ? window.vtEscapeHtml(v)
+            : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
         const bounds = [[sLat, sLng]];
         const studentMarker = L.circleMarker([sLat, sLng], {
             radius: 8,
@@ -1116,7 +1120,7 @@
             weight: 2,
             fillColor: '#4f46e5',
             fillOpacity: 1
-        }).bindPopup('<b>' + (row.student_name || 'Siswa') + '</b><br>Masuk: ' + (row.checkin_time || '-') + ' WIB');
+        }).bindPopup('<b>' + escMon(row.student_name || 'Siswa') + '</b><br>Masuk: ' + escMon(row.checkin_time || '-') + ' WIB');
         detailAttendanceLayerGroup.addLayer(studentMarker);
 
         const cLat = (row.company_lat !== null && row.company_lat !== undefined) ? parseFloat(row.company_lat) : null;
@@ -1133,7 +1137,7 @@
                 weight: 2,
                 fillColor: '#059669',
                 fillOpacity: 1
-            }).bindPopup('<b>' + (row.company_name || 'DU/DI') + '</b><br>Radius: ' + radius + ' m').addTo(detailAttendanceLayerGroup);
+            }).bindPopup('<b>' + escMon(row.company_name || 'DU/DI') + '</b><br>Radius: ' + radius + ' m').addTo(detailAttendanceLayerGroup);
 
             L.circle([cLat, cLng], {
                 radius: radius,

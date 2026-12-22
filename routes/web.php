@@ -18,11 +18,9 @@ use App\Http\Controllers\AdminSekolah\StudentController as AdminSekolahStudentCo
 use App\Http\Controllers\AdminSekolah\StudentSimulatorController as AdminSekolahStudentSimulatorController;
 use App\Http\Controllers\AdminSekolah\SupervisionController as AdminSekolahSupervisionController;
 use App\Http\Controllers\AdminSekolah\TeacherController as AdminSekolahTeacherController;
-use App\Http\Controllers\AdminSekolahController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateVerificationController;
-use App\Http\Controllers\CompanyScheduleController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\Kajur\ComplianceAnalyticsController as KajurComplianceAnalyticsController;
 use App\Http\Controllers\KajurController;
@@ -53,20 +51,25 @@ use App\Http\Controllers\SuperAdmin\WhatsAppGatewayController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\WaliKelasController;
-use App\Models\PlatformSetting;
+use App\Services\PwaManifestService;
+use App\Services\SchoolThemeService;
 use App\Services\SecureFileService;
 use Illuminate\Support\Facades\Route;
+
+$registerCompanyScheduleRoutes = require __DIR__.'/company_schedule.php';
 
 // Guest Routes
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 // PWA Web Manifests (Siswa & Guru — di-generate saat pengaturan berubah)
 $servePwaManifest = function (string $filename) {
-    $path = public_path($filename);
-    if (! file_exists($path)) {
-        PlatformSetting::syncPwaManifest();
+    $manifest = app(PwaManifestService::class)->getManifest($filename);
+    if (empty($manifest)) {
+        $path = public_path($filename);
+        if (file_exists($path)) {
+            $manifest = json_decode(@file_get_contents($path), true) ?: [];
+        }
     }
-    $manifest = json_decode(@file_get_contents($path), true) ?: [];
 
     $headers = [
         'Content-Type' => 'application/manifest+json; charset=utf-8',
@@ -74,7 +77,7 @@ $servePwaManifest = function (string $filename) {
     ];
 
     if (auth()->check()) {
-        $schoolTheme = app(\App\Services\SchoolThemeService::class)->resolveForUser(auth()->user());
+        $schoolTheme = app(SchoolThemeService::class)->resolveForUser(auth()->user());
         $manifest['theme_color'] = $schoolTheme['meta_color'] ?? ($manifest['theme_color'] ?? '#0B2B25');
         $manifest['background_color'] = $schoolTheme['background_color'] ?? ($manifest['background_color'] ?? '#F1F4EC');
         $headers['Cache-Control'] = 'private, max-age=300';
@@ -93,7 +96,7 @@ Route::get('/csrf-token', function () {
 })->name('csrf.token');
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:180,1')->name('login.post');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:30,1')->name('login.post');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/forgot-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
 Route::post('/forgot-password', [PasswordResetController::class, 'requestReset'])->middleware('throttle:5,15')->name('password.email');
@@ -113,7 +116,7 @@ Route::middleware(['auth', 'IdentifyTenant'])->get('/berkas/{type}/{id}', [Secur
     ->name('secure.file');
 
 // Shared Authenticated Notification Routes
-Route::middleware(['auth', 'student-simulator'])->group(function () {
+Route::middleware(['auth', 'IdentifyTenant', 'student-simulator'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
@@ -216,7 +219,7 @@ Route::middleware(['auth', 'role:super-admin'])->prefix('super-admin')->group(fu
 Route::post('/request-demo', [SchoolRequestController::class, 'storePublicSchoolRequest'])->middleware('throttle:5,10')->name('public.request-demo');
 
 // 2. Admin Sekolah Routes
-Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('admin-sekolah')->group(function () {
+Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('admin-sekolah')->group(function () use ($registerCompanyScheduleRoutes) {
     Route::get('/dashboard', [AdminSekolahDashboardController::class, 'dashboard'])->name('adminsekolah.dashboard');
 
     // Settings
@@ -292,7 +295,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::put('/companies/{company}/supervisors/{supervisor}', [AdminSekolahCompanyController::class, 'updateCompanySupervisor'])->name('adminsekolah.companies.supervisors.update');
     Route::delete('/companies/{company}/supervisors/{supervisor}', [AdminSekolahCompanyController::class, 'destroyCompanySupervisor'])->name('adminsekolah.companies.supervisors.destroy');
     Route::post('/companies/{company}/reassign-batch', [AdminSekolahCompanyController::class, 'reassignCompanyBatch'])->name('adminsekolah.companies.reassign-batch');
-    CompanyScheduleController::registerRoutes('/companies/{company}/schedule', 'adminsekolah.companies.schedule');
+    $registerCompanyScheduleRoutes('/companies/{company}/schedule', 'adminsekolah.companies.schedule');
 
     // Plotting PKL
     Route::get('/plotting', [AdminSekolahPlottingController::class, 'plotting'])->name('adminsekolah.plotting');
@@ -380,9 +383,9 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
 
 // Backward compatibility alias for /adminsekolah (without hyphen)
 Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adminsekolah')->group(function () {
-    Route::post('/periods', [AdminSekolahController::class, 'storePeriod']);
-    Route::put('/periods/{period}', [AdminSekolahController::class, 'updatePeriod']);
-    Route::post('/periods/{period}/toggle-active', [AdminSekolahController::class, 'togglePeriodActive']);
+    Route::post('/periods', [AdminSekolahPlottingController::class, 'storePeriod']);
+    Route::put('/periods/{period}', [AdminSekolahPlottingController::class, 'updatePeriod']);
+    Route::post('/periods/{period}/toggle-active', [AdminSekolahPlottingController::class, 'togglePeriodActive']);
 });
 
 // 3. Siswa (Mobile-First) Routes
@@ -481,7 +484,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:guru-pembimbing'])->prefix('g
 });
 
 // 4.1 Kepala Jurusan / Kepala Program Keahlian Routes
-Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->group(function () {
+Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->group(function () use ($registerCompanyScheduleRoutes) {
     Route::get('/dashboard', [KajurController::class, 'dashboard'])->name('kajur.dashboard');
 
     // Mitra Perusahaan (DU/DI)
@@ -489,7 +492,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-kajur'])->prefix('kajur')->grou
     Route::post('/companies', [KajurController::class, 'storeCompany'])->name('kajur.companies.store');
     Route::put('/companies/{company}', [KajurController::class, 'updateCompany'])->name('kajur.companies.update');
     Route::delete('/companies/{company}', [KajurController::class, 'destroyCompany'])->name('kajur.companies.destroy');
-    CompanyScheduleController::registerRoutes('/companies/{company}/schedule', 'kajur.companies.schedule');
+    $registerCompanyScheduleRoutes('/companies/{company}/schedule', 'kajur.companies.schedule');
 
     // Siswa & Plotting PKL Jurusan
     Route::get('/students', [KajurController::class, 'students'])->name('kajur.students');
@@ -546,7 +549,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'is-walikelas'])->prefix('wali-kela
 });
 
 // 5. Pembimbing DU/DI Routes
-Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('dudi')->group(function () {
+Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('dudi')->group(function () use ($registerCompanyScheduleRoutes) {
     Route::get('/dashboard', [SupervisorController::class, 'dashboard'])->name('dudi.dashboard');
     Route::get('/attendances', [SupervisorController::class, 'attendances'])->name('dudi.attendances');
     Route::post('/attendances/{attendance}/verify-shift', [SupervisorController::class, 'verifyShift'])->name('dudi.attendances.verify-shift');
@@ -561,7 +564,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:pembimbing-dudi'])->prefix('d
     Route::get('/assessments', [SupervisorController::class, 'assessments'])->name('dudi.assessments');
     Route::post('/assessments', [SupervisorController::class, 'storeAssessment'])->name('dudi.assessments.store');
     Route::get('/pengumuman', [AnnouncementController::class, 'dudiIndex'])->name('dudi.announcements');
-    CompanyScheduleController::registerRoutes('/schedule', 'dudi.schedule');
+    $registerCompanyScheduleRoutes('/schedule', 'dudi.schedule');
 });
 
 // 6. Kepala Sekolah Routes

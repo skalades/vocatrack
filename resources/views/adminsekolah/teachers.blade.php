@@ -420,7 +420,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Guru Pembimbing</h3>
                 <p class="text-xs text-slate-500 font-medium">Buat akun login dan data pokok guru pembimbing</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-add-teacher').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-add-teacher').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -495,7 +495,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Guru Pembimbing</h3>
                 <p class="text-xs text-slate-500 mt-0.5">Perbarui profil tenaga pendidik pembimbing PKL</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-teacher').classList.add('hidden')" class="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-teacher').classList.add('hidden')" class="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

@@ -137,7 +137,7 @@ class AuthController extends Controller
         if ($request->isMethod('GET')) {
             $secFetchSite = strtolower((string) $request->header('Sec-Fetch-Site', ''));
             $secFetchMode = strtolower((string) $request->header('Sec-Fetch-Mode', ''));
-            if ($secFetchSite === 'cross-site' || ($secFetchMode !== '' && $secFetchMode !== 'navigate')) {
+            if ($secFetchSite === 'cross-site' || $secFetchSite === 'same-site' || ($secFetchMode !== '' && $secFetchMode !== 'navigate')) {
                 return redirect()->route('login');
             }
         }

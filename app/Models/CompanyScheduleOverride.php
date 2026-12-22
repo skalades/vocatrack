@@ -17,6 +17,7 @@ class CompanyScheduleOverride extends Model
     protected $fillable = [
         'school_id',
         'company_id',
+        'batch_id',
         'work_group_id',
         'student_pkl_id',
         'override_date',

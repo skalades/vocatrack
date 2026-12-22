@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SchoolThemeService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,14 +29,30 @@ class School extends Model
         'storage_used_bytes' => 'integer',
     ];
 
+    protected ?SchoolSubscription $cachedActiveSubscription = null;
+
+    protected ?int $resolvedSubVersion = null;
+
+    /**
+     * @var array<int, int>
+     */
+    protected static array $subscriptionCacheVersions = [];
+
     protected static function booted(): void
     {
         $flushBrandingCache = static function (self $school): void {
             Cache::forget("school_branding_{$school->id}");
+            static::bumpSubscriptionCacheVersion((int) $school->id);
         };
 
         static::saved($flushBrandingCache);
         static::deleted($flushBrandingCache);
+    }
+
+    public static function bumpSubscriptionCacheVersion(int $schoolId): void
+    {
+        static::$subscriptionCacheVersions[$schoolId] = (static::$subscriptionCacheVersions[$schoolId] ?? 0) + 1;
+        Cache::forget("school_active_sub_{$schoolId}");
     }
 
     public function getLogoUrlAttribute(): ?string
@@ -100,7 +117,23 @@ class School extends Model
                 ->first();
         }
 
-        return $this->subscriptions()->orderByDesc('end_date')->orderByDesc('id')->first();
+        $currentVersion = static::$subscriptionCacheVersions[(int) $this->id] ?? 0;
+        if ($this->resolvedSubVersion === $currentVersion) {
+            return $this->cachedActiveSubscription;
+        }
+
+        $sub = Cache::remember("school_active_sub_{$this->id}", 300, function () {
+            return $this->subscriptions()
+                ->with('plan')
+                ->orderByDesc('end_date')
+                ->orderByDesc('id')
+                ->first();
+        });
+
+        $this->cachedActiveSubscription = $sub;
+        $this->resolvedSubVersion = $currentVersion;
+
+        return $sub;
     }
 
     /**
@@ -165,9 +198,10 @@ class School extends Model
 
     public function getStudentsCountAttribute(): int
     {
-        return Student::whereHas('class', function ($q) {
-            $q->where('school_id', $this->id);
-        })->count();
+        return Student::where('nis', 'not like', 'SIM-PKL-%')
+            ->whereHas('class', function ($q) {
+                $q->where('school_id', $this->id);
+            })->count();
     }
 
     public function getSetting(string $key, $default = null)
@@ -295,7 +329,7 @@ class School extends Model
 
     public function getSystemThemeKey(): string
     {
-        return app(\App\Services\SchoolThemeService::class)->resolveKeyForSchoolId((int) $this->id);
+        return app(SchoolThemeService::class)->resolveKeyForSchoolId((int) $this->id);
     }
 
     /**
@@ -303,7 +337,7 @@ class School extends Model
      */
     public function getSystemTheme(): array
     {
-        return app(\App\Services\SchoolThemeService::class)->resolveForSchoolId((int) $this->id);
+        return app(SchoolThemeService::class)->resolveForSchoolId((int) $this->id);
     }
 
     public function getStorageUsedMbAttribute(): float

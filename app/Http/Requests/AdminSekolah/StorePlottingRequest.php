@@ -48,7 +48,8 @@ class StorePlottingRequest extends FormRequest
             'supervisor_id' => [
                 'nullable',
                 Rule::exists('supervisors', 'id')->where(function ($query) use ($schoolId) {
-                    $query->whereIn('user_id', User::where('school_id', $schoolId)->select('id'));
+                    $query->where('company_id', $this->input('company_id'))
+                        ->whereIn('user_id', User::where('school_id', $schoolId)->select('id'));
                 }),
             ],
             'start_date' => ['nullable', 'date'],

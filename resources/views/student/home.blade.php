@@ -424,6 +424,7 @@
                 </div>
             @endif
 
+            @if($isPklStarted)
             <!-- Sub-Action Row: Izin, Sakit & Dinas Luar / Absen Luar Lokasi -->
             <div class="mt-2.5 flex items-center gap-2">
                 <!-- Simbol Izin (Approval Guru) -->
@@ -463,6 +464,7 @@
                     <span class="truncate">Dinas Luar</span>
                 </button>
             </div>
+            @endif
 
             <!-- Quick 2-Column Metrics Grid -->
             <div class="mt-3 grid grid-cols-2 gap-3">

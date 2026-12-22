@@ -97,4 +97,18 @@ class SupervisionVisit extends Model
             default => 'bg-slate-50 text-slate-700 ring-slate-600/20 border-slate-200',
         };
     }
+
+    public function getPhotoWithStudentsUrlAttribute(): ?string
+    {
+        return $this->photo_with_students_path
+            ? route('secure.file', ['type' => 'supervisi-siswa', 'id' => $this->id])
+            : null;
+    }
+
+    public function getPhotoWithSupervisorUrlAttribute(): ?string
+    {
+        return $this->photo_with_supervisor_path
+            ? route('secure.file', ['type' => 'supervisi-pembimbing', 'id' => $this->id])
+            : null;
+    }
 }

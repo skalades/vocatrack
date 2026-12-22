@@ -52,7 +52,7 @@ class SubscriptionService
             }
         }
 
-        $totalStudents = Student::count();
+        $totalStudents = Student::where('nis', 'not like', 'SIM-PKL-%')->count();
         $openStatuses = ['unpaid', 'pending_verification'];
 
         return [
@@ -105,9 +105,10 @@ class SubscriptionService
             ];
         }
 
-        $currentStudentCount = Student::whereHas('class', function ($q) use ($school) {
-            $q->where('school_id', $school->id);
-        })->count();
+        $currentStudentCount = Student::where('nis', 'not like', 'SIM-PKL-%')
+            ->whereHas('class', function ($q) use ($school) {
+                $q->where('school_id', $school->id);
+            })->count();
 
         $quota = $subscription->student_quota;
         if ($currentStudentCount + $count > $quota) {
@@ -150,9 +151,10 @@ class SubscriptionService
             ]);
         }
 
-        $currentStudentCount = Student::whereHas('class', function ($q) use ($school) {
-            $q->where('school_id', $school->id);
-        })->count();
+        $currentStudentCount = Student::where('nis', 'not like', 'SIM-PKL-%')
+            ->whereHas('class', function ($q) use ($school) {
+                $q->where('school_id', $school->id);
+            })->count();
 
         $quota = $subscription->student_quota;
         if ($currentStudentCount + $count > $quota) {

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PlatformSetting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -18,97 +19,127 @@ class PwaManifestService
     public function sync(): void
     {
         try {
-            $customLogo = PlatformSetting::get('system_logo');
-            $hasCustomLogo = $customLogo && Storage::disk('public')->exists($customLogo);
+            Cache::forget('pwa_manifests_all');
+            $manifests = $this->buildAllManifests();
+            Cache::put('pwa_manifests_all', $manifests, now()->addHours(12));
 
-            $appName = PlatformSetting::get('platform_name', 'VokaTrack');
-            $description = PlatformSetting::get(
-                'platform_tagline',
-                'Presensi selfie, jurnal harian, dan laporan PKL untuk siswa SMK.'
-            );
+            if (app()->runningUnitTests()) {
+                return;
+            }
 
-            $iconSet = $this->resolveIconSet($hasCustomLogo ? $customLogo : null);
-
-            $studentManifest = $this->buildManifest($iconSet, [
-                'id' => '/siswa/beranda',
-                'name' => "{$appName} Siswa — Presensi & Jurnal PKL",
-                'short_name' => $appName,
-                'description' => $description,
-                'start_url' => '/siswa/beranda?source=pwa',
-                'shortcuts' => [
-                    [
-                        'name' => 'Presensi',
-                        'url' => '/siswa/absensi',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                    [
-                        'name' => 'Jurnal Harian',
-                        'url' => '/siswa/jurnal',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                ],
-            ]);
-
-            $teacherManifest = $this->buildManifest($iconSet, [
-                'id' => '/guru/dashboard',
-                'name' => "{$appName} Guru — Pembimbing PKL",
-                'short_name' => "{$appName} Guru",
-                'description' => 'Monitoring presensi real-time, verifikasi jurnal, supervisi, dan penilaian PKL untuk guru pembimbing.',
-                'start_url' => '/guru/dashboard?source=pwa',
-                'shortcuts' => [
-                    [
-                        'name' => 'Monitoring Siswa',
-                        'url' => '/guru/monitoring',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                    [
-                        'name' => 'Verifikasi Jurnal',
-                        'url' => '/guru/journals',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                    [
-                        'name' => 'Izin & Sakit',
-                        'url' => '/guru/requests',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                ],
-            ]);
-
-            $adminManifest = $this->buildManifest($iconSet, [
-                'id' => '/admin-sekolah/dashboard',
-                'name' => "{$appName} Admin — Pengelola PKL Sekolah",
-                'short_name' => "{$appName} Admin",
-                'description' => 'Kelola penugasan PKL, pesan siswa & guru real-time, serta monitoring laporan kendala sekolah.',
-                'start_url' => '/admin-sekolah/dashboard?source=pwa',
-                'shortcuts' => [
-                    [
-                        'name' => 'Pusat Pesan',
-                        'url' => '/admin-sekolah/pesan',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                    [
-                        'name' => 'Laporan Kendala',
-                        'url' => '/admin-sekolah/incidents',
-                        'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
-                    ],
-                ],
-            ]);
-
-            @file_put_contents(
-                public_path('manifest.webmanifest'),
-                json_encode($studentManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-            @file_put_contents(
-                public_path('manifest-guru.webmanifest'),
-                json_encode($teacherManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-            @file_put_contents(
-                public_path('manifest-admin.webmanifest'),
-                json_encode($adminManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
+            foreach ($manifests as $filename => $manifest) {
+                @file_put_contents(
+                    public_path($filename),
+                    json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+                );
+            }
         } catch (\Throwable $e) {
             Log::warning('PwaManifestService: Gagal sinkronisasi PWA manifest: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Ambil manifest PWA tertentu dari cache runtime (membangun ulang bila belum tersedia).
+     *
+     * @return array<string, mixed>
+     */
+    public function getManifest(string $filename): array
+    {
+        $manifests = Cache::remember('pwa_manifests_all', now()->addHours(12), function () {
+            return $this->buildAllManifests();
+        });
+
+        return $manifests[$filename] ?? [];
+    }
+
+    /**
+     * Bangun seluruh manifest PWA (siswa, guru, admin) secara konsisten.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function buildAllManifests(): array
+    {
+        $customLogo = PlatformSetting::get('system_logo');
+        $hasCustomLogo = $customLogo && Storage::disk('public')->exists($customLogo);
+
+        $appName = PlatformSetting::get('platform_name', 'VokaTrack');
+        $description = PlatformSetting::get(
+            'platform_tagline',
+            'Presensi selfie, jurnal harian, dan laporan PKL untuk siswa SMK.'
+        );
+
+        $iconSet = $this->resolveIconSet($hasCustomLogo ? $customLogo : null);
+
+        $studentManifest = $this->buildManifest($iconSet, [
+            'id' => '/siswa/beranda',
+            'name' => "{$appName} Siswa — Presensi & Jurnal PKL",
+            'short_name' => $appName,
+            'description' => $description,
+            'start_url' => '/siswa/beranda?source=pwa',
+            'shortcuts' => [
+                [
+                    'name' => 'Presensi',
+                    'url' => '/siswa/absensi',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+                [
+                    'name' => 'Jurnal Harian',
+                    'url' => '/siswa/jurnal',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+            ],
+        ]);
+
+        $teacherManifest = $this->buildManifest($iconSet, [
+            'id' => '/guru/dashboard',
+            'name' => "{$appName} Guru — Pembimbing PKL",
+            'short_name' => "{$appName} Guru",
+            'description' => 'Monitoring presensi real-time, verifikasi jurnal, supervisi, dan penilaian PKL untuk guru pembimbing.',
+            'start_url' => '/guru/dashboard?source=pwa',
+            'shortcuts' => [
+                [
+                    'name' => 'Monitoring Siswa',
+                    'url' => '/guru/monitoring',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+                [
+                    'name' => 'Verifikasi Jurnal',
+                    'url' => '/guru/journals',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+                [
+                    'name' => 'Izin & Sakit',
+                    'url' => '/guru/requests',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+            ],
+        ]);
+
+        $adminManifest = $this->buildManifest($iconSet, [
+            'id' => '/admin-sekolah/dashboard',
+            'name' => "{$appName} Admin — Pengelola PKL Sekolah",
+            'short_name' => "{$appName} Admin",
+            'description' => 'Kelola penugasan PKL, pesan siswa & guru real-time, serta monitoring laporan kendala sekolah.',
+            'start_url' => '/admin-sekolah/dashboard?source=pwa',
+            'shortcuts' => [
+                [
+                    'name' => 'Pusat Pesan',
+                    'url' => '/admin-sekolah/pesan',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+                [
+                    'name' => 'Laporan Kendala',
+                    'url' => '/admin-sekolah/incidents',
+                    'icons' => [['src' => $iconSet['shortcut'], 'sizes' => $iconSet['shortcut_size']]],
+                ],
+            ],
+        ]);
+
+        return [
+            'manifest.webmanifest' => $studentManifest,
+            'manifest-guru.webmanifest' => $teacherManifest,
+            'manifest-admin.webmanifest' => $adminManifest,
+        ];
     }
 
     /**

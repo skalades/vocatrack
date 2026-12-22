@@ -405,11 +405,15 @@
             popupAnchor: [0, -16]
         });
 
+        const escAdm = (v) => window.vtEscapeHtml
+            ? window.vtEscapeHtml(v)
+            : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
         const studentMarker = L.marker([studentLat, studentLng], { icon: studentIcon })
             .bindPopup(`
                 <div class="p-1 text-xs font-sans">
-                    <span class="font-bold text-indigo-700 block">${data.studentName || 'Siswa'}</span>
-                    <span class="text-[11px] text-slate-600 block mt-0.5">Waktu: <b>${data.checkinTime ? data.checkinTime + ' WIB' : '-'}</b></span>
+                    <span class="font-bold text-indigo-700 block">${escAdm(data.studentName || 'Siswa')}</span>
+                    <span class="text-[11px] text-slate-600 block mt-0.5">Waktu: <b>${data.checkinTime ? escAdm(data.checkinTime) + ' WIB' : '-'}</b></span>
                     <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${studentLat.toFixed(6)}, ${studentLng.toFixed(6)}</span>
                 </div>
             `);
@@ -434,7 +438,7 @@
             const companyMarker = L.marker([compLat, compLng], { icon: companyIcon })
                 .bindPopup(`
                     <div class="p-1 text-xs font-sans">
-                        <span class="font-bold text-slate-900 block">${data.companyName || 'Kantor DU/DI'}</span>
+                        <span class="font-bold text-slate-900 block">${escAdm(data.companyName || 'Kantor DU/DI')}</span>
                         <span class="text-[11px] text-emerald-700 font-semibold block mt-0.5">Radius Resmi: ${radius} m</span>
                     </div>
                 `);

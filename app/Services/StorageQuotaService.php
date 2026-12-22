@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
+use App\Models\Certificate;
 use App\Models\Company;
+use App\Models\IncidentReport;
 use App\Models\JournalPhoto;
 use App\Models\School;
 use App\Models\StaffMessage;
 use App\Models\Student;
 use App\Models\StudentMessage;
+use App\Models\SupervisionVisit;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,13 +35,17 @@ class StorageQuotaService
         $totalBytes += $this->getFileSizeSafe($disk, $school->logo_path);
         $totalBytes += $this->getFileSizeSafe($disk, $school->stamp_path);
 
-        // 2. Student attendance photos (chunked query)
+        // 2. Student attendance photos (checkin + checkout, chunked query)
         Attendance::where('school_id', $school->id)
-            ->whereNotNull('checkin_photo_path')
-            ->select('id', 'checkin_photo_path')
+            ->where(function ($q) {
+                $q->whereNotNull('checkin_photo_path')
+                    ->orWhereNotNull('checkout_photo_path');
+            })
+            ->select('id', 'checkin_photo_path', 'checkout_photo_path')
             ->chunk(250, function ($attendances) use (&$totalBytes) {
                 foreach ($attendances as $att) {
                     $totalBytes += $this->sensitiveFileSize($att->checkin_photo_path);
+                    $totalBytes += $this->sensitiveFileSize($att->checkout_photo_path);
                 }
             });
 
@@ -106,6 +113,41 @@ class StorageQuotaService
             ->chunk(250, function ($companies) use ($disk, &$totalBytes) {
                 foreach ($companies as $company) {
                     $totalBytes += $this->getFileSizeSafe($disk, $company->logo_path);
+                }
+            });
+
+        // 4e. Incident report attachments (private disk)
+        IncidentReport::where('school_id', $school->id)
+            ->whereNotNull('attachment_path')
+            ->select('id', 'attachment_path')
+            ->chunk(250, function ($reports) use (&$totalBytes) {
+                foreach ($reports as $report) {
+                    $totalBytes += $this->sensitiveFileSize($report->attachment_path);
+                }
+            });
+
+        // 4f. Supervision visit photos (private disk)
+        SupervisionVisit::where('school_id', $school->id)
+            ->where(function ($q) {
+                $q->whereNotNull('photo_with_students_path')
+                    ->orWhereNotNull('photo_with_supervisor_path');
+            })
+            ->select('id', 'photo_with_students_path', 'photo_with_supervisor_path')
+            ->chunk(250, function ($visits) use (&$totalBytes) {
+                foreach ($visits as $visit) {
+                    $totalBytes += $this->sensitiveFileSize($visit->photo_with_students_path);
+                    $totalBytes += $this->sensitiveFileSize($visit->photo_with_supervisor_path);
+                }
+            });
+
+        // 4g. Compiled student certificates (private disk)
+        $localDisk = Storage::disk(SecureFileService::DISK);
+        Certificate::where('school_id', $school->id)
+            ->whereNotNull('pdf_path')
+            ->select('id', 'pdf_path')
+            ->chunk(250, function ($certificates) use ($localDisk, &$totalBytes) {
+                foreach ($certificates as $certificate) {
+                    $totalBytes += $this->getFileSizeSafe($localDisk, $certificate->pdf_path);
                 }
             });
 
@@ -185,7 +227,7 @@ class StorageQuotaService
     {
         try {
             return app(SecureFileService::class)->size($path);
-        } catch (Throwable $e) {
+        } catch (\Throwable $e) {
             return 0;
         }
     }

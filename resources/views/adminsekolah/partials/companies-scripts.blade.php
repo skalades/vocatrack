@@ -11,6 +11,12 @@
 </script>
 
 <script>
+    const escHtml = (v) => window.vtEscapeHtml
+        ? window.vtEscapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, (m) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+
     let currentCompanyData = null;
     let currentCompanyTab = 'tab-profile';
 
@@ -160,10 +166,6 @@
         const studentsEmpty = document.getElementById('modal-students-empty');
         studentTbody.innerHTML = '';
         if (studentCards) studentCards.innerHTML = '';
-
-        const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[m]));
 
         if (students.length > 0) {
             studentsEmpty.classList.add('hidden');
@@ -330,27 +332,37 @@
             if (teacherSearchWrap) teacherSearchWrap.classList.remove('hidden');
 
             teachers.forEach(tc => {
+                const tcNameSafe = escHtml(tc.name || '-');
+                const tcInitialSafe = escHtml((tc.name || '?').charAt(0));
+                const tcNipSafe = escHtml(tc.nip || '-');
+                const tcEmailSafe = escHtml(tc.email || '');
+                const tcPhoneSafe = tc.phone ? escHtml(tc.phone) : '';
+                const tcCountSafe = escHtml(tc.student_count ?? 0);
+
                 const card = document.createElement('div');
                 card.className = "company-teacher-card p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start space-x-3";
-                card.setAttribute('data-teacher-search', `${tc.name} ${tc.nip || ''} ${tc.email || ''}`.toLowerCase());
+                card.setAttribute('data-teacher-search', `${tc.name || ''} ${tc.nip || ''} ${tc.email || ''}`.toLowerCase());
                 card.innerHTML = `
                     <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
-                        ${tc.name.charAt(0)}
+                        ${tcInitialSafe}
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between">
-                            <span class="font-bold text-slate-900 block text-xs truncate">${tc.name}</span>
+                            <span class="font-bold text-slate-900 block text-xs truncate">${tcNameSafe}</span>
                         </div>
-                        <span class="text-[10px] text-slate-400 font-mono block">NIP: ${tc.nip || '-'}</span>
+                        <span class="text-[10px] text-slate-400 font-mono block">NIP: ${tcNipSafe}</span>
                         <div class="flex items-center space-x-2 mt-1 text-[11px] text-slate-500">
-                            <span>${tc.email}</span>
-                            ${tc.phone ? `<span>&bull; ${tc.phone}</span>` : ''}
+                            <span>${tcEmailSafe}</span>
+                            ${tcPhoneSafe ? `<span>&bull; ${tcPhoneSafe}</span>` : ''}
                         </div>
                         <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-200/60">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200/80">
-                                Membimbing ${tc.student_count} Siswa di DU/DI ini
+                                Membimbing ${tcCountSafe} Siswa di DU/DI ini
                             </span>
-                            <button type="button" onclick="openReplaceTeacherModal(${tc.id}, '${tc.name.replace(/'/g, "\\'")}', ${tc.student_count})"
+                            <button type="button"
+                                    data-replace-teacher-id="${escHtml(tc.id)}"
+                                    data-replace-teacher-name="${tcNameSafe}"
+                                    data-replace-teacher-count="${tcCountSafe}"
                                     class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition shadow-xs cursor-pointer">
                                 Ganti Guru Ini
                             </button>
@@ -378,34 +390,41 @@
             mentorContainer.classList.remove('hidden');
 
             supervisors.forEach((sup, index) => {
+                const supNameSafe = escHtml(sup.name || '-');
+                const supInitialSafe = escHtml((sup.name || '?').charAt(0));
+                const supPosSafe = escHtml(sup.position || '-');
+                const supCountSafe = escHtml(sup.student_count ?? 0);
+                const supEmailSafe = escHtml(sup.email || '');
+                const supPhoneSafe = sup.phone ? escHtml(sup.phone) : '';
+
                 const card = document.createElement('div');
                 card.className = "p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3";
                 card.innerHTML = `
                     <div class="flex items-center space-x-3 min-w-0">
                         <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
-                            ${sup.name.charAt(0)}
+                            ${supInitialSafe}
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center space-x-1.5 flex-wrap">
-                                <span class="font-bold text-slate-900 text-xs block truncate">${sup.name}</span>
+                                <span class="font-bold text-slate-900 text-xs block truncate">${supNameSafe}</span>
                                 <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                                    ${sup.position}
+                                    ${supPosSafe}
                                 </span>
                                 <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded ${sup.has_students ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}">
-                                    ${sup.student_count} Siswa
+                                    ${supCountSafe} Siswa
                                 </span>
                             </div>
-                            <span class="text-[11px] text-slate-400 font-mono block truncate">${sup.email} ${sup.phone ? '&bull; ' + sup.phone : ''}</span>
+                            <span class="text-[11px] text-slate-400 font-mono block truncate">${supEmailSafe} ${supPhoneSafe ? '&bull; ' + supPhoneSafe : ''}</span>
                         </div>
                     </div>
 
                     <div class="flex items-center space-x-1.5 shrink-0">
-                        <button type="button" onclick="openEditSupervisorModal(${index})"
+                        <button type="button" onclick="openEditSupervisorModal(${Number(index)})"
                                 class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 text-[10px] font-bold transition cursor-pointer"
                                 title="Edit data profil & akun login mentor">
                             Edit
                         </button>
-                        <button type="button" onclick="handleDestroySupervisor(${index})"
+                        <button type="button" onclick="handleDestroySupervisor(${Number(index)})"
                                 class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 text-[10px] font-bold transition cursor-pointer"
                                 title="Hapus akun mentor ini">
                             Hapus
@@ -631,7 +650,7 @@
 
         const noticeBox = document.getElementById('batch-notice-box');
         noticeBox.classList.remove('hidden');
-        document.getElementById('batch-notice-text').innerHTML = `Memindahkan <b>${studentCount} siswa</b> di ${currentCompanyData.name} yang saat ini dibimbing oleh <b>${teacherName}</b> ke guru pembimbing baru.`;
+        document.getElementById('batch-notice-text').innerHTML = `Memindahkan <b>${escHtml(studentCount)} siswa</b> di ${escHtml(currentCompanyData.name)} yang saat ini dibimbing oleh <b>${escHtml(teacherName)}</b> ke guru pembimbing baru.`;
 
         document.getElementById('batch-filter-teacher-id').value = teacherId;
         document.getElementById('batch-filter-supervisor-id').value = '';
@@ -765,6 +784,19 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        const teacherContainerEl = document.getElementById('modal-teacher-container');
+        if (teacherContainerEl) {
+            teacherContainerEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-replace-teacher-id]');
+                if (!btn) return;
+                openReplaceTeacherModal(
+                    Number(btn.dataset.replaceTeacherId),
+                    btn.dataset.replaceTeacherName || '',
+                    Number(btn.dataset.replaceTeacherCount || 0)
+                );
+            });
+        }
+
         [
             'form-edit-company',
             'form-add-supervisor-to-company',

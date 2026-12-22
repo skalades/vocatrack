@@ -8,6 +8,8 @@
  * - Manajemen Web Push Notification (Android lock screen & iOS 16.4+ PWA standalone).
  */
 
+import { escapeHtml, safeUrl } from './utils/dom';
+
 export function safeStorage(fn, fallback = null) {
     try { return fn(); } catch (e) { return fallback; }
 }
@@ -52,6 +54,7 @@ export function supportsWebPush() {
 export function initPwaCore(options = {}) {
     const body = document.body;
     const USER_ID = body.dataset.userId || '';
+    const IS_SIMULATED = body.dataset.isSimulated === '1';
     const VAPID_PUBLIC_KEY = body.dataset.vapidPublicKey || '';
     const PUSH_SUBSCRIBE_URL = body.dataset.pushSubscribeUrl || '/push-subscriptions';
     const PUSH_UNSUBSCRIBE_URL = body.dataset.pushUnsubscribeUrl || '/push-subscriptions';
@@ -95,16 +98,21 @@ export function initPwaCore(options = {}) {
     }
 
     function bindCacheToUser() {
-        const previous = safeStorage(() => localStorage.getItem('vt-pwa-user'));
-        if (USER_ID && previous && previous !== USER_ID) {
-            clearPageCache();
+        if (!IS_SIMULATED) {
+            const previous = safeStorage(() => localStorage.getItem('vt-pwa-user'));
+            if (USER_ID && previous && previous !== USER_ID) {
+                clearPageCache();
+            }
+            if (USER_ID) safeStorage(() => localStorage.setItem('vt-pwa-user', USER_ID));
         }
-        if (USER_ID) safeStorage(() => localStorage.setItem('vt-pwa-user', USER_ID));
 
         document.addEventListener('submit', (e) => {
+            if (e.defaultPrevented) return;
             const form = e.target;
             const action = form?.getAttribute?.('action') || '';
             if (/\/(logout|impersonate\/leave)$/.test(action)) {
+                if (IS_SIMULATED) return;
+
                 clearPageCache();
                 safeStorage(() => localStorage.removeItem('vt-pwa-user'));
                 safeStorage(() => localStorage.removeItem('vt-push-synced-user'));
@@ -133,7 +141,7 @@ export function initPwaCore(options = {}) {
                         .catch(() => {});
                 }
             }
-        }, true);
+        }, false);
     }
 
     // -----------------------------------------------------------------------
@@ -277,7 +285,7 @@ export function initPwaCore(options = {}) {
                 actionWrap.innerHTML = `
                     <div class="w-full h-11 rounded-2xl bg-[#F4FAF6] border border-[#D5EADB] text-[#0F7A66] font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                        <span>${installedCardText}</span>
+                        <span>${escapeHtml(installedCardText)}</span>
                     </div>
                 `;
             }
@@ -333,9 +341,10 @@ export function initPwaCore(options = {}) {
             deferredInstallPrompt = e;
             if (dismissed() || document.getElementById('vt-install-chip')) return;
 
-            const appLogo = body.dataset.appLogo || '/icons/icon-192.png';
-            const appName = body.dataset.appName || 'VokaTrack';
-            const chipTitle = options.installPromptTitle || `Pasang ${appName} di HP`;
+            const appLogo = escapeHtml(safeUrl(body.dataset.appLogo || '/icons/icon-192.png'));
+            const appName = escapeHtml(body.dataset.appName || 'VokaTrack');
+            const chipTitle = escapeHtml(options.installPromptTitle || `Pasang ${body.dataset.appName || 'VokaTrack'} di HP`);
+            const chipSubtitle = escapeHtml(installPromptSubtitle);
 
             const chip = document.createElement('div');
             chip.id = 'vt-install-chip';
@@ -346,7 +355,7 @@ export function initPwaCore(options = {}) {
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="text-xs font-bold text-[#10211D]">${chipTitle}</p>
-                    <p class="text-[11px] text-[#5A6B65]">${installPromptSubtitle}</p>
+                    <p class="text-[11px] text-[#5A6B65]">${chipSubtitle}</p>
                 </div>
                 <button type="button" data-install="yes" class="px-3 h-9 rounded-xl bg-[#0B2B25] hover:bg-[#12382F] active:scale-95 text-[#C6F26B] text-[11px] font-bold transition-all cursor-pointer">Pasang</button>
                 <button type="button" data-install="no" aria-label="Tutup" class="w-7 h-7 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-90 flex items-center justify-center transition-all cursor-pointer">
@@ -554,7 +563,7 @@ export function initPwaCore(options = {}) {
             desc.textContent = 'Di iPhone/iPad (iOS 16.4+), pasang ke Layar Utama dulu (Share ⎋ → Tambah ke Layar Utama), lalu buka dari ikon aplikasi untuk mengaktifkan notifikasi.';
             actions.innerHTML = `
                 <button type="button" onclick="window.VokaTrackPwa?.promptInstall()"
-                        class="flex-1 h-10 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                        class="flex-1 h-10 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                     <span>Panduan Pasang di iPhone/iPad</span>
                 </button>`;
             return;
@@ -726,6 +735,10 @@ export function initPwaCore(options = {}) {
     }
 
     async function syncExistingPushSubscription(forceServerCheck = false) {
+        if (IS_SIMULATED) {
+            window.__vtWebPushSubscribed = false;
+            return;
+        }
         if (!USER_ID || !VAPID_PUBLIC_KEY || !supportsWebPush()) {
             window.__vtWebPushSubscribed = false;
             return;

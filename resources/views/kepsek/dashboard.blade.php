@@ -563,31 +563,5 @@
 
 </div>
 
-@push('scripts')
-<script>
-    function updateDashboardClock() {
-        const clockElem = document.getElementById('banner-live-clock');
-        const dateElem = document.getElementById('banner-live-date');
-        if (!clockElem) return;
-
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-        clockElem.textContent = `${hours}:${minutes}:${seconds} WIB`;
-
-        if (dateElem) {
-            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            dateElem.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-        updateDashboardClock();
-        setInterval(updateDashboardClock, 1000);
-    });
-</script>
-@endpush
 <x-announcement-detail-modal />
 @endsection

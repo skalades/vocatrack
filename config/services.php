@@ -65,4 +65,11 @@ return [
         'use_local_path' => (bool) env('FACE_RECOGNITION_USE_LOCAL_PATH', true),
     ],
 
+    'instance_license' => [
+        'enabled' => (bool) env('INSTANCE_LICENSE_ENABLED', false),
+        'server_url' => rtrim((string) env('INSTANCE_LICENSE_SERVER_URL', ''), '/'),
+        'license_key' => (string) env('INSTANCE_LICENSE_KEY', ''),
+        'public_key' => (string) env('INSTANCE_LICENSE_PUBLIC_KEY', ''),
+    ],
+
 ];

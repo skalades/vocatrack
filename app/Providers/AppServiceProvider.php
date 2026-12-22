@@ -2,14 +2,19 @@
 
 namespace App\Providers;
 
+use App\Models\PlatformAnnouncement;
 use App\Models\PlatformSetting;
 use App\Services\SchoolThemeService;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -37,6 +42,18 @@ class AppServiceProvider extends ServiceProvider
         // Prevent N+1 queries during development and automated tests
         Model::preventLazyLoading(! $this->app->isProduction());
 
+        Builder::macro('whereDateIndexable', function (string $column, mixed $operator, mixed $value = null) {
+            /** @var Builder $this */
+            if ($value === null) {
+                $value = $operator;
+                $operator = '=';
+            }
+
+            return DB::getDriverName() === 'sqlite'
+                ? $this->whereDate($column, $operator, $value)
+                : $this->where($column, $operator, $value);
+        });
+
         $this->applyPlatformMailSettings();
         $this->configureWebPush();
 
@@ -58,6 +75,40 @@ class AppServiceProvider extends ServiceProvider
                 'schoolThemeMetaColor' => $schoolTheme['meta_color'],
                 'schoolThemeBgColor' => $schoolTheme['background_color'],
             ]);
+        });
+
+        // Share cached active platform announcements to main layout
+        View::composer('layouts.app', function ($view) {
+            try {
+                if (! Schema::hasTable('platform_announcements')) {
+                    $view->with('activePlatformAnnouncements', collect());
+
+                    return;
+                }
+
+                $now = Carbon::now();
+                $role = auth()->user()?->role;
+                $announcements = Cache::remember('active_platform_announcements', 300, function () {
+                    return PlatformAnnouncement::where('is_active', true)
+                        ->latest()
+                        ->get();
+                })->filter(function (PlatformAnnouncement $bc) use ($now, $role) {
+                    if ($bc->starts_at && $bc->starts_at->gt($now)) {
+                        return false;
+                    }
+                    if ($bc->expires_at && $bc->expires_at->lt($now)) {
+                        return false;
+                    }
+
+                    return ! $role
+                        ? $bc->target_role === 'all'
+                        : ($bc->target_role === 'all' || $bc->target_role === $role);
+                })->values();
+
+                $view->with('activePlatformAnnouncements', $announcements);
+            } catch (\Throwable) {
+                $view->with('activePlatformAnnouncements', collect());
+            }
         });
     }
 

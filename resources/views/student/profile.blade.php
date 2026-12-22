@@ -536,4 +536,23 @@
         }
     }
 </script>
+@if(session('admin_student_simulator.active'))
+<script>
+    (function () {
+        const targets = [@json(route('profile.change-password')), @json(route('profile.contact-preferences'))];
+        document.querySelectorAll('form').forEach(function (form) {
+            const action = form.getAttribute('action') || '';
+            if (targets.some(t => action === t || action.endsWith(new URL(t, location.origin).pathname))) {
+                if (!form.querySelector('input[name="_simulator_context"]')) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = '_simulator_context';
+                    input.value = '1';
+                    form.appendChild(input);
+                }
+            }
+        });
+    })();
+</script>
+@endif
 @endpush

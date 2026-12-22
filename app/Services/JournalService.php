@@ -135,7 +135,7 @@ class JournalService
 
         DB::transaction(function () use ($journalIds, $action, $notes, $user, $isDudi, &$processed, &$skipped) {
             $journals = Journal::whereIn('id', $journalIds)
-                ->with('studentPkl')
+                ->with(['studentPkl.company', 'studentPkl.student.user'])
                 ->lockForUpdate()
                 ->get();
 

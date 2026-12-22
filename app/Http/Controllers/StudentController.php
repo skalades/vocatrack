@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
@@ -904,11 +905,19 @@ class StudentController extends Controller
             }
         }
 
+        $student = $spkl->student?->loadMissing('class');
         $validationRules = [
             'date' => ['required', 'date', 'before_or_equal:today'],
             'activity_description' => ['required', 'string', 'min:100'],
             'action_type' => ['nullable', 'in:draft,submit'],
             'is_draft' => ['nullable', 'boolean'],
+            'learning_objective_ids' => ['nullable', 'array', 'max:20'],
+            'learning_objective_ids.*' => [
+                'integer',
+                Rule::exists('learning_objectives', 'id')
+                    ->where('school_id', $spkl->school_id)
+                    ->when($student?->class?->major_id, fn ($q, $mId) => $q->where('major_id', $mId)),
+            ],
         ];
 
         if ($hasCompressed) {
@@ -917,7 +926,7 @@ class StudentController extends Controller
             $validationRules['photos.*'] = $this->imageUploadRules('foto jurnal');
         }
 
-        $request->validate($validationRules, [
+        $validated = $request->validate($validationRules, [
             'date.before_or_equal' => 'Tanggal jurnal tidak boleh melebihi hari ini.',
             'activity_description.min' => 'Uraian kegiatan minimal harus 100 karakter.',
             'photos.*.file' => 'Berkas foto jurnal tidak valid.',
@@ -1007,10 +1016,8 @@ class StudentController extends Controller
             return $this->journalErrorResponse($request, $e->errors());
         }
 
-        if ($request->has('learning_objective_ids')) {
-            $loIds = array_filter((array) $request->input('learning_objective_ids', []));
-            $journal->learningObjectives()->sync($loIds);
-        }
+        $loIds = array_values(array_unique(array_filter($validated['learning_objective_ids'] ?? [])));
+        $journal->learningObjectives()->sync($loIds);
 
         $photosToSave = [];
         $totalSize = 0;
@@ -1196,6 +1203,8 @@ class StudentController extends Controller
 
     public function downloadCertificate(CertificateService $certificateService)
     {
+        abort_unless(Auth::user()?->school?->hasFeature('certificate'), 403, 'Fitur e-sertifikat tidak aktif untuk paket sekolah Anda.');
+
         $student = Auth::user()->student;
         if (! $student) {
             abort(403);
@@ -1215,7 +1224,7 @@ class StudentController extends Controller
                 'exception' => $e,
             ]);
 
-            return back()->with('error', 'Gagal mengunduh dokumen sertifikat: '.$e->getMessage());
+            return back()->with('error', 'Gagal mengunduh dokumen sertifikat. Silakan coba lagi atau hubungi administrator.');
         }
     }
 

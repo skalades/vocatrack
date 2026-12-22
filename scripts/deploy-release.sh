@@ -23,7 +23,7 @@
 #   KEEP_RELEASES      default 5
 #   PHP_BIN            default php
 #   COMPOSER_BIN       default composer
-#   PHP_FPM_RELOAD     perintah reload PHP-FPM (mis. "/etc/init.d/php-fpm-82 reload")
+#   PHP_FPM_SERVICE    nama service allowlisted (mis. "php-fpm-82", "php8.2-fpm", "php-fpm")
 #   HEALTHCHECK_URL    mis. https://vocatrack.nadirlabs.net/up — gagal => rollback otomatis
 #   WEB_USER           default www
 # ==============================================================================
@@ -31,13 +31,20 @@
 set -Eeuo pipefail
 
 DEPLOY_BASE="${DEPLOY_BASE:-/www/wwwroot/vocatrack}"
-[ -f "$DEPLOY_BASE/deploy.env" ] && source "$DEPLOY_BASE/deploy.env"
+if [ -f "$DEPLOY_BASE/deploy.env" ]; then
+    if [ "$(stat -c '%u' "$DEPLOY_BASE/deploy.env" 2>/dev/null || echo '')" != "0" ]; then
+        echo "[deploy] ERROR: $DEPLOY_BASE/deploy.env wajib dimiliki oleh root (uid 0)." >&2
+        exit 1
+    fi
+    # shellcheck disable=SC1091
+    source "$DEPLOY_BASE/deploy.env"
+fi
 
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 PHP_BIN="${PHP_BIN:-php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
-PHP_FPM_RELOAD="${PHP_FPM_RELOAD:-}"
+PHP_FPM_SERVICE="${PHP_FPM_SERVICE:-}"
 HEALTHCHECK_URL="${HEALTHCHECK_URL:-}"
 WEB_USER="${WEB_USER:-www}"
 
@@ -62,14 +69,49 @@ switch_to() {
 }
 
 reload_runtime() {
-    if [ -n "$PHP_FPM_RELOAD" ]; then
-        log "Reload PHP-FPM (bersihkan OPcache)..."
-        eval "$PHP_FPM_RELOAD" || warn "Reload PHP-FPM gagal — jalankan manual."
+    if [ -n "$PHP_FPM_SERVICE" ]; then
+        case "$PHP_FPM_SERVICE" in
+            php-fpm|php-fpm-*|php[0-9]*-fpm)
+                log "Reload PHP-FPM ($PHP_FPM_SERVICE) untuk membersihkan OPcache..."
+                if [ -x "/etc/init.d/$PHP_FPM_SERVICE" ]; then
+                    "/etc/init.d/$PHP_FPM_SERVICE" reload || warn "Reload /etc/init.d/$PHP_FPM_SERVICE gagal — jalankan manual."
+                elif command -v systemctl >/dev/null 2>&1; then
+                    systemctl reload "$PHP_FPM_SERVICE" || warn "systemctl reload $PHP_FPM_SERVICE gagal — jalankan manual."
+                else
+                    warn "Tidak ditemukan /etc/init.d/$PHP_FPM_SERVICE maupun systemctl."
+                fi
+                ;;
+            *)
+                warn "PHP_FPM_SERVICE '$PHP_FPM_SERVICE' tidak masuk allowlist; reload dilewati."
+                ;;
+        esac
     else
-        warn "PHP_FPM_RELOAD belum diatur; OPcache mungkin masih memuat kode lama."
+        warn "PHP_FPM_SERVICE belum diatur; OPcache mungkin masih memuat kode lama."
     fi
     (cd "$CURRENT_LINK" && "$PHP_BIN" artisan queue:restart) || true
     (cd "$CURRENT_LINK" && "$PHP_BIN" artisan reverb:restart) || true
+}
+
+link_shared_sidecars() {
+    local dir="$1"
+
+    if [ -d "$SHARED_DIR/services/whatsapp-gateway/auth_info_wwebjs" ]; then
+        rm -rf "$dir/services/whatsapp-gateway/auth_info_wwebjs"
+        ln -sfn "$SHARED_DIR/services/whatsapp-gateway/auth_info_wwebjs" "$dir/services/whatsapp-gateway/auth_info_wwebjs"
+    fi
+
+    if [ -f "$SHARED_DIR/services/whatsapp-gateway/.env" ]; then
+        ln -sfn "$SHARED_DIR/services/whatsapp-gateway/.env" "$dir/services/whatsapp-gateway/.env"
+    fi
+
+    if [ -f "$SHARED_DIR/services/face-recognition/.env" ]; then
+        ln -sfn "$SHARED_DIR/services/face-recognition/.env" "$dir/services/face-recognition/.env"
+    fi
+
+    if [ -d "$SHARED_DIR/services/face-recognition/.venv" ]; then
+        rm -rf "$dir/services/face-recognition/.venv"
+        ln -sfn "$SHARED_DIR/services/face-recognition/.venv" "$dir/services/face-recognition/.venv"
+    fi
 }
 
 healthcheck() {
@@ -112,10 +154,11 @@ cmd_deploy() {
     log "[1/7] Clone $DEPLOY_BRANCH -> releases/$release"
     git clone --depth 1 --branch "$DEPLOY_BRANCH" "$repo" "$dir"
 
-    log "[2/7] Hubungkan .env & storage bersama"
+    log "[2/7] Hubungkan .env, storage, & state sidecar bersama"
     ln -sfn "$SHARED_DIR/.env" "$dir/.env"
     rm -rf "$dir/storage"
     ln -sfn "$SHARED_DIR/storage" "$dir/storage"
+    link_shared_sidecars "$dir"
 
     log "[3/7] Composer install (no-dev)"
     (cd "$dir" && "$COMPOSER_BIN" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress)

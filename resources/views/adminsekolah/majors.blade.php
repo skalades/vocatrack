@@ -338,7 +338,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Jurusan Baru</h3>
                 <p class="text-xs text-slate-500 font-medium">Program keahlian kurikulum SMK</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-add-major').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-add-major').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -405,7 +405,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Rombel Kelas Baru</h3>
                 <p class="text-xs text-slate-500 font-medium">Kelompok belajar siswa per angkatan</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-add-class').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-add-class').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -474,7 +474,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Jurusan</h3>
                 <p class="text-xs text-slate-500 font-medium">Perbarui kode atau nama jurusan</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-major').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-major').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -541,7 +541,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Rombel Kelas</h3>
                 <p class="text-xs text-slate-500 font-medium">Perbarui informasi rombongan belajar</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-class').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-class').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -616,7 +616,7 @@
                     <p class="text-xs text-slate-500 font-medium">Standarisasi tujuan pembelajaran & elemen kompetensi PKL</p>
                 </div>
             </div>
-            <button type="button" onclick="document.getElementById('modal-major-competencies').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-major-competencies').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -687,7 +687,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Kenaikan Kelas & Kelulusan Otomatis</h3>
                 <p class="text-xs text-slate-500 font-medium">Proses pergantian tahun ajaran otomatis mengikuti pola penamaan rombel</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-promote-classes').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-promote-classes').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -749,6 +749,13 @@
 
 @push('scripts')
 <script>
+    const escMajHtml = (v) => window.vtEscapeHtml
+        ? window.vtEscapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeMajUrl = (u) => window.vtSafeUrl
+        ? window.vtSafeUrl(u)
+        : ((typeof u === 'string' && (/^\/(?!\/)/.test(u.trim()) || /^https?:\/\//i.test(u.trim()))) ? u.trim() : '#');
+
     function loadPromotionPreview() {
         const curYear = document.getElementById('promo-current-year').value;
         const tgtYear = document.getElementById('promo-target-year').value;
@@ -760,7 +767,7 @@
             .then(res => res.json())
             .then(data => {
                 if (!data.preview || data.preview.length === 0) {
-                    container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Tidak ada rombel kelas yang terdaftar pada tahun ajaran asal ' + curYear + '</div>';
+                    container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-100">Tidak ada rombel kelas yang terdaftar pada tahun ajaran asal ' + escMajHtml(curYear) + '</div>';
                     return;
                 }
 
@@ -779,24 +786,24 @@
                     div.innerHTML = `
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold text-slate-900">${item.class_name}</span>
-                                <span class="text-[10px] text-slate-500 font-mono">(${item.major_code})</span>
+                                <span class="font-bold text-slate-900">${escMajHtml(item.class_name)}</span>
+                                <span class="text-[10px] text-slate-500 font-mono">(${escMajHtml(item.major_code)})</span>
                                 <span class="text-slate-400">&rarr;</span>
                                 <span class="font-extrabold ${item.target_grade === 'XIII' ? 'text-purple-700' : (item.action_type === 'graduate' ? 'text-slate-700' : 'text-emerald-700')}">
-                                    ${item.target_class_name}
+                                    ${escMajHtml(item.target_class_name)}
                                 </span>
                             </div>
-                            <span class="text-[10px] text-slate-400 block mt-0.5">${item.student_count} siswa aktif</span>
+                            <span class="text-[10px] text-slate-400 block mt-0.5">${escMajHtml(item.student_count)} siswa aktif</span>
                         </div>
                         <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${badgeClass} shrink-0">
-                            ${item.action_label}
+                            ${escMajHtml(item.action_label)}
                         </span>
                     `;
                     container.appendChild(div);
                 });
             })
             .catch(err => {
-                container.innerHTML = '<div class="p-4 text-center text-xs text-rose-600 bg-rose-50 rounded-2xl border border-rose-200">Gagal memuat simulasi: ' + err.message + '</div>';
+                container.innerHTML = '<div class="p-4 text-center text-xs text-rose-600 bg-rose-50 rounded-2xl border border-rose-200">Gagal memuat simulasi: ' + escMajHtml(err.message) + '</div>';
             });
     }
 
@@ -827,20 +834,28 @@
                 div.className = 'p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3 hover:border-emerald-300 transition-colors';
                 div.innerHTML = `
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-mono font-bold text-xs shrink-0">${cp.code}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-mono font-bold text-xs shrink-0">${escMajHtml(cp.code)}</span>
                         <div class="min-w-0">
-                            <span class="font-bold text-slate-900 text-xs block truncate">${cp.title}</span>
-                            <span class="text-[11px] text-slate-400 block truncate">${cp.element_name || 'Kompetensi Kejuruan'} &bull; ${cp.target_hours} JP</span>
+                            <span class="font-bold text-slate-900 text-xs block truncate">${escMajHtml(cp.title)}</span>
+                            <span class="text-[11px] text-slate-400 block truncate">${escMajHtml(cp.element_name || 'Kompetensi Kejuruan')} &bull; ${escMajHtml(cp.target_hours)} JP</span>
                         </div>
                     </div>
-                    <form action="${cp.delete_url}" method="POST" onsubmit="return confirm('Hapus Capaian Pembelajaran ${cp.code}?')" class="shrink-0">
+                    <form action="${escMajHtml(safeMajUrl(cp.delete_url))}" method="POST" data-cp-code="${escMajHtml(cp.code)}" class="shrink-0">
                         <input type="hidden" name="_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="_method" value="DELETE">
-                        <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 transition-colors" title="Hapus CP">
+                        <button type="submit" class="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer" title="Hapus CP" aria-label="Hapus Capaian Pembelajaran">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                         </button>
                     </form>
                 `;
+                const delForm = div.querySelector('form[data-cp-code]');
+                if (delForm) {
+                    delForm.addEventListener('submit', (e) => {
+                        if (!confirm(`Hapus Capaian Pembelajaran ${cp.code || ''}?`)) {
+                            e.preventDefault();
+                        }
+                    });
+                }
                 list.appendChild(div);
             });
         }

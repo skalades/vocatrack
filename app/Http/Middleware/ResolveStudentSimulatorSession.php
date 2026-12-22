@@ -64,7 +64,7 @@ class ResolveStudentSimulatorSession
 
     private function isOriginatedFromStudentPortal(Request $request): bool
     {
-        if ($request->headers->get('X-Student-Simulator') === '1') {
+        if ($request->boolean('_simulator_context')) {
             return true;
         }
 
@@ -73,8 +73,10 @@ class ResolveStudentSimulatorSession
             return false;
         }
 
+        $refHost = parse_url($referer, PHP_URL_HOST);
         $path = (string) (parse_url($referer, PHP_URL_PATH) ?? '');
 
-        return $path === '/siswa' || str_starts_with($path, '/siswa/');
+        return ($refHost === null || strcasecmp((string) $refHost, $request->getHost()) === 0)
+            && ($path === '/siswa' || str_starts_with($path, '/siswa/'));
     }
 }

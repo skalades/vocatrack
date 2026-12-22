@@ -8,6 +8,7 @@ use App\Services\WhatsAppGatewayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class WhatsAppGatewayController extends Controller
 {
@@ -71,7 +72,8 @@ class WhatsAppGatewayController extends Controller
                     break;
                 }
             } catch (\Throwable $e) {
-                $error = 'Service gateway lokal tidak merespons: '.$e->getMessage();
+                Log::warning('WhatsAppGatewayController index probe failed: '.$e->getMessage());
+                $error = 'Service gateway lokal tidak merespons. Pastikan service WhatsApp Gateway sedang berjalan.';
             }
         }
 
@@ -172,7 +174,9 @@ class WhatsAppGatewayController extends Controller
 
             return back()->with('success', 'Sesi WhatsApp berhasil diputus. Silakan scan QR ulang.');
         } catch (\Throwable $e) {
-            return back()->withErrors(['whatsapp' => 'Gagal memutus sesi WhatsApp: '.$e->getMessage()]);
+            Log::error('WhatsAppGatewayController logout failed: '.$e->getMessage(), ['exception' => $e]);
+
+            return back()->withErrors(['whatsapp' => 'Gagal memutus sesi WhatsApp. Pastikan gateway dapat dijangkau.']);
         }
     }
 }

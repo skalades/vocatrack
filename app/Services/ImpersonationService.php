@@ -99,6 +99,16 @@ class ImpersonationService
 
         session()->forget(['impersonator_id', 'impersonator_original_role', 'impersonator_name']);
 
+        if (! $impersonator->is_active || (! $impersonator->hasRole('super-admin') && ! $impersonator->school?->is_active)) {
+            Auth::logout();
+            session()->invalidate();
+            session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'impersonate' => 'Akun administrator asal sudah tidak aktif atau sekolahnya telah dinonaktifkan.',
+            ]);
+        }
+
         Log::info("[SECURITY AUDIT] User ID {$impersonator->id} ({$impersonator->email}) stopped impersonation and returned to administrator session.");
 
         AuditLogService::log(

@@ -13,6 +13,7 @@ use App\Models\StudentWorkGroupAssignment;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,6 +22,7 @@ use Illuminate\Validation\ValidationException;
  */
 class StudentScheduleService
 {
+    public const MAX_OVERRIDE_RANGE_DAYS = 366;
     /** @var array<int, array<string, string>> */
     protected array $schoolSettingsCache = [];
 
@@ -733,6 +735,7 @@ class StudentScheduleService
             $payload = [
                 'school_id' => $company->school_id,
                 'company_id' => $company->id,
+                'batch_id' => $data['batch_id'] ?? null,
                 'work_group_id' => $workGroupId,
                 'student_pkl_id' => $studentPklId,
                 'override_date' => $overrideDate,
@@ -751,6 +754,174 @@ class StudentScheduleService
 
             return CompanyScheduleOverride::create($payload);
         });
+    }
+
+    /**
+     * Simpan atau perbarui override jadwal untuk satu rentang tanggal (1 hari, 7 hari, 1 bulan, atau custom).
+     * Seluruh baris dalam rentang > 1 hari ditautkan dengan batch_id UUID agar ringkas di UI dan dapat dihapus sekaligus.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{count: int, batch_id: ?string, start_date: string, end_date: string}
+     */
+    public function upsertOverrideRange(Company $company, array $data, ?int $userId = null): array
+    {
+        $startDate = Carbon::parse($data['override_date'])->startOfDay();
+        $endDate = ! empty($data['end_date'])
+            ? Carbon::parse($data['end_date'])->startOfDay()
+            : $startDate->copy();
+
+        if ($endDate->lt($startDate)) {
+            throw ValidationException::withMessages([
+                'override_end_date' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            ]);
+        }
+
+        $totalDays = (int) $startDate->diffInDays($endDate) + 1;
+        if ($totalDays > self::MAX_OVERRIDE_RANGE_DAYS) {
+            throw ValidationException::withMessages([
+                'override_end_date' => 'Rentang override maksimal '.self::MAX_OVERRIDE_RANGE_DAYS.' hari.',
+            ]);
+        }
+
+        $workGroupId = ! empty($data['work_group_id']) ? (int) $data['work_group_id'] : null;
+        $studentPklId = ! empty($data['student_pkl_id']) ? (int) $data['student_pkl_id'] : null;
+        $targetWorkGroupId = ! empty($data['target_work_group_id']) ? (int) $data['target_work_group_id'] : null;
+
+        if ($studentPklId !== null) {
+            $workGroupId = null;
+        }
+
+        $customHours = null;
+        if (($data['override_type'] ?? 'off') === 'work' && ! empty($data['override_hours'])) {
+            $customHours = Company::normalizeWorkHoursInput([
+                'checkin_start' => $data['checkin_start'] ?? null,
+                'checkin_late' => $data['checkin_late'] ?? null,
+                'checkin_alfa' => $data['checkin_alfa'] ?? null,
+                'checkout_start' => $data['checkout_start'] ?? null,
+            ]);
+        }
+
+        $batchId = $totalDays > 1 ? (string) Str::uuid() : null;
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+
+        DB::transaction(function () use (
+            $company,
+            $startDate,
+            $endDate,
+            $startStr,
+            $endStr,
+            $batchId,
+            $workGroupId,
+            $studentPklId,
+            $targetWorkGroupId,
+            $customHours,
+            $data,
+            $userId
+        ) {
+            $existingByDate = CompanyScheduleOverride::withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->whereDate('override_date', '>=', $startStr)
+                ->whereDate('override_date', '<=', $endStr)
+                ->where('work_group_id', $workGroupId)
+                ->where('student_pkl_id', $studentPklId)
+                ->get()
+                ->keyBy(fn (CompanyScheduleOverride $o) => $o->override_date->toDateString());
+
+            $cursor = $startDate->copy();
+            while ($cursor->lte($endDate)) {
+                $dateStr = $cursor->toDateString();
+                $payload = [
+                    'school_id' => $company->school_id,
+                    'company_id' => $company->id,
+                    'batch_id' => $batchId,
+                    'work_group_id' => $workGroupId,
+                    'student_pkl_id' => $studentPklId,
+                    'override_date' => $dateStr,
+                    'override_type' => $data['override_type'],
+                    'target_work_group_id' => ($data['override_type'] === 'work') ? $targetWorkGroupId : null,
+                    'custom_work_hours' => $customHours,
+                    'reason' => $data['reason'] ?? null,
+                    'created_by_user_id' => $userId,
+                ];
+
+                $existing = $existingByDate->get($dateStr);
+                if ($existing) {
+                    $existing->update($payload);
+                } else {
+                    CompanyScheduleOverride::create($payload);
+                }
+
+                $cursor->addDay();
+            }
+        });
+
+        return [
+            'count' => $totalDays,
+            'batch_id' => $batchId,
+            'start_date' => $startStr,
+            'end_date' => $endStr,
+        ];
+    }
+
+    /**
+     * Hapus seluruh baris override yang berada dalam satu batch rentang tanggal milik perusahaan tertentu.
+     */
+    public function deleteOverrideBatch(Company $company, string $batchId): int
+    {
+        return CompanyScheduleOverride::withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->where('batch_id', $batchId)
+            ->delete();
+    }
+
+    /**
+     * Ambil daftar override milik perusahaan yang sudah dikelompokkan per batch_id agar rentang panjang
+     * tampil sebagai satu baris ringkas dan tidak terpotong oleh batas jumlah baris mentah.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getGroupedOverrides(Company $company, int $maxGroups = 100): Collection
+    {
+        $raw = CompanyScheduleOverride::withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->with(['workGroup', 'targetWorkGroup', 'studentPkl.student.user'])
+            ->orderByDesc('override_date')
+            ->orderByDesc('id')
+            ->limit(1500)
+            ->get();
+
+        return $raw
+            ->groupBy(fn (CompanyScheduleOverride $o) => $o->batch_id ? 'batch:'.$o->batch_id : 'single:'.$o->id)
+            ->map(function (Collection $items) {
+                $sorted = $items->sortBy(fn (CompanyScheduleOverride $o) => $o->override_date->toDateString())->values();
+                /** @var CompanyScheduleOverride $first */
+                $first = $sorted->first();
+                /** @var CompanyScheduleOverride $last */
+                $last = $sorted->last();
+                $dayCount = $sorted->count();
+                $spanDays = (int) $first->override_date->copy()->startOfDay()->diffInDays($last->override_date->copy()->startOfDay()) + 1;
+                $isBatch = $first->batch_id !== null && $dayCount > 1;
+
+                return [
+                    'is_batch' => $isBatch,
+                    'batch_id' => $first->batch_id,
+                    'override_id' => $first->id,
+                    'start_date' => $first->override_date,
+                    'end_date' => $last->override_date,
+                    'day_count' => $dayCount,
+                    'span_days' => $spanDays,
+                    'is_partial' => $isBatch && $dayCount < $spanDays,
+                    'override_type' => $first->override_type,
+                    'target_label' => $first->target_label,
+                    'reason' => $first->reason,
+                    'target_work_group' => $first->targetWorkGroup,
+                    'sort_key' => $last->override_date->toDateString().'-'.str_pad((string) $last->id, 10, '0', STR_PAD_LEFT),
+                ];
+            })
+            ->sortByDesc('sort_key')
+            ->values()
+            ->take($maxGroups);
     }
 
     /**

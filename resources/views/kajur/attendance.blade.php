@@ -218,11 +218,17 @@
                             <td class="py-3 px-4 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-1">
                                     @if($student)
-                                        <form method="POST" action="{{ route('kajur.students.reset-password', $student) }}" class="inline" onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini? Siswa wajib menggantinya saat login berikutnya.');">
-                                            @csrf
-                                            <input type="hidden" name="new_password" value="">
-                                            <button type="submit" class="py-1 px-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer shadow-2xs transition-all whitespace-nowrap" title="Reset kata sandi siswa">Reset</button>
-                                        </form>
+                                        <button type="button"
+                                                onclick="openResetPasswordModal({{ json_encode([
+                                                    'name' => $student->user?->name ?? 'Siswa',
+                                                    'email' => $student->user?->email ?? '',
+                                                    'reset_url' => route('kajur.students.reset-password', $student),
+                                                    'skip_prompt' => (bool) ($student->user?->skip_default_password_prompt ?? false),
+                                                ]) }})"
+                                                class="py-1 px-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[10.5px] cursor-pointer shadow-2xs transition-all whitespace-nowrap"
+                                                title="Reset kata sandi siswa">
+                                            Reset
+                                        </button>
                                     @endif
                                     @if($spkl && $a->canOverrideCheckin())
                                         <button type="button"
@@ -327,4 +333,5 @@
     'overrideSelectPlaceholder' => '-- Pilih Siswa Jurusan --',
     'overrideStudentScopeNote' => 'Hanya menampilkan siswa PKL aktif pada jurusan yang Anda kepalai.',
 ])
+<x-admin.reset-password-modals entity-label="Siswa" />
 @endsection

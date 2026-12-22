@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Attendance;
 use App\Models\AttendanceEscalation;
+use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\Journal;
 use App\Models\JournalApproval;
@@ -708,7 +709,7 @@ class AdminComplianceAnalyticsTest extends TestCase
         $this->recordPresentAndJournal($spklOutOfWindow, '2026-11-10', 'approved', $teacherOutOfWindow->user);
 
         // Permohonan izin sudah diproses (bukan pending), sementara siswa belum mulai PKL
-        \App\Models\AttendanceRequest::create([
+        AttendanceRequest::create([
             'school_id' => $this->school->id,
             'student_pkl_id' => $spklProcessedReq->id,
             'type' => 'izin',

@@ -73,13 +73,16 @@
                             <span class="font-extrabold text-slate-800 block truncate">{{ $req->student->user?->name ?? 'Siswa' }}</span>
                             <span class="text-slate-500 font-mono text-[9.5px] block mt-0.5">{{ $req->student->nisn }} &bull; {{ $req->created_at->diffForHumans() }}</span>
                         </div>
-                        <form method="POST" action="{{ route('guru.students.reset-password', $req->student) }}" class="inline shrink-0" onsubmit="var p = prompt('Kata sandi baru sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini sekarang?');">
-                            @csrf
-                            <input type="hidden" name="new_password" value="">
-                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-[10px] hover:bg-emerald-700 transition-colors shadow-2xs cursor-pointer">
-                                Reset
-                            </button>
-                        </form>
+                        <button type="button"
+                                onclick="openResetPasswordModal({{ json_encode([
+                                    'name' => $req->student->user?->name ?? 'Siswa',
+                                    'email' => $req->student->user?->email ?? $req->email ?? '',
+                                    'reset_url' => route('guru.students.reset-password', $req->student),
+                                    'skip_prompt' => (bool) ($req->student->user?->skip_default_password_prompt ?? false),
+                                ]) }})"
+                                class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-[10px] hover:bg-emerald-700 transition-colors shadow-2xs cursor-pointer shrink-0">
+                            Reset
+                        </button>
                     </div>
                 @endforeach
             </div>
@@ -209,35 +212,7 @@
                 $companyName = $a->studentPkl->company->name ?? 'Mitra DU/DI';
                 $initial = strtoupper(substr($studentName, 0, 1));
                 
-                $detailPayload = [
-                    'studentName' => $studentName,
-                    'studentNisn' => $a->studentPkl->student->nisn ?? '-',
-                    'companyName' => $companyName,
-                    'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                    'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                    'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                    'status' => $a->status,
-                    'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                    'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
-                    'isWithinRadius' => $a->is_within_radius,
-                    'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
-                    'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                    'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                    'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
-                    'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
-                    'companyLat' => $a->studentPkl->company->latitude ? (float) $a->studentPkl->company->latitude : null,
-                    'companyLng' => $a->studentPkl->company->longitude ? (float) $a->studentPkl->company->longitude : null,
-                    'radiusMeters' => $a->studentPkl->company->radius_meters ?? null,
-                    'notes' => $a->checkout_notes ?? '',
-                    'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
-                    'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
-                    'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
-                    'faceReferenceUrl' => $a->checkin_face_reference_url
-                        ?? $a->checkout_face_reference_url
-                        ?? ($a->studentPkl?->faceProfile?->anchor_sample_id
-                            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $a->studentPkl->faceProfile->anchor_sample_id])
-                            : null),
-                ];
+                $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a);
             @endphp
 
             <div class="bg-white rounded-[22px] border {{ $a->is_within_radius === false ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/80' }} p-3.5 shadow-2xs space-y-2.5 hover:border-[#0B2B25]/30 transition-all">

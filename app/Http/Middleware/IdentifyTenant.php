@@ -22,6 +22,10 @@ class IdentifyTenant
                 return $next($request);
             }
 
+            if ($request->routeIs('impersonate.leave', 'logout')) {
+                return $next($request);
+            }
+
             if (! $user->school_id || ! $user->school) {
                 Auth::logout();
                 $request->session()->invalidate();
@@ -74,13 +78,13 @@ class IdentifyTenant
             if ($user->must_change_password && ! session()->has('impersonator_id')) {
                 view()->share('forcePasswordChange', true);
 
-                if (! $request->isMethodSafe()) {
+                if (! $request->isMethodSafe() && ! $request->routeIs('password.first-login', 'password.first-login.update', 'profile.change-password')) {
                     return back()->with('error', 'Silakan ganti kata sandi sementara Anda terlebih dahulu sebelum melanjutkan.');
                 }
             }
 
             // Kunci pemeliharaan (read-only): hanya staf platform (impersonasi) yang boleh menulis.
-            if (PlatformSetting::get('maintenance_lock', false) && ! session()->has('impersonator_id')) {
+            if (PlatformSetting::get('maintenance_lock', false) && session('impersonator_original_role') !== 'super-admin') {
                 if (! $request->isMethodSafe()) {
                     return back()->with('error', PlatformSetting::get('maintenance_notice') ?: 'Platform sedang dalam pemeliharaan. Perubahan data dinonaktifkan sementara.');
                 }

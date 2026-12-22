@@ -17,7 +17,7 @@ class PasswordResetController extends Controller
      */
     public function showForgotForm()
     {
-        $systemName = PlatformSetting::get('system_name', 'VokaTrack');
+        $systemName = PlatformSetting::get('platform_name', 'VokaTrack');
         $systemLogo = PlatformSetting::get('system_logo', null);
 
         return view('auth.forgot-password', compact('systemName', 'systemLogo'));
@@ -40,7 +40,7 @@ class PasswordResetController extends Controller
         // Cari user berdasarkan email
         $user = User::where('email', $email)->first();
 
-        if ($user && $user->role === 'siswa' && $user->student) {
+        if ($user && $user->role === 'siswa' && $user->student && $user->is_active && $user->school?->is_active) {
             $student = $user->student;
 
             // Cari alokasi PKL guru pembimbing siswa ini
@@ -54,27 +54,28 @@ class PasswordResetController extends Controller
                     ->latest()
                     ->first();
 
-            // Batasi spam: jika sudah ada permohonan pending dalam 15 menit terakhir, update timestamp-nya
+            // Batasi spam: jika sudah ada permohonan pending dalam 15 menit terakhir, perbarui timestamp tanpa kirim notifikasi ulang
             $recentRequest = StudentPasswordResetRequest::where('student_id', $student->id)
                 ->where('status', 'pending')
                 ->where('created_at', '>=', now()->subMinutes(15))
                 ->latest()
                 ->first();
 
-            if (! $recentRequest) {
-                $resetRequest = StudentPasswordResetRequest::create([
-                    'school_id' => $user->school_id,
-                    'student_id' => $student->id,
-                    'teacher_id' => $assignment?->teacher_id,
-                    'email' => $email,
-                    'status' => 'pending',
-                    'ip_address' => $request->ip(),
-                    'user_agent' => substr((string) $request->userAgent(), 0, 500),
-                ]);
-            } else {
-                $resetRequest = $recentRequest;
-                $resetRequest->touch();
+            if ($recentRequest) {
+                $recentRequest->touch();
+
+                return back()->with('status', 'Permohonan reset kata sandi telah dikirim. Guru pembimbing Anda telah menerima notifikasi untuk mereset kata sandi akun Anda. Silakan hubungi guru pembimbing Anda.');
             }
+
+            $resetRequest = StudentPasswordResetRequest::create([
+                'school_id' => $user->school_id,
+                'student_id' => $student->id,
+                'teacher_id' => $assignment?->teacher_id,
+                'email' => $email,
+                'status' => 'pending',
+                'ip_address' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 500),
+            ]);
 
             // Kirim notifikasi ke guru pembimbing
             if ($assignment?->teacher?->user) {

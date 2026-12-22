@@ -10,6 +10,7 @@ use App\Models\StaffMessage;
 use App\Models\StudentFaceSample;
 use App\Models\StudentMessage;
 use App\Models\StudentPkl;
+use App\Models\SupervisionVisit;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -42,6 +43,8 @@ class SecureFileService
         'pesan' => [StudentMessage::class, 'attachment_path'],
         'pesan-guru' => [StaffMessage::class, 'attachment_path'],
         'wajah-sampel' => [StudentFaceSample::class, 'photo_path'],
+        'supervisi-siswa' => [SupervisionVisit::class, 'photo_with_students_path'],
+        'supervisi-pembimbing' => [SupervisionVisit::class, 'photo_with_supervisor_path'],
     ];
 
     protected const INLINE_MIME_TYPES = [
@@ -127,7 +130,7 @@ class SecureFileService
             return null;
         }
 
-        if ($type === 'pesan-guru') {
+        if ($type === 'pesan-guru' || in_array($type, ['supervisi-siswa', 'supervisi-pembimbing'], true)) {
             return [$model, $model->{$column}, null];
         }
 
@@ -140,6 +143,22 @@ class SecureFileService
         }
 
         return [$model, $model->{$column}, $spkl];
+    }
+
+    /**
+     * Apakah pengguna berhak melihat dokumentasi foto kunjungan supervisi.
+     */
+    public function canAccessSupervisionVisit(User $user, SupervisionVisit $visit): bool
+    {
+        if ($user->hasRole('super-admin')) {
+            return true;
+        }
+
+        if (! $user->school_id || (int) $user->school_id !== (int) $visit->school_id) {
+            return false;
+        }
+
+        return app(SupervisionService::class)->canViewVisit($user, $visit);
     }
 
     /**

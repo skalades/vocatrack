@@ -86,28 +86,23 @@ class WhatsAppGatewayService
         }
 
         if (static::$fake) {
-            static::$sentMessages[] = [
-                'target' => $phone,
-                'message' => $message,
-                'sent_at' => now()->toIso8601String(),
-            ];
-            Log::info("[WhatsAppGateway Fake] Mengirim ke {$phone}: {$message}");
+            $this->recordSentMessage($phone, $message);
+            Log::info("[WhatsAppGateway Fake] Mengirim ke {$phone}: ".$this->maskSensitiveTokens($message));
 
             return true;
         }
 
-        $provider = $this->getSetting('whatsapp_provider', config('services.whatsapp.provider', 'log'));
-        $token = $this->getSetting('whatsapp_token', config('services.whatsapp.token', ''));
-        $url = $this->getSetting('whatsapp_url', config('services.whatsapp.url', ''));
+        $provider = PlatformSetting::get('wa_provider')
+            ?: $this->getSetting('whatsapp_provider', config('services.whatsapp.provider', 'log'));
+        $token = PlatformSetting::getSecret('wa_api_token')
+            ?: $this->getSetting('whatsapp_token', config('services.whatsapp.token', ''));
+        $url = PlatformSetting::get('wa_api_endpoint')
+            ?: $this->getSetting('whatsapp_url', config('services.whatsapp.url', ''));
 
         // Fallback ke log jika tidak ada kredensial atau mode 'log'
         if ($provider === 'log' || (empty($token) && empty($url))) {
-            Log::info("[WhatsAppGateway LOG] Ke: {$phone} | Isi: {$message}");
-            static::$sentMessages[] = [
-                'target' => $phone,
-                'message' => $message,
-                'sent_at' => now()->toIso8601String(),
-            ];
+            Log::info("[WhatsAppGateway LOG] Ke: {$phone} | Isi: ".$this->maskSensitiveTokens($message));
+            $this->recordSentMessage($phone, $message);
 
             return true;
         }
@@ -115,7 +110,8 @@ class WhatsAppGatewayService
         try {
             if ($provider === 'fonnte') {
                 $apiUrl = $url ?: 'https://api.fonnte.com/send';
-                $response = Http::timeout(10)
+                $response = Http::connectTimeout(2)
+                    ->timeout(8)
                     ->withHeaders(['Authorization' => $token])
                     ->post($apiUrl, [
                         'target' => $phone,
@@ -136,7 +132,8 @@ class WhatsAppGatewayService
 
             if ($provider === 'wablas') {
                 $apiUrl = $url ?: 'https://bdg.wablas.com/api/send-message';
-                $response = Http::timeout(10)
+                $response = Http::connectTimeout(2)
+                    ->timeout(8)
                     ->withHeaders(['Authorization' => $token])
                     ->post($apiUrl, [
                         'phone' => $phone,
@@ -157,7 +154,8 @@ class WhatsAppGatewayService
             // Provider custom / webhook generic (Baileys self-hosted)
             $apiUrl = $url ?: '';
             if ($apiUrl) {
-                $response = Http::timeout(10)
+                $response = Http::connectTimeout(2)
+                    ->timeout(8)
                     ->withHeaders(['Authorization' => "Bearer {$token}"])
                     ->post($apiUrl, [
                         'phone' => $phone,
@@ -183,6 +181,24 @@ class WhatsAppGatewayService
 
             return false;
         }
+    }
+
+    protected function recordSentMessage(string $phone, string $message): void
+    {
+        if (count(static::$sentMessages) >= 200) {
+            array_shift(static::$sentMessages);
+        }
+
+        static::$sentMessages[] = [
+            'target' => $phone,
+            'message' => $message,
+            'sent_at' => now()->toIso8601String(),
+        ];
+    }
+
+    protected function maskSensitiveTokens(string $text): string
+    {
+        return (string) preg_replace('/\/pantau\/[A-Za-z0-9_-]+/', '/pantau/[REDACTED]', $text);
     }
 
     /**

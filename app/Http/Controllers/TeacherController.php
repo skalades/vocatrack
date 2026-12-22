@@ -8,6 +8,7 @@ use App\Models\AttendanceRequest;
 use App\Models\Company;
 use App\Models\IncidentReport;
 use App\Models\Journal;
+use App\Models\JournalPhoto;
 use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPasswordResetRequest;
@@ -290,12 +291,27 @@ class TeacherController extends Controller
                 'journals' => fn ($q) => $q->orderBy('date', 'desc')->with([
                     'photos',
                     'approvals.approver',
-                    'studentPkl.student.user',
-                    'studentPkl.student.class',
-                    'studentPkl.company',
+                    'learningObjectives',
                 ]),
             ])
+            ->withCount([
+                'journals',
+                'journals as approved_journals_count' => fn ($q) => $q->where('status', 'approved'),
+                'journals as revision_journals_count' => fn ($q) => $q->where('status', 'revision'),
+                'journals as pending_guru_journals_count' => fn ($q) => $q->where(function ($pq) {
+                    $pq->where('status', 'review_guru')
+                        ->orWhere(function ($sub) {
+                            $sub->where('status', 'submitted')
+                                ->whereHas('studentPkl.company', fn ($c) => $c->where('requires_industry_approval', false));
+                        });
+                }),
+            ])
             ->get();
+
+        $studentPkls->each(function (StudentPkl $sp): void {
+            $sp->journals->each->setRelation('studentPkl', $sp);
+        });
+
         $spklIds = $studentPkls->pluck('id');
 
         $query = Journal::whereIn('student_pkl_id', $spklIds)
@@ -385,8 +401,9 @@ class TeacherController extends Controller
             ->filter(fn (StudentPkl $sp) => $sp->isAssessmentTarget())
             ->values();
 
-        $weightDudi = (float) (SchoolSetting::where('school_id', $teacher->school_id)->where('key', 'weight_dudi')->value('value') ?? 60);
-        $weightGuru = (float) (SchoolSetting::where('school_id', $teacher->school_id)->where('key', 'weight_guru')->value('value') ?? 40);
+        $schoolId = Auth::user()->school_id;
+        $weightDudi = (float) (SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_dudi')->value('value') ?? 60);
+        $weightGuru = (float) (SchoolSetting::where('school_id', $schoolId)->where('key', 'weight_guru')->value('value') ?? 40);
 
         return view('teacher.assessments', compact('studentPkls', 'weightDudi', 'weightGuru'));
     }
@@ -472,28 +489,7 @@ class TeacherController extends Controller
             $compressor = app(ImageCompressionService::class);
             foreach ($spkl->journals as $journal) {
                 foreach ($journal->photos as $photo) {
-                    $disk = $secureService->diskFor($photo->photo_path);
-                    if ($disk && Storage::disk($disk)->exists($photo->photo_path)) {
-                        $raw = Storage::disk($disk)->get($photo->photo_path);
-                        $mime = Storage::disk($disk)->mimeType($photo->photo_path) ?? 'image/jpeg';
-                        $ext = pathinfo($photo->photo_path, PATHINFO_EXTENSION);
-
-                        if ($compressor->isHeic($raw, $ext, $mime)) {
-                            $jpeg = $compressor->decodeHeicToJpeg($raw);
-                            if ($jpeg !== null) {
-                                $raw = $jpeg;
-                                $mime = 'image/jpeg';
-                            } else {
-                                $photo->base64_data = null;
-
-                                continue;
-                            }
-                        }
-
-                        $photo->base64_data = 'data:'.$mime.';base64,'.base64_encode($raw);
-                    } else {
-                        $photo->base64_data = null;
-                    }
+                    $photo->base64_data = $this->resolveJournalPhotoDataUri($photo, $secureService, $compressor);
                 }
             }
         }
@@ -508,6 +504,42 @@ class TeacherController extends Controller
         $suffix = $includePhotos ? '_Lengkap_Foto' : '';
 
         return $pdf->download("Laporan_PKL_{$sanitizedName}{$suffix}.pdf");
+    }
+
+    /**
+     * Resolusi foto jurnal menjadi Data URI JPEG terkompresi (maks. 640px) untuk penyematan PDF agar hemat memori.
+     */
+    protected function resolveJournalPhotoDataUri(
+        JournalPhoto $photo,
+        SecureFileService $secureService,
+        ImageCompressionService $compressor
+    ): ?string {
+        if (empty($photo->photo_path)) {
+            return null;
+        }
+
+        $disk = $secureService->diskFor($photo->photo_path);
+        if (! $disk || ! Storage::disk($disk)->exists($photo->photo_path)) {
+            return null;
+        }
+
+        $raw = Storage::disk($disk)->get($photo->photo_path);
+        if (! is_string($raw) || $raw === '') {
+            return null;
+        }
+
+        $mime = Storage::disk($disk)->mimeType($photo->photo_path) ?? 'image/jpeg';
+        $ext = strtolower(pathinfo($photo->photo_path, PATHINFO_EXTENSION));
+
+        $compressed = $compressor->compressBinary($raw, $ext, $mime, 640, 75);
+        if (($compressed['mime'] ?? '') === 'image/heic') {
+            return null;
+        }
+
+        $outMime = $compressed['mime'] ?? $mime;
+        $outData = $compressed['data'] ?? $raw;
+
+        return 'data:'.$outMime.';base64,'.base64_encode($outData);
     }
 
     public function incidents(Request $request, IncidentReportService $incidentService)

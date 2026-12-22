@@ -842,7 +842,7 @@
     <div class="bg-white w-full max-w-md rounded-3xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto shadow-2xl border border-slate-100 animate-in fade-in duration-150">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
             <h3 id="period-form-title" class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Periode PKL Baru</h3>
-            <button type="button" onclick="document.getElementById('modal-period-form').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-period-form').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -905,7 +905,7 @@
                     <span class="text-xs text-slate-500">Hapus massal data simulasi tanpa menyentuh siswa aktif</span>
                 </div>
             </div>
-            <button type="button" onclick="closeCleanTestModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="closeCleanTestModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

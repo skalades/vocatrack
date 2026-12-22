@@ -17,6 +17,7 @@ use App\Models\SupervisionVisit;
 use App\Models\Teacher;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class AdminComplianceAnalyticsService
@@ -39,6 +40,29 @@ class AdminComplianceAnalyticsService
      * @return array<string, mixed>
      */
     public function getAnalytics(int $schoolId, array $filters = []): array
+    {
+        $fpParts = [
+            Attendance::where('school_id', $schoolId)->max('updated_at'),
+            Attendance::where('school_id', $schoolId)->count(),
+            Journal::where('school_id', $schoolId)->max('updated_at'),
+            Journal::where('school_id', $schoolId)->count(),
+            StudentPkl::where('school_id', $schoolId)->max('updated_at'),
+            AttendanceRequest::where('school_id', $schoolId)->max('updated_at'),
+            SupervisionVisit::where('school_id', $schoolId)->max('updated_at'),
+            IncidentReport::where('school_id', $schoolId)->max('updated_at'),
+        ];
+        $cacheKey = 'admin_compliance_analytics_'.$schoolId.'_'.md5(json_encode([$fpParts, $filters]));
+
+        return Cache::remember($cacheKey, 120, function () use ($schoolId, $filters) {
+            return $this->computeAnalytics($schoolId, $filters);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    protected function computeAnalytics(int $schoolId, array $filters = []): array
     {
         $periods = PklPeriod::where('school_id', $schoolId)
             ->orderByDesc('is_active')
@@ -178,6 +202,7 @@ class AdminComplianceAnalyticsService
     {
         $query = StudentPkl::where('school_id', $schoolId)
             ->whereIn('status', ['active', 'completed'])
+            ->whereHas('student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->with([
                 'student.user',
                 'student.class.major',
@@ -225,6 +250,7 @@ class AdminComplianceAnalyticsService
                 ->where('status', '!=', 'draft')
                 ->whereDate('date', '>=', $startStr)
                 ->whereDate('date', '<=', $endStr)
+                ->select(['id', 'student_pkl_id', 'date', 'status'])
                 ->get()
                 ->groupBy('student_pkl_id')
                 ->map(fn (Collection $items) => $items->keyBy(fn (Journal $j) => $j->date->toDateString()));

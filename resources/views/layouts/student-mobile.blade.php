@@ -31,6 +31,7 @@
 </head>
 <body data-app="student"
       data-user-id="{{ auth()->id() }}"
+      data-is-simulated="{{ (session('admin_student_simulator.active') || session()->has('impersonator_id')) ? '1' : '0' }}"
       data-app-logo="{{ $systemLogo ?? asset('images/logo.png') }}"
       data-app-name="{{ $systemName ?? 'VokaTrack' }}"
       data-journal-store-url="{{ route('student.journal.store') }}"
@@ -197,7 +198,9 @@
         <x-student.permission-guide-modal />
 
         <!-- Quick Attendance Request Modal (Izin, Sakit, Dinas Luar) -->
-        <x-attendance-request-modal />
+        @if(!isset($isPklStarted) || $isPklStarted)
+            <x-attendance-request-modal />
+        @endif
 
         <x-incident-report-modal />
 

@@ -1,6 +1,8 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
+import { safeUrl } from './utils/dom';
+
 function getMeta(name) {
     return document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') || '';
 }
@@ -197,17 +199,21 @@ function createBubbleForStudentView(msg) {
     bubble.appendChild(bodyEl);
 
     if (msg.attachment_url) {
-        const link = document.createElement('a');
-        link.href = msg.attachment_url;
-        link.target = '_blank';
-        link.className = 'block pt-1';
+        const attachmentUrl = safeUrl(msg.attachment_url);
+        if (attachmentUrl !== '#') {
+            const link = document.createElement('a');
+            link.href = attachmentUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'block pt-1';
 
-        const img = document.createElement('img');
-        img.src = msg.attachment_url;
-        img.alt = 'Lampiran pesan';
-        img.className = 'rounded-xl max-h-44 w-auto object-cover border ' + (isFromStudent ? 'border-white/15' : 'border-slate-200');
-        link.appendChild(img);
-        bubble.appendChild(link);
+            const img = document.createElement('img');
+            img.src = attachmentUrl;
+            img.alt = 'Lampiran pesan';
+            img.className = 'rounded-xl max-h-44 w-auto object-cover border ' + (isFromStudent ? 'border-white/15' : 'border-slate-200');
+            link.appendChild(img);
+            bubble.appendChild(link);
+        }
     }
 
     const footer = document.createElement('div');
@@ -345,17 +351,21 @@ function createBubbleForStaffView(msg, currentUserId, viewerRole) {
     bubble.appendChild(bodyEl);
 
     if (msg.attachment_url) {
-        const link = document.createElement('a');
-        link.href = msg.attachment_url;
-        link.target = '_blank';
-        link.className = 'block pt-1';
+        const attachmentUrl = safeUrl(msg.attachment_url);
+        if (attachmentUrl !== '#') {
+            const link = document.createElement('a');
+            link.href = attachmentUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'block pt-1';
 
-        const img = document.createElement('img');
-        img.src = msg.attachment_url;
-        img.alt = 'Lampiran pesan';
-        img.className = 'rounded-xl max-h-48 w-auto object-cover border ' + (isOwn ? 'border-white/15' : 'border-slate-200');
-        link.appendChild(img);
-        bubble.appendChild(link);
+            const img = document.createElement('img');
+            img.src = attachmentUrl;
+            img.alt = 'Lampiran pesan';
+            img.className = 'rounded-xl max-h-48 w-auto object-cover border ' + (isOwn ? 'border-white/15' : 'border-slate-200');
+            link.appendChild(img);
+            bubble.appendChild(link);
+        }
     }
 
     if (isOwn) {
@@ -440,17 +450,21 @@ function createBubbleForDirectStaffView(msg, currentUserId, viewerRole) {
     bubble.appendChild(bodyEl);
 
     if (msg.attachment_url) {
-        const link = document.createElement('a');
-        link.href = msg.attachment_url;
-        link.target = '_blank';
-        link.className = 'block pt-1';
+        const attachmentUrl = safeUrl(msg.attachment_url);
+        if (attachmentUrl !== '#') {
+            const link = document.createElement('a');
+            link.href = attachmentUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'block pt-1';
 
-        const img = document.createElement('img');
-        img.src = msg.attachment_url;
-        img.alt = 'Lampiran pesan';
-        img.className = 'rounded-xl max-h-48 w-auto object-cover border ' + (isOwn ? 'border-white/15' : 'border-slate-200');
-        link.appendChild(img);
-        bubble.appendChild(link);
+            const img = document.createElement('img');
+            img.src = attachmentUrl;
+            img.alt = 'Lampiran pesan';
+            img.className = 'rounded-xl max-h-48 w-auto object-cover border ' + (isOwn ? 'border-white/15' : 'border-slate-200');
+            link.appendChild(img);
+            bubble.appendChild(link);
+        }
     }
 
     if (isOwn) {
@@ -918,9 +932,10 @@ function showLiveToast(notif) {
 
     body.append(title, msg);
 
-    if (notif.url && notif.url !== '#') {
+    const notifUrl = safeUrl(notif.url);
+    if (notifUrl !== '#') {
         const link = document.createElement('a');
-        link.href = notif.url;
+        link.href = notifUrl;
         link.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-lg bg-[#C6F26B] text-[#0B2B25] text-[10.5px] font-extrabold';
         link.textContent = 'Buka Pesan';
         body.appendChild(link);

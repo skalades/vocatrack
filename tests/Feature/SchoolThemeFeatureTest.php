@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\ActivityLog;
 use App\Models\Company;
 use App\Models\Major;
 use App\Models\PklPeriod;
 use App\Models\School;
 use App\Models\SchoolClass;
-use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\Supervisor;

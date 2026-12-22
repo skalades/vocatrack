@@ -22,8 +22,10 @@ use App\Services\AttendanceService;
 use App\Services\CompanyLogoService;
 use App\Services\JournalService;
 use App\Services\KajurAttendanceService;
+use App\Services\LearningObjectiveService;
 use App\Services\StudentPasswordService;
 use App\Services\SupervisionService;
+use App\Support\CsvSanitizer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -437,7 +439,7 @@ class KajurController extends Controller
             ],
             'teacher_id' => [
                 'required',
-                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->pluck('id'))),
+                Rule::exists('teachers', 'id')->where(fn ($q) => $q->whereIn('user_id', User::where('school_id', $schoolId)->select('id'))),
             ],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
@@ -957,7 +959,7 @@ class KajurController extends Controller
                     $scoreGuru = $ass ? $ass->score_teacher_report : '-';
                     $finalScore = $ass ? $ass->final_score : '-';
 
-                    fputcsv($file, [
+                    fputcsv($file, CsvSanitizer::escapeRow([
                         $idx + 1,
                         $r->student->nisn,
                         $r->student->name,
@@ -968,7 +970,7 @@ class KajurController extends Controller
                         $scoreGuru,
                         $finalScore,
                         $ass ? 'Sudah Dinilai' : 'Belum Lengkap',
-                    ]);
+                    ]));
                 }
                 fclose($file);
             };
@@ -993,73 +995,52 @@ class KajurController extends Controller
         return view('kajur.competencies', compact('major', 'learningObjectives'));
     }
 
-    public function storeCompetency(Request $request)
+    public function storeCompetency(Request $request, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30'],
-            'title' => ['required', 'string', 'max:255'],
-            'element_name' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
-            'target_hours' => ['nullable', 'integer', 'min:0'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $validated = $request->validate($learningObjectiveService->validationRules());
 
-        LearningObjective::create([
-            'school_id' => $schoolId,
-            'major_id' => $major->id,
-            'code' => strtoupper($validated['code']),
-            'title' => $validated['title'],
-            'element_name' => $validated['element_name'] ?? 'Keterampilan Teknis Kejuruan',
-            'description' => $validated['description'] ?? null,
-            'target_hours' => $validated['target_hours'] ?? 0,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $learningObjectiveService->createForMajor(
+            $schoolId,
+            $major,
+            $validated,
+            $request->boolean('is_active', true)
+        );
 
         return back()->with('success', 'Capaian Pembelajaran (CP) berhasil ditambahkan.');
     }
 
-    public function updateCompetency(Request $request, LearningObjective $learningObjective)
+    public function updateCompetency(Request $request, LearningObjective $learningObjective, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
         abort_if($learningObjective->major_id !== $major->id || $learningObjective->school_id !== $schoolId, 403);
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30'],
-            'title' => ['required', 'string', 'max:255'],
-            'element_name' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
-            'target_hours' => ['nullable', 'integer', 'min:0'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validate(array_merge(
+            $learningObjectiveService->validationRules(),
+            ['is_active' => ['nullable', 'boolean']]
+        ));
 
-        $learningObjective->update([
-            'code' => strtoupper($validated['code']),
-            'title' => $validated['title'],
-            'element_name' => $validated['element_name'] ?? 'Keterampilan Teknis Kejuruan',
-            'description' => $validated['description'] ?? null,
-            'target_hours' => $validated['target_hours'] ?? 0,
-            'sort_order' => $validated['sort_order'] ?? 0,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $learningObjective->is_active,
-        ]);
+        $learningObjectiveService->update(
+            $learningObjective,
+            $validated,
+            $request->has('is_active') ? $request->boolean('is_active') : null
+        );
 
         return back()->with('success', 'Data Capaian Pembelajaran berhasil diperbarui.');
     }
 
-    public function destroyCompetency(LearningObjective $learningObjective)
+    public function destroyCompetency(LearningObjective $learningObjective, LearningObjectiveService $learningObjectiveService)
     {
         $schoolId = $this->getSchoolId();
         $major = $this->getHeadedMajor();
 
         abort_if($learningObjective->major_id !== $major->id || $learningObjective->school_id !== $schoolId, 403);
 
-        $learningObjective->delete();
+        $learningObjectiveService->delete($learningObjective);
 
         return back()->with('success', 'Capaian Pembelajaran berhasil dihapus.');
     }

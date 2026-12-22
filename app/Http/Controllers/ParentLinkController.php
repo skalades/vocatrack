@@ -238,20 +238,21 @@ class ParentLinkController extends Controller
         ]);
 
         $force = (bool) $request->input('force_regenerate', false);
-        $allowAllScope = $request->input('scope', 'bimbingan') === 'all'
-            && $this->canGuruMutateAcrossScope(Auth::user(), $teacher);
-        $teacherId = $allowAllScope ? null : $teacher->id;
+        $scope = $request->input('scope', 'bimbingan');
+        [$teacherId, $allowedScopes] = $this->resolveGuruScopeConstraints(Auth::user(), $teacher, $scope);
 
         if ($request->input('mode') === 'selected') {
             $count = $this->parentService->batchGenerateTokens(
                 $request->input('student_ids', []),
                 $schoolId,
                 $force,
-                $teacherId
+                $teacherId,
+                null,
+                $allowedScopes
             );
         } else {
             $filters = [
-                'scope' => $request->input('scope', 'bimbingan'),
+                'scope' => $scope,
                 'major_id' => $request->input('major_id', 'all'),
                 'class_id' => $request->input('class_id', 'all'),
             ];
@@ -259,7 +260,9 @@ class ParentLinkController extends Controller
                 $schoolId,
                 $filters,
                 $force,
-                $teacherId
+                $teacherId,
+                null,
+                $allowedScopes
             );
         }
 
@@ -285,15 +288,16 @@ class ParentLinkController extends Controller
         ]);
 
         $isActive = (bool) $request->input('is_active');
-        $allowAllScope = $request->input('scope', 'bimbingan') === 'all'
-            && $this->canGuruMutateAcrossScope(Auth::user(), $teacher);
-        $teacherId = $allowAllScope ? null : $teacher->id;
+        $scope = $request->input('scope', 'bimbingan');
+        [$teacherId, $allowedScopes] = $this->resolveGuruScopeConstraints(Auth::user(), $teacher, $scope);
 
         $count = $this->parentService->batchTogglePortal(
             $request->input('student_ids'),
             $schoolId,
             $isActive,
-            $teacherId
+            $teacherId,
+            null,
+            $allowedScopes
         );
 
         $statusText = $isActive ? 'diaktifkan' : 'dinonaktifkan';
@@ -320,9 +324,9 @@ class ParentLinkController extends Controller
             'student_ids' => $request->get('student_ids'),
         ];
 
-        $teacherId = $filters['scope'] === 'bimbingan' ? $teacher->id : null;
+        [$teacherId, $allowedScopes] = $this->resolveGuruScopeConstraints(Auth::user(), $teacher, (string) $filters['scope']);
 
-        return $this->parentService->exportStudentsCsvStream($schoolId, $filters, $teacherId);
+        return $this->parentService->exportStudentsCsvStream($schoolId, $filters, $teacherId, null, $allowedScopes);
     }
 
     /**
@@ -365,6 +369,28 @@ class ParentLinkController extends Controller
     protected function canGuruMutateAcrossScope(User $user, Teacher $teacher): bool
     {
         return (bool) $teacher->is_wakasek || $user->isKajur() || $user->isWaliKelas();
+    }
+
+    /**
+     * Tentukan batasan scope untuk mutasi/ekspor guru berdasarkan peran (Wakasek, Kajur, Wali Kelas, atau Guru Pembimbing).
+     *
+     * @return array{0: ?int, 1: ?array}
+     */
+    protected function resolveGuruScopeConstraints(User $user, Teacher $teacher, string $scope): array
+    {
+        if ($scope !== 'all') {
+            return [$teacher->id, null];
+        }
+
+        if ($teacher->is_wakasek) {
+            return [null, null];
+        }
+
+        return [null, [
+            'teacher_id' => $teacher->id,
+            'class_ids' => $user->isWaliKelas() ? $user->homeroom_class_ids : [],
+            'major_ids' => $user->isKajur() ? $user->headed_major_ids : [],
+        ]];
     }
 
     protected function canGuruMutateStudent(User $user, Teacher $teacher, Student $student): bool

@@ -532,7 +532,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Tambah Siswa Baru</h3>
                 <p class="text-xs text-slate-500 font-medium">Buat akun siswa dan masukkan data pokok</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-add-student').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-add-student').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -605,7 +605,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Impor Siswa Massal</h3>
                 <p class="text-xs text-slate-500 font-medium">Unggah file format .csv atau .xlsx</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-import-student').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-import-student').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -660,7 +660,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Data Siswa</h3>
                 <p class="text-xs text-slate-500 mt-0.5">Perbarui biodata siswa dan rombongan belajar</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-edit-student').classList.add('hidden')" class="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-edit-student').classList.add('hidden')" class="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

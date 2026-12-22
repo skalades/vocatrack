@@ -61,31 +61,7 @@
                 $companyName = $spkl?->company?->name ?? '-';
                 $initial = collect(explode(' ', trim($studentName)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
                 $badge = $statusBadges[$a->status] ?? ['label' => ucfirst(str_replace('_', ' ', $a->status)), 'class' => 'bg-slate-100 text-slate-700 border-slate-200', 'dot' => 'bg-slate-400'];
-                $detailPayload = [
-                    'studentName' => $studentName,
-                    'studentNisn' => $student?->nisn ?? '-',
-                    'companyName' => $companyName,
-                    'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                    'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                    'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                    'status' => $a->status,
-                    'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                    'isWithinRadius' => $a->is_within_radius,
-                    'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                    'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                    'companyLat' => $spkl?->company?->latitude ? (float) $spkl->company->latitude : null,
-                    'companyLng' => $spkl?->company?->longitude ? (float) $spkl->company->longitude : null,
-                    'radiusMeters' => $spkl?->company?->radius_meters ?? null,
-                    'notes' => $a->checkout_notes ?? '',
-                    'faceStatus' => $a->checkin_face_status ?? $a->checkout_face_status,
-                    'faceScore' => $a->checkin_face_score ?? $a->checkout_face_score,
-                    'faceFlagLabel' => $a->checkin_face_flag_label ?? $a->checkout_face_flag_label,
-                    'faceReferenceUrl' => $a->checkin_face_reference_url
-                        ?? $a->checkout_face_reference_url
-                        ?? ($spkl?->faceProfile?->anchor_sample_id
-                            ? route('secure.file', ['type' => 'wajah-sampel', 'id' => $spkl->faceProfile->anchor_sample_id])
-                            : null),
-                ];
+                $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a, $student);
             @endphp
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs space-y-2">
                 <div class="flex items-start justify-between gap-2">

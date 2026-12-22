@@ -6,7 +6,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Pindah / Rotasi DU/DI</h3>
                 <p id="transfer-student-subtitle" class="text-xs text-slate-500 font-medium mt-0.5">Nama Siswa</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-transfer-plotting').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+            <button type="button" aria-label="Tutup modal" onclick="document.getElementById('modal-transfer-plotting').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

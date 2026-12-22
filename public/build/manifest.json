@@ -1,18 +1,25 @@
 {
-  "_heic2any-BsY__xN7.js": {
-    "file": "assets/heic2any-BsY__xN7.js",
+  "_dom-CvYn6f87.js": {
+    "file": "assets/dom-CvYn6f87.js",
+    "name": "dom"
+  },
+  "_heic2any-CUGeDyqa.js": {
+    "file": "assets/heic2any-CUGeDyqa.js",
     "name": "heic2any",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js"
     ]
   },
-  "_pwa-core-UfEt9-Mb.js": {
-    "file": "assets/pwa-core-UfEt9-Mb.js",
-    "name": "pwa-core"
+  "_pwa-core-Qc65SDKm.js": {
+    "file": "assets/pwa-core-Qc65SDKm.js",
+    "name": "pwa-core",
+    "imports": [
+      "_dom-CvYn6f87.js"
+    ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-DlfWmE3H.css",
+    "file": "assets/app-CiVrvmjC.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -21,30 +28,35 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BLS4fHtv.js",
+    "file": "assets/app-DpwFJItm.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
+    "imports": [
+      "_dom-CvYn6f87.js"
+    ],
     "dynamicImports": [
-      "_heic2any-BsY__xN7.js"
+      "_heic2any-CUGeDyqa.js"
     ]
   },
   "resources/js/student-pwa.js": {
-    "file": "assets/student-pwa-B-9jJDN4.js",
+    "file": "assets/student-pwa-C-BzVSTA.js",
     "name": "student-pwa",
     "src": "resources/js/student-pwa.js",
     "isEntry": true,
     "imports": [
-      "_pwa-core-UfEt9-Mb.js"
+      "_pwa-core-Qc65SDKm.js",
+      "_dom-CvYn6f87.js"
     ]
   },
   "resources/js/teacher-pwa.js": {
-    "file": "assets/teacher-pwa-ByIo0hvk.js",
+    "file": "assets/teacher-pwa-Cq3g-gvF.js",
     "name": "teacher-pwa",
     "src": "resources/js/teacher-pwa.js",
     "isEntry": true,
     "imports": [
-      "_pwa-core-UfEt9-Mb.js"
+      "_pwa-core-Qc65SDKm.js",
+      "_dom-CvYn6f87.js"
     ]
   }
 }

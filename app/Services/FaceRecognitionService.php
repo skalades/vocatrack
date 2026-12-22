@@ -110,8 +110,12 @@ class FaceRecognitionService
             $response = $this->httpClient()->post($this->endpoint('/extract'), $imagePayload);
 
             if (! $response->successful()) {
+                $status = in_array($response->status(), [413, 422], true)
+                    ? 'invalid_image'
+                    : 'service_unavailable';
+
                 return [
-                    'status' => 'service_unavailable',
+                    'status' => $status,
                     'face_count' => 0,
                     'quality_score' => 0.0,
                     'embedding' => null,
@@ -201,8 +205,12 @@ class FaceRecognitionService
             $response = $this->httpClient()->post($this->endpoint('/verify'), $payload);
 
             if (! $response->successful()) {
+                $status = in_array($response->status(), [413, 422], true)
+                    ? 'invalid_image'
+                    : 'service_unavailable';
+
                 return [
-                    'status' => 'service_unavailable',
+                    'status' => $status,
                     'matched' => false,
                     'face_count' => 0,
                     'similarity_score' => null,

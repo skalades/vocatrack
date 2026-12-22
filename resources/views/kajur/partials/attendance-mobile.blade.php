@@ -66,27 +66,7 @@
                 $initial = collect(explode(' ', trim($studentName)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
                 $badge = $statusBadges[$a->status] ?? ['label' => ucfirst(str_replace('_', ' ', $a->status)), 'class' => 'bg-slate-100 text-slate-700 border-slate-200', 'dot' => 'bg-slate-400'];
 
-                $detailPayload = [
-                    'studentName' => $studentName,
-                    'studentNisn' => $studentNisn,
-                    'companyName' => $companyName,
-                    'date' => \Carbon\Carbon::parse($a->date)->format('d/m/Y'),
-                    'checkinTime' => $a->checkin_time ? substr($a->checkin_time, 0, 5) : null,
-                    'checkoutTime' => $a->checkout_time ? substr($a->checkout_time, 0, 5) : null,
-                    'status' => $a->status,
-                    'photoUrl' => $a->checkin_photo_path ? $a->checkin_photo_url : null,
-                    'checkoutPhotoUrl' => $a->checkout_photo_path ? $a->checkout_photo_url : null,
-                    'isWithinRadius' => $a->is_within_radius,
-                    'isCheckoutWithinRadius' => $a->is_checkout_within_radius,
-                    'studentLat' => $a->checkin_lat ? (float) $a->checkin_lat : null,
-                    'studentLng' => $a->checkin_lng ? (float) $a->checkin_lng : null,
-                    'checkoutLat' => $a->checkout_lat ? (float) $a->checkout_lat : null,
-                    'checkoutLng' => $a->checkout_lng ? (float) $a->checkout_lng : null,
-                    'companyLat' => $spkl?->company?->latitude ? (float) $spkl->company->latitude : null,
-                    'companyLng' => $spkl?->company?->longitude ? (float) $spkl->company->longitude : null,
-                    'radiusMeters' => $spkl?->company?->radius_meters ?? null,
-                    'notes' => $a->checkout_notes ?? '',
-                ];
+                $detailPayload = \App\Services\StudentDetailService::buildAttendanceModalPayload($a, $student);
             @endphp
             <div class="bg-white rounded-2xl border {{ $a->is_within_radius === false ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/80' }} p-3 shadow-2xs space-y-2">
                 <div class="flex items-start justify-between gap-2">
@@ -112,11 +92,16 @@
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         @if($student)
-                            <form method="POST" action="{{ route('kajur.students.reset-password', $student) }}" class="inline" onsubmit="var p = prompt('Kata sandi sementara siswa (min. 8 karakter). Kosongkan untuk dibuatkan otomatis:'); if (p === null) return false; this.new_password.value = p; return confirm('Reset kata sandi siswa ini?');">
-                                @csrf
-                                <input type="hidden" name="new_password" value="">
-                                <button type="submit" class="px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 font-bold text-[10px] cursor-pointer">Reset</button>
-                            </form>
+                            <button type="button"
+                                    onclick="openResetPasswordModal({{ json_encode([
+                                        'name' => $student->user?->name ?? 'Siswa',
+                                        'email' => $student->user?->email ?? '',
+                                        'reset_url' => route('kajur.students.reset-password', $student),
+                                        'skip_prompt' => (bool) ($student->user?->skip_default_password_prompt ?? false),
+                                    ]) }})"
+                                    class="px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 font-bold text-[10px] cursor-pointer">
+                                Reset
+                            </button>
                         @endif
                         @if($spkl && $a->canOverrideCheckin())
                             <button type="button"
@@ -156,7 +141,7 @@
 
     @if($attendances->hasPages())
         <div class="pt-1">
-            {{ $attendances->links() }}
+            <x-pagination :paginator="$attendances" />
         </div>
     @endif
 

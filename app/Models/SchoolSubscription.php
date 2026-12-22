@@ -33,6 +33,18 @@ class SchoolSubscription extends Model
         'storage_quota_mb' => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        $flush = static function (self $subscription): void {
+            if ($subscription->school_id) {
+                School::bumpSubscriptionCacheVersion((int) $subscription->school_id);
+            }
+        };
+
+        static::saved($flush);
+        static::deleted($flush);
+    }
+
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);

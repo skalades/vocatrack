@@ -139,8 +139,9 @@
         @forelse($studentPkls as $sp)
             @php
                 $sJournals = $sp->journals ?? collect();
-                $sPending = $sJournals->where('status', 'submitted')->count();
-                $sApproved = $sJournals->whereIn('status', ['review_guru', 'approved'])->count();
+                $sPending = $sp->pending_dudi_journals_count ?? $sJournals->where('status', 'submitted')->count();
+                $sApproved = $sp->approved_level1_journals_count ?? $sJournals->whereIn('status', ['review_guru', 'approved'])->count();
+                $sTotal = $sp->journals_count ?? $sJournals->count();
             @endphp
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all overflow-hidden">
                 <div onclick="toggleStudentJournals('{{ $sp->id }}')" 
@@ -172,7 +173,7 @@
                     <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
                         <div class="flex items-center gap-2 text-xs">
                             <span class="px-2.5 py-1 rounded-xl bg-slate-100 font-bold text-slate-700">
-                                {{ $sJournals->count() }} Total Jurnal
+                                {{ $sTotal }} Total Jurnal
                             </span>
                             <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
                                 {{ $sApproved }} Terverifikasi

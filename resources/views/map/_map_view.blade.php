@@ -360,6 +360,13 @@
 </div>
 
 <script>
+    const escMapHtml = (v) => window.vtEscapeHtml
+        ? window.vtEscapeHtml(v)
+        : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeMapUrl = (u) => window.vtSafeUrl
+        ? window.vtSafeUrl(u)
+        : ((typeof u === 'string' && (/^\/(?!\/)/.test(u.trim()) || /^https?:\/\//i.test(u.trim()))) ? u.trim() : '#');
+
     // Data GeoJSON / Markers dari Controller
     const rawMarkers = @json($mapData['markers']);
     let mapInstance = null;
@@ -422,8 +429,8 @@
             const iconHtml = `
                 <div class="relative flex items-center justify-center custom-marker-pin" style="width: 36px; height: 36px;">
                     ${pulseHtml}
-                    <div class="relative w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-xs shadow-md border-2 border-white" style="background-color: ${pinColor};">
-                        <span>${company.total_students}</span>
+                    <div class="relative w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-xs shadow-md border-2 border-white" style="background-color: ${escMapHtml(pinColor)};">
+                        <span>${escMapHtml(company.total_students)}</span>
                     </div>
                 </div>
             `;
@@ -456,9 +463,10 @@
         let studentsListHtml = '';
         if (company.students && company.students.length > 0) {
             studentsListHtml = company.students.map(st => {
+                const checkinSafe = escMapHtml(st.checkin_time || '-');
                 let statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">Belum Absen</span>';
-                if (st.status === 'hadir') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">Hadir (' + st.checkin_time + ')</span>';
-                else if (st.status === 'terlambat') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">Terlambat (' + st.checkin_time + ')</span>';
+                if (st.status === 'hadir') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">Hadir (' + checkinSafe + ')</span>';
+                else if (st.status === 'terlambat') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">Terlambat (' + checkinSafe + ')</span>';
                 else if (st.status === 'izin') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">Izin</span>';
                 else if (st.status === 'sakit') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">Sakit</span>';
                 else if (st.status === 'alfa') statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-200 text-rose-900">ALFA</span>';
@@ -468,8 +476,8 @@
                 return `
                     <div class="flex items-center justify-between py-1 border-b border-slate-100 text-[11px] last:border-b-0">
                         <div class="min-w-0 pr-2">
-                            <span class="font-bold text-slate-800 block truncate">${st.name} ${incidentIcon}</span>
-                            <span class="text-[10px] text-slate-400 block">${st.class_name} &bull; ${st.teacher_name}</span>
+                            <span class="font-bold text-slate-800 block truncate">${escMapHtml(st.name)} ${incidentIcon}</span>
+                            <span class="text-[10px] text-slate-400 block">${escMapHtml(st.class_name)} &bull; ${escMapHtml(st.teacher_name)}</span>
                         </div>
                         <div class="shrink-0">
                             ${statusBadge}
@@ -485,25 +493,25 @@
             <div class="p-4 space-y-3">
                 <div class="border-b border-slate-100 pb-2">
                     <div class="flex items-start justify-between gap-2 mb-1">
-                        <h4 class="font-bold text-slate-900 text-xs">${company.name}</h4>
+                        <h4 class="font-bold text-slate-900 text-xs">${escMapHtml(company.name)}</h4>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeColorClass}">
-                            ${company.status_label}
+                            ${escMapHtml(company.status_label)}
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-500">${company.address}</p>
-                    <p class="text-[10px] text-slate-400 mt-1 font-medium">${company.status_detail}</p>
+                    <p class="text-[11px] text-slate-500">${escMapHtml(company.address)}</p>
+                    <p class="text-[10px] text-slate-400 mt-1 font-medium">${escMapHtml(company.status_detail)}</p>
                 </div>
 
                 <div class="space-y-1">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status Kehadiran Siswa (${company.total_students}):</span>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status Kehadiran Siswa (${escMapHtml(company.total_students)}):</span>
                     <div class="max-h-36 overflow-y-auto custom-scrollbar pr-1">
                         ${studentsListHtml}
                     </div>
                 </div>
 
                 <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span class="text-[10px] text-slate-400">Radius GPS: ${company.radius}m</span>
-                    <a href="${company.gmaps_url}" target="_blank" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors">
+                    <span class="text-[10px] text-slate-400">Radius GPS: ${escMapHtml(company.radius)}m</span>
+                    <a href="${escMapHtml(safeMapUrl(company.gmaps_url))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         <span>Rute Navigasi</span>
                     </a>

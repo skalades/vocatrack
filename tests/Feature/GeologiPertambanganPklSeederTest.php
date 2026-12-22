@@ -48,8 +48,53 @@ class GeologiPertambanganPklSeederTest extends TestCase
 
         $nazmy = Student::where('nis', '242510489')->firstOrFail();
         $this->assertNull($nazmy->user->wa_number);
-        $this->assertEquals('PT. Timah Persero, Tbk.', $nazmy->activePkl->company->name);
+        $this->assertEquals('PT. TIMAH BANGKA', $nazmy->activePkl->company->name);
         $this->assertEquals('Hj. Aida Maryani S, S.Pd., M.Pd.', $nazmy->activePkl->teacher->user->name);
+
+        // PT. TIMAH dipecah menjadi PT. TIMAH BANGKA (11 siswa) & PT. TIMAH BELITUNG (7 siswa)
+        $this->assertFalse(Company::where('school_id', $school->id)->where('name', 'PT. Timah Persero, Tbk.')->exists());
+
+        $bangkaNis = StudentPkl::query()
+            ->whereHas('company', fn ($q) => $q->where('name', 'PT. TIMAH BANGKA'))
+            ->with('student')
+            ->get()
+            ->pluck('student.nis')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame([
+            '242510467', // Anugrah Ilman Nurhadi
+            '242510468', // Azril Muhamad Assyuro
+            '242510473', // Farel Elsandi
+            '242510474', // Faruk Firmansyah Aziz
+            '242510475', // Ghassan Fatih Rayyan
+            '242510477', // Ihsan Tamyiz
+            '242510478', // Ikmal Lathif Darajat
+            '242510484', // Muhammad Akbar Zaelani
+            '242510489', // Nazmy Hudzaifah Fazra Nurhikmat
+            '242510496', // Revan Januar
+            '242510500', // Vincent Achmad Fauzi
+        ], $bangkaNis);
+
+        $belitungNis = StudentPkl::query()
+            ->whereHas('company', fn ($q) => $q->where('name', 'PT. TIMAH BELITUNG'))
+            ->with('student')
+            ->get()
+            ->pluck('student.nis')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame([
+            '242510501', // Zahran Haikal Gursida
+            '242510504', // Azfar Shazwan Malazi
+            '242510508', // Farhan Naif Rayhana
+            '242510511', // Hadi Wijaya
+            '242510512', // Harlan Julian Abdulah
+            '242510522', // Muhammad Azka Alawi
+            '242510536', // Triyoseph Marcheliano
+        ], $belitungNis);
 
         // Hanya PT. DATEM dan PT. SANGGA BUANA NUSANTARA yang berstatus sudah mulai PKL
         $startedNames = Company::where('school_id', $school->id)

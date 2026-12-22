@@ -42,12 +42,15 @@ class Attendance extends Model
 
     public const FACE_STATUS_SERVICE_UNAVAILABLE = 'service_unavailable';
 
+    public const FACE_STATUS_INVALID_IMAGE = 'invalid_image';
+
     public const FACE_STATUS_SKIPPED = 'skipped';
 
     public const FACE_FLAGGED_STATUSES = [
         self::FACE_STATUS_MISMATCH,
         self::FACE_STATUS_NO_FACE,
         self::FACE_STATUS_MULTIPLE_FACES,
+        self::FACE_STATUS_INVALID_IMAGE,
     ];
 
     public static function isPresentStatus(?string $status): bool
@@ -778,6 +781,7 @@ class Attendance extends Model
             self::FACE_STATUS_MISMATCH => '[FLAG] Wajah Tidak Cocok'.($score !== null ? ' - '.round($score).'%' : ''),
             self::FACE_STATUS_NO_FACE => '[FLAG] Wajah Tidak Terdeteksi',
             self::FACE_STATUS_MULTIPLE_FACES => '[FLAG] Terdeteksi Lebih dari 1 Wajah',
+            self::FACE_STATUS_INVALID_IMAGE => '[FLAG] Swafoto Tidak Valid',
             default => null,
         };
     }

@@ -20,6 +20,7 @@ use App\Services\StorageQuotaService;
 use App\Services\SubscriptionService;
 use App\Services\TenantLifecycleService;
 use App\Services\TenantProvisioningService;
+use App\Support\CsvSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
@@ -400,6 +401,13 @@ class TenantController extends Controller
             ->orderBy('name')
             ->get();
 
+        $studentCountsBySchool = DB::table('students')
+            ->join('classes', 'students.class_id', '=', 'classes.id')
+            ->where('students.nis', 'not like', 'SIM-PKL-%')
+            ->selectRaw('classes.school_id, COUNT(*) as total')
+            ->groupBy('classes.school_id')
+            ->pluck('total', 'school_id');
+
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="rekap-tenant-vokatrack-'.date('Ymd-His').'.csv"',
@@ -408,7 +416,7 @@ class TenantController extends Controller
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($schools) {
+        return response()->stream(function () use ($schools, $studentCountsBySchool) {
             $handle = fopen('php://output', 'w');
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
 
@@ -432,12 +440,10 @@ class TenantController extends Controller
 
             foreach ($schools as $sch) {
                 $sub = $sch->activeSubscription();
-                $studentsCount = Student::whereHas('class', function ($q) use ($sch) {
-                    $q->where('school_id', $sch->id);
-                })->count();
+                $studentsCount = (int) ($studentCountsBySchool[$sch->id] ?? 0);
                 $adminEmail = $sch->users->first()?->email ?? '-';
 
-                fputcsv($handle, [
+                fputcsv($handle, CsvSanitizer::escapeRow([
                     $sch->npsn,
                     $sch->name,
                     $sch->email,
@@ -453,7 +459,7 @@ class TenantController extends Controller
                     $sch->classes_count,
                     $sch->companies_count,
                     $adminEmail,
-                ]);
+                ]));
             }
 
             fclose($handle);

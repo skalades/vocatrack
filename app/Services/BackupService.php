@@ -5,10 +5,15 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Journal;
+use App\Models\PlatformSetting;
 use App\Models\School;
 use App\Models\Student;
+use App\Support\CsvSanitizer;
 use Carbon\Carbon;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -133,6 +138,10 @@ class BackupService
      */
     public function createDatabaseBackup(string $prefix = 'backup_vokatrack'): array
     {
+        if (! preg_match('/^[A-Za-z0-9_-]{1,64}$/', $prefix)) {
+            throw new \InvalidArgumentException('Prefix nama cadangan hanya boleh berisi huruf, angka, garis bawah, atau tanda hubung (maks. 64 karakter).');
+        }
+
         $timestamp = Carbon::now()->format('Ymd_His');
         $filename = "{$prefix}_{$timestamp}_".Str::lower(Str::random(6)).'.'.self::FILE_EXTENSION;
         $filePath = "{$this->backupDir}/{$filename}";
@@ -281,6 +290,9 @@ class BackupService
             });
         });
 
+        Cache::flush();
+        PlatformSetting::flushRuntimeCache();
+
         return [
             'filename' => $safeFilename,
             'restored_at' => Carbon::now(),
@@ -292,9 +304,55 @@ class BackupService
     /**
      * Sidik jari pendek APP_KEY untuk mendeteksi ketidakcocokan kunci saat restore.
      */
-    protected function keyFingerprint(): string
+    protected function keyFingerprint(?string $rawKey = null): string
     {
-        return substr(hash('sha256', (string) config('app.key')), 0, 16);
+        $key = $rawKey ?? (string) config('app.key');
+
+        return substr(hash('sha256', $key), 0, 16);
+    }
+
+    /**
+     * Kumpulkan daftar kunci yang valid untuk dekripsi (kunci utama + APP_PREVIOUS_KEYS).
+     *
+     * @return array<int, string>
+     */
+    protected function candidateAppKeys(): array
+    {
+        $keys = array_filter(array_merge(
+            [(string) config('app.key')],
+            (array) config('app.previous_keys', [])
+        ));
+
+        return array_values(array_unique(array_map('strval', $keys)));
+    }
+
+    protected function decryptBackupLine(string $payload): string
+    {
+        try {
+            return Crypt::decryptString($payload);
+        } catch (DecryptException) {
+            $cipher = (string) config('app.cipher', 'AES-256-CBC');
+            foreach ((array) config('app.previous_keys', []) as $prevKey) {
+                $prevKey = trim((string) $prevKey);
+                if ($prevKey === '') {
+                    continue;
+                }
+                $rawKey = str_starts_with($prevKey, 'base64:')
+                    ? base64_decode(substr($prevKey, 7), true)
+                    : $prevKey;
+                if (! is_string($rawKey) || $rawKey === '') {
+                    continue;
+                }
+
+                try {
+                    return (new Encrypter($rawKey, $cipher))->decryptString($payload);
+                } catch (\Throwable) {
+                    continue;
+                }
+            }
+
+            throw new DecryptException('Tidak ada APP_KEY yang cocok untuk mendekripsi cadangan.');
+        }
     }
 
     /**
@@ -321,7 +379,8 @@ class BackupService
             throw new \RuntimeException("Format berkas cadangan {$safeFilename} tidak valid.");
         }
 
-        if (($header['key_fingerprint'] ?? null) !== $this->keyFingerprint()) {
+        $validFingerprints = array_map(fn (string $k) => $this->keyFingerprint($k), $this->candidateAppKeys());
+        if (! in_array($header['key_fingerprint'] ?? null, $validFingerprints, true)) {
             throw new \RuntimeException("Berkas cadangan {$safeFilename} dienkripsi dengan APP_KEY yang berbeda dan tidak dapat dipulihkan di server ini.");
         }
 
@@ -349,7 +408,7 @@ class BackupService
                 }
 
                 try {
-                    $chunk = json_decode(Crypt::decryptString($line), true, 512, JSON_THROW_ON_ERROR);
+                    $chunk = json_decode($this->decryptBackupLine($line), true, 512, JSON_THROW_ON_ERROR);
                 } catch (\Throwable $e) {
                     throw new \RuntimeException("Berkas cadangan {$safeFilename} rusak pada baris {$lineNo}.");
                 }
@@ -527,9 +586,10 @@ class BackupService
         fputcsv($studentsFile, ['NIS', 'NISN', 'Nama Siswa', 'Kelas', 'Jurusan', 'Email', 'Status']);
         Student::with(['class.major', 'user'])
             ->whereHas('class', fn ($q) => $q->where('school_id', $school->id))
-            ->chunk(500, function ($students) use ($studentsFile) {
+            ->orderBy('id')
+            ->chunkById(500, function ($students) use ($studentsFile) {
                 foreach ($students as $s) {
-                    fputcsv($studentsFile, [
+                    fputcsv($studentsFile, CsvSanitizer::escapeRow([
                         $s->nis,
                         $s->nisn,
                         $s->user?->name ?? '-',
@@ -537,7 +597,7 @@ class BackupService
                         $s->class?->major?->name ?? '-',
                         $s->user?->email ?? '-',
                         $s->user?->is_active ? 'Aktif' : 'Nonaktif',
-                    ]);
+                    ]));
                 }
             });
         fclose($studentsFile);
@@ -548,11 +608,11 @@ class BackupService
         fputcsv($attendancesFile, ['Tanggal', 'Nama Siswa', 'NISN', 'Status Hadir', 'Waktu Masuk', 'Waktu Pulang', 'Jarak GPS (m)', 'Catatan']);
         Attendance::with(['studentPkl.student.user'])
             ->where('school_id', $school->id)
-            ->latest('date')
-            ->chunk(500, function ($attendances) use ($attendancesFile) {
+            ->orderBy('id')
+            ->chunkById(500, function ($attendances) use ($attendancesFile) {
                 foreach ($attendances as $att) {
                     $student = $att->studentPkl?->student;
-                    fputcsv($attendancesFile, [
+                    fputcsv($attendancesFile, CsvSanitizer::escapeRow([
                         $att->date?->format('Y-m-d') ?? (is_string($att->date) ? $att->date : '-'),
                         $student?->user?->name ?? $student?->name ?? '-',
                         $student?->nisn ?? '-',
@@ -561,7 +621,7 @@ class BackupService
                         $att->checkout_time?->format('H:i:s') ?? (is_string($att->checkout_time) ? $att->checkout_time : '-'),
                         $att->distance_meters ?? '-',
                         $att->notes ?? $att->checkout_notes ?? '-',
-                    ]);
+                    ]));
                 }
             });
         fclose($attendancesFile);
@@ -572,18 +632,18 @@ class BackupService
         fputcsv($journalsFile, ['Tanggal', 'Nama Siswa', 'Status Approval', 'Uraian Kegiatan', 'Catatan Guru', 'Catatan DUDI']);
         Journal::with('studentPkl.student.user')
             ->where('school_id', $school->id)
-            ->latest('date')
-            ->chunk(500, function ($journals) use ($journalsFile) {
+            ->orderBy('id')
+            ->chunkById(500, function ($journals) use ($journalsFile) {
                 foreach ($journals as $j) {
                     $student = $j->studentPkl?->student;
-                    fputcsv($journalsFile, [
+                    fputcsv($journalsFile, CsvSanitizer::escapeRow([
                         $j->date?->format('Y-m-d') ?? (is_string($j->date) ? $j->date : '-'),
                         $student?->user?->name ?? $student?->name ?? '-',
                         $j->status,
                         $j->content ?? $j->activity_description ?? '-',
                         $j->teacher_notes ?? '-',
                         $j->dudi_notes ?? '-',
-                    ]);
+                    ]));
                 }
             });
         fclose($journalsFile);
@@ -594,27 +654,31 @@ class BackupService
         fputcsv($companiesFile, ['Nama Perusahaan', 'Alamat', 'Kontak / Telepon', 'PIC Industri']);
         $companies = Company::where('school_id', $school->id)->get();
         foreach ($companies as $c) {
-            fputcsv($companiesFile, [
+            fputcsv($companiesFile, CsvSanitizer::escapeRow([
                 $c->name,
                 $c->address,
                 $c->phone,
                 $c->contact_person ?? '-',
-            ]);
+            ]));
         }
         fclose($companiesFile);
 
         // 6. Zip everything into one archive
-        $zipFilename = 'arsip_offboarding_'.str_replace(' ', '_', strtolower($school->name)).'_'.date('Ymd_His').'.zip';
+        $schoolSlug = Str::slug($school->name, '_') ?: 'sekolah_'.$school->id;
+        $zipFilename = 'arsip_offboarding_'.$schoolSlug.'_'.date('Ymd_His').'.zip';
         $zipPath = "{$this->backupDir}/{$zipFilename}";
 
         $zip = new ZipArchive;
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
-            $files = File::files($tempDir);
-            foreach ($files as $file) {
-                $zip->addFile($file->getPathname(), $file->getFilename());
-            }
-            $zip->close();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            File::deleteDirectory($tempDir);
+            throw new \RuntimeException('Gagal membuat arsip ZIP offboarding.');
         }
+
+        $files = File::files($tempDir);
+        foreach ($files as $file) {
+            $zip->addFile($file->getPathname(), $file->getFilename());
+        }
+        $zip->close();
 
         // Clean temp dir
         File::deleteDirectory($tempDir);

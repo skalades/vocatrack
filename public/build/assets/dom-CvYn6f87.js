@@ -1,0 +1,1 @@
+function e(r){return String(r??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t])}function i(r){if(typeof r!="string")return"#";const t=r.trim();return t&&(t.startsWith("/")&&!t.startsWith("//")||/^https?:\/\//i.test(t))?t:"#"}export{e,i as s};

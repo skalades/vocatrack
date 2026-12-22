@@ -33,6 +33,7 @@ class EvaluateDailyAbsence extends Command
         // Scalable chunking to avoid OOM and batch lookups to prevent N+1 queries
         StudentPkl::with(['company', 'school', 'pklPeriod'])
             ->whereIn('status', ['assigned', 'active'])
+            ->whereHas('student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->chunkById(100, function ($activeStudentPkls) use (&$alfaCount, &$holidaySchoolCache, $holidayService, $scheduleService, $now, $today, $todayString, $yesterday, $yesterdayString) {
                 $spklIds = $activeStudentPkls->pluck('id');
                 $todayPreload = $scheduleService->preloadForPlacements($activeStudentPkls, $today);

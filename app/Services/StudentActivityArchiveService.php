@@ -8,6 +8,7 @@ use App\Models\Journal;
 use App\Models\JournalApproval;
 use App\Models\JournalPhoto;
 use App\Models\LearningObjective;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentPkl;
 use App\Models\User;
@@ -269,6 +270,11 @@ class StudentActivityArchiveService
                 throw new \InvalidArgumentException('Struktur manifest.json pada file ZIP tidak valid.');
             }
 
+            $school = School::find($schoolId);
+            if (! $school) {
+                throw new \InvalidArgumentException('Sekolah tidak ditemukan.');
+            }
+
             $student = $this->resolveTargetStudent($schoolId, $targetStudent, $manifest['student']);
             $placement = $this->resolveTargetPlacement($schoolId, $student);
 
@@ -293,7 +299,7 @@ class StudentActivityArchiveService
 
             $userEmailCache = [];
 
-            DB::transaction(function () use ($zip, $manifest, $schoolId, $placement, $conflictMode, $fallbackApproverId, &$summary, &$userEmailCache) {
+            DB::transaction(function () use ($zip, $manifest, $schoolId, $school, $placement, $conflictMode, $fallbackApproverId, &$summary, &$userEmailCache) {
                 // 1. Restore Presensi
                 foreach ($manifest['attendances'] ?? [] as $row) {
                     $date = $this->normalizeDateString($row['date'] ?? null);
@@ -312,8 +318,8 @@ class StudentActivityArchiveService
                         continue;
                     }
 
-                    $checkinPath = $this->restoreFileFromZip($zip, $row['checkin_photo_path'] ?? null, $summary);
-                    $checkoutPath = $this->restoreFileFromZip($zip, $row['checkout_photo_path'] ?? null, $summary);
+                    $checkinPath = $this->restoreFileFromZip($zip, $row['checkin_photo_path'] ?? null, $school, 'attendances', $summary);
+                    $checkoutPath = $this->restoreFileFromZip($zip, $row['checkout_photo_path'] ?? null, $school, 'attendances', $summary);
 
                     $status = $row['status'] ?? 'hadir';
                     if ($status === 'telat') {
@@ -393,7 +399,7 @@ class StudentActivityArchiveService
                     }
 
                     foreach ($row['photos'] ?? [] as $photoRow) {
-                        $restoredPhoto = $this->restoreFileFromZip($zip, $photoRow['photo_path'] ?? null, $summary);
+                        $restoredPhoto = $this->restoreFileFromZip($zip, $photoRow['photo_path'] ?? null, $school, 'journals', $summary);
                         if ($restoredPhoto) {
                             JournalPhoto::firstOrCreate(
                                 ['journal_id' => $journal->id, 'photo_path' => $restoredPhoto],
@@ -470,7 +476,7 @@ class StudentActivityArchiveService
                         continue;
                     }
 
-                    $attachmentPath = $this->restoreFileFromZip($zip, $row['attachment_path'] ?? null, $summary);
+                    $attachmentPath = $this->restoreFileFromZip($zip, $row['attachment_path'] ?? null, $school, 'requests', $summary);
                     $reviewerId = $this->resolveSchoolUserId($schoolId, $row['reviewer_email'] ?? null, $userEmailCache);
 
                     $rawReviewerRole = $row['reviewer_role'] ?? null;
@@ -604,7 +610,7 @@ class StudentActivityArchiveService
         return $safePath;
     }
 
-    protected function restoreFileFromZip(ZipArchive $zip, ?string $rawPath, array &$summary): ?string
+    protected function restoreFileFromZip(ZipArchive $zip, ?string $rawPath, School $school, string $category, array &$summary): ?string
     {
         $safePath = $this->sanitizeArchivePath($rawPath);
         if (! $safePath) {
@@ -627,11 +633,52 @@ class StudentActivityArchiveService
             return null;
         }
 
-        Storage::disk(SecureFileService::DISK)->put($safePath, $contents);
-        $summary['files_restored']++;
-        $summary['bytes_restored'] = ($summary['bytes_restored'] ?? 0) + strlen($contents);
+        $mime = strtolower((string) ((new \finfo(FILEINFO_MIME_TYPE))->buffer($contents) ?: ''));
+        $blockedMimes = [
+            'text/x-php',
+            'application/x-httpd-php',
+            'text/html',
+            'application/javascript',
+            'text/javascript',
+            'image/svg+xml',
+            'application/x-executable',
+            'application/x-dosexec',
+            'application/x-sharedlib',
+            'application/x-elf',
+        ];
+        if (in_array($mime, $blockedMimes, true) || str_contains($mime, 'php') || str_contains($mime, 'html') || str_contains($mime, 'script')) {
+            return null;
+        }
 
-        return $safePath;
+        $mimeToExt = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            'image/gif' => 'gif',
+            'application/pdf' => 'pdf',
+        ];
+
+        $bytes = strlen($contents);
+        $quota = app(StorageQuotaService::class);
+        if (! $quota->canUpload($school, $bytes)) {
+            throw new \RuntimeException('Kapasitas penyimpanan sekolah tidak mencukupi untuk memulihkan berkas dari arsip.');
+        }
+
+        $ext = $mimeToExt[$mime] ?? strtolower(pathinfo($safePath, PATHINFO_EXTENSION));
+        $isOwnTenantPath = str_starts_with($safePath, "schools/{$school->id}/");
+        $isCrossTenantOrProtectedPath = str_starts_with($safePath, 'schools/') && ! $isOwnTenantPath;
+        $collidesOutsideTenant = ! $isOwnTenantPath && Storage::disk(SecureFileService::DISK)->exists($safePath);
+
+        $destPath = ($isCrossTenantOrProtectedPath || $collidesOutsideTenant)
+            ? "schools/{$school->id}/{$category}/".now()->format('Y/m').'/'.Str::random(32).'.'.$ext
+            : $safePath;
+
+        Storage::disk(SecureFileService::DISK)->put($destPath, $contents);
+        $quota->recordUpload($school, $bytes);
+        $summary['files_restored']++;
+        $summary['bytes_restored'] = ($summary['bytes_restored'] ?? 0) + $bytes;
+
+        return $destPath;
     }
 
     /**

@@ -36,7 +36,11 @@
         $pendingGuru = $stats['pending_guru'] ?? 0;
         $approvedCount = $stats['approved'] ?? 0;
         $revisionCount = $stats['revision'] ?? 0;
-        $allPendingJournals = $studentPkls->flatMap->journals->filter(fn($j) => $j->status === 'review_guru' || ($j->status === 'submitted' && !($j->studentPkl->company->requires_industry_approval ?? true)));
+        $allPendingJournals = $studentPkls->flatMap(function ($sp) {
+            return $sp->journals
+                ->filter(fn ($j) => $j->status === 'review_guru' || ($j->status === 'submitted' && ! ($sp->company->requires_industry_approval ?? true)))
+                ->each(fn ($j) => $j->setRelation('studentPkl', $sp));
+        });
     @endphp
 
     <!-- Top KPI Metrics -->
@@ -135,9 +139,10 @@
         @forelse($studentPkls as $sp)
             @php
                 $sJournals = $sp->journals ?? collect();
-                $sPending = $sJournals->filter(fn($j) => $j->status === 'review_guru' || ($j->status === 'submitted' && !($sp->company->requires_industry_approval ?? true)))->count();
-                $sApproved = $sJournals->where('status', 'approved')->count();
-                $sRevision = $sJournals->where('status', 'revision')->count();
+                $sPending = $sp->pending_guru_journals_count ?? $sJournals->filter(fn($j) => $j->status === 'review_guru' || ($j->status === 'submitted' && !($sp->company->requires_industry_approval ?? true)))->count();
+                $sApproved = $sp->approved_journals_count ?? $sJournals->where('status', 'approved')->count();
+                $sRevision = $sp->revision_journals_count ?? $sJournals->where('status', 'revision')->count();
+                $sTotal = $sp->journals_count ?? $sJournals->count();
             @endphp
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition-all overflow-hidden">
                 <!-- Student Header Card (Clickable Toggle) -->
@@ -177,7 +182,7 @@
                     <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
                         <div class="flex items-center gap-2 text-xs">
                             <span class="px-2.5 py-1 rounded-xl bg-slate-100 font-bold text-slate-700">
-                                {{ $sJournals->count() }} Total Jurnal
+                                {{ $sTotal }} Total Jurnal
                             </span>
                             <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
                                 {{ $sApproved }} Disetujui

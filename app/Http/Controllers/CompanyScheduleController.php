@@ -7,7 +7,6 @@ use App\Imports\CompanyScheduleMatrixImport;
 use App\Models\Company;
 use App\Models\CompanyScheduleOverride;
 use App\Models\CompanyWorkGroup;
-use App\Models\Major;
 use App\Models\SchoolHoliday;
 use App\Models\StudentPkl;
 use App\Models\StudentWorkGroupAssignment;
@@ -16,28 +15,12 @@ use App\Services\StudentScheduleService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CompanyScheduleController extends Controller
 {
-    public static function registerRoutes(string $baseUri, string $namePrefix): void
-    {
-        Route::get($baseUri, [self::class, 'index'])->name($namePrefix);
-        Route::get($baseUri.'/export-excel', [self::class, 'exportMatrix'])->name($namePrefix.'.export');
-        Route::post($baseUri.'/import-excel', [self::class, 'importMatrix'])->name($namePrefix.'.import');
-        Route::post($baseUri.'/groups', [self::class, 'storeGroup'])->name($namePrefix.'.groups.store');
-        Route::put($baseUri.'/groups/{group}', [self::class, 'updateGroup'])->name($namePrefix.'.groups.update');
-        Route::delete($baseUri.'/groups/{group}', [self::class, 'destroyGroup'])->name($namePrefix.'.groups.destroy');
-        Route::post($baseUri.'/assign', [self::class, 'assignStudents'])->name($namePrefix.'.assign');
-        Route::delete($baseUri.'/assignments/{assignment}', [self::class, 'destroyAssignment'])->name($namePrefix.'.assignments.destroy');
-        Route::post($baseUri.'/overrides', [self::class, 'storeOverride'])->name($namePrefix.'.overrides.store');
-        Route::delete($baseUri.'/overrides/{override}', [self::class, 'destroyOverride'])->name($namePrefix.'.overrides.destroy');
-        Route::patch($baseUri.'/flexible-settings', [self::class, 'updateFlexibleSettings'])->name($namePrefix.'.flexible-settings');
-    }
-
     public function __construct(
         protected StudentScheduleService $scheduleService
     ) {}
@@ -72,13 +55,7 @@ class CompanyScheduleController extends Controller
             ->sortBy(fn (StudentPkl $sp) => mb_strtolower($sp->student?->user?->name ?? ''))
             ->values();
 
-        $overrides = CompanyScheduleOverride::withoutGlobalScopes()
-            ->where('company_id', $company->id)
-            ->with(['workGroup', 'targetWorkGroup', 'studentPkl.student.user'])
-            ->orderByDesc('override_date')
-            ->orderByDesc('id')
-            ->limit(50)
-            ->get();
+        $overrideGroups = $this->scheduleService->getGroupedOverrides($company);
 
         $matrix = $this->buildMonthlyMatrix($company, $studentPkls, $monthStart, $monthEnd);
         $routes = $this->buildRouteMap($ctx['routePrefix'], $company);
@@ -94,7 +71,7 @@ class CompanyScheduleController extends Controller
             'company',
             'workGroups',
             'studentPkls',
-            'overrides',
+            'overrideGroups',
             'matrix',
             'monthStart',
             'routes',
@@ -254,6 +231,8 @@ class CompanyScheduleController extends Controller
 
         $request->validate([
             'override_date' => ['required', 'date'],
+            'duration_mode' => ['nullable', 'in:single,7_days,1_month,custom'],
+            'override_end_date' => ['nullable', 'required_if:duration_mode,custom', 'date', 'after_or_equal:override_date'],
             'target_scope' => ['required', 'in:company,group,student'],
             'work_group_id' => [
                 'nullable',
@@ -281,9 +260,24 @@ class CompanyScheduleController extends Controller
         ]);
 
         $scope = $request->input('target_scope');
+        $durationMode = $request->input('duration_mode', 'single');
+        $startDate = Carbon::parse($request->input('override_date'))->startOfDay();
+        $endDate = match ($durationMode) {
+            '7_days' => $request->filled('override_end_date')
+                ? Carbon::parse($request->input('override_end_date'))->startOfDay()
+                : $startDate->copy()->addDays(6),
+            '1_month' => $request->filled('override_end_date')
+                ? Carbon::parse($request->input('override_end_date'))->startOfDay()
+                : $startDate->copy()->addMonthNoOverflow()->subDay(),
+            'custom' => $request->filled('override_end_date')
+                ? Carbon::parse($request->input('override_end_date'))->startOfDay()
+                : $startDate->copy(),
+            default => $startDate->copy(),
+        };
 
-        $this->scheduleService->upsertOverride($company, [
-            'override_date' => $request->input('override_date'),
+        $result = $this->scheduleService->upsertOverrideRange($company, [
+            'override_date' => $startDate->toDateString(),
+            'end_date' => $endDate->toDateString(),
             'work_group_id' => $scope === 'group' ? $request->input('work_group_id') : null,
             'student_pkl_id' => $scope === 'student' ? $request->input('student_pkl_id') : null,
             'override_type' => $request->input('override_type'),
@@ -295,6 +289,13 @@ class CompanyScheduleController extends Controller
             'checkout_start' => $request->input('checkout_start'),
             'reason' => $request->input('reason'),
         ], Auth::id());
+
+        if ($result['count'] > 1) {
+            $startLabel = $startDate->isoFormat('D MMM Y');
+            $endLabel = $endDate->isoFormat('D MMM Y');
+
+            return back()->with('success', "Override jadwal rentang {$startLabel} s.d. {$endLabel} ({$result['count']} hari) berhasil disimpan.");
+        }
 
         return back()->with('success', 'Override jadwal tanggal khusus berhasil disimpan.');
     }
@@ -311,6 +312,20 @@ class CompanyScheduleController extends Controller
         $override->delete();
 
         return back()->with('success', 'Override jadwal tanggal khusus berhasil dihapus.');
+    }
+
+    public function destroyOverrideBatch(Request $request)
+    {
+        $ctx = $this->resolveContext($request);
+        $company = $ctx['company'];
+        $batchId = (string) $request->route('batchId');
+
+        abort_if(! Str::isUuid($batchId), 404);
+
+        $deleted = $this->scheduleService->deleteOverrideBatch($company, $batchId);
+        abort_if($deleted === 0, 404);
+
+        return back()->with('success', "Override jadwal rentang ({$deleted} hari) berhasil dihapus.");
     }
 
     public function exportMatrix(Request $request)
@@ -577,10 +592,9 @@ class CompanyScheduleController extends Controller
         abort_if((int) $company->school_id !== (int) $user->school_id, 403);
 
         if ($request->routeIs('kajur.*')) {
-            $teacher = $user->teacher;
-            $major = $teacher ? Major::where('school_id', $user->school_id)->where('head_teacher_id', $teacher->id)->first() : null;
-            abort_if(! $major, 403, 'Anda bukan Kepala Jurusan.');
-            abort_if(! $company->majors()->where('majors.id', $major->id)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
+            $headedMajorIds = array_map('intval', $user->headed_major_ids);
+            abort_if(empty($headedMajorIds), 403, 'Anda bukan Kepala Jurusan.');
+            abort_if(! $company->majors()->whereIn('majors.id', $headedMajorIds)->exists(), 403, 'Perusahaan ini tidak terhubung dengan jurusan Anda.');
 
             return [
                 'company' => $company,

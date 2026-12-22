@@ -208,6 +208,7 @@ class AdminAttendanceMonitoringService
 
         $query = StudentPkl::where('school_id', $schoolId)
             ->where('status', 'active')
+            ->whereHas('student', fn ($q) => $q->where('nis', 'not like', 'SIM-PKL-%'))
             ->with([
                 'student.user.profile',
                 'student.class.major',

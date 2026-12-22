@@ -17,6 +17,14 @@
 /node_modules
 /services/whatsapp-gateway/node_modules
 /services/whatsapp-gateway/auth_info_baileys
+/services/whatsapp-gateway/auth_info_wwebjs
+/services/whatsapp-gateway/.wwebjs_cache
+/license-server-aapanel/storage/*
+!/license-server-aapanel/storage/.gitignore
+!/license-server-aapanel/storage/.htaccess
+/license-server-aapanel/**/*.pem
+/license-server-aapanel/**/*.sqlite*
+/SSEDER/*.xlsx
 # /public/build
 /public/hot
 /public/storage
@@ -31,4 +39,3 @@ Thumbs.db
 /PLAN-VIDEO.md
 /render_video.ps1
 /video_narasi.json
-*.md

@@ -2,7 +2,7 @@
 <html lang="id" data-school-theme="{{ $schoolThemeKey ?? 'forest' }}" class="h-full bg-slate-200 theme-forest">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <x-reverb-meta />
     <title>@yield('title', (View::hasSection('page_title') ? View::yieldContent('page_title') . ' — ' . ($systemName ?? 'VokaTrack') : 'Guru Pembimbing — ' . ($systemName ?? 'VokaTrack')))</title>
@@ -31,6 +31,7 @@
 </head>
 <body data-app="teacher"
       data-user-id="{{ auth()->id() }}"
+      data-is-simulated="{{ (session('admin_student_simulator.active') || session()->has('impersonator_id')) ? '1' : '0' }}"
       data-app-logo="{{ $systemLogo ?? asset('images/logo.png') }}"
       data-app-name="{{ $systemName ?? 'VokaTrack' }}"
       data-vapid-public-key="{{ config('webpush.vapid.public_key') }}"

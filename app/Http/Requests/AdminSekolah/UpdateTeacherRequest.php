@@ -9,7 +9,12 @@ class UpdateTeacherRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+        $teacher = $this->route('teacher');
+
+        return $user !== null
+            && $teacher !== null
+            && (int) $teacher->user?->school_id === (int) $user->school_id;
     }
 
     public function rules(): array

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 class PlatformAnnouncement extends Model
 {
@@ -30,6 +31,16 @@ class PlatformAnnouncement extends Model
         'starts_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        $flush = static function (): void {
+            Cache::forget('active_platform_announcements');
+        };
+
+        static::saved($flush);
+        static::deleted($flush);
+    }
 
     public function creator(): BelongsTo
     {

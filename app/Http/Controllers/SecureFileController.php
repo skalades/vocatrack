@@ -6,6 +6,7 @@ use App\Models\Journal;
 use App\Models\JournalPhoto;
 use App\Models\StaffMessage;
 use App\Models\StudentPkl;
+use App\Models\SupervisionVisit;
 use App\Services\ParentMonitoringService;
 use App\Services\SecureFileService;
 use Illuminate\Support\Facades\Auth;
@@ -26,9 +27,11 @@ class SecureFileController extends Controller
 
         [$model, $path, $spkl] = $resolved;
 
-        $allowed = $type === 'pesan-guru' && $model instanceof StaffMessage
-            ? $this->files->canAccessStaffMessage(Auth::user(), $model)
-            : ($spkl !== null && $this->files->canAccess(Auth::user(), $spkl, $type));
+        $allowed = match (true) {
+            $type === 'pesan-guru' && $model instanceof StaffMessage => $this->files->canAccessStaffMessage(Auth::user(), $model),
+            in_array($type, ['supervisi-siswa', 'supervisi-pembimbing'], true) && $model instanceof SupervisionVisit => $this->files->canAccessSupervisionVisit(Auth::user(), $model),
+            default => $spkl !== null && $this->files->canAccess(Auth::user(), $spkl, $type),
+        };
 
         abort_unless(
             $allowed,

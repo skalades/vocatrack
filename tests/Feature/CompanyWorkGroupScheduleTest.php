@@ -740,4 +740,154 @@ class CompanyWorkGroupScheduleTest extends TestCase
             @unlink($tmpPath);
         }
     }
+
+    public function test_company_closure_range_7_days_skips_auto_alfa_and_excludes_denominator(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        $this->post(route('adminsekolah.companies.schedule.overrides.store', $this->company), [
+            'duration_mode' => '7_days',
+            'override_date' => '2026-12-01',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Renovasi bengkel 7 hari',
+        ])->assertSessionHasNoErrors();
+
+        $rows = CompanyScheduleOverride::where('company_id', $this->company->id)->get();
+        $this->assertCount(7, $rows);
+        $batchIds = $rows->pluck('batch_id')->unique()->values();
+        $this->assertCount(1, $batchIds);
+        $this->assertNotNull($batchIds->first());
+
+        // Evaluasi alfa di tengah rentang libur (hari ke-4 = 2026-12-04) tidak boleh menandai alfa
+        Carbon::setTestNow(Carbon::parse('2026-12-04 22:00:00'));
+        $this->artisan('vokatrack:evaluate-absence')->assertSuccessful();
+        $this->assertSame(0, Attendance::where('student_pkl_id', $this->spklA->id)->count());
+
+        // Ringkasan 1-10 Des (perusahaan 6_days: 1..10 kecuali Minggu 6 Des = 9 hari normal; minus 1..7 Des libur kecuali 6 Des = 3 hari kerja: 8, 9, 10)
+        $scheduleService = app(StudentScheduleService::class);
+        $summary = $scheduleService->computeAttendanceSummary(
+            $this->spklA,
+            collect(),
+            Carbon::parse('2026-12-01'),
+            Carbon::parse('2026-12-10'),
+            [],
+            Carbon::parse('2026-12-10 20:00:00')
+        );
+        $this->assertSame(3, $summary['scheduled_total_days']);
+        $this->assertSame(3, $summary['scheduled_elapsed_days']);
+
+        // UI mengelompokkan 7 baris menjadi 1 baris ringkas
+        $this->get(route('adminsekolah.companies.schedule', $this->company))
+            ->assertOk()
+            ->assertSee('Renovasi bengkel 7 hari')
+            ->assertSee('7 hari')
+            ->assertSee('Hapus Rentang');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_company_closure_1_month_custom_exception_and_batch_delete(): void
+    {
+        $this->actingAs($this->dudiUser);
+
+        // Libur 1 bulan penuh (Desember 2026 = 31 hari)
+        $this->post(route('dudi.schedule.overrides.store'), [
+            'duration_mode' => '1_month',
+            'override_date' => '2026-12-01',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Tutup pabrik Desember',
+        ])->assertSessionHasNoErrors();
+
+        $batchRows = CompanyScheduleOverride::where('company_id', $this->company->id)->get();
+        $this->assertCount(31, $batchRows);
+        $batchId = $batchRows->first()->batch_id;
+        $this->assertNotNull($batchId);
+
+        // Tambahkan 1 hari pengecualian masuk (piket) di tengah masa libur untuk siswa A
+        $this->post(route('dudi.schedule.overrides.store'), [
+            'duration_mode' => 'single',
+            'override_date' => '2026-12-15',
+            'target_scope' => 'student',
+            'student_pkl_id' => $this->spklA->id,
+            'override_type' => 'work',
+            'reason' => 'Piket khusus',
+        ])->assertSessionHasNoErrors();
+
+        $scheduleService = app(StudentScheduleService::class);
+        $this->assertTrue($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-15'))['is_work_day']);
+        $this->assertFalse($scheduleService->resolveDaySchedule($this->spklA, Carbon::parse('2026-12-16'))['is_work_day']);
+        $this->assertFalse($scheduleService->resolveDaySchedule($this->spklB, Carbon::parse('2026-12-15'))['is_work_day']);
+
+        // Pastikan perusahaan lain tidak bisa menghapus batch milik perusahaan ini
+        $otherCompany = Company::create([
+            'school_id' => $this->school->id,
+            'name' => 'PT Lain',
+            'address' => 'Garut',
+            'contact_person' => 'Rini',
+            'phone' => '08222',
+            'work_days' => '5_days',
+        ]);
+        $this->actingAs($this->adminUser);
+        $this->delete(route('adminsekolah.companies.schedule.overrides.destroy-batch', [
+            'company' => $otherCompany,
+            'batchId' => $batchId,
+        ]))->assertNotFound();
+
+        // Hapus batch oleh pemilik (DU/DI) menghapus 31 baris libur, tetapi menjaga override 1 hari siswa A
+        $this->actingAs($this->dudiUser);
+        $this->delete(route('dudi.schedule.overrides.destroy-batch', ['batchId' => $batchId]))
+            ->assertSessionHasNoErrors();
+
+        $remaining = CompanyScheduleOverride::where('company_id', $this->company->id)->get();
+        $this->assertCount(1, $remaining);
+        $this->assertSame('Piket khusus', $remaining->first()->reason);
+    }
+
+    public function test_custom_override_range_validates_dates_and_max_duration(): void
+    {
+        $this->actingAs($this->adminUser);
+
+        // End date sebelum start date ditolak
+        $this->post(route('adminsekolah.companies.schedule.overrides.store', $this->company), [
+            'duration_mode' => 'custom',
+            'override_date' => '2026-12-20',
+            'override_end_date' => '2026-12-10',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Rentang salah',
+        ])->assertSessionHasErrors('override_end_date');
+
+        // Custom tanpa end date ditolak
+        $this->post(route('adminsekolah.companies.schedule.overrides.store', $this->company), [
+            'duration_mode' => 'custom',
+            'override_date' => '2026-12-20',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Tanpa tanggal akhir',
+        ])->assertSessionHasErrors('override_end_date');
+
+        // Rentang lebih dari 366 hari ditolak
+        $this->post(route('adminsekolah.companies.schedule.overrides.store', $this->company), [
+            'duration_mode' => 'custom',
+            'override_date' => '2026-01-01',
+            'override_end_date' => '2027-02-01',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Terlalu panjang',
+        ])->assertSessionHasErrors('override_end_date');
+
+        // Rentang custom 10 hari berhasil
+        $this->post(route('adminsekolah.companies.schedule.overrides.store', $this->company), [
+            'duration_mode' => 'custom',
+            'override_date' => '2026-12-10',
+            'override_end_date' => '2026-12-19',
+            'target_scope' => 'company',
+            'override_type' => 'off',
+            'reason' => 'Libur custom 10 hari',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(10, CompanyScheduleOverride::where('company_id', $this->company->id)->count());
+    }
 }

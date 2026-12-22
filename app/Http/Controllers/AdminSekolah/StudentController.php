@@ -349,6 +349,16 @@ class StudentController extends BaseAdminSekolahController
         $failed = [];
         $defaultPasswordHash = Hash::make(User::DEFAULT_PASSWORD);
 
+        $candidateNisns = collect($rows)->pluck('nisn')->filter()->unique()->values()->all();
+        $candidateEmails = collect($rows)->pluck('email')->filter()->map(fn ($e) => strtolower(trim((string) $e)))->unique()->values()->all();
+
+        $existingNisns = empty($candidateNisns)
+            ? []
+            : Student::whereIn('nisn', $candidateNisns)->pluck('nisn')->flip()->all();
+        $existingEmails = empty($candidateEmails)
+            ? []
+            : User::whereIn('email', $candidateEmails)->pluck('email')->mapWithKeys(fn ($e) => [strtolower((string) $e) => true])->all();
+
         foreach ($rows as $index => $row) {
             $rowNum = $index + 2;
 
@@ -358,33 +368,34 @@ class StudentController extends BaseAdminSekolahController
                 continue;
             }
 
-            if (! filter_var($row['email'], FILTER_VALIDATE_EMAIL)) {
+            $normalizedEmail = strtolower(trim((string) $row['email']));
+            if (! filter_var($normalizedEmail, FILTER_VALIDATE_EMAIL)) {
                 $failed[] = "Baris {$rowNum}: Format Email '{$row['email']}' tidak valid.";
 
                 continue;
             }
 
-            if (Student::where('nisn', $row['nisn'])->exists()) {
+            if (isset($existingNisns[$row['nisn']])) {
                 $failed[] = "Baris {$rowNum}: Duplikasi NISN '{$row['nisn']}'.";
 
                 continue;
             }
 
-            if (User::where('email', $row['email'])->exists()) {
+            if (isset($existingEmails[$normalizedEmail])) {
                 $failed[] = "Baris {$rowNum}: Duplikasi Email '{$row['email']}'.";
 
                 continue;
             }
 
             try {
-                DB::transaction(function () use ($school, $schoolId, $classId, $row, $defaultPasswordHash) {
+                DB::transaction(function () use ($school, $schoolId, $classId, $row, $normalizedEmail, $defaultPasswordHash) {
                     // Atomic quota enforcement with row lock per student insertion
                     app(SubscriptionService::class)->enforceQuotaWithLock($school, 1);
 
                     $user = User::create([
                         'school_id' => $schoolId,
                         'name' => $row['name'],
-                        'email' => strtolower($row['email']),
+                        'email' => $normalizedEmail,
                         'password' => $defaultPasswordHash,
                         'encrypted_password' => User::DEFAULT_PASSWORD,
                         'role' => 'siswa',
@@ -403,6 +414,8 @@ class StudentController extends BaseAdminSekolahController
                         'nisn' => $row['nisn'],
                     ]);
                 });
+                $existingNisns[$row['nisn']] = true;
+                $existingEmails[$normalizedEmail] = true;
                 $imported++;
             } catch (ValidationException $e) {
                 $failed[] = "Baris {$rowNum}: ".($e->validator->errors()->first('quota') ?: $e->getMessage());

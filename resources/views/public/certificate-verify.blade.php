@@ -1,9 +1,16 @@
+@php
+    $certSchool = isset($certificate) ? ($certificate?->school ?? null) : null;
+    $certSchoolId = $certSchool?->id;
+    $certTheme = app(\App\Services\SchoolThemeService::class)->resolveForSchoolId($certSchoolId);
+    $brandName = $systemName ?? 'VokaTrack';
+@endphp
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-school-theme="{{ $certTheme['key'] }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $isValid ? 'Terverifikasi Resmi: ' . $certificate->certificate_number : 'Verifikasi Sertifikat Tidak Valid' }} - VokaTrack</title>
+    <meta name="theme-color" content="{{ $certTheme['meta_color'] }}">
+    <title>{{ $isValid ? 'Terverifikasi Resmi: ' . $certificate->certificate_number : 'Verifikasi Sertifikat Tidak Valid' }} - {{ $brandName }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,11 +27,13 @@
     <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-30">
         <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-black text-sm shadow-md shadow-indigo-600/30">
-                    V
-                </div>
+                <x-school-logo-badge size="sm"
+                                     :school-id="$certSchoolId"
+                                     :logo-url="$certSchool?->logo_url"
+                                     :school-name="$certSchool?->name"
+                                     :fallback="strtoupper(mb_substr($brandName, 0, 1))" />
                 <div>
-                    <span class="text-sm font-black tracking-tight text-white">VokaTrack</span>
+                    <span class="text-sm font-black tracking-tight text-white">{{ $brandName }}</span>
                     <span class="text-[10px] font-bold text-slate-400 block -mt-1 tracking-widest uppercase">Public Verification Portal</span>
                 </div>
             </div>
@@ -47,7 +56,7 @@
                     <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
                     <!-- Glowing Emerald Shield Badge -->
-                    <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/10 border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/20 mb-4 animate-bounce-short">
+                    <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-500/10 border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/20 mb-4 animate-bounce-subtle">
                         <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                         </svg>
@@ -58,7 +67,7 @@
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Sertifikat Resmi Praktik Kerja Lapangan</h1>
                     <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-lg mx-auto">
-                        Dokumen digital ini terbit secara resmi melalui sistem penjaminan mutu VokaTrack dan ditandatangani oleh pimpinan sekolah dan mitra industri bersangkutan.
+                        Dokumen digital ini terbit secara resmi melalui sistem penjaminan mutu {{ $brandName }} dan ditandatangani oleh pimpinan sekolah dan mitra industri bersangkutan.
                     </p>
 
                     <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-center gap-2 text-xs font-mono text-slate-400">
@@ -135,7 +144,7 @@
                             <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>
-                            <span>Keaslian dokumen dijamin kriptografi UUID VokaTrack.</span>
+                            <span>Keaslian dokumen dijamin kriptografi UUID {{ $brandName }}.</span>
                         </div>
                         <a href="{{ route('public.cert.download', $certificate->uuid) }}" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-indigo-600/30 transition-all">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -161,7 +170,7 @@
 
                 <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Verifikasi Dokumen Gagal</h1>
                 <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-                    Kode verifikasi unik <code class="text-rose-400 font-mono bg-slate-950 px-2 py-0.5 rounded">{{ $uuid }}</code> tidak terdaftar dalam pangkalan data resmi VokaTrack. Kemungkinan dokumen telah dicabut atau tautan QR code tidak valid.
+                    Kode verifikasi unik <code class="text-rose-400 font-mono bg-slate-950 px-2 py-0.5 rounded">{{ $uuid }}</code> tidak terdaftar dalam pangkalan data resmi {{ $brandName }}. Kemungkinan dokumen telah dicabut atau tautan QR code tidak valid.
                 </p>
 
                 <div class="pt-4">
@@ -179,7 +188,7 @@
     <!-- Footer -->
     <footer class="border-t border-slate-800/80 bg-slate-950/70 py-6 text-center text-xs text-slate-500">
         <div class="max-w-4xl mx-auto px-4 space-y-1">
-            <p>&copy; {{ date('Y') }} VokaTrack Digital Certification System. Seluruh hak cipta dilindungi.</p>
+            <p>&copy; {{ date('Y') }} {{ $brandName }} Digital Certification System. Seluruh hak cipta dilindungi.</p>
             <p class="text-[11px] text-slate-600">Sistem Penjaminan Mutu & Verifikasi Sertifikasi Vokasi Terpadu.</p>
             <x-creator-branding variant="dark" class="justify-center pt-2 text-slate-400" />
         </div>

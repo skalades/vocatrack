@@ -1,5 +1,5 @@
 @extends('layouts.app')
 
 @section('content')
-    {{ $slot }}
+    {{ $slot ?? '' }}
 @endsection

@@ -13,7 +13,7 @@
  *
  * Naikkan VERSION setiap kali isi berkas ini atau daftar PRECACHE berubah.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const STATIC_CACHE = `vt-static-${VERSION}`;
 const PAGES_CACHE = `vt-pages-${VERSION}`;
 const FONTS_CACHE = `vt-fonts-${VERSION}`;
@@ -158,6 +158,11 @@ self.addEventListener('fetch', (event) => {
             return;
         }
 
+        if (url.pathname.startsWith('/storage/branding/pwa/')) {
+            event.respondWith(staleWhileRevalidate(event, request, STATIC_CACHE));
+            return;
+        }
+
         if (url.pathname.startsWith('/build/') || PRECACHE.includes(url.pathname) || url.pathname.startsWith('/icons/')) {
             event.respondWith(cacheFirst(request, STATIC_CACHE));
         }
@@ -171,12 +176,16 @@ self.addEventListener('fetch', (event) => {
 
 async function networkFirstPage(event, request) {
     const cache = await caches.open(PAGES_CACHE);
-    // Abaikan query string (?source=pwa, ?page=2) agar satu salinan per halaman.
+    // Hanya hapus parameter pelacakan ?source=pwa; URL dengan query filter lain tidak di-cache ke PAGES_CACHE.
     const cacheKey = new URL(request.url);
-    cacheKey.search = '';
+    cacheKey.searchParams.delete('source');
 
     const network = fetch(request).then((response) => {
-        if (isCacheablePage(response)) {
+        if (response && response.redirected && response.url.includes('/login')) {
+            event.waitUntil(caches.delete(PAGES_CACHE));
+            return response;
+        }
+        if (cacheKey.search === '' && isCacheablePage(response)) {
             event.waitUntil(cache.put(cacheKey.href, response.clone()));
         }
         return response;
@@ -185,11 +194,13 @@ async function networkFirstPage(event, request) {
     try {
         return await withTimeout(network, NETWORK_TIMEOUT_MS);
     } catch (e) {
-        const cached = await cache.match(cacheKey.href);
-        if (cached) {
-            // Tetap biarkan permintaan jaringan selesai untuk memperbarui cache di latar.
-            event.waitUntil(network.catch(() => {}));
-            return cached;
+        if (cacheKey.search === '') {
+            const cached = await cache.match(cacheKey.href);
+            if (cached) {
+                // Tetap biarkan permintaan jaringan selesai untuk memperbarui cache di latar.
+                event.waitUntil(network.catch(() => {}));
+                return cached;
+            }
         }
         try {
             return await network;

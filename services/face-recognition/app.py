@@ -3,8 +3,11 @@ import hmac
 import logging
 import math
 import os
+import threading
 from contextlib import asynccontextmanager
 from typing import List, Optional
+
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(4096 * 4096))
 
 import cv2
 import numpy as np
@@ -37,13 +40,15 @@ MAX_IMAGE_DIM = int(os.getenv("FACE_MAX_IMAGE_DIM", "1600"))
 
 face_analyzer = None
 startup_error: Optional[str] = None
+PLACEHOLDER_TOKEN = "ganti_dengan_token_internal_acak_minimal_32_karakter"
+INFERENCE_SEMAPHORE = threading.Semaphore(1)
 
 
 def load_face_analyzer():
     global face_analyzer, startup_error
-    if not INTERNAL_TOKEN:
+    if not INTERNAL_TOKEN or INTERNAL_TOKEN == PLACEHOLDER_TOKEN:
         logger.warning(
-            "FACE_INTERNAL_TOKEN belum diatur! Hanya menerima koneksi loopback lokal (127.0.0.1 / ::1)."
+            "FACE_INTERNAL_TOKEN belum diatur dengan token acak yang valid! Request ditolak kecuali FACE_ALLOW_INSECURE_LOCAL=1."
         )
     try:
         from insightface.app import FaceAnalysis
@@ -78,14 +83,16 @@ def verify_internal_token(
     request: Request,
     x_internal_token: Optional[str] = Header(default=None),
 ):
-    if not INTERNAL_TOKEN:
-        client_host = request.client.host if request.client else ""
-        if client_host not in ("127.0.0.1", "::1", "localhost", "testclient"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="FACE_INTERNAL_TOKEN wajib dikonfigurasi untuk koneksi non-loopback.",
-            )
-        return
+    is_test_client = bool(request.client and request.client.host == "testclient")
+    allow_insecure_local = os.getenv("FACE_ALLOW_INSECURE_LOCAL") == "1"
+
+    if not INTERNAL_TOKEN or INTERNAL_TOKEN == PLACEHOLDER_TOKEN:
+        if allow_insecure_local or is_test_client:
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="FACE_INTERNAL_TOKEN wajib dikonfigurasi dengan token acak yang valid.",
+        )
 
     provided = (x_internal_token or "").strip()
     if not provided or not hmac.compare_digest(provided, INTERNAL_TOKEN):
@@ -128,21 +135,25 @@ def decode_image(image_base64: Optional[str], file_path: Optional[str]) -> np.nd
     raw_bytes: Optional[bytes] = None
 
     if file_path:
+        if not ALLOWED_STORAGE_ROOT:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Akses file_path dinonaktifkan karena FACE_ALLOWED_STORAGE_ROOT belum diatur.",
+            )
         real_target = os.path.realpath(file_path)
-        if ALLOWED_STORAGE_ROOT:
-            allowed_roots = [
-                os.path.realpath(p.strip())
-                for p in ALLOWED_STORAGE_ROOT.split(os.pathsep)
-                if p.strip()
-            ]
-            if not any(
-                real_target == root or real_target.startswith(root + os.sep)
-                for root in allowed_roots
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Path berkas berada di luar direktori penyimpanan yang diizinkan.",
-                )
+        allowed_roots = [
+            os.path.realpath(p.strip())
+            for p in ALLOWED_STORAGE_ROOT.split(os.pathsep)
+            if p.strip()
+        ]
+        if not any(
+            real_target == root or real_target.startswith(root + os.sep)
+            for root in allowed_roots
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Path berkas berada di luar direktori penyimpanan yang diizinkan.",
+            )
         if not os.path.isfile(real_target):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -262,10 +273,11 @@ def extract_significant_faces(img: np.ndarray):
     if face_analyzer is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Model Face Recognition belum siap: {startup_error or 'initializing'}",
+            detail="Model Face Recognition belum siap.",
         )
 
-    raw_faces = face_analyzer.get(img) or []
+    with INFERENCE_SEMAPHORE:
+        raw_faces = face_analyzer.get(img) or []
     valid_faces = [
         f for f in raw_faces if float(getattr(f, "det_score", 0.0)) >= MIN_DET_SCORE
     ]
@@ -288,12 +300,12 @@ def extract_significant_faces(img: np.ndarray):
 
 
 class ExtractRequest(BaseModel):
-    image_base64: Optional[str] = None
+    image_base64: Optional[str] = Field(default=None, max_length=12_000_000)
     file_path: Optional[str] = None
 
 
 class VerifyRequest(BaseModel):
-    image_base64: Optional[str] = None
+    image_base64: Optional[str] = Field(default=None, max_length=12_000_000)
     file_path: Optional[str] = None
     reference_embedding: List[float] = Field(..., min_length=64, max_length=2048)
     threshold: float = Field(default=60.0, ge=1.0, le=99.0)
@@ -307,7 +319,7 @@ def health():
         "model": MODEL_NAME,
         "model_version": MODEL_VERSION,
         "det_size": DET_SIZE,
-        "error": startup_error,
+        "error": "initialization_failed" if startup_error else None,
     }
 
 
@@ -407,3 +419,11 @@ def verify_face(payload: VerifyRequest):
         "embedding": [round(float(v), 6) for v in live_emb.tolist()],
         "model_version": MODEL_VERSION,
     }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host = os.getenv("FACE_SERVICE_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port = int(os.getenv("FACE_SERVICE_PORT", "8001"))
+    uvicorn.run(app, host=host, port=port)

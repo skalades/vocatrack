@@ -154,12 +154,13 @@ export function showToast(message, type = 'success', duration = 3500) {
     toast.innerHTML = `
         <div class="flex items-center gap-2.5 min-w-0">
             ${iconSvg}
-            <span class="truncate">${message}</span>
+            <span class="truncate" data-toast-msg></span>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-black/5 transition-colors cursor-pointer shrink-0">
+        <button type="button" aria-label="Tutup" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-black/5 transition-colors cursor-pointer shrink-0">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
     `;
+    toast.querySelector('[data-toast-msg]').textContent = String(message ?? '');
 
     const closeBtn = toast.querySelector('button');
     closeBtn.onclick = () => removeToast(toast);

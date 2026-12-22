@@ -336,7 +336,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Buat Pengumuman Baru</h3>
                 <p class="text-xs text-slate-500 font-medium">Siarkan informasi ke seluruh pengguna atau targetkan jurusan & peran tertentu.</p>
             </div>
-            <button type="button" onclick="closeAddModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="closeAddModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -427,7 +427,7 @@
                 <h3 class="text-base font-extrabold text-slate-900 tracking-tight">Edit Pengumuman</h3>
                 <p class="text-xs text-slate-500 font-medium">Perbarui judul, target audiens, gambar, atau isi teks.</p>
             </div>
-            <button type="button" onclick="closeEditModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            <button type="button" aria-label="Tutup modal" onclick="closeEditModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>

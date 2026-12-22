@@ -25,7 +25,7 @@ class GeologiPertambanganPklSeeder extends Seeder
      * Seeder modular Penempatan Siswa PKL Jurusan Teknik Geologi Pertambangan (GP) SMKN 2 Garut (disinkronkan dengan data live):
      * 1. Jurusan & Kelas GP (XII GP 1 & XII GP 2) beserta Wali Kelas masing-masing
      * 2. Kepala Jurusan & Guru Pembimbing PKL GP (15 guru aktif di plotting + Yandi Rusyandi)
-     * 3. 11 Instansi / DU/DI Pertambangan & Eksplorasi beserta Pembimbing DU/DI
+     * 3. 12 Instansi / DU/DI Pertambangan & Eksplorasi beserta Pembimbing DU/DI
      * 4. 68 Siswa Lengkap (User, Profile, NIS/NISN, No. WhatsApp, & Plotting PKL Aktif)
      */
     public function run(): void
@@ -351,7 +351,7 @@ class GeologiPertambanganPklSeeder extends Seeder
             ]);
         }
 
-        // 5. Data 11 Instansi / DU/DI GP (disamakan dengan nama instansi live)
+        // 5. Data 12 Instansi / DU/DI GP (disamakan dengan nama instansi live)
         $companiesData = [
             'PT. SANGGA BUANA NUSANTARA' => [
                 'name' => 'PT. SANGGA BUANA NUSANTARA',
@@ -375,17 +375,7 @@ class GeologiPertambanganPklSeeder extends Seeder
                 'supervisor_email' => 'spv.gunungbatujajar@mining.co.id',
                 'supervisor_gender' => 'L',
             ],
-            'PT. Timah Persero, Tbk.' => [
-                'name' => 'PT. Timah Persero, Tbk.',
-                'address' => 'Jl. Jendral Soedirman 51 Pangkalpinang 33121 Bangka Belitung',
-                'contact_person' => 'Ir. Bambang Triyono, S.T., M.Sc.',
-                'phone' => '0717-4258000',
-                'latitude' => -2.12450000,
-                'longitude' => 106.11280000,
-                'supervisor_name' => 'Ir. Bambang Triyono, S.T., M.Sc.',
-                'supervisor_email' => 'supervisor.timah@timah.co.id',
-                'supervisor_gender' => 'L',
-            ],
+            ...SplitPtTimahCompaniesSeeder::COMPANIES,
             'PT. DATEM' => [
                 'name' => 'PT. DATEM',
                 'address' => 'Jl. Jamrud Barat No. 05 Cisaranten Kulon Arcamanik Kota Bandung, Jawa Barat',
@@ -541,52 +531,52 @@ class GeologiPertambanganPklSeeder extends Seeder
         // 6. Data 68 Siswa Jurusan Geologi Pertambangan & Plotting Penempatan sesuai data live
         $studentsRaw = [
             // XII GP 1 (34 siswa)
-            ['nis' => '242510467', 'nisn' => '0092253991', 'name' => 'Anugrah Ilman Nurhadi', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '082120836755'],
-            ['nis' => '242510468', 'nisn' => '0098499926', 'name' => 'Azril Muhamad Assyuro', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '082120836755'],
+            ['nis' => '242510467', 'nisn' => '0092253991', 'name' => 'Anugrah Ilman Nurhadi', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '082120836755'],
+            ['nis' => '242510468', 'nisn' => '0098499926', 'name' => 'Azril Muhamad Assyuro', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '082120836755'],
             ['nis' => '242510469', 'nisn' => '0083191727', 'name' => 'Carrel Munjid Al Rasyid', 'class' => 'XII GP 1', 'company' => 'Pertamina Geothermal Energy', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '0895701092083'],
             ['nis' => '242510470', 'nisn' => '0089330696', 'name' => 'Dika Hermawan', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '087834362181'],
             ['nis' => '242510471', 'nisn' => '0085711691', 'name' => 'Fadli Yudha Prasetia Ramdani', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '082130463982'],
             ['nis' => '242510472', 'nisn' => '0081495350', 'name' => 'Faisal Fahri Ramadhan', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '081223858781'],
-            ['nis' => '242510473', 'nisn' => '0097324725', 'name' => 'Farel Elsandi', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '0895357280899'],
-            ['nis' => '242510474', 'nisn' => '0105262820', 'name' => 'Faruk Firmansyah Aziz', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '085222532531'],
-            ['nis' => '242510475', 'nisn' => '0094512375', 'name' => 'Ghassan Fatih Rayyan', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '083150070444'],
+            ['nis' => '242510473', 'nisn' => '0097324725', 'name' => 'Farel Elsandi', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '0895357280899'],
+            ['nis' => '242510474', 'nisn' => '0105262820', 'name' => 'Faruk Firmansyah Aziz', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '085222532531'],
+            ['nis' => '242510475', 'nisn' => '0094512375', 'name' => 'Ghassan Fatih Rayyan', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '083150070444'],
             ['nis' => '242510476', 'nisn' => '3082524222', 'name' => 'Haura Annisa Awwaliyah', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'CAHYA', 'gender' => 'P', 'phone' => '08812055703'],
-            ['nis' => '242510477', 'nisn' => '0082580068', 'name' => 'Ihsan Tamyiz', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '08815726580'],
-            ['nis' => '242510478', 'nisn' => '0085330049', 'name' => 'Ikmal Lathif Darajat', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '085213573992'],
+            ['nis' => '242510477', 'nisn' => '0082580068', 'name' => 'Ihsan Tamyiz', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '08815726580'],
+            ['nis' => '242510478', 'nisn' => '0085330049', 'name' => 'Ikmal Lathif Darajat', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '085213573992'],
             ['nis' => '242510479', 'nisn' => '3093095601', 'name' => 'Kennino Farras', 'class' => 'XII GP 1', 'company' => 'Pertamina Geothermal Energy', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '089510196636'],
             ['nis' => '242510480', 'nisn' => '0094170221', 'name' => 'Kevin Oktavian Revano', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'HERDI', 'gender' => 'L', 'phone' => '0895418798833'],
             ['nis' => '242510481', 'nisn' => '0082682201', 'name' => 'Langit Kresna Harzadi', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'HERDI', 'gender' => 'L', 'phone' => '0882001779457'],
             ['nis' => '242510482', 'nisn' => '0098284999', 'name' => 'Moh. Tristan Maulana Ibrahim', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'MUSTOFA', 'gender' => 'L', 'phone' => '089601850101'],
             ['nis' => '242510483', 'nisn' => '0081677595', 'name' => 'Muhamad Fathur Rohman', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'MUSTOFA', 'gender' => 'L', 'phone' => '0895329813878'],
-            ['nis' => '242510484', 'nisn' => '0093723103', 'name' => 'Muhammad Akbar Zaelani', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'SITI_BUDIARTI', 'gender' => 'L', 'phone' => '083181379089'],
+            ['nis' => '242510484', 'nisn' => '0093723103', 'name' => 'Muhammad Akbar Zaelani', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'SITI_BUDIARTI', 'gender' => 'L', 'phone' => '083181379089'],
             ['nis' => '242510485', 'nisn' => '0095191695', 'name' => 'Muhammad Fauzan', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'SITI_BUDIARTI', 'gender' => 'L', 'phone' => '089509107970'],
             ['nis' => '242510486', 'nisn' => '0096979330', 'name' => 'Muhammad Hawari Maolana', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'EMA', 'gender' => 'L', 'phone' => '085134917274'],
             ['nis' => '242510487', 'nisn' => '0099412440', 'name' => 'Muhammad Kahfi', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'EMA', 'gender' => 'L', 'phone' => '089677080848'],
             ['nis' => '242510488', 'nisn' => '0097114236', 'name' => 'Nadhif Musyaffa Al Ghani', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'AIDA', 'gender' => 'L', 'phone' => '08132207207'],
-            ['nis' => '242510489', 'nisn' => '0093490485', 'name' => 'Nazmy Hudzaifah Fazra Nurhikmat', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'AIDA', 'gender' => 'L', 'phone' => null],
+            ['nis' => '242510489', 'nisn' => '0093490485', 'name' => 'Nazmy Hudzaifah Fazra Nurhikmat', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'AIDA', 'gender' => 'L', 'phone' => null],
             ['nis' => '242510490', 'nisn' => '3087103824', 'name' => 'Novaldio', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'YAYU', 'gender' => 'L', 'phone' => '085129917927'],
             ['nis' => '242510491', 'nisn' => '0089786866', 'name' => 'Pasha Kaisar Firmansyah', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'YAYU', 'gender' => 'L', 'phone' => '081225545067'],
             ['nis' => '242510492', 'nisn' => '0095192399', 'name' => 'Piki Pahrurrazi', 'class' => 'XII GP 1', 'company' => 'PT. Solusi Bangun Indonesia', 'teacher' => 'YAYU', 'gender' => 'L', 'phone' => '083130090906'],
             ['nis' => '242510493', 'nisn' => '0092359360', 'name' => 'Randy Putra Andika', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'NENI', 'gender' => 'L', 'phone' => '085351598504'],
             ['nis' => '242510495', 'nisn' => '0093127445', 'name' => 'Reihan Mahaputra Adinatha', 'class' => 'XII GP 1', 'company' => 'PT. GEOSERVICE', 'teacher' => 'NENI', 'gender' => 'L', 'phone' => '085245808200'],
-            ['nis' => '242510496', 'nisn' => '0092167743', 'name' => 'Revan Januar', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ANGGARA', 'gender' => 'L', 'phone' => '088218588481'],
+            ['nis' => '242510496', 'nisn' => '0092167743', 'name' => 'Revan Januar', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'ANGGARA', 'gender' => 'L', 'phone' => '088218588481'],
             ['nis' => '242510497', 'nisn' => '0095993883', 'name' => 'Ridho Ahmad Pamungkas', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'ANGGARA', 'gender' => 'L', 'phone' => '08812249340'],
             ['nis' => '242510498', 'nisn' => '0083482124', 'name' => 'Rival Kartono', 'class' => 'XII GP 1', 'company' => 'Pertamina Geothermal Energy', 'teacher' => 'NISA', 'gender' => 'L', 'phone' => '0895361428214'],
             ['nis' => '242510499', 'nisn' => '0096266478', 'name' => 'Syahdan Tri Atala', 'class' => 'XII GP 1', 'company' => 'PT. DATEM', 'teacher' => 'NISA', 'gender' => 'L', 'phone' => '083867016036'],
-            ['nis' => '242510500', 'nisn' => '0081888616', 'name' => 'Vincent Achmad Fauzi', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '089670364500'],
-            ['nis' => '242510501', 'nisn' => '0094267185', 'name' => 'Zahran Haikal Gursida', 'class' => 'XII GP 1', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '0895365783300'],
+            ['nis' => '242510500', 'nisn' => '0081888616', 'name' => 'Vincent Achmad Fauzi', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BANGKA', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '089670364500'],
+            ['nis' => '242510501', 'nisn' => '0094267185', 'name' => 'Zahran Haikal Gursida', 'class' => 'XII GP 1', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '0895365783300'],
 
             // XII GP 2 (34 siswa)
             ['nis' => '242510502', 'nisn' => '0086089719', 'name' => 'Affandi Danuningrat', 'class' => 'XII GP 2', 'company' => 'PT. SANGGA BUANA NUSANTARA', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '082295216348'],
             ['nis' => '242510503', 'nisn' => '0094286823', 'name' => 'Andika Satria Saputra', 'class' => 'XII GP 2', 'company' => 'PT. SANGGA BUANA NUSANTARA', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '0895428870900', 'demo_alias' => 'siswa@smkn2garut.sch.id'],
-            ['nis' => '242510504', 'nisn' => '0094394213', 'name' => 'Azfar Shazwan Malazi', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '081998294746'],
+            ['nis' => '242510504', 'nisn' => '0094394213', 'name' => 'Azfar Shazwan Malazi', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'ABDUL_HAKIM', 'gender' => 'L', 'phone' => '081998294746'],
             ['nis' => '242510505', 'nisn' => '0096583456', 'name' => 'Bintang Malik As Shidiq', 'class' => 'XII GP 2', 'company' => 'PT. DATEM', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '089637393455'],
             ['nis' => '242510507', 'nisn' => '0095772575', 'name' => 'Fani Sofianti', 'class' => 'XII GP 2', 'company' => 'ATR BPN', 'teacher' => 'DANANG', 'gender' => 'P', 'phone' => '08886008478'],
-            ['nis' => '242510508', 'nisn' => '0097323758', 'name' => 'Farhan Naif Rayhana', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '087766337114'],
+            ['nis' => '242510508', 'nisn' => '0097323758', 'name' => 'Farhan Naif Rayhana', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'DANANG', 'gender' => 'L', 'phone' => '087766337114'],
             ['nis' => '242510509', 'nisn' => '0098648868', 'name' => 'Fitri Ramdani', 'class' => 'XII GP 2', 'company' => 'BBPMB tekMIRA', 'teacher' => 'ADBEL', 'gender' => 'P', 'phone' => '0895619882728'],
             ['nis' => '242510510', 'nisn' => '0092511104', 'name' => 'Fitria Khoerunnisa', 'class' => 'XII GP 2', 'company' => 'PT. GEOSERVICE', 'teacher' => 'ADBEL', 'gender' => 'P', 'phone' => '088806303767'],
-            ['nis' => '242510511', 'nisn' => '0089755605', 'name' => 'Hadi Wijaya', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '08317097554'],
-            ['nis' => '242510512', 'nisn' => '0099880763', 'name' => 'Harlan Julian Abdulah', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '083179280589'],
+            ['nis' => '242510511', 'nisn' => '0089755605', 'name' => 'Hadi Wijaya', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'ADBEL', 'gender' => 'L', 'phone' => '08317097554'],
+            ['nis' => '242510512', 'nisn' => '0099880763', 'name' => 'Harlan Julian Abdulah', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '083179280589'],
             ['nis' => '242510513', 'nisn' => '3070590887', 'name' => 'Ibnu Ali Hajj', 'class' => 'XII GP 2', 'company' => 'PT. SANGGA BUANA NUSANTARA', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '081779173659'],
             ['nis' => '242510514', 'nisn' => '3097495595', 'name' => 'Ikhsan Ahmad Rifai', 'class' => 'XII GP 2', 'company' => 'PT. GEOSERVICE', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '0881023702719'],
             ['nis' => '242510515', 'nisn' => '0081794543', 'name' => 'Ilham Bahir Aditya', 'class' => 'XII GP 2', 'company' => 'BBPMB tekMIRA', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '088806313688'],
@@ -596,7 +586,7 @@ class GeologiPertambanganPklSeeder extends Seeder
             ['nis' => '242510519', 'nisn' => '0095567392', 'name' => 'Muhamad Irfan Ardiansyah', 'class' => 'XII GP 2', 'company' => 'PT. SANGGA BUANA NUSANTARA', 'teacher' => 'MUSTOFA', 'gender' => 'L', 'phone' => '089643296805'],
             ['nis' => '242510520', 'nisn' => '0079405198', 'name' => 'Muhamad Syafik Al Akbar', 'class' => 'XII GP 2', 'company' => 'PT. DATEM', 'teacher' => 'SITI_BUDIARTI', 'gender' => 'L', 'phone' => '088971830807'],
             ['nis' => '242510521', 'nisn' => '0098003728', 'name' => 'Muhammad Adzka Alindra', 'class' => 'XII GP 2', 'company' => 'Pertamina Geothermal Energy', 'teacher' => 'SITI_BUDIARTI', 'gender' => 'L', 'phone' => '0882002818333'],
-            ['nis' => '242510522', 'nisn' => '0096900374', 'name' => 'Muhammad Azka Alawi', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'EMA', 'gender' => 'L', 'phone' => '087830862644'],
+            ['nis' => '242510522', 'nisn' => '0096900374', 'name' => 'Muhammad Azka Alawi', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'EMA', 'gender' => 'L', 'phone' => '087830862644'],
             ['nis' => '242510523', 'nisn' => '3094845475', 'name' => 'Muhammad Rafa Syamla Imani', 'class' => 'XII GP 2', 'company' => 'CV. GUNUNG BATUJAJAR', 'teacher' => 'EMA', 'gender' => 'L', 'phone' => '083128674306'],
             ['nis' => '242510524', 'nisn' => '0098666825', 'name' => 'Muhammad Rizki Saputra', 'class' => 'XII GP 2', 'company' => 'PT. SANGGA BUANA NUSANTARA', 'teacher' => 'AAP', 'gender' => 'L', 'phone' => '089654187694'],
             ['nis' => '242510525', 'nisn' => '0098569417', 'name' => 'Nadhif Fathoni', 'class' => 'XII GP 2', 'company' => 'PT. BHADRA PINGGALA SEJAHTERA MINING SERVICE', 'teacher' => 'AAP', 'gender' => 'L', 'phone' => '0895604010805'],
@@ -610,7 +600,7 @@ class GeologiPertambanganPklSeeder extends Seeder
             ['nis' => '242510533', 'nisn' => '0098587030', 'name' => 'Ridho Juliansyah', 'class' => 'XII GP 2', 'company' => 'PT. DATEM', 'teacher' => 'NISA', 'gender' => 'L', 'phone' => '0895336550744'],
             ['nis' => '242510534', 'nisn' => '0092109182', 'name' => 'Ridho Rizki Habibi', 'class' => 'XII GP 2', 'company' => 'CV. GUNUNG BATUJAJAR', 'teacher' => 'NISA', 'gender' => 'L', 'phone' => '0895371941040'],
             ['nis' => '242510535', 'nisn' => '0091098552', 'name' => 'Satrio Raizal Abdullah', 'class' => 'XII GP 2', 'company' => 'BBPMB tekMIRA', 'teacher' => 'CAHYA', 'gender' => 'L', 'phone' => '0895353584200'],
-            ['nis' => '242510536', 'nisn' => '0097348577', 'name' => 'Triyoseph Marcheliano', 'class' => 'XII GP 2', 'company' => 'PT. Timah Persero, Tbk.', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '081292892652'],
+            ['nis' => '242510536', 'nisn' => '0097348577', 'name' => 'Triyoseph Marcheliano', 'class' => 'XII GP 2', 'company' => 'PT. TIMAH BELITUNG', 'teacher' => 'ERIKA', 'gender' => 'L', 'phone' => '081292892652'],
         ];
 
         $studentCounter = 0;

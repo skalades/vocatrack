@@ -2,10 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Attendance;
-use App\Models\AttendanceRequest;
-use App\Models\IncidentReport;
-use App\Models\JournalPhoto;
 use App\Services\SecureFileService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -27,12 +23,7 @@ class MigratePrivateFiles extends Command
         $private = Storage::disk(SecureFileService::DISK);
         $dryRun = (bool) $this->option('dry-run');
 
-        $sources = [
-            [Attendance::class, 'checkin_photo_path'],
-            [JournalPhoto::class, 'photo_path'],
-            [AttendanceRequest::class, 'attachment_path'],
-            [IncidentReport::class, 'attachment_path'],
-        ];
+        $sources = array_values(SecureFileService::TYPES);
 
         $moved = 0;
         $missing = 0;

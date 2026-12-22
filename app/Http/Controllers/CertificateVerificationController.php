@@ -44,7 +44,7 @@ class CertificateVerificationController extends Controller
                 'exception' => $e,
             ]);
 
-            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF: '.$e->getMessage());
+            return back()->with('error', 'Gagal memproses pengunduhan dokumen PDF. Silakan coba lagi.');
         }
     }
 }

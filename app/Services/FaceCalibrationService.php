@@ -9,6 +9,7 @@ use App\Models\StudentFaceSample;
 use App\Models\StudentPkl;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class FaceCalibrationService
 {
@@ -325,11 +326,13 @@ class FaceCalibrationService
         }
 
         $candidates = collect();
+        $adminExcludedIds = [];
+        $excludedIdsByReason = [];
 
         foreach ($allSamples as $sample) {
             if ($sample->excluded_reason === StudentFaceSample::REASON_EXCLUDED_BY_ADMIN) {
-                if ($sample->is_included) {
-                    $sample->update(['is_included' => false, 'is_anchor' => false]);
+                if ($sample->is_included || $sample->is_anchor) {
+                    $adminExcludedIds[] = (int) $sample->id;
                 }
 
                 continue;
@@ -338,24 +341,46 @@ class FaceCalibrationService
             $hasValidVector = is_array($sample->embedding) && count($sample->embedding) >= 64;
 
             if ($sample->face_count === 0) {
-                $this->markSampleExcluded($sample, StudentFaceSample::REASON_NO_FACE);
+                if ($sample->is_included || $sample->is_anchor || $sample->excluded_reason !== StudentFaceSample::REASON_NO_FACE) {
+                    $excludedIdsByReason[StudentFaceSample::REASON_NO_FACE][] = (int) $sample->id;
+                }
 
                 continue;
             }
 
             if ($sample->face_count > 1) {
-                $this->markSampleExcluded($sample, StudentFaceSample::REASON_MULTIPLE_FACES);
+                if ($sample->is_included || $sample->is_anchor || $sample->excluded_reason !== StudentFaceSample::REASON_MULTIPLE_FACES) {
+                    $excludedIdsByReason[StudentFaceSample::REASON_MULTIPLE_FACES][] = (int) $sample->id;
+                }
 
                 continue;
             }
 
             if (! $hasValidVector || (! $sample->is_anchor && $sample->quality_score < self::MIN_SAMPLE_QUALITY)) {
-                $this->markSampleExcluded($sample, StudentFaceSample::REASON_LOW_QUALITY);
+                if ($sample->is_included || $sample->is_anchor || $sample->excluded_reason !== StudentFaceSample::REASON_LOW_QUALITY) {
+                    $excludedIdsByReason[StudentFaceSample::REASON_LOW_QUALITY][] = (int) $sample->id;
+                }
 
                 continue;
             }
 
             $candidates->push($sample);
+        }
+
+        if (! empty($adminExcludedIds)) {
+            StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('id', $adminExcludedIds)
+                ->update(['is_included' => false, 'is_anchor' => false]);
+        }
+
+        foreach ($excludedIdsByReason as $reason => $ids) {
+            StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('id', $ids)
+                ->update([
+                    'is_included' => false,
+                    'is_anchor' => false,
+                    'excluded_reason' => $reason,
+                ]);
         }
 
         if ($candidates->isEmpty()) {
@@ -380,19 +405,25 @@ class FaceCalibrationService
         // 3. Evaluasi outlier terhadap provisional centroid.
         $inliers = collect();
         $outliersCount = 0;
+        $outlierIds = [];
 
         foreach ($candidates as $sample) {
             $sim = FaceRecognitionService::similarityPercentage($sample->embedding, $provisionalCentroid);
             if (! $sample->is_anchor && $sim < self::OUTLIER_SIMILARITY_THRESHOLD) {
                 $outliersCount++;
-                $sample->update([
-                    'is_included' => false,
-                    'excluded_reason' => StudentFaceSample::REASON_OUTLIER,
-                    'similarity_to_centroid' => $sim,
-                ]);
+                $outlierIds[] = (int) $sample->id;
             } else {
                 $inliers->push($sample);
             }
+        }
+
+        if (! empty($outlierIds)) {
+            StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('id', $outlierIds)
+                ->update([
+                    'is_included' => false,
+                    'excluded_reason' => StudentFaceSample::REASON_OUTLIER,
+                ]);
         }
 
         if ($inliers->isEmpty()) {
@@ -406,9 +437,12 @@ class FaceCalibrationService
         // 5. Hitung centroid akhir dari sampel aktif.
         $finalCentroid = $this->computeWeightedCentroid($activeSamples);
 
-        // 6. Perbarui similarity_to_centroid pada seluruh sampel ber-embedding (termasuk outlier & excluded admin) untuk transparansi UI.
+        // 6. Perbarui similarity_to_centroid dan status aktif secara batch untuk mengurangi round-trip database.
         $includedSimilarities = [];
         $modelVersion = null;
+        $activeSampleIds = [];
+        $windowLimitSampleIds = [];
+        $similarityUpdates = [];
 
         foreach ($allSamples as $sample) {
             $hasValidVector = is_array($sample->embedding) && count($sample->embedding) >= 64;
@@ -419,24 +453,39 @@ class FaceCalibrationService
             if (isset($selectedIds[$sample->id])) {
                 $includedSimilarities[] = $sim ?? 100.0;
                 $modelVersion = $modelVersion ?? $sample->model_version;
-
-                $sample->update([
-                    'is_included' => true,
-                    'excluded_reason' => null,
-                    'similarity_to_centroid' => $sim,
-                ]);
+                $activeSampleIds[] = (int) $sample->id;
+                if ($sim !== null && $sample->similarity_to_centroid !== $sim) {
+                    $similarityUpdates[(int) $sample->id] = $sim;
+                }
             } elseif ($inliers->contains('id', $sample->id)) {
-                $sample->update([
-                    'is_included' => false,
-                    'excluded_reason' => StudentFaceSample::REASON_WINDOW_LIMIT,
-                    'similarity_to_centroid' => $sim,
-                ]);
+                $windowLimitSampleIds[] = (int) $sample->id;
+                if ($sim !== null && $sample->similarity_to_centroid !== $sim) {
+                    $similarityUpdates[(int) $sample->id] = $sim;
+                }
             } elseif ($sim !== null && $sample->similarity_to_centroid !== $sim) {
-                $sample->update([
-                    'similarity_to_centroid' => $sim,
-                ]);
+                $similarityUpdates[(int) $sample->id] = $sim;
             }
         }
+
+        if (! empty($activeSampleIds)) {
+            StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('id', $activeSampleIds)
+                ->update([
+                    'is_included' => true,
+                    'excluded_reason' => null,
+                ]);
+        }
+
+        if (! empty($windowLimitSampleIds)) {
+            StudentFaceSample::withoutGlobalScopes()
+                ->whereIn('id', $windowLimitSampleIds)
+                ->update([
+                    'is_included' => false,
+                    'excluded_reason' => StudentFaceSample::REASON_WINDOW_LIMIT,
+                ]);
+        }
+
+        $this->batchUpdateSimilarities($similarityUpdates);
 
         // 7. Tentukan sampel anchor terbaik untuk foto referensi perbandingan di monitoring.
         $lockedAnchor = $activeSamples->firstWhere('is_anchor', true);
@@ -726,6 +775,33 @@ class FaceCalibrationService
         }
 
         return $selected;
+    }
+
+    /**
+     * @param  array<int, float>  $updates
+     */
+    protected function batchUpdateSimilarities(array $updates): void
+    {
+        if (empty($updates)) {
+            return;
+        }
+
+        $cases = [];
+        $bindings = [];
+        $ids = array_keys($updates);
+        foreach ($updates as $id => $sim) {
+            $cases[] = 'WHEN ? THEN ?';
+            $bindings[] = $id;
+            $bindings[] = $sim;
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $bindings = array_merge($bindings, $ids);
+
+        DB::update(
+            'UPDATE student_face_samples SET similarity_to_centroid = CASE id '.implode(' ', $cases).' END WHERE id IN ('.$placeholders.')',
+            $bindings
+        );
     }
 
     protected function markSampleExcluded(StudentFaceSample $sample, string $reason): void

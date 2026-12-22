@@ -7,6 +7,7 @@ use App\Models\School;
 use App\Services\AuditLogService;
 use App\Services\BackupService;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 class BackupController extends Controller
 {
@@ -35,8 +36,12 @@ class BackupController extends Controller
             );
 
             return back()->with('success', "Cadangan data platform {$backup['filename']} berhasil dibuat ({$backup['size_formatted']}).");
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal membuat cadangan basis data: '.$e->getMessage());
+            Log::error('Gagal membuat cadangan basis data: '.$e->getMessage(), ['exception' => $e]);
+
+            return back()->with('error', 'Terjadi kesalahan sistem saat membuat cadangan basis data.');
         }
     }
 
@@ -81,8 +86,12 @@ class BackupController extends Controller
             );
 
             return back()->with('success', "Basis data platform berhasil dipulihkan dari snapshot {$safeFilename} ({$res['tables_count']} tabel). Snapshot pengaman kondisi sebelumnya tersimpan sebagai {$res['safety_snapshot']}.");
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal memulihkan cadangan data: '.$e->getMessage());
+            Log::error('Gagal memulihkan cadangan basis data: '.$e->getMessage(), ['exception' => $e]);
+
+            return back()->with('error', 'Terjadi kesalahan sistem saat memulihkan cadangan basis data.');
         }
     }
 }

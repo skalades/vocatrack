@@ -198,12 +198,14 @@ class AnnouncementController extends Controller
      */
     public function guruStore(Request $request)
     {
-        $schoolId = Auth::user()->school_id;
+        $user = Auth::user();
+        $schoolId = $user->school_id;
+        $canBroadcastAll = (bool) $user->teacher?->is_wakasek || $user->isKajur();
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
-            'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
+            'target_role' => ['required', $canBroadcastAll ? 'in:all,siswa,guru-pembimbing' : 'in:siswa,guru-pembimbing'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
@@ -217,11 +219,15 @@ class AnnouncementController extends Controller
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
+        if (! $canBroadcastAll) {
+            $validated['is_pinned'] = false;
+        }
+
         $this->validateTargetScope($request, $schoolId);
         $uploadedImages = $this->extractUploadedImages($request);
 
         $this->announcementService->createAnnouncement(
-            Auth::user(),
+            $user,
             $validated,
             $uploadedImages
         );
@@ -235,14 +241,17 @@ class AnnouncementController extends Controller
      */
     public function guruUpdate(Request $request, Announcement $announcement)
     {
-        if (! Auth::user()->can('update', $announcement)) {
+        $user = Auth::user();
+        if (! $user->can('update', $announcement)) {
             abort(403, 'Anda hanya dapat mengedit pengumuman yang Anda buat sendiri.');
         }
+
+        $canBroadcastAll = (bool) $user->teacher?->is_wakasek || $user->isKajur();
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:umum,penting,kegiatan,akademik,libur,dudi'],
-            'target_role' => ['required', 'in:all,siswa,guru-pembimbing'],
+            'target_role' => ['required', $canBroadcastAll ? 'in:all,siswa,guru-pembimbing' : 'in:siswa,guru-pembimbing'],
             'target_major_id' => ['nullable', 'exists:majors,id'],
             'target_company_id' => ['nullable', 'exists:companies,id'],
             'content' => ['required', 'string'],
@@ -259,7 +268,11 @@ class AnnouncementController extends Controller
             'images.*.mimes' => 'Format setiap gambar harus berupa JPG, PNG, atau WEBP.',
         ]);
 
-        $this->validateTargetScope($request, Auth::user()->school_id);
+        if (! $canBroadcastAll) {
+            $validated['is_pinned'] = false;
+        }
+
+        $this->validateTargetScope($request, $user->school_id);
         $uploadedImages = $this->extractUploadedImages($request);
         $removedImages = array_values(array_filter((array) $request->input('removed_images', []), 'is_string'));
         $this->validateTotalImageLimit($announcement, $uploadedImages, $request->boolean('remove_image'), $removedImages);

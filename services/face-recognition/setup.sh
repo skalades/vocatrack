@@ -18,8 +18,25 @@ pip install --upgrade pip wheel setuptools
 pip install -r requirements.txt
 
 if [ ! -f ".env" ]; then
-    echo "⚙️  [3/4] Menyalin .env dari .env.example..."
+    echo "⚙️  [3/4] Menyalin .env dari .env.example & membuat FACE_INTERNAL_TOKEN acak..."
     cp .env.example .env
+    python -c '
+import pathlib, secrets
+env_path = pathlib.Path(".env")
+token = secrets.token_hex(32)
+lines = env_path.read_text(encoding="utf-8").splitlines()
+updated = []
+replaced = False
+for line in lines:
+    if line.startswith("FACE_INTERNAL_TOKEN="):
+        updated.append(f"FACE_INTERNAL_TOKEN={token}")
+        replaced = True
+    else:
+        updated.append(line)
+if not replaced:
+    updated.append(f"FACE_INTERNAL_TOKEN={token}")
+env_path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+'
 fi
 
 echo "🧠 [4/4] Mengunduh & menghangatkan model InsightFace ONNX..."

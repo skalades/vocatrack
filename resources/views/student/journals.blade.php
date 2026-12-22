@@ -756,10 +756,16 @@
             photosGrid.innerHTML = '';
             if (data.photos && data.photos.length > 0) {
                 data.photos.forEach((src) => {
+                    const safeSrc = window.vtSafeUrl ? window.vtSafeUrl(src) : src;
+                    if (safeSrc === '#') return;
                     const div = document.createElement('div');
                     div.className = 'relative aspect-4/3 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 cursor-zoom-in group';
-                    div.onclick = () => window.openImageLightbox && window.openImageLightbox(src);
-                    div.innerHTML = `<img src="${src}" alt="Dokumentasi Jurnal" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">`;
+                    div.onclick = () => window.openImageLightbox && window.openImageLightbox(safeSrc);
+                    const img = document.createElement('img');
+                    img.src = safeSrc;
+                    img.alt = 'Dokumentasi Jurnal';
+                    img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300';
+                    div.appendChild(img);
                     photosGrid.appendChild(div);
                 });
                 photosSection.classList.remove('hidden');
@@ -776,7 +782,12 @@
                     data.learning_objectives.forEach(lo => {
                         const span = document.createElement('span');
                         span.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80';
-                        span.innerHTML = `<strong class="font-mono text-[11px]">${lo.code}</strong> <span>${lo.title}</span>`;
+                        const codeEl = document.createElement('strong');
+                        codeEl.className = 'font-mono text-[11px]';
+                        codeEl.textContent = lo.code ?? '';
+                        const titleEl = document.createElement('span');
+                        titleEl.textContent = lo.title ?? '';
+                        span.append(codeEl, titleEl);
                         loList.appendChild(span);
                     });
                     loSection.classList.remove('hidden');

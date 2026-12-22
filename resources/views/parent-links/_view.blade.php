@@ -72,18 +72,23 @@
             @php
                 $spkl = $st->activePkl;
                 $hasToken = !empty($st->parent_token);
-                $waMessage = app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st);
+                $canManageLink = $roleType !== 'guru' || auth()->user()->can('manageParentLink', $st);
+                $waMessage = $canManageLink ? app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st) : null;
             @endphp
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
-                        <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" onchange="updateBatchBarState()">
+                        @if($canManageLink)
+                            <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" onchange="updateBatchBarState()">
+                        @endif
                         <div class="min-w-0">
                             <h4 class="font-bold text-slate-900 text-xs truncate">{{ $st->user->name }}</h4>
                             <p class="text-[10px] text-slate-400 truncate">{{ $st->class->name ?? '-' }} &bull; {{ $spkl?->company?->name ?? 'Belum plotting' }}</p>
                         </div>
                     </div>
-                    @if(!$hasToken)
+                    @if(!$canManageLink)
+                        <x-badge variant="slate" size="xs">Akses Terbatas</x-badge>
+                    @elseif(!$hasToken)
                         <x-badge variant="warning" size="xs">Belum Ada</x-badge>
                     @elseif($st->is_parent_portal_active)
                         <x-badge variant="success" size="xs">Aktif</x-badge>
@@ -92,7 +97,11 @@
                     @endif
                 </div>
 
-                @if($hasToken)
+                @if(!$canManageLink)
+                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between">
+                        <span class="text-[11px] text-slate-400 italic">Hanya siswa bimbingan/rombel/jurusan Anda yang dapat dikelola</span>
+                    </div>
+                @elseif($hasToken)
                     <input type="hidden" id="input-token-{{ $st->id }}" value="{{ $st->parent_monitoring_url }}">
                     <div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
                         <button type="button" onclick="copyInputText('input-token-{{ $st->id }}', this)" class="flex-1 py-1.5 px-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer">
@@ -456,12 +465,15 @@
                         @php
                             $spkl = $st->activePkl;
                             $hasToken = !empty($st->parent_token);
-                            $waMessage = app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st);
+                            $canManageLink = $roleType !== 'guru' || auth()->user()->can('manageParentLink', $st);
+                            $waMessage = $canManageLink ? app(\App\Services\ParentMonitoringService::class)->buildWhatsAppMessage($st) : null;
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition-colors student-parent-row group" data-student-id="{{ $st->id }}">
                             <!-- Checkbox Row -->
                             <td class="py-3 px-3 text-center">
-                                <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" onchange="updateBatchBarState()">
+                                @if($canManageLink)
+                                    <input type="checkbox" value="{{ $st->id }}" class="bulk-parent-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" onchange="updateBatchBarState()">
+                                @endif
                             </td>
 
                             <!-- Identitas Siswa -->
@@ -517,7 +529,11 @@
 
                             <!-- Tautan Monitoring Orang Tua -->
                             <td class="py-3 px-3 max-w-[210px]">
-                                @if($hasToken)
+                                @if(!$canManageLink)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                                        Akses Terbatas
+                                    </span>
+                                @elseif($hasToken)
                                     <div class="flex items-center gap-1">
                                         <div class="relative flex-1 min-w-0">
                                             <input type="text" readonly value="{{ $st->parent_monitoring_url }}" 
@@ -552,6 +568,11 @@
 
                             <!-- Aksi Cepat Row -->
                             <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+                                @if(!$canManageLink)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                                        Akses Terbatas
+                                    </span>
+                                @else
                                 <!-- Tombol Salin Pesan WhatsApp -->
                                 @if($hasToken)
                                     <button type="button" 
@@ -587,6 +608,7 @@
                                             </button>
                                         @endif
                                     </form>
+                                @endif
                                 @endif
                             </td>
                         </tr>

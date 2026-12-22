@@ -14,6 +14,7 @@
 
 import { alertDialog, csrfToken, initPwaCore, safeStorage, showToast } from './pwa-core';
 import { VokaGeo } from './student-geolocation';
+import { escapeHtml } from './utils/dom';
 
 // Ekspos modul geolokasi ke halaman siswa (Beranda & Presensi) sebelum DOMContentLoaded
 window.VokaGeo = VokaGeo;
@@ -37,10 +38,6 @@ function formatDate(isoDate) {
     } catch (e) {
         return isoDate;
     }
-}
-
-function escapeHtml(str) {
-    return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // ---------------------------------------------------------------------------
@@ -87,30 +84,54 @@ async function queueAll() {
 const queuePut = (item) => tx('readwrite', (s) => s.put(item));
 const queueDelete = (id) => tx('readwrite', (s) => s.delete(id));
 
+let editingQueuedItemId = null;
+
 async function enqueueJournal(form) {
     const fd = new FormData(form);
-    const photo = fd.getAll('photos[]').find((f) => f instanceof File && f.size > 0) || null;
-    const rawCompressed = fd.getAll('compressed_photos[]').find((v) => typeof v === 'string' && v.startsWith('data:image/')) || null;
+    const rawFiles = fd.getAll('photos[]').filter((f) => f instanceof File && f.size > 0);
+    const rawCompressed = fd.getAll('compressed_photos[]').filter((v) => typeof v === 'string' && v.startsWith('data:image/'));
     const learningObjectiveIds = fd.getAll('learning_objective_ids[]').map((v) => String(v).trim()).filter(Boolean);
+
+    const photos = await Promise.all(
+        rawFiles.map(async (f) => ({
+            blob: new Blob([await f.arrayBuffer()], { type: f.type }),
+            name: f.name || 'jurnal.jpg',
+        }))
+    );
 
     const rawFormDate = String(fd.get('date') || '').trim();
     const date = /^\d{4}-\d{2}-\d{2}$/.test(rawFormDate) ? rawFormDate : todayInAppTz();
-    const existing = (await queueAll()).find((q) => q.date === date);
+    const allQueued = await queueAll();
+    const existing = (editingQueuedItemId !== null ? allQueued.find((q) => q.id === editingQueuedItemId) : null)
+        || allQueued.find((q) => q.date === date);
 
-    return queuePut({
+    const existingPhotos = Array.isArray(existing?.photos) && existing.photos.length > 0
+        ? existing.photos
+        : (existing?.photo ? [{ blob: existing.photo, name: existing.photoName || 'jurnal.jpg' }] : []);
+    const existingCompressed = Array.isArray(existing?.compressedPhotos) && existing.compressedPhotos.length > 0
+        ? existing.compressedPhotos
+        : (existing?.compressedPhoto ? [existing.compressedPhoto] : []);
+
+    const hasNewMedia = photos.length > 0 || rawCompressed.length > 0;
+    const saved = await queuePut({
         ...(existing ? { id: existing.id } : {}),
         userId: USER_ID,
         date,
         activity_description: String(fd.get('activity_description') || ''),
         action_type: String(fd.get('action_type') || 'submit'),
         learning_objective_ids: learningObjectiveIds.length > 0 ? learningObjectiveIds : (existing?.learning_objective_ids ?? []),
-        photo: photo ? new Blob([await photo.arrayBuffer()], { type: photo.type }) : (existing?.photo ?? null),
-        photoName: photo ? photo.name : (existing?.photoName ?? null),
-        compressedPhoto: rawCompressed || (existing?.compressedPhoto ?? null),
+        photos: hasNewMedia ? photos : existingPhotos,
+        compressedPhotos: hasNewMedia ? rawCompressed : existingCompressed,
+        photo: null,
+        photoName: null,
+        compressedPhoto: null,
         status: 'pending',
         error: null,
         createdAt: existing?.createdAt ?? Date.now(),
     });
+
+    editingQueuedItemId = null;
+    return saved;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,11 +150,19 @@ async function postJournal(item, token) {
     if (Array.isArray(item.learning_objective_ids)) {
         item.learning_objective_ids.forEach((loId) => fd.append('learning_objective_ids[]', String(loId)));
     }
-    if (item.compressedPhoto) {
-        fd.append('compressed_photos[]', item.compressedPhoto);
-    } else if (item.photo) {
-        fd.append('photos[]', item.photo, item.photoName || 'jurnal.jpg');
-    }
+    const compressedList = Array.isArray(item.compressedPhotos) && item.compressedPhotos.length > 0
+        ? item.compressedPhotos
+        : (item.compressedPhoto ? [item.compressedPhoto] : []);
+    compressedList.forEach((dataUrl) => fd.append('compressed_photos[]', dataUrl));
+
+    const photoList = Array.isArray(item.photos) && item.photos.length > 0
+        ? item.photos
+        : (item.photo ? [{ blob: item.photo, name: item.photoName || 'jurnal.jpg' }] : []);
+    photoList.forEach((p, idx) => {
+        if (p?.blob) {
+            fd.append('photos[]', p.blob, p.name || `jurnal-${idx + 1}.jpg`);
+        }
+    });
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), SYNC_TIMEOUT_MS);
@@ -298,7 +327,10 @@ function renderQueuePanel(items) {
             </button>
         </div>
         <div class="flex flex-col gap-2 mt-2">
-            ${items.map((q) => `
+            ${items.map((q) => {
+                const photoCount = (Array.isArray(q.compressedPhotos) ? q.compressedPhotos.length : (q.compressedPhoto ? 1 : 0))
+                    + (Array.isArray(q.photos) ? q.photos.length : (q.photo ? 1 : 0));
+                return `
                 <div class="bg-white rounded-[18px] p-3 border ${q.status === 'failed' ? 'border-rose-200' : 'border-amber-200'} flex flex-col gap-1.5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-bold text-[#10211D]">${escapeHtml(formatDate(q.date))}</span>
@@ -307,13 +339,14 @@ function renderQueuePanel(items) {
                         </span>
                     </div>
                     <p class="text-xs text-[#5A6B65] leading-relaxed line-clamp-2">${escapeHtml(q.activity_description)}</p>
-                    ${(q.photo || q.compressedPhoto) ? '<span class="inline-flex items-center gap-1 text-[11px] text-[#5A6B65]"><svg class="w-3 h-3 text-[#5A6B65]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>1 foto terlampir</span>' : ''}
+                    ${photoCount > 0 ? `<span class="inline-flex items-center gap-1 text-[11px] text-[#5A6B65]"><svg class="w-3 h-3 text-[#5A6B65]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>${photoCount} foto terlampir</span>` : ''}
                     ${q.error ? `<p class="text-[11px] font-semibold text-rose-700">${escapeHtml(q.error)}</p>` : ''}
                     <div class="flex gap-2 pt-1">
                         ${q.status === 'failed' ? `<button type="button" data-queue-action="edit" data-id="${q.id}" class="flex-1 min-h-[36px] rounded-xl bg-[#0B2B25] text-white text-[11px] font-bold cursor-pointer">Perbaiki</button>` : ''}
                         <button type="button" data-queue-action="delete" data-id="${q.id}" class="flex-1 min-h-[36px] rounded-xl bg-slate-100 text-[#10211D] text-[11px] font-bold cursor-pointer">Hapus</button>
                     </div>
-                </div>`).join('')}
+                </div>`;
+            }).join('')}
         </div>`;
 }
 
@@ -350,15 +383,22 @@ function bindQueuePanelActions() {
             const textarea = document.getElementById('kegiatan-input');
             const dateInput = document.getElementById('journal-date-input');
             if (item && textarea) {
+                editingQueuedItemId = item.id;
                 if (dateInput && item.date) {
                     dateInput.value = item.date;
                 }
+                const savedLoIds = new Set((item.learning_objective_ids || []).map((v) => String(v)));
+                document.querySelectorAll('input[name="learning_objective_ids[]"]').forEach((cb) => {
+                    const shouldCheck = savedLoIds.has(String(cb.value));
+                    if (cb.checked !== shouldCheck) {
+                        cb.checked = shouldCheck;
+                        cb.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
                 textarea.value = item.activity_description;
                 textarea.dispatchEvent(new Event('input'));
                 textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 textarea.focus();
-                await queueDelete(id);
-                await renderQueueUi();
             }
         }
     });
@@ -473,6 +513,10 @@ function bindJournalForm() {
             const isJson = (res.headers.get('Content-Type') || '').includes('application/json');
             if (res.ok && isJson) {
                 const data = await res.json();
+                if (editingQueuedItemId !== null) {
+                    await queueDelete(editingQueuedItemId);
+                    editingQueuedItemId = null;
+                }
                 safeStorage(() => localStorage.removeItem(getActiveDraftKey()));
                 safeStorage(() => sessionStorage.setItem('vt-journal-flash', data.message || 'Jurnal tersimpan.'));
                 window.location.reload();
