@@ -355,6 +355,7 @@
                 <p class="text-xs text-slate-500">Coba ubah filter jurusan, perusahaan, tanggal, atau tab status kepatuhan.</p>
             </div>
         @else
+            @include('adminsekolah.partials.attendance-monitoring-bulk-bar', ['date' => $date, 'part' => 'bar'])
             {{-- Adaptive Mobile & Tablet Card Grid --}}
             <div class="admin-mobile-flex items-center justify-between gap-2 px-3 pt-3 sm:px-4">
                 <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
@@ -736,7 +737,7 @@
     </x-card>
 
     @include('adminsekolah.partials.mass-override-modal')
-    @include('adminsekolah.partials.attendance-monitoring-bulk-bar', ['date' => $date])
+    @include('adminsekolah.partials.attendance-monitoring-bulk-bar', ['date' => $date, 'part' => 'modal'])
     <x-admin.delete-attendance-modal />
     <x-shift-verify-modal />
 </div>
