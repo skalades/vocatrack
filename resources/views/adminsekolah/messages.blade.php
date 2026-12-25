@@ -11,7 +11,7 @@
         $filters['template'] ?? null,
         $filters['status'] ?? null,
     ])->filter()->count();
-    $backToListUrl = route('adminsekolah.messages', array_merge(array_filter($filters), ['tab' => $activeTab]));
+    $backToListUrl = route('adminsekolah.messages', array_merge(array_filter($filters), ['tab' => $activeTab, 'view' => 'list']));
 @endphp
 
 <div data-msg-shell data-no-reveal data-mobile-has-chat="{{ $hasSelectedChat ? '1' : '0' }}" class="w-full space-y-3.5 lg:space-y-6">

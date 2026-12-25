@@ -84,6 +84,7 @@ class MessageController extends BaseAdminSekolahController
 
         $isMobileRequest = DeviceService::isAdminMobilePreview()
             || (bool) preg_match('/(android|iphone|ipad|ipod|mobile|phone)/i', $request->userAgent() ?? '');
+        $forceListView = $request->query('view') === 'list';
 
         $teachers = Teacher::whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
             ->with('user:id,name,email')
@@ -108,7 +109,7 @@ class MessageController extends BaseAdminSekolahController
                     ->whereHas('user', fn ($q) => $q->where('school_id', $schoolId))
                     ->with('user:id,name,email,role,school_id,is_active')
                     ->first();
-            } elseif (! $isMobileRequest && $staffThreads->isNotEmpty()) {
+            } elseif (! $isMobileRequest && ! $forceListView && $staffThreads->isNotEmpty()) {
                 $selectedTeacher = $staffThreads->first()->teacher;
             }
 
@@ -161,7 +162,7 @@ class MessageController extends BaseAdminSekolahController
                 ->where('school_id', $schoolId)
                 ->with(['student.user', 'student.class', 'company', 'teacher.user'])
                 ->first();
-        } elseif (! $isMobileRequest && $threads->isNotEmpty()) {
+        } elseif (! $isMobileRequest && ! $forceListView && $threads->isNotEmpty()) {
             $selectedSpkl = $threads->first()->spkl;
         }
 
