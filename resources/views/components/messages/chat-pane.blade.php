@@ -10,6 +10,7 @@
     'backUrl' => null,
     'studentProfileUrl' => null,
     'editCompanyUrl' => null,
+    'editShiftUrl' => null,
     'viewerRole' => 'guru-pembimbing',
 ])
 
@@ -63,6 +64,11 @@
         $resolvedEditCompanyUrl = $editCompanyUrl ?: (
             $viewerRole === 'admin-sekolah' && $selectedSpkl->company
                 ? route('adminsekolah.companies', ['edit_company' => $selectedSpkl->company->id])
+                : null
+        );
+        $resolvedEditShiftUrl = $editShiftUrl ?: (
+            $viewerRole === 'admin-sekolah' && $selectedSpkl->company
+                ? route('adminsekolah.companies.schedule', $selectedSpkl->company->id)
                 : null
         );
         $deleteUrlTemplate = $viewerRole === 'admin-sekolah'
@@ -126,6 +132,14 @@
                        class="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[10.5px] sm:text-[11px] font-extrabold transition-colors shrink-0">
                         <svg class="w-3.5 h-3.5 shrink-0 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                         <span class="hidden sm:inline">Edit DU/DI</span>
+                    </a>
+                @endif
+                @if($resolvedEditShiftUrl)
+                    <a href="{{ $resolvedEditShiftUrl }}"
+                       title="Edit Jadwal / Shift: {{ $companyName }}"
+                       class="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[10.5px] sm:text-[11px] font-extrabold transition-colors shrink-0">
+                        <svg class="w-3.5 h-3.5 shrink-0 text-[#C6F26B]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span class="hidden sm:inline">Edit Shift</span>
                     </a>
                 @endif
                 @if($resolvedProfileUrl)
