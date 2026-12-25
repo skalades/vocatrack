@@ -412,6 +412,19 @@
                     <input type="hidden" name="session_id" value="{{ $selectedSession->id }}">
                 @endif
                 <p data-chat-error class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+                <div id="staff-reply-preview-wrap" style="display: none;" class="items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200">
+                    <img id="staff-reply-preview-img" src="" alt="Pratinjau lampiran" class="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <p id="staff-reply-preview-name" class="text-[11px] font-bold text-slate-800 truncate"></p>
+                        <p id="staff-reply-preview-meta" class="text-[10px] text-slate-500">Siap dikirim bersama balasan</p>
+                    </div>
+                    <button type="button"
+                            id="staff-reply-preview-clear"
+                            title="Hapus lampiran"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
                 <div>
                     <label for="staff-reply-body" class="sr-only">Tulis balasan</label>
                     <textarea id="staff-reply-body"
@@ -419,7 +432,7 @@
                               rows="2"
                               maxlength="2000"
                               required
-                              placeholder="{{ $viewerRole === 'admin-sekolah' ? 'Tulis balasan Admin Sekolah...' : 'Tulis balasan untuk siswa...' }}"
+                              placeholder="{{ $viewerRole === 'admin-sekolah' ? 'Tulis balasan Admin Sekolah... (Ctrl+V untuk paste screenshot)' : 'Tulis balasan untuk siswa... (Ctrl+V untuk paste screenshot)' }}"
                               class="msg-composer-input w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0F7A66] focus:ring-2 focus:ring-[#0F7A66]/15 resize-none">{{ old('body') }}</textarea>
                 </div>
 
@@ -429,8 +442,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
                         <span id="staff-reply-file-label" class="truncate">Lampirkan Foto</span>
-                        <input type="file" name="attachment" accept="image/*" class="hidden"
-                               onchange="document.getElementById('staff-reply-file-label').textContent = this.files[0] ? this.files[0].name : 'Lampirkan Foto'">
+                        <input id="staff-reply-attachment" type="file" name="attachment" accept="image/*" class="hidden">
                     </label>
 
                     <button type="submit"
@@ -449,6 +461,93 @@
         (function () {
             const el = document.getElementById('staff-chat-thread');
             if (el) el.scrollTop = el.scrollHeight;
+
+            const textarea = document.getElementById('staff-reply-body');
+            const fileInput = document.getElementById('staff-reply-attachment');
+            const fileLabel = document.getElementById('staff-reply-file-label');
+            const previewWrap = document.getElementById('staff-reply-preview-wrap');
+            const previewImg = document.getElementById('staff-reply-preview-img');
+            const previewName = document.getElementById('staff-reply-preview-name');
+            const previewMeta = document.getElementById('staff-reply-preview-meta');
+            const previewClear = document.getElementById('staff-reply-preview-clear');
+            const form = textarea ? textarea.closest('form') : null;
+
+            if (!textarea || !fileInput) return;
+
+            let objectUrl = null;
+
+            function formatBytes(bytes) {
+                if (!bytes) return '';
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+
+            function renderPreview(file) {
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                    objectUrl = null;
+                }
+                if (!file) {
+                    if (fileLabel) fileLabel.textContent = 'Lampirkan Foto';
+                    if (previewWrap) previewWrap.style.display = 'none';
+                    if (previewImg) previewImg.src = '';
+                    return;
+                }
+
+                if (fileLabel) fileLabel.textContent = file.name;
+                if (previewWrap && previewImg) {
+                    objectUrl = URL.createObjectURL(file);
+                    previewImg.src = objectUrl;
+                    if (previewName) previewName.textContent = file.name;
+                    if (previewMeta) previewMeta.textContent = (formatBytes(file.size) ? formatBytes(file.size) + ' · ' : '') + 'Siap dikirim bersama balasan';
+                    previewWrap.style.display = 'flex';
+                }
+            }
+
+            function clearAttachment() {
+                fileInput.value = '';
+                renderPreview(null);
+            }
+
+            fileInput.addEventListener('change', function () {
+                renderPreview(fileInput.files && fileInput.files[0] ? fileInput.files[0] : null);
+            });
+
+            if (previewClear) {
+                previewClear.addEventListener('click', clearAttachment);
+            }
+
+            if (form) {
+                form.addEventListener('reset', function () {
+                    setTimeout(clearAttachment, 0);
+                });
+            }
+
+            textarea.addEventListener('paste', function (e) {
+                const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+                const imageItem = items.find((item) => item.kind === 'file' && item.type && item.type.startsWith('image/'));
+                if (!imageItem) return;
+
+                const blob = imageItem.getAsFile();
+                if (!blob) return;
+
+                e.preventDefault();
+
+                const ext = (blob.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'png';
+                const now = new Date();
+                const stamp = [
+                    String(now.getHours()).padStart(2, '0'),
+                    String(now.getMinutes()).padStart(2, '0'),
+                    String(now.getSeconds()).padStart(2, '0'),
+                ].join('');
+                const file = new File([blob], `screenshot-${stamp}.${ext === 'jpeg' ? 'jpg' : ext}`, { type: blob.type || 'image/png' });
+
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                fileInput.files = dt.files;
+                renderPreview(file);
+            });
         })();
     </script>
 @endif
