@@ -60,7 +60,7 @@ class CompanyScheduleController extends Controller
         $matrix = $this->buildMonthlyMatrix($company, $studentPkls, $monthStart, $monthEnd);
         $routes = $this->buildRouteMap($ctx['routePrefix'], $company);
         $layout = $ctx['layout'];
-        $backUrl = $ctx['backUrl'];
+        $backUrl = $this->resolveBackUrl($request, $company, $ctx['backUrl']);
         $roleLabel = $ctx['roleLabel'];
         $accent = $ctx['accent'];
         $scheduleTypes = CompanyWorkGroup::SCHEDULE_TYPES;
@@ -726,5 +726,43 @@ class CompanyScheduleController extends Controller
             'overrides_store' => route($routePrefix.'.overrides.store', $companyParam),
             'flexible_settings' => route($routePrefix.'.flexible-settings', $companyParam),
         ];
+    }
+
+    /**
+     * Tentukan URL tombol Kembali secara aman (mendukung ?return_to=/... dari menu Pesan Siswa).
+     */
+    protected function resolveBackUrl(Request $request, Company $company, string $defaultBackUrl): string
+    {
+        $sessionKey = "company_schedule_back_url.{$company->id}";
+        $returnTo = $request->query('return_to');
+
+        if (is_string($returnTo) && $this->isSafeRelativeUrl($returnTo)) {
+            $request->session()->put($sessionKey, $returnTo);
+
+            return $returnTo;
+        }
+
+        $previousUrl = (string) url()->previous('');
+        $isSamePage = $previousUrl !== '' && str_starts_with($previousUrl, $request->url());
+        if ($isSamePage && $request->session()->has($sessionKey)) {
+            $stored = (string) $request->session()->get($sessionKey);
+            if ($this->isSafeRelativeUrl($stored)) {
+                return $stored;
+            }
+        }
+
+        $request->session()->forget($sessionKey);
+
+        return $defaultBackUrl;
+    }
+
+    protected function isSafeRelativeUrl(string $url): bool
+    {
+        $trimmed = trim($url);
+
+        return $trimmed !== ''
+            && str_starts_with($trimmed, '/')
+            && ! str_starts_with($trimmed, '//')
+            && ! str_contains($trimmed, '\\');
     }
 }

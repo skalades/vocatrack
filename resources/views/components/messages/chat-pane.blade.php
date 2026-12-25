@@ -66,9 +66,19 @@
                 ? route('adminsekolah.companies', ['edit_company' => $selectedSpkl->company->id])
                 : null
         );
+        $returnToChatUrl = $viewerRole === 'admin-sekolah'
+            ? route('adminsekolah.messages', array_filter([
+                'tab' => 'siswa',
+                'spkl' => $selectedSpkl->id,
+                'session' => $selectedSession?->id,
+            ]), false)
+            : null;
         $resolvedEditShiftUrl = $editShiftUrl ?: (
             $viewerRole === 'admin-sekolah' && $selectedSpkl->company
-                ? route('adminsekolah.companies.schedule', $selectedSpkl->company->id)
+                ? route('adminsekolah.companies.schedule', [
+                    'company' => $selectedSpkl->company->id,
+                    'return_to' => $returnToChatUrl,
+                ])
                 : null
         );
         $deleteUrlTemplate = $viewerRole === 'admin-sekolah'
