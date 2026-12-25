@@ -356,9 +356,19 @@
             </div>
         @else
             {{-- Adaptive Mobile & Tablet Card Grid --}}
+            <div class="admin-mobile-flex items-center justify-between gap-2 px-3 pt-3 sm:px-4">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                    <input type="checkbox"
+                           class="att-bulk-master rounded border-slate-300 text-[#0B2B25] focus:ring-[#0B2B25]/20 cursor-pointer">
+                    <span>Pilih semua di halaman ini</span>
+                </label>
+            </div>
             <div class="admin-mobile-grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 sm:p-4">
                 @foreach($rows as $row)
                     @php
+                        $rowCanEscalate = !$row['is_exempt'] && $row['needs_attention'];
+                        $rowCanVerifyShift = !empty($row['attendance_id']) && !empty($row['attendance_verify_shift_url']) && in_array($row['attendance_status'] ?? '', ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'], true) && (!empty($row['is_flexible_shift']) || (!empty($row['company_flexible_shift_enabled']) && !empty($row['company_shift_options'])));
+                        $rowCanDelete = !empty($row['attendance_id']) && !empty($row['attendance_delete_url']);
                         $cardBorderAccent = !empty($row['is_pending_leave'])
                             ? 'border-l-4 border-l-sky-500 border-sky-200/80 bg-sky-50/15'
                             : ($row['is_exempt']
@@ -371,6 +381,13 @@
                     @endphp
                     <div class="rounded-2xl border {{ $cardBorderAccent }} p-3.5 space-y-2.5 shadow-2xs">
                         <div class="flex items-start justify-between gap-2">
+                            <input type="checkbox"
+                                   aria-label="Pilih {{ $row['student_name'] }}"
+                                   value="{{ $row['spkl_id'] }}"
+                                   data-can-escalate="{{ $rowCanEscalate ? '1' : '0' }}"
+                                   data-can-verify-shift="{{ $rowCanVerifyShift ? '1' : '0' }}"
+                                   data-can-delete="{{ $rowCanDelete ? '1' : '0' }}"
+                                   class="att-bulk-checkbox mt-2.5 rounded border-slate-300 text-[#0B2B25] focus:ring-[#0B2B25]/20 shrink-0 cursor-pointer">
                             <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="text-left min-w-0 flex-1 cursor-pointer flex items-center gap-2.5">
                                 <div class="w-9 h-9 rounded-xl {{ $row['missing_checkin'] ? 'bg-rose-100 text-rose-700' : ($row['needs_attention'] ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700') }} font-space font-extrabold text-xs flex items-center justify-center shrink-0">
                                     {{ strtoupper(substr($row['student_name'] ?? 'S', 0, 1)) }}
@@ -524,6 +541,11 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 pl-4 pr-2 w-10">
+                                <input type="checkbox"
+                                       aria-label="Pilih semua siswa di halaman ini"
+                                       class="att-bulk-master rounded border-slate-300 text-[#0B2B25] focus:ring-[#0B2B25]/20 cursor-pointer">
+                            </th>
                             <th class="py-3.5 px-4">Siswa &amp; Jurusan</th>
                             <th class="py-3.5 px-4">Perusahaan &amp; Pembimbing</th>
                             <th class="py-3.5 px-4">Absen Masuk</th>
@@ -535,7 +557,21 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
                         @foreach($rows as $row)
+                            @php
+                                $rowCanEscalate = !$row['is_exempt'] && $row['needs_attention'];
+                                $rowCanVerifyShift = !empty($row['attendance_id']) && !empty($row['attendance_verify_shift_url']) && in_array($row['attendance_status'] ?? '', ['hadir', 'terlambat', 'dinas_luar', 'luar_kantor'], true) && (!empty($row['is_flexible_shift']) || (!empty($row['company_flexible_shift_enabled']) && !empty($row['company_shift_options'])));
+                                $rowCanDelete = !empty($row['attendance_id']) && !empty($row['attendance_delete_url']);
+                            @endphp
                             <tr class="hover:bg-slate-50/80 transition-colors {{ $row['needs_attention'] ? 'bg-rose-50/20' : '' }}">
+                                <td class="py-3.5 pl-4 pr-2 align-middle">
+                                    <input type="checkbox"
+                                           aria-label="Pilih {{ $row['student_name'] }}"
+                                           value="{{ $row['spkl_id'] }}"
+                                           data-can-escalate="{{ $rowCanEscalate ? '1' : '0' }}"
+                                           data-can-verify-shift="{{ $rowCanVerifyShift ? '1' : '0' }}"
+                                           data-can-delete="{{ $rowCanDelete ? '1' : '0' }}"
+                                           class="att-bulk-checkbox rounded border-slate-300 text-[#0B2B25] focus:ring-[#0B2B25]/20 cursor-pointer">
+                                </td>
                                 <td class="py-3.5 px-4">
                                     <button type="button" onclick='openDetailEscalationModal(@json($row), false)' class="text-left group cursor-pointer">
                                         <span class="font-bold text-slate-900 group-hover:text-indigo-700 block">{{ $row['student_name'] }}</span>
@@ -700,6 +736,7 @@
     </x-card>
 
     @include('adminsekolah.partials.mass-override-modal')
+    @include('adminsekolah.partials.attendance-monitoring-bulk-bar', ['date' => $date])
     <x-admin.delete-attendance-modal />
     <x-shift-verify-modal />
 </div>

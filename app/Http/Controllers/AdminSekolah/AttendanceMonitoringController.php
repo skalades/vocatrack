@@ -405,4 +405,58 @@ class AttendanceMonitoringController extends BaseAdminSekolahController
 
         return back()->with('success', $msg);
     }
+
+    /**
+     * Eksekusi aksi massal pada tabel Monitoring Absensi & Jurnal Harian (ACC Shift, Eskalasi, Hapus).
+     */
+    public function bulkAction(
+        Request $request,
+        AdminAttendanceMonitoringService $monitoringService
+    ) {
+        $schoolId = $this->getSchoolId();
+
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['verify_shift', 'escalate', 'delete'])],
+            'date' => ['required', 'date'],
+            'spkl_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'spkl_ids.*' => [
+                'integer',
+                Rule::exists('student_pkl', 'id')->where('school_id', $schoolId),
+            ],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'spkl_ids.required' => 'Pilih minimal satu siswa terlebih dahulu.',
+            'spkl_ids.min' => 'Pilih minimal satu siswa terlebih dahulu.',
+            'spkl_ids.max' => 'Maksimal 200 siswa dapat diproses dalam satu kali aksi massal.',
+        ]);
+
+        $result = $monitoringService->executeBulkAction(
+            $schoolId,
+            Auth::user(),
+            $validated['action'],
+            $validated['date'],
+            $validated['spkl_ids'],
+            $validated['notes'] ?? null
+        );
+
+        $skippedSuffix = $result['skipped'] > 0
+            ? " ({$result['skipped']} siswa dilewati karena tidak memenuhi syarat aksi)"
+            : '';
+
+        if ($result['processed'] === 0) {
+            return back()->withErrors([
+                'bulk_action' => 'Tidak ada data yang dapat diproses untuk aksi yang dipilih'.$skippedSuffix.'.',
+            ]);
+        }
+
+        $message = match ($validated['action']) {
+            'verify_shift' => "{$result['processed']} shift presensi berhasil di-ACC (sesuai){$skippedSuffix}.",
+            'escalate' => "{$result['processed']} eskalasi berhasil dikirim ke Guru Pembimbing"
+                .($result['wa_sent'] > 0 ? " ({$result['wa_sent']} melalui notifikasi & WA Gateway)" : ' (melalui notifikasi aplikasi)')
+                ."{$skippedSuffix}.",
+            'delete' => "{$result['processed']} data presensi berhasil dihapus{$skippedSuffix}.",
+        };
+
+        return back()->with('success', $message);
+    }
 }

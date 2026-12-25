@@ -241,7 +241,13 @@ class CompanyScheduleController extends Controller
             ],
             'student_pkl_id' => [
                 'nullable',
-                'required_if:target_scope,student',
+                Rule::exists('student_pkl', 'id')
+                    ->where('company_id', $company->id)
+                    ->where('school_id', $company->school_id),
+            ],
+            'student_pkl_ids' => ['nullable', 'array'],
+            'student_pkl_ids.*' => [
+                'integer',
                 Rule::exists('student_pkl', 'id')
                     ->where('company_id', $company->id)
                     ->where('school_id', $company->school_id),
@@ -275,11 +281,10 @@ class CompanyScheduleController extends Controller
             default => $startDate->copy(),
         };
 
-        $result = $this->scheduleService->upsertOverrideRange($company, [
+        $basePayload = [
             'override_date' => $startDate->toDateString(),
             'end_date' => $endDate->toDateString(),
             'work_group_id' => $scope === 'group' ? $request->input('work_group_id') : null,
-            'student_pkl_id' => $scope === 'student' ? $request->input('student_pkl_id') : null,
             'override_type' => $request->input('override_type'),
             'target_work_group_id' => $request->input('target_work_group_id'),
             'override_hours' => $request->boolean('override_hours'),
@@ -288,7 +293,53 @@ class CompanyScheduleController extends Controller
             'checkin_alfa' => $request->input('checkin_alfa'),
             'checkout_start' => $request->input('checkout_start'),
             'reason' => $request->input('reason'),
-        ], Auth::id());
+        ];
+
+        if ($scope === 'student') {
+            $studentIds = collect((array) $request->input('student_pkl_ids', []))
+                ->when($request->filled('student_pkl_id'), fn ($c) => $c->push($request->input('student_pkl_id')))
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values();
+
+            if ($studentIds->isEmpty()) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['student_pkl_ids' => 'Pilih minimal satu siswa target terlebih dahulu.']);
+            }
+
+            $totalDays = 0;
+            foreach ($studentIds as $studentPklId) {
+                $result = $this->scheduleService->upsertOverrideRange($company, array_merge($basePayload, [
+                    'student_pkl_id' => $studentPklId,
+                ]), Auth::id());
+                $totalDays = max($totalDays, (int) ($result['count'] ?? 0));
+            }
+
+            $studentCount = $studentIds->count();
+            if ($studentCount > 1 && $totalDays > 1) {
+                $startLabel = $startDate->isoFormat('D MMM Y');
+                $endLabel = $endDate->isoFormat('D MMM Y');
+
+                return back()->with('success', "Override jadwal untuk {$studentCount} siswa rentang {$startLabel} s.d. {$endLabel} ({$totalDays} hari/siswa) berhasil disimpan.");
+            }
+            if ($studentCount > 1) {
+                return back()->with('success', "Override jadwal tanggal khusus untuk {$studentCount} siswa berhasil disimpan.");
+            }
+            if ($totalDays > 1) {
+                $startLabel = $startDate->isoFormat('D MMM Y');
+                $endLabel = $endDate->isoFormat('D MMM Y');
+
+                return back()->with('success', "Override jadwal rentang {$startLabel} s.d. {$endLabel} ({$totalDays} hari) berhasil disimpan.");
+            }
+
+            return back()->with('success', 'Override jadwal tanggal khusus berhasil disimpan.');
+        }
+
+        $result = $this->scheduleService->upsertOverrideRange($company, array_merge($basePayload, [
+            'student_pkl_id' => null,
+        ]), Auth::id());
 
         if ($result['count'] > 1) {
             $startLabel = $startDate->isoFormat('D MMM Y');

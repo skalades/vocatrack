@@ -1007,4 +1007,103 @@ class AdminAttendanceMonitoringTest extends TestCase
         $res->assertDontSee('Siswa Lengkap');
         $res->assertDontSee('Siswa Belum Masuk');
     }
+
+    public function test_bulk_verify_shift_verifies_selected_pending_shifts_and_skips_ineligible(): void
+    {
+        $date = '2026-12-09';
+        $classRpl = SchoolClass::where('school_id', $this->school->id)->first();
+        $spklA = $this->makePlacement('Shift A', '911', $classRpl, $this->companyA);
+        $spklB = $this->makePlacement('Shift B', '912', $classRpl, $this->companyA);
+
+        $attA = Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklA->id,
+            'date' => $date,
+            'status' => 'hadir',
+            'checkin_time' => '09:45:00',
+            'is_flexible_shift' => true,
+            'shift_name' => 'Shift Siang',
+            'shift_verification_status' => Attendance::SHIFT_VERIFICATION_PENDING,
+        ]);
+
+        $attB = Attendance::create([
+            'school_id' => $this->school->id,
+            'student_pkl_id' => $spklB->id,
+            'date' => $date,
+            'status' => 'terlambat',
+            'checkin_time' => '12:41:00',
+            'is_flexible_shift' => true,
+            'shift_name' => 'Shift Siang',
+            'shift_verification_status' => Attendance::SHIFT_VERIFICATION_PENDING,
+        ]);
+
+        // spklMissingAll tidak punya presensi pada tanggal ini -> dilewati
+        $res = $this->actingAs($this->adminUser)
+            ->post(route('adminsekolah.attendance-monitoring.bulk-action'), [
+                'action' => 'verify_shift',
+                'date' => $date,
+                'spkl_ids' => [$spklA->id, $spklB->id, $this->spklMissingAll->id],
+                'notes' => 'ACC massal jadwal Ramayana',
+            ]);
+
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $attA->refresh();
+        $attB->refresh();
+        $this->assertSame(Attendance::SHIFT_VERIFICATION_VERIFIED, $attA->shift_verification_status);
+        $this->assertSame(Attendance::SHIFT_VERIFICATION_VERIFIED, $attB->shift_verification_status);
+        $this->assertSame('ACC massal jadwal Ramayana', $attA->shift_verification_notes);
+        $this->assertSame($this->adminUser->id, $attA->shift_verified_by);
+    }
+
+    public function test_bulk_escalate_sends_notifications_only_for_rows_needing_attention(): void
+    {
+        Notification::fake();
+        $date = '2026-11-26';
+
+        $res = $this->actingAs($this->adminUser)
+            ->post(route('adminsekolah.attendance-monitoring.bulk-action'), [
+                'action' => 'escalate',
+                'date' => $date,
+                'spkl_ids' => [
+                    $this->spklMissingAll->id,
+                    $this->spklMissingCheckout->id,
+                    $this->spklComplete->id,
+                ],
+                'notes' => 'Mohon segera ditindaklanjuti',
+            ]);
+
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $this->assertSame(
+            2,
+            AttendanceEscalation::where('school_id', $this->school->id)
+                ->whereDate('date', $date)
+                ->count()
+        );
+        Notification::assertSentTimes(AttendanceEscalationNotification::class, 2);
+    }
+
+    public function test_bulk_delete_removes_selected_attendances(): void
+    {
+        $date = '2026-11-26';
+        $att1 = Attendance::where('student_pkl_id', $this->spklMissingCheckout->id)->whereDate('date', $date)->firstOrFail();
+        $att2 = Attendance::where('student_pkl_id', $this->spklComplete->id)->whereDate('date', $date)->firstOrFail();
+
+        $res = $this->actingAs($this->adminUser)
+            ->post(route('adminsekolah.attendance-monitoring.bulk-action'), [
+                'action' => 'delete',
+                'date' => $date,
+                'spkl_ids' => [$this->spklMissingCheckout->id, $this->spklComplete->id, $this->spklMissingAll->id],
+                'notes' => 'Pembersihan data uji',
+            ]);
+
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('attendances', ['id' => $att1->id]);
+        $this->assertDatabaseMissing('attendances', ['id' => $att2->id]);
+    }
 }

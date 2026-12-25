@@ -440,12 +440,12 @@
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Cakupan Target</label>
                     <select name="target_scope" id="override-scope-select" onchange="toggleOverrideFields()"
                             class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
-                        <option value="company">Seluruh Siswa DU/DI Ini</option>
+                        <option value="company" @selected(old('target_scope') === 'company')>Seluruh Siswa DU/DI Ini</option>
                         @if($workGroups->isNotEmpty())
-                            <option value="group">Grup Kerja / Shift Tertentu</option>
+                            <option value="group" @selected(old('target_scope') === 'group')>Grup Kerja / Shift Tertentu</option>
                         @endif
                         @if($studentPkls->isNotEmpty())
-                            <option value="student">Siswa Tertentu</option>
+                            <option value="student" @selected(old('target_scope') === 'student')>Siswa Tertentu</option>
                         @endif
                     </select>
                 </div>
@@ -459,13 +459,49 @@
                     </select>
                 </div>
 
-                <div id="override-student-box" class="hidden">
-                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Pilih Siswa Target</label>
-                    <select name="student_pkl_id" class="w-full text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold">
+                <div id="override-student-box" class="hidden space-y-2">
+                    @php
+                        $oldOverrideStudentIds = collect((array) old('student_pkl_ids', []))
+                            ->map(fn ($id) => (int) $id)
+                            ->all();
+                    @endphp
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-[11px] font-bold text-slate-700">
+                            Pilih Siswa Target
+                            <span id="override-student-count" class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-100">0 dipilih</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="toggleOverrideStudents(true)" class="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer">Pilih Semua</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="toggleOverrideStudents(false)" class="text-[10px] font-bold text-slate-500 hover:underline cursor-pointer">Reset</button>
+                        </div>
+                    </div>
+                    <input type="text"
+                           id="override-student-search"
+                           oninput="filterOverrideStudents()"
+                           placeholder="Cari nama atau kelas siswa..."
+                           class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium focus:border-indigo-500 focus:ring-indigo-500/20">
+                    <div class="max-h-52 overflow-y-auto custom-scrollbar rounded-xl border border-slate-200 bg-slate-50/70 divide-y divide-slate-100">
                         @foreach($studentPkls as $spkl)
-                            <option value="{{ $spkl->id }}">{{ $spkl->student?->user?->name ?? '-' }} ({{ $spkl->student?->class?->name ?? '-' }})</option>
+                            @php
+                                $ovrStudentName = $spkl->student?->user?->name ?? '-';
+                                $ovrClassName = $spkl->student?->class?->name ?? '-';
+                            @endphp
+                            <label class="override-student-item flex items-center gap-2.5 px-3 py-2 hover:bg-white transition-colors cursor-pointer"
+                                   data-search="{{ mb_strtolower($ovrStudentName . ' ' . $ovrClassName) }}">
+                                <input type="checkbox"
+                                       name="student_pkl_ids[]"
+                                       value="{{ $spkl->id }}"
+                                       @checked(in_array((int) $spkl->id, $oldOverrideStudentIds, true))
+                                       onchange="updateOverrideStudentCount()"
+                                       class="override-student-checkbox w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/20 shrink-0">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-xs font-bold text-slate-800 truncate">{{ $ovrStudentName }}</span>
+                                    <span class="block text-[10px] text-slate-500 truncate">{{ $ovrClassName }}</span>
+                                </span>
+                            </label>
                         @endforeach
-                    </select>
+                    </div>
                 </div>
 
                 <div id="override-work-options" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
@@ -1066,6 +1102,30 @@
         summary.classList.remove('hidden');
     }
 
+    function toggleOverrideStudents(checked) {
+        document.querySelectorAll('.override-student-item').forEach(row => {
+            if (!row.classList.contains('hidden')) {
+                row.querySelector('.override-student-checkbox').checked = checked;
+            }
+        });
+        updateOverrideStudentCount();
+    }
+
+    function filterOverrideStudents() {
+        const q = (document.getElementById('override-student-search')?.value || '').toLowerCase().trim();
+        document.querySelectorAll('.override-student-item').forEach(row => {
+            const haystack = row.dataset.search || '';
+            row.classList.toggle('hidden', q !== '' && !haystack.includes(q));
+        });
+    }
+
+    function updateOverrideStudentCount() {
+        const badge = document.getElementById('override-student-count');
+        if (!badge) return;
+        const count = document.querySelectorAll('.override-student-checkbox:checked').length;
+        badge.textContent = `${count} dipilih`;
+    }
+
     function toggleOverrideFields() {
         const type = document.getElementById('override-type-select').value;
         const scope = document.getElementById('override-scope-select').value;
@@ -1078,6 +1138,7 @@
         if (customHoursCheck) {
             document.getElementById('override-custom-hours-box').classList.toggle('hidden', !customHoursCheck.checked);
         }
+        updateOverrideStudentCount();
     }
 
     document.addEventListener('DOMContentLoaded', () => {

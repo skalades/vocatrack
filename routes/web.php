@@ -309,6 +309,7 @@ Route::middleware(['auth', 'IdentifyTenant', 'role:admin-sekolah'])->prefix('adm
     Route::get('/attendance-monitoring', [AdminSekolahAttendanceMonitoringController::class, 'index'])->name('adminsekolah.attendance-monitoring');
     Route::get('/attendance-monitoring/pdf', [AdminSekolahAttendanceMonitoringController::class, 'exportPdf'])->name('adminsekolah.attendance-monitoring.pdf');
     Route::post('/attendance-monitoring/escalate', [AdminSekolahAttendanceMonitoringController::class, 'escalate'])->name('adminsekolah.attendance-monitoring.escalate');
+    Route::post('/attendance-monitoring/bulk-action', [AdminSekolahAttendanceMonitoringController::class, 'bulkAction'])->name('adminsekolah.attendance-monitoring.bulk-action');
     Route::get('/attendance-monitoring/mass-override/preview', [AdminSekolahAttendanceMonitoringController::class, 'previewMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.preview');
     Route::post('/attendance-monitoring/mass-override', [AdminSekolahAttendanceMonitoringController::class, 'storeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.store');
     Route::post('/attendance-monitoring/mass-override/{massOverride}/revoke', [AdminSekolahAttendanceMonitoringController::class, 'revokeMassOverride'])->name('adminsekolah.attendance-monitoring.mass-override.revoke');

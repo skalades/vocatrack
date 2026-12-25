@@ -8,6 +8,7 @@ use App\Models\AttendanceRequest;
 use App\Models\Journal;
 use App\Models\SchoolSetting;
 use App\Models\StudentPkl;
+use App\Models\User;
 use App\Notifications\AttendanceEscalationNotification;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -924,5 +925,208 @@ class AdminAttendanceMonitoringService
             'scope_label' => $scopeLabel,
             'notes' => ! empty($staffSegments) ? implode(' | ', $staffSegments) : null,
         ];
+    }
+
+    /**
+     * Eksekusi aksi massal (ACC shift, eskalasi guru, atau hapus presensi) untuk baris siswa terpilih.
+     *
+     * @param  array<int, int|string>  $spklIds
+     * @return array{processed: int, skipped: int, wa_sent: int}
+     */
+    public function executeBulkAction(
+        int $schoolId,
+        User $actor,
+        string $action,
+        string $date,
+        array $spklIds,
+        ?string $notes = null
+    ): array {
+        $normalizedIds = array_values(array_unique(array_filter(
+            array_map('intval', $spklIds),
+            fn (int $id) => $id > 0
+        )));
+
+        $targetDate = Carbon::parse($date)->toDateString();
+        $cleanNotes = is_string($notes) && trim($notes) !== '' ? trim($notes) : null;
+
+        if (empty($normalizedIds)) {
+            return ['processed' => 0, 'skipped' => 0, 'wa_sent' => 0];
+        }
+
+        if ($action === 'verify_shift') {
+            return $this->bulkVerifyShift($schoolId, $actor, $targetDate, $normalizedIds, $cleanNotes);
+        }
+
+        if ($action === 'escalate') {
+            return $this->bulkEscalate($schoolId, $actor, $targetDate, $normalizedIds, $cleanNotes);
+        }
+
+        if ($action === 'delete') {
+            return $this->bulkDeleteAttendances($schoolId, $actor, $targetDate, $normalizedIds, $cleanNotes);
+        }
+
+        throw ValidationException::withMessages([
+            'action' => 'Aksi massal tidak valid.',
+        ]);
+    }
+
+    /**
+     * @param  array<int, int>  $spklIds
+     * @return array{processed: int, skipped: int, wa_sent: int}
+     */
+    protected function bulkVerifyShift(
+        int $schoolId,
+        User $actor,
+        string $date,
+        array $spklIds,
+        ?string $notes
+    ): array {
+        $attendances = Attendance::where('school_id', $schoolId)
+            ->whereDate('date', $date)
+            ->whereIn('student_pkl_id', $spklIds)
+            ->get()
+            ->keyBy('student_pkl_id');
+
+        $processed = 0;
+        $skipped = 0;
+
+        foreach ($spklIds as $spklId) {
+            /** @var Attendance|null $attendance */
+            $attendance = $attendances->get($spklId);
+
+            if (! $attendance || ! $attendance->isPresentForJournal()) {
+                $skipped++;
+
+                continue;
+            }
+
+            $isEligible = $attendance->shift_verification_status === Attendance::SHIFT_VERIFICATION_PENDING
+                || ! empty($attendance->shift_work_group_id)
+                || ! empty($attendance->shift_name);
+
+            if (! $isEligible) {
+                $skipped++;
+
+                continue;
+            }
+
+            try {
+                $this->attendanceService->verifyOrCorrectFlexibleShift(
+                    $attendance,
+                    'verify',
+                    $actor,
+                    null,
+                    $notes
+                );
+                $processed++;
+            } catch (ValidationException) {
+                $skipped++;
+            }
+        }
+
+        return ['processed' => $processed, 'skipped' => $skipped, 'wa_sent' => 0];
+    }
+
+    /**
+     * @param  array<int, int>  $spklIds
+     * @return array{processed: int, skipped: int, wa_sent: int}
+     */
+    protected function bulkEscalate(
+        int $schoolId,
+        User $actor,
+        string $date,
+        array $spklIds,
+        ?string $notes
+    ): array {
+        $collected = $this->collectEvaluatedMonitoring($schoolId, [
+            'date' => $date,
+            'compliance' => 'all',
+        ]);
+
+        $rowsBySpkl = $collected['evaluated_rows']->keyBy('spkl_id');
+        $spkls = StudentPkl::where('school_id', $schoolId)
+            ->whereIn('id', $spklIds)
+            ->with(['student.user.profile', 'student.class.major', 'company', 'teacher.user.profile'])
+            ->get()
+            ->keyBy('id');
+
+        $processed = 0;
+        $skipped = 0;
+        $waSent = 0;
+
+        foreach ($spklIds as $spklId) {
+            $row = $rowsBySpkl->get($spklId);
+            /** @var StudentPkl|null $spkl */
+            $spkl = $spkls->get($spklId);
+
+            if (! $row || ! $spkl || ! empty($row['is_exempt']) || empty($row['needs_attention'])) {
+                $skipped++;
+
+                continue;
+            }
+
+            $missingTypes = $row['missing_types'] ?? [];
+            if (empty($missingTypes) || ! $spkl->teacher?->user) {
+                $skipped++;
+
+                continue;
+            }
+
+            try {
+                $escalation = $this->escalateToTeacher(
+                    $schoolId,
+                    (int) $actor->id,
+                    $spkl,
+                    $date,
+                    $missingTypes,
+                    $notes
+                );
+                $processed++;
+                if ($escalation->sent_whatsapp) {
+                    $waSent++;
+                }
+            } catch (ValidationException) {
+                $skipped++;
+            }
+        }
+
+        return ['processed' => $processed, 'skipped' => $skipped, 'wa_sent' => $waSent];
+    }
+
+    /**
+     * @param  array<int, int>  $spklIds
+     * @return array{processed: int, skipped: int, wa_sent: int}
+     */
+    protected function bulkDeleteAttendances(
+        int $schoolId,
+        User $actor,
+        string $date,
+        array $spklIds,
+        ?string $notes
+    ): array {
+        $attendances = Attendance::where('school_id', $schoolId)
+            ->whereDate('date', $date)
+            ->whereIn('student_pkl_id', $spklIds)
+            ->get()
+            ->keyBy('student_pkl_id');
+
+        $processed = 0;
+        $skipped = 0;
+
+        foreach ($spklIds as $spklId) {
+            /** @var Attendance|null $attendance */
+            $attendance = $attendances->get($spklId);
+
+            if (! $attendance) {
+                $skipped++;
+
+                continue;
+            }
+
+            $this->attendanceService->deleteAttendanceByAdmin($attendance, $actor, $notes);
+            $processed++;
+        }
+
+        return ['processed' => $processed, 'skipped' => $skipped, 'wa_sent' => 0];
     }
 }
