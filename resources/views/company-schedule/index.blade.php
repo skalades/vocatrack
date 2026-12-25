@@ -882,22 +882,104 @@
                     <input type="checkbox" name="override_hours" value="1" id="group-override-hours" onchange="toggleGroupScheduleType()" class="w-4 h-4 rounded text-indigo-600">
                 </label>
 
-                <div id="group-hours-box" class="hidden grid grid-cols-2 gap-3 pt-2.5 border-t border-slate-200">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 mb-1">Mulai Masuk</label>
-                        <x-time-24-input name="checkin_start" id="grp-checkin-start" value="06:00" :required="true" />
+                <div id="group-hours-box" class="hidden pt-2.5 border-t border-slate-200 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mulai Masuk (Default)</label>
+                            <x-time-24-input name="checkin_start" id="grp-checkin-start" value="06:00" :required="true" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Telat (Default)</label>
+                            <x-time-24-input name="checkin_late" id="grp-checkin-late" value="08:00" :required="true" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Alfa (Default)</label>
+                            <x-time-24-input name="checkin_alfa" id="grp-checkin-alfa" value="11:00" :required="true" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Jam Pulang (Default)</label>
+                            <x-time-24-input name="checkout_start" id="grp-checkout-start" value="16:00" :required="true" />
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Telat</label>
-                        <x-time-24-input name="checkin_late" id="grp-checkin-late" value="08:00" :required="true" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Alfa</label>
-                        <x-time-24-input name="checkin_alfa" id="grp-checkin-alfa" value="11:00" :required="true" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 mb-1">Jam Pulang</label>
-                        <x-time-24-input name="checkout_start" id="grp-checkout-start" value="16:00" :required="true" />
+
+                    @php
+                        $groupFullDays = [
+                            1 => 'Senin',
+                            2 => 'Selasa',
+                            3 => 'Rabu',
+                            4 => 'Kamis',
+                            5 => 'Jumat',
+                            6 => 'Sabtu',
+                            7 => 'Minggu',
+                        ];
+                    @endphp
+                    <div class="pt-3 border-t border-slate-200/70 space-y-2.5">
+                        <div>
+                            <span class="text-[11px] font-bold text-slate-800 block">Jam Khusus Per Hari (Opsional)</span>
+                            <span class="text-[10px] text-slate-500">Pilih hari jika jam masuk/pulang berbeda (misal Senin berbeda dengan Jumat/Sabtu).</span>
+                        </div>
+
+                        <div class="grid grid-cols-7 gap-1.5">
+                            @foreach($dayNames as $isoNum => $shortName)
+                                <label class="cursor-pointer select-none">
+                                    <input type="hidden" name="daily_work_hours[{{ $isoNum }}][enabled]" value="0">
+                                    <input type="checkbox"
+                                           name="daily_work_hours[{{ $isoNum }}][enabled]"
+                                           value="1"
+                                           id="grp-daily-enabled-{{ $isoNum }}"
+                                           onchange="toggleGroupDailyHourDay({{ $isoNum }}, true)"
+                                           class="sr-only peer grp-daily-enabled-check"
+                                           data-iso-day="{{ $isoNum }}">
+                                    <span class="block text-center py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-600 peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white transition-all">
+                                        {{ $shortName }}
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+
+                        <div class="space-y-2">
+                            @foreach($groupFullDays as $isoNum => $fullName)
+                                <div id="grp-daily-card-{{ $isoNum }}" class="hidden p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-800 text-[11px] font-extrabold">
+                                            {{ $fullName }}
+                                        </span>
+                                        <div class="flex items-center gap-2">
+                                            <button type="button"
+                                                    onclick="copyDefaultHoursToGroupDay({{ $isoNum }})"
+                                                    class="text-[10.5px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
+                                                Samakan Default
+                                            </button>
+                                            <span class="text-slate-300">|</span>
+                                            <button type="button"
+                                                    onclick="disableGroupDailyHourDay({{ $isoNum }})"
+                                                    class="text-[10.5px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer">
+                                                Hapus
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mulai Masuk</label>
+                                            <x-time-24-input name="daily_work_hours[{{ $isoNum }}][checkin_start]" id="grp-daily-{{ $isoNum }}-checkin-start" value="06:00" :required="false" />
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Telat</label>
+                                            <x-time-24-input name="daily_work_hours[{{ $isoNum }}][checkin_late]" id="grp-daily-{{ $isoNum }}-checkin-late" value="08:00" :required="false" />
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Batas Alfa</label>
+                                            <x-time-24-input name="daily_work_hours[{{ $isoNum }}][checkin_alfa]" id="grp-daily-{{ $isoNum }}-checkin-alfa" value="11:00" :required="false" />
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-1">Jam Pulang</label>
+                                            <x-time-24-input name="daily_work_hours[{{ $isoNum }}][checkout_start]" id="grp-daily-{{ $isoNum }}-checkout-start" value="16:00" :required="false" />
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
             </div>
@@ -921,10 +1003,56 @@
         document.getElementById('group-hours-box').classList.toggle('hidden', !overrideHours);
     }
 
+    function setGroupTime24(id, val) {
+        if (typeof window.setTime24Value === 'function') {
+            window.setTime24Value(id, val);
+        }
+    }
+
+    function getGroupTime24(id, fallback) {
+        const el = document.getElementById(id);
+        return (el && el.value) ? String(el.value).slice(0, 5) : fallback;
+    }
+
+    function toggleGroupDailyHourDay(isoDay, seedFromDefault = false) {
+        const cb = document.getElementById('grp-daily-enabled-' + isoDay);
+        const card = document.getElementById('grp-daily-card-' + isoDay);
+        if (!cb || !card) return;
+        const enabled = cb.checked;
+        card.classList.toggle('hidden', !enabled);
+        if (enabled && seedFromDefault) {
+            copyDefaultHoursToGroupDay(isoDay);
+        }
+    }
+
+    function copyDefaultHoursToGroupDay(isoDay) {
+        setGroupTime24(`grp-daily-${isoDay}-checkin-start`, getGroupTime24('grp-checkin-start', '06:00'));
+        setGroupTime24(`grp-daily-${isoDay}-checkin-late`, getGroupTime24('grp-checkin-late', '08:00'));
+        setGroupTime24(`grp-daily-${isoDay}-checkin-alfa`, getGroupTime24('grp-checkin-alfa', '11:00'));
+        setGroupTime24(`grp-daily-${isoDay}-checkout-start`, getGroupTime24('grp-checkout-start', '16:00'));
+    }
+
+    function disableGroupDailyHourDay(isoDay) {
+        const cb = document.getElementById('grp-daily-enabled-' + isoDay);
+        if (cb) cb.checked = false;
+        toggleGroupDailyHourDay(isoDay, false);
+    }
+
+    function resetGroupDailyHours() {
+        for (let d = 1; d <= 7; d++) {
+            const cb = document.getElementById('grp-daily-enabled-' + d);
+            if (cb) cb.checked = false;
+            const card = document.getElementById('grp-daily-card-' + d);
+            if (card) card.classList.add('hidden');
+        }
+    }
+
     function openGroupModal(data = null) {
         const form = document.getElementById('form-work-group');
         const methodInput = document.getElementById('group-form-method');
         const title = document.getElementById('group-modal-title');
+
+        resetGroupDailyHours();
 
         if (data) {
             title.textContent = 'Edit Grup Kerja: ' + data.name;
@@ -950,13 +1078,25 @@
             });
 
             const hours = data.custom_work_hours || {};
-            const setTime = (id, val) => {
-                if (typeof window.setTime24Value === 'function') window.setTime24Value(id, val);
-            };
+            const setTime = setGroupTime24;
             setTime('grp-checkin-start', hours.checkin_start ? String(hours.checkin_start).slice(0, 5) : '06:00');
             setTime('grp-checkin-late', hours.checkin_late ? String(hours.checkin_late).slice(0, 5) : '08:00');
             setTime('grp-checkin-alfa', hours.checkin_alfa ? String(hours.checkin_alfa).slice(0, 5) : '11:00');
             setTime('grp-checkout-start', hours.checkout_start ? String(hours.checkout_start).slice(0, 5) : '16:00');
+
+            const byDay = (hours.by_day && typeof hours.by_day === 'object') ? hours.by_day : {};
+            for (let d = 1; d <= 7; d++) {
+                const entry = byDay[String(d)] || byDay[d];
+                if (entry && typeof entry === 'object') {
+                    const cb = document.getElementById('grp-daily-enabled-' + d);
+                    if (cb) cb.checked = true;
+                    toggleGroupDailyHourDay(d, false);
+                    setTime(`grp-daily-${d}-checkin-start`, entry.checkin_start ? String(entry.checkin_start).slice(0, 5) : getGroupTime24('grp-checkin-start', '06:00'));
+                    setTime(`grp-daily-${d}-checkin-late`, entry.checkin_late ? String(entry.checkin_late).slice(0, 5) : getGroupTime24('grp-checkin-late', '08:00'));
+                    setTime(`grp-daily-${d}-checkin-alfa`, entry.checkin_alfa ? String(entry.checkin_alfa).slice(0, 5) : getGroupTime24('grp-checkin-alfa', '11:00'));
+                    setTime(`grp-daily-${d}-checkout-start`, entry.checkout_start ? String(entry.checkout_start).slice(0, 5) : getGroupTime24('grp-checkout-start', '16:00'));
+                }
+            }
         } else {
             title.textContent = 'Tambah Grup Kerja / Shift';
             form.action = '{{ $routes['groups_store'] }}';

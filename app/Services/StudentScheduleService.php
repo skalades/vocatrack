@@ -539,8 +539,11 @@ class StudentScheduleService
      */
     protected function resolveGroupWorkHours(?Company $company, int $schoolId, CompanyWorkGroup $group, ?Carbon $date = null): array
     {
-        if ($group->override_hours && $this->hasCompleteWorkHours($group->custom_work_hours)) {
-            return $group->custom_work_hours;
+        if ($group->override_hours) {
+            $groupHours = $group->resolveCustomWorkHoursForDate($date);
+            if ($this->hasCompleteWorkHours($groupHours)) {
+                return $groupHours;
+            }
         }
 
         if ($company && $company->override_hours) {
@@ -577,14 +580,20 @@ class StudentScheduleService
                     ? $override->targetWorkGroup
                     : CompanyWorkGroup::withoutGlobalScopes()->find($override->target_work_group_id);
 
-                if ($targetGroup && $targetGroup->override_hours && $this->hasCompleteWorkHours($targetGroup->custom_work_hours)) {
-                    return $targetGroup->custom_work_hours;
+                if ($targetGroup && $targetGroup->override_hours) {
+                    $targetHours = $targetGroup->resolveCustomWorkHoursForDate($date);
+                    if ($this->hasCompleteWorkHours($targetHours)) {
+                        return $targetHours;
+                    }
                 }
             }
         }
 
-        if ($activeGroup && $activeGroup->override_hours && $this->hasCompleteWorkHours($activeGroup->custom_work_hours)) {
-            return $activeGroup->custom_work_hours;
+        if ($activeGroup && $activeGroup->override_hours) {
+            $activeHours = $activeGroup->resolveCustomWorkHoursForDate($date);
+            if ($this->hasCompleteWorkHours($activeHours)) {
+                return $activeHours;
+            }
         }
 
         if ($company && $company->override_hours) {

@@ -160,6 +160,39 @@ class CompanyWorkGroup extends Model
     }
 
     /**
+     * Resolusi 4 field jam kerja khusus grup untuk tanggal tertentu (memperhitungkan override per hari Sen–Min).
+     *
+     * @return array<string, string>|null
+     */
+    public function resolveCustomWorkHoursForDate(mixed $date = null): ?array
+    {
+        if (! $this->override_hours) {
+            return null;
+        }
+
+        $hours = is_string($this->custom_work_hours)
+            ? json_decode($this->custom_work_hours, true)
+            : $this->custom_work_hours;
+
+        if (! is_array($hours) || ! isset($hours['checkin_start'], $hours['checkin_late'], $hours['checkout_start'])) {
+            return null;
+        }
+
+        $base = Company::normalizeWorkHoursInput($hours);
+        $dateObj = $date
+            ? ($date instanceof Carbon ? $date : Carbon::parse($date))
+            : Carbon::today();
+        $isoDay = (string) $dateObj->dayOfWeekIso;
+
+        $byDay = Company::extractDailyWorkHours($hours);
+        if (isset($byDay[$isoDay])) {
+            return $byDay[$isoDay];
+        }
+
+        return $base;
+    }
+
+    /**
      * Ringkasan jam kerja grup jika override_hours aktif.
      */
     public function getCustomWorkHoursSummaryAttribute(): ?string

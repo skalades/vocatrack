@@ -472,6 +472,12 @@ class CompanyScheduleController extends Controller
             'checkin_late' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkin_alfa' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
             'checkout_start' => ['required_if:override_hours,1', 'nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours' => ['nullable', 'array'],
+            'daily_work_hours.*.enabled' => ['nullable', 'boolean'],
+            'daily_work_hours.*.checkin_start' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkin_late' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkin_alfa' => ['nullable', 'date_format:H:i,H:i:s'],
+            'daily_work_hours.*.checkout_start' => ['nullable', 'date_format:H:i,H:i:s'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -492,9 +498,40 @@ class CompanyScheduleController extends Controller
         };
 
         $overrideHours = $request->boolean('override_hours');
-        $customWorkHours = $overrideHours
-            ? Company::normalizeWorkHoursInput($request->only(['checkin_start', 'checkin_late', 'checkin_alfa', 'checkout_start']))
-            : null;
+        $customWorkHours = null;
+
+        if ($overrideHours) {
+            $baseHours = Company::normalizeWorkHoursInput(
+                $request->only(['checkin_start', 'checkin_late', 'checkin_alfa', 'checkout_start'])
+            );
+
+            $rawDaily = (array) $request->input('daily_work_hours', []);
+            $byDay = [];
+
+            for ($day = 1; $day <= 7; $day++) {
+                $entry = $rawDaily[$day] ?? $rawDaily[(string) $day] ?? null;
+                if (! is_array($entry)) {
+                    continue;
+                }
+
+                $enabled = filter_var($entry['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                if (! $enabled) {
+                    continue;
+                }
+
+                $byDay[(string) $day] = Company::normalizeWorkHoursInput([
+                    'checkin_start' => ! empty($entry['checkin_start']) ? $entry['checkin_start'] : $baseHours['checkin_start'],
+                    'checkin_late' => ! empty($entry['checkin_late']) ? $entry['checkin_late'] : $baseHours['checkin_late'],
+                    'checkin_alfa' => ! empty($entry['checkin_alfa']) ? $entry['checkin_alfa'] : $baseHours['checkin_alfa'],
+                    'checkout_start' => ! empty($entry['checkout_start']) ? $entry['checkout_start'] : $baseHours['checkout_start'],
+                ]);
+            }
+
+            $customWorkHours = $baseHours;
+            if (! empty($byDay)) {
+                $customWorkHours['by_day'] = $byDay;
+            }
+        }
 
         return [
             'name' => trim((string) $request->input('name')),
